@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.2";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.43.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -427,6 +427,93 @@ async function resolverLimiteTitulares(idTime, limiteAtual){
 async function contarTitularesBanco(idPartida, excluirIdParticipacao){
   const rows = await api.get(`participacao?id_partida=eq.${idPartida}&titular=eq.S&id_jogador=gt.0&select=id_participacao`);
   return (rows||[]).filter(r => String(r.id_participacao) !== String(excluirIdParticipacao)).length;
+}
+
+// ── REGRA 2: camisa única na partida (jogador real; camisa vazia não bloqueia) ──
+// "07", 7 e " 7 " são a mesma camisa. Vazio/null/0? 0 é camisa digitada: só
+// vazio de verdade (null/""/espaços) fica fora da unicidade.
+function camisaNormalizada(v){
+  if(v===null||v===undefined) return null;
+  const t=String(v).trim();
+  if(!t) return null;
+  return /^\d+$/.test(t) ? String(Number(t)) : t.toUpperCase();
+}
+// Consulta fresca no banco (a lista da tela pode estar velha). Devolve a
+// participação que já usa a camisa, ou null. Erro de rede PROPAGA: quem chama
+// não salva sem conferir, senão a regra furava em silêncio.
+async function camisaEmUsoBanco(idPartida, camisa, excluirIdParticipacao){
+  const alvo=camisaNormalizada(camisa);
+  if(!alvo || !idPartida) return null;
+  const rows=await api.get(`participacao?id_partida=eq.${idPartida}&id_jogador=gt.0&select=id_participacao,id_jogador,camisa,jogador(nome,apelido)`);
+  return (rows||[]).find(r=>String(r.id_participacao)!==String(excluirIdParticipacao) && camisaNormalizada(r.camisa)===alvo) || null;
+}
+function mensagemCamisaDuplicada(camisa, dono){
+  const nome=dono?.jogador?.apelido||dono?.jogador?.nome;
+  return `A camisa ${camisaNormalizada(camisa)||camisa} já está sendo usada${nome?` por ${nome}`:" por outro jogador"} nesta partida. Escolha outra camisa — duas pessoas não podem jogar com o mesmo número.`;
+}
+
+// ── REGRA 11: participação do jogador 0 (adversário) garantida ──
+// Idempotente: se já existe (trigger no banco, criação manual ou importação),
+// devolve a existente; se a criação colidir com o trigger/unicidade, relê.
+// Erro de verdade PROPAGA — quem chama avisa, sem perder a partida já criada.
+async function garantirParticipacaoJogadorZero(idPartida){
+  if(!idPartida) throw new Error("Partida sem id para registrar o jogador 0.");
+  const buscar=async()=>(await api.get(`participacao?id_partida=eq.${idPartida}&id_jogador=eq.0&select=*&limit=1`))?.[0]||null;
+  const existente=await buscar();
+  if(existente) return existente;
+  try{
+    const nova=await api.post("participacao",{id_partida:idPartida,id_jogador:0,titular:"N"});
+    const criada=Array.isArray(nova)?nova[0]:nova;
+    if(criada?.id_participacao) return criada;
+  }catch(e){
+    const depois=await buscar().catch(()=>null);
+    if(depois) return depois;
+    throw e;
+  }
+  const relida=await buscar();
+  if(relida) return relida;
+  throw new Error("Não foi possível registrar a participação do jogador 0 (adversário).");
+}
+
+// ── REGRA 13: mensalidade coerente com os valores ──
+// "Pago devendo metade" não existe: pago com valor_pago < valor_esperado
+// vira PARCIAL (ou NÃO PAGO, se pagou zero); parcial que cobre o esperado
+// vira PAGO. Vale ao SALVAR (todos os caminhos) e ao LER (registro antigo
+// gravado como pago devendo já aparece pendente/inadimplente, sem precisar
+// regravar). Isento/não pago não são reclassificados por valor.
+function normalizarStatusMensalidade(status, valorEsperado, valorPago){
+  const esp=Number(valorEsperado)||0, pg=Number(valorPago)||0;
+  if(status==="pago" && esp>0 && pg+0.005<esp) return pg>0 ? "parcial" : "nao_pago";
+  if(status==="parcial"){
+    if(esp>0 && pg+0.005>=esp) return "pago";
+    if(pg<=0) return "nao_pago";
+  }
+  return status;
+}
+
+// ── REGRA 10: uma partida por data por TIME (todas as temporadas) ──
+// Partida não tem id_time direto: o vínculo é via temporada. Cancelada não
+// conta (nem como ocupante, nem — quem chama decide — como candidata).
+// Devolve a partida que ocupa o dia, ou null. Erro de rede PROPAGA: salvar
+// sem conferir furava a regra em silêncio.
+async function partidaMesmaDataDoTime({ idTime, idTemporada, dataDia, excluirIds }){
+  if(!dataDia) return null;
+  let idT=idTime||null;
+  if(!idT && idTemporada){
+    const t=(await api.get(`temporada?id_temporada=eq.${idTemporada}&select=id_time&limit=1`))?.[0];
+    idT=t?.id_time||null;
+  }
+  if(!idT) return null;
+  const temporadas=await api.get(`temporada?id_time=eq.${idT}&select=id_temporada`);
+  const ids=(temporadas||[]).map(t=>t.id_temporada).filter(Boolean);
+  if(!ids.length) return null;
+  const rows=await api.get(`partida?id_temporada=in.(${ids.join(",")})&data=gte.${dataDia}T00:00:00&data=lte.${dataDia}T23:59:59&or=(cancelada.eq.N,cancelada.is.null)&select=id_partida,data,cancelada,id_temporada`);
+  const excluir=new Set((excluirIds||[]).filter(Boolean).map(String));
+  return (rows||[]).find(r=>r.cancelada!=="S" && !excluir.has(String(r.id_partida))) || null;
+}
+function mensagemPartidaMesmaData(ocupante, idTemporadaAtual){
+  const outra=ocupante && idTemporadaAtual && String(ocupante.id_temporada)!==String(idTemporadaAtual);
+  return `Já existe uma partida cadastrada nesta data para este time${outra?" (em outra temporada do mesmo time)":""}. A regra é uma partida por dia por time — escolha outra data ou cancele a outra partida.`;
 }
 
 // ── Tratamento de DATA/HORA — "hora da parede" (convenção única) ──
@@ -2023,7 +2110,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
     [temporada.id_temporada]
   );
   // Tipo do time e posições do tipo — para resolver a ordem do pai no esquema tático
-  const { data: _timeLista } = useQuery(() => temporada?.id_time ? api.get(`time?id_time=eq.${temporada.id_time}&select=id_tipo_time,id_subtipo&limit=1`) : Promise.resolve([]), [temporada]);
+  const { data: _timeLista } = useQuery(() => temporada?.id_time ? api.get(`time?id_time=eq.${temporada.id_time}&select=id_tipo_time,id_subtipo,id_campo&limit=1`) : Promise.resolve([]), [temporada]);
   const _tipoLista = _timeLista?.[0]?.id_subtipo || _timeLista?.[0]?.id_tipo_time;
   const { data: _posLista } = useQuery(() => _tipoLista ? api.get(`posicao?id_tipo_time=eq.${_tipoLista}&data_fim=is.null&select=id_posicao,id_posicao_pai,ordem`) : Promise.resolve([]), [_tipoLista]);
   const mapaPosLista = {};
@@ -2048,7 +2135,27 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
   const lista = filtro === "pendentes" ? pendentes : filtro === "jogados" ? jogados : all;
 
   async function confirmarImportPartidas() {
+    let falhasJogadorZero = 0;
     try {
+      // REGRA 10 (confirmação): reconfere contra o banco antes de gravar
+      // qualquer linha (outra aba/temporada pode ter ocupado o dia depois
+      // da validação da planilha). Linhas da própria planilha são excluídas
+      // para permitir trocar datas entre elas; cancelada não conta.
+      const idsLote = resultadoImportPartida._dados.map(r => r.id_partida).filter(Boolean);
+      for (const row of resultadoImportPartida._dados) {
+        if (String(row.cancelada||"NAO").toUpperCase() === "SIM") continue;
+        const pt = String(row.data||"").split("/");
+        if (pt.length !== 3) continue;
+        const diaChave = `${pt[2]}-${pt[1].padStart(2,"0")}-${pt[0].padStart(2,"0")}`;
+        const ocupante = await partidaMesmaDataDoTime({ idTime: temporada?.id_time, idTemporada: temporada?.id_temporada, dataDia: diaChave, excluirIds: idsLote });
+        if (ocupante) throw new Error(`Importação cancelada: ${mensagemPartidaMesmaData(ocupante, temporada?.id_temporada)} Data da planilha: ${String(row.data).trim()}. Nada foi importado.`);
+      }
+      // REGRA 1 (importação): partida em casa sem campo na planilha usa o
+      // campo principal do time (antes pegava o do adversário ou nenhum).
+      let idCampoPrincipal = _timeLista?.[0]?.id_campo || null;
+      if (!idCampoPrincipal && temporada?.id_time) {
+        try { idCampoPrincipal = (await api.get(`time?id_time=eq.${temporada.id_time}&select=id_campo&limit=1`))?.[0]?.id_campo || null; } catch (e) { /* segue sem; campo da planilha/adversário ainda vale */ }
+      }
       for (const row of resultadoImportPartida._dados) {
         const adv = row._adv;
         const campo = (campos||[]).find(c => c.nome.toUpperCase() === String(row.campo||"").trim().toUpperCase());
@@ -2060,21 +2167,36 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
         const dataISO = montarDataHoraUTC(`${ano}-${mes}-${dia}`, hora); // mesma convenção da tela (hora da parede com Z)
         const gm = row["gols_marcados"] !== "" ? Number(row["gols_marcados"]) : null;
         const gs = row["gols_sofridos"] !== "" ? Number(row["gols_sofridos"]) : null;
+        const emCasaImport = String(row.em_casa||"NAO").toUpperCase()==="SIM";
         const body = {
           id_temporada: temporada.id_temporada,
           id_adversario: adv?.id_adversario || null,
           data: dataISO,
-          em_casa: String(row.em_casa||"NAO").toUpperCase()==="SIM"?"S":"N",
+          em_casa: emCasaImport?"S":"N",
           cancelada: String(row.cancelada||"NAO").toUpperCase()==="SIM"?"S":"N",
-          id_campo: campo?.id_campo || adv?.id_campo || null,
+          // Campo explícito da planilha vence (pode ser neutro); sem ele,
+          // em casa = campo principal do time, fora = campo do adversário.
+          id_campo: campo?.id_campo || (emCasaImport ? idCampoPrincipal : adv?.id_campo) || null,
           gols_marcados: gm,
           gols_sofridos: gs,
           observacoes: row.observacoes||null,
         };
+        let idPartidaImportada = row.id_partida || null;
         if (row.id_partida) await api.patch(`partida?id_partida=eq.${row.id_partida}`, body);
-        else await api.post("partida", body);
+        else {
+          const criada = await api.post("partida", body);
+          idPartidaImportada = Array.isArray(criada) ? criada[0]?.id_partida : criada?.id_partida;
+        }
+        // REGRA 11 (importação): toda partida importada/atualizada ganha a
+        // participação do jogador 0 — sem ela o modo simples de gols não
+        // tinha a linha do gol contra do adversário. Falha aqui não desfaz
+        // a importação, mas é contada e avisada no fim (nada de silêncio).
+        try { await garantirParticipacaoJogadorZero(idPartidaImportada); }
+        catch (e) { falhasJogadorZero++; }
       }
-      onShow && onShow(`${resultadoImportPartida._dados.length} partida(s) importada(s)!`);
+      onShow && onShow(falhasJogadorZero
+        ? `${resultadoImportPartida._dados.length} partida(s) importada(s), mas ${falhasJogadorZero} ficou(aram) sem a linha do gol contra do adversário (jogador 0). Abra a partida no modo simples e use "+ Adicionar gol contra a nosso favor" para criar.`
+        : `${resultadoImportPartida._dados.length} partida(s) importada(s)!`, falhasJogadorZero ? "error" : undefined);
       setResultadoImportPartida(null); reload();
     } catch(e) { onShow && onShow(e.message, "error"); }
   }
@@ -2124,7 +2246,8 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
               try {
                 const rows = await lerExcel(file);
                 const erros = []; const validos = [];
-                // REGRA 10 (import): 1 partida por data no time. Partidas já cadastradas que
+                // REGRA 10 (import): 1 partida por data no TIME (todas as
+                // temporadas; cancelada não conta). Partidas já cadastradas que
                 // aparecem na planilha valem pela data da planilha (permite trocar datas entre linhas).
                 const diaDe = (txt) => {
                   const pt = String(txt||"").trim().split("/");
@@ -2134,7 +2257,17 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
                   return `${pt[2]}-${pt[1].padStart(2,"0")}-${pt[0].padStart(2,"0")}`;
                 };
                 const idsNaPlanilha = new Set(rows.map(r => String(r["id_partida"]||"").trim()).filter(Boolean));
-                const ocupadas = new Set((partidas||[])
+                // REGRA 10 (import): ocupadas = partidas não canceladas de
+                // TODAS as temporadas do time, não só da temporada aberta.
+                let partidasDoTime = partidas || [];
+                if (temporada?.id_time) {
+                  const tempsDoTime = await api.get(`temporada?id_time=eq.${temporada.id_time}&select=id_temporada`);
+                  const idsTemps = (tempsDoTime||[]).map(t => t.id_temporada).filter(Boolean);
+                  if (idsTemps.length) {
+                    partidasDoTime = await api.get(`partida?id_temporada=in.(${idsTemps.join(",")})&or=(cancelada.eq.N,cancelada.is.null)&select=id_partida,data,cancelada,id_temporada`) || [];
+                  }
+                }
+                const ocupadas = new Set((partidasDoTime||[])
                   .filter(pp => pp.cancelada !== "S" && pp.data && !idsNaPlanilha.has(String(pp.id_partida)))
                   .map(pp => String(pp.data).slice(0,10)));
                 const diasNaPlanilha = {};
@@ -2227,7 +2360,8 @@ function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
   const [saving, setSaving] = useState(false);
   const { toast, show, close } = useToast();
 
-  // auto-preenche campo conforme casa/fora
+  // REGRA 1: auto-preenche campo conforme casa/fora (em casa = campo
+  // principal do time, fora = campo do adversário; select permite neutro)
   useEffect(() => {
     if (form.em_casa === "S" && time?.[0]?.id_campo) {
       setForm(f => ({ ...f, id_campo: String(time[0].id_campo) }));
@@ -2249,11 +2383,11 @@ function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
     }
     setSaving(true);
     try {
-      // REGRA 10: não permitir 2 partidas na mesma data para o mesmo time (via temporada)
-      const dataDia = form.data; // YYYY-MM-DD
-      const jaTem = await api.get(`partida?id_temporada=eq.${temporada.id_temporada}&data=gte.${dataDia}T00:00:00&data=lte.${dataDia}T23:59:59&cancelada=eq.N&select=id_partida&limit=1`);
-      if (jaTem && jaTem.length > 0) {
-        show("Já existe uma partida cadastrada nesta data para este time.", "error");
+      // REGRA 10: não permitir 2 partidas na mesma data para o mesmo TIME,
+      // em qualquer temporada dele (cancelada não conta).
+      const ocupante = await partidaMesmaDataDoTime({ idTime: temporada?.id_time, idTemporada: temporada?.id_temporada, dataDia: form.data });
+      if (ocupante) {
+        show(mensagemPartidaMesmaData(ocupante, temporada?.id_temporada), "error");
         setSaving(false); return;
       }
 
@@ -2268,13 +2402,20 @@ function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
         link_local: normalizarLink(form.link_local),
         cancelada: "N",
       });
-      // REGRA 12: registrar automaticamente a participação do jogador 0 (adversário) na partida
+      // REGRA 11: registrar automaticamente a participação do jogador 0
+      // (adversário). Se falhar, a partida NÃO se perde — mas avisa na tela
+      // (antes era silêncio total e o modo simples ficava sem a linha).
       const idPartida = Array.isArray(nova) ? nova[0]?.id_partida : nova?.id_partida;
-      if (idPartida) {
-        try { await api.post("participacao", { id_partida: idPartida, id_jogador: 0, titular: "N" }); } catch { /* best-effort: falha aqui não deve travar o fluxo */ }
+      let avisoJogadorZero = null;
+      try { await garantirParticipacaoJogadorZero(idPartida); }
+      catch (e) { avisoJogadorZero = e; }
+      if (avisoJogadorZero) {
+        show("Partida criada, mas não consegui registrar a linha do gol contra do adversário (jogador 0). Abra a partida no modo simples e use \"+ Adicionar gol contra a nosso favor\" para criar.", "error");
+        setTimeout(onSalvo, 3500);
+      } else {
+        show(form.id_adversario ? "Partida criada!" : "Partida criada (procurando adversário)!");
+        setTimeout(onSalvo, 800);
       }
-      show(form.id_adversario ? "Partida criada!" : "Partida criada (procurando adversário)!");
-      setTimeout(onSalvo, 800);
     } catch (e) { show(e.message, "error"); }
     finally { setSaving(false); }
   }
@@ -2968,13 +3109,17 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
 }
 
 // ── Lançamento simples de gols/assistências (modo simples) ──
-// Edita participacao.gols / .assistencias por jogador; jogador 0 (gol contra)
-// entra sob demanda e só edita gols_contra.
+// REGRA 8: jogador 0 só registra gol contra do adversário (a nosso favor).
+// REGRA 11: se a participação 0 não existir (partida importada/antiga), ela
+// é criada sob demanda ao adicionar a linha — nunca fica indisponível.
+// Edita participacao.gols / .assistencias por jogador; jogador 0 só edita
+// gols_contra (sem período/minuto neste modo — REGRA 7 vale no detalhado).
 function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudou }) {
   const { confirmar, dialogo } = useConfirm();
   const [salvandoId, setSalvandoId] = useState(null);
-  // a participação do jogador 0 não vem na query de escalação (que filtra id_jogador>0),
-  // então buscamos à parte. Ela já existe (criada por trigger ao criar a partida).
+  // a participação do jogador 0 não vem na query de escalação (que filtra
+  // id_jogador>0), então buscamos à parte. Normalmente já existe (criação
+  // manual/importação/trigger); se não existir, criamos sob demanda abaixo.
   const { data: zeroData, reload: reloadZero } = useQuery(
     () => api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=eq.0&select=*&limit=1`),
     [partida.id_partida]
@@ -3006,10 +3151,18 @@ function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudo
     finally { setSalvandoId(null); }
   }
 
-  // "Adicionar gol contra a nosso favor": só revela a linha (a participação já existe).
-  function adicionarGolContra() {
-    if (!partZero) { show("A linha de gol contra não está disponível para este jogo.", "error"); return; }
-    setMostrarZero(true);
+  const [criandoZero, setCriandoZero] = useState(false);
+  // "Adicionar gol contra a nosso favor": revela a linha; se a participação
+  // do jogador 0 ainda não existe, cria agora (REGRA 11 sob demanda).
+  async function adicionarGolContra() {
+    if (partZero) { setMostrarZero(true); return; }
+    setCriandoZero(true);
+    try {
+      await garantirParticipacaoJogadorZero(partida.id_partida);
+      await reloadZero();
+      setMostrarZero(true);
+    } catch (e) { show("Não consegui criar a linha de gol contra do adversário: " + e.message, "error"); }
+    finally { setCriandoZero(false); }
   }
   async function removerGolContra() {
     if (!partZero) return;
@@ -3037,14 +3190,14 @@ function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudo
         <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700 }}>
           Gols e assistências
         </div>
-        {!readOnly && partZero && !mostrarZero && (
-          <Btn variant="secondary" onClick={adicionarGolContra} style={{ fontSize:12 }}>
-            + Adicionar gol contra a nosso favor
+        {!readOnly && !mostrarZero && (
+          <Btn variant="secondary" onClick={adicionarGolContra} disabled={criandoZero} style={{ fontSize:12 }}>
+            {criandoZero ? "Criando linha..." : "+ Adicionar gol contra a nosso favor"}
           </Btn>
         )}
       </div>
 
-      {reais.length === 0 ? (
+      {reais.length === 0 && !(partZero && mostrarZero) ? (
         <div style={{ color:C.dim, fontSize:13 }}>Escale os jogadores acima para lançar gols e assistências.</div>
       ) : (
         <div style={{ overflowX:"auto" }}>
@@ -3095,13 +3248,15 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
     if (!editDados.data) { show("Informe a data.", "error"); return; }
     if (!linkLocalValido(editDados.link_local)) { show(`Link inválido. Recebido: "${String(editDados.link_local).slice(0,60)}". Cole um link do mapa.`, "error"); return; }
     try {
-      // REGRA 10 (também na edição): não permitir colidir com outra partida na mesma data.
-      // Exclui a própria partida da checagem — senão ela sempre "encontraria a si mesma".
-      const dataDia = editDados.data;
-      const colide = await api.get(`partida?id_temporada=eq.${partida.id_temporada}&data=gte.${dataDia}T00:00:00&data=lte.${dataDia}T23:59:59&cancelada=eq.N&id_partida=neq.${partida.id_partida}&select=id_partida&limit=1`);
-      if (colide && colide.length > 0) {
-        show("Já existe outra partida cadastrada nesta data para este time.", "error");
-        return;
+      // REGRA 10 (também na edição): não colidir com outra partida do TIME
+      // (qualquer temporada) na mesma data. Exclui a própria partida; se
+      // esta está cancelada, ela não ocupa o dia e a edição é livre.
+      if (partida.cancelada !== "S") {
+        const ocupante = await partidaMesmaDataDoTime({ idTime, idTemporada: partida.id_temporada, dataDia: editDados.data, excluirIds: [partida.id_partida] });
+        if (ocupante) {
+          show(mensagemPartidaMesmaData(ocupante, partida.id_temporada), "error");
+          return;
+        }
       }
       const novaData = montarDataHoraUTC(editDados.data, editDados.hora || "12:00");
       const body = {
@@ -3189,15 +3344,19 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
     if (gmVazio && gsVazio) {
       if (!(await confirmar("O placar está vazio. Salvar esta partida como EMPATE de 0 x 0? Se o jogo ainda não aconteceu ou o placar não foi lançado, cancele e ela continua pendente.", { textoOk: "Salvar empate 0 x 0" }))) return;
     }
-    // REGRA 9 (parte 2): se a escalação tem MENOS titulares que o parametrizado, confirmar
+    // REGRA 9 (parte 2): MENOS titulares que o parametrizado — inclusive
+    // ZERO — só salva o placar com confirmação explícita.
     const numeroTitulares = limiteTitularesFicha;
     if (numeroTitulares) {
       const titularesEscalados = (participacoes || []).filter(p => p.titular === "S" && p.id_jogador > 0).length;
       if (titularesEscalados > numeroTitulares) {
         if (!(await confirmar(`A escalação tem ${titularesEscalados} titulares, mas este time joga com ${numeroTitulares}. Salvar o placar mesmo assim? (Ajuste a escalação para corrigir.)`, { textoOk:"Salvar assim mesmo" }))) return;
       }
-      if (titularesEscalados > 0 && titularesEscalados < numeroTitulares) {
-        if (!(await confirmar(`A escalação tem ${titularesEscalados} titulares, mas o time joga com ${numeroTitulares}. Confirmar mesmo assim? (Ex: faltaram jogadores no dia.)`, { textoOk:"Salvar assim mesmo" }))) return;
+      if (titularesEscalados < numeroTitulares) {
+        const texto = titularesEscalados === 0
+          ? `Nenhum titular foi escalado, mas o time joga com ${numeroTitulares}. Salvar o placar sem escalação mesmo assim?`
+          : `A escalação tem ${titularesEscalados} titulares, mas o time joga com ${numeroTitulares}. Confirmar mesmo assim? (Ex: faltaram jogadores no dia.)`;
+        if (!(await confirmar(texto, { textoOk:"Salvar assim mesmo" }))) return;
       }
     }
     const gm=gmVazio?0:Number(placar.gols_marcados), gs=gsVazio?0:Number(placar.gols_sofridos);
@@ -3848,11 +4007,19 @@ function NumCell({ pa, field, reload, show }) {
 function CamisaCell({ pa, reload, show, readOnly }) {
   const [val, setVal] = useState(pa.camisa || "");
   const [editando, setEditando] = useState(false);
+  useEffect(() => { if (!editando) setVal(pa.camisa || ""); }, [pa.camisa, editando]);
   async function salvar() {
     setEditando(false);
-    if (String(val) === String(pa.camisa || "")) return;
-    try { await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { camisa: val || null }); reload(); }
-    catch (e) { show(e.message, "error"); }
+    const nova = camisaNormalizada(val);
+    if (nova === camisaNormalizada(pa.camisa)) { setVal(pa.camisa || ""); return; }
+    try {
+      // REGRA 2 (edição inline): mesma trava do adicionar — camisa vazia não
+      // bloqueia; repetida volta para o valor antigo com mensagem clara.
+      const dono = await camisaEmUsoBanco(pa.id_partida, nova, pa.id_participacao);
+      if (dono) { show(mensagemCamisaDuplicada(nova, dono), "error"); setVal(pa.camisa || ""); reload && reload(); return; }
+      exigirLinhas(await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { camisa: nova }), "Não consegui trocar a camisa (sem permissão ou registro removido).");
+      reload();
+    } catch (e) { show("Não consegui conferir/salvar a camisa: " + e.message, "error"); setVal(pa.camisa || ""); reload && reload(); }
   }
   if (readOnly) return <span style={{ fontWeight:800, color:C.gold }}>{pa.camisa}</span>;
   return editando
@@ -3860,7 +4027,7 @@ function CamisaCell({ pa, reload, show, readOnly }) {
         style={{ width:42, background:C.bg, border:`1px solid ${C.gold}`, borderRadius:4, color:C.cream, fontSize:13, padding:"4px 6px", fontFamily:"inherit", textAlign:"center" }} />
     : <span onClick={() => setEditando(true)} style={{ fontWeight:800, color:C.gold, cursor:"pointer", borderBottom:`1px dotted ${C.gold}66` }}>{pa.camisa || "—"}</span>;
 }
-// Célula editável de posição (select inline)
+// REGRA 3: posição padrão do cadastro, editável inline (select)
 function PosicaoCell({ pa, posicoes, reload, show, readOnly }) {
   const [editando, setEditando] = useState(false);
   async function muda(novo) {
@@ -3902,9 +4069,14 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
       if (!links?.[0]) { show("Nenhum link de confirmação foi gerado para esta partida.", "error"); setSaving(false); return; }
       const confs = await api.get(`confirmacao_presenca?id_link=eq.${links[0].id_link}&status=eq.vou&id_jogador=not.is.null&select=id_jogador`);
       let escaladosAgora = jaEscalados;
+      // REGRA 2 (trazer confirmados em lote): camisas já usadas na partida,
+      // conferidas frescas no banco; o lote também não duplica entre si.
+      const camisasUsadas = new Set((participacoes||[]).map(x => camisaNormalizada(x.camisa)).filter(Boolean));
       try {
-        const atuais = await api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=gt.0&select=id_jogador`);
+        const atuais = await api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=gt.0&select=id_jogador,camisa`);
         escaladosAgora = new Set((atuais||[]).map(x => x.id_jogador));
+        camisasUsadas.clear();
+        (atuais||[]).forEach(x => { const c = camisaNormalizada(x.camisa); if (c) camisasUsadas.add(c); });
       } catch (e) { /* usa a lista da tela */ }
       const aAdicionar = (confs||[]).filter(c => !escaladosAgora.has(c.id_jogador));
       const convidados = await api.get(`confirmacao_presenca?id_link=eq.${links[0].id_link}&status=eq.vou&id_jogador=is.null&select=id_confirmacao`);
@@ -3912,20 +4084,30 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
         show((convidados||[]).length > 0 ? `Todos os jogadores confirmados já estão escalados. ${convidados.length} convidado(s) ignorados.` : "Nenhum jogador novo confirmado para trazer.");
         setSaving(false); return;
       }
+      const semCamisa = [];
       for (const c of aAdicionar) {
         const jog = jogadores.find(j => j.id_jogador === c.id_jogador);
+        let camisa = camisaNormalizada(jog?.camisa);
+        if (camisa && camisasUsadas.has(camisa)) {
+          // Não perde o confirmado por causa do número: entra SEM camisa
+          // (vazia não bloqueia) e o aviso diz quem precisa de número novo.
+          semCamisa.push(`${jog?.apelido || jog?.nome || "Jogador"} (camisa ${camisa} já em uso)`);
+          camisa = null;
+        } else if (camisa) camisasUsadas.add(camisa);
         await api.post("participacao", {
           id_partida: partida.id_partida, id_jogador: c.id_jogador,
-          camisa: jog?.camisa || "", id_posicao: jog?.id_posicao || null,
+          camisa, id_posicao: jog?.id_posicao || null,
           titular: "N", capitao: "N", cartao_amarelo: 0, cartao_vermelho: 0, gols_contra: 0,
         });
       }
       const aviso = (convidados||[]).length > 0 ? ` (${convidados.length} convidado(s) ignorado(s))` : "";
-      show(`${aAdicionar.length} confirmado(s) adicionado(s) como reserva — promova a titular conforme necessário.${aviso}`);
+      const avisoCamisa = semCamisa.length ? ` Entraram sem camisa porque o número já estava em uso nesta partida: ${semCamisa.join(", ")}. Edite a camisa na escalação.` : "";
+      show(`${aAdicionar.length} confirmado(s) adicionado(s) como reserva — promova a titular conforme necessário.${aviso}${avisoCamisa}`, semCamisa.length ? "error" : undefined);
       onSalvo();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
+  // REGRA 2/3: camisa e posição vêm do cadastro do jogador (editáveis aqui).
   useEffect(() => {
     if (form.id_jogador) {
       const j = jogadores.find(j => j.id_jogador === Number(form.id_jogador));
@@ -3936,19 +4118,22 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
   async function salvar() {
     if (!form.id_jogador) { show("Selecione um jogador.", "error"); return; }
 
-    // REGRA 13: não escalar em partida cancelada
+    // REGRA 12: não escalar em partida cancelada
     if (partida.cancelada === "S") { show("Esta partida está cancelada. Não é possível adicionar jogadores.", "error"); return; }
 
-    // REGRA 2b: camisa não pode repetir na mesma partida
-    if (form.camisa) {
-      const camisaUsada = (participacoes || []).some(p => p.id_jogador > 0 && String(p.camisa) === String(form.camisa));
-      if (camisaUsada) {
-        show(`A camisa ${form.camisa} já está sendo usada por outro jogador nesta partida.`, "error"); return;
-      }
+    // REGRA 2: camisa não pode repetir na mesma partida (vazia não bloqueia)
+    const camisaNova = camisaNormalizada(form.camisa);
+    if (camisaNova) {
+      const donoTela = (participacoes || []).find(p => p.id_jogador > 0 && camisaNormalizada(p.camisa) === camisaNova);
+      if (donoTela) { show(mensagemCamisaDuplicada(camisaNova, donoTela), "error"); return; }
     }
 
     setSaving(true);
     try {
+      if (camisaNova) {
+        const dono = await camisaEmUsoBanco(partida.id_partida, camisaNova, null);
+        if (dono) { show(mensagemCamisaDuplicada(camisaNova, dono), "error"); setSaving(false); return; }
+      }
       // REGRA 9: número de titulares do time/modalidade, contagem fresca no banco
       if (form.titular === "S") {
         const limite = await resolverLimiteTitulares(idTime, numeroTitulares);
@@ -3964,7 +4149,7 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
       await api.post("participacao", {
         id_partida: partida.id_partida,
         id_jogador: Number(form.id_jogador),
-        camisa: form.camisa,
+        camisa: camisaNova,
         id_posicao: form.id_posicao ? Number(form.id_posicao) : null,
         titular: form.titular,
         capitao: form.capitao,
@@ -4029,22 +4214,18 @@ function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOnly = fa
   const minPorPeriodo = meuTime?.minutos_padrao_periodo || 45;
   const permiteAcres  = (meuTime?.permite_acrescimos || "N") === "S";
 
-  // Garante uma participação do "jogador 0 - Adversário" (global) nesta partida e devolve o id_participacao
+  // REGRA 11/7/8: garante a participação do jogador 0 (só gol contra do
+  // adversário, com período/minuto neste modo detalhado) e devolve o id.
   async function obterParticipacaoAdversario() {
-    const existentes = await api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=eq.0&select=id_participacao&limit=1`);
-    if (existentes?.[0]?.id_participacao) return existentes[0].id_participacao;
-    const nova = await api.post(`participacao`, { id_partida: partida.id_partida, id_jogador: 0, titular: "N" });
-    const id = Array.isArray(nova) ? nova[0]?.id_participacao : nova?.id_participacao;
-    if (id) return id;
-    const rb = await api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=eq.0&select=id_participacao&limit=1`);
-    return rb?.[0]?.id_participacao;
+    const zero = await garantirParticipacaoJogadorZero(partida.id_partida);
+    return zero?.id_participacao;
   }
 
   async function salvar() {
     const ehAdversario = form.id_participacao === "ADVERSARIO";
     if ((!form.id_participacao) || !form.minuto) { show("Selecione quem fez o gol e o minuto.", "error"); return; }
 
-    // REGRA 13: não registrar em partida cancelada
+    // REGRA 12: não registrar em partida cancelada
     if (partida.cancelada === "S") { show("Esta partida está cancelada. Não é possível registrar gols.", "error"); return; }
 
     const periodo = Number(form.periodo);
@@ -4844,7 +5025,9 @@ function CrudMensalidades({ idTime, show, readOnly }) {
     [time?.id_time, mesSel, anoSel]
   );
 
-  // Relatório — inadimplentes (2+ meses em aberto)
+  // Relatório — inadimplentes: saldo devedor em mês PASSADO (não pago ou
+  // parcial) OU pagamento parcial em qualquer mês até o atual. Não pago só
+  // do mês corrente é pendente do mês, ainda não inadimplência.
   const { data: todasMens, reload: reloadTodasMens } = useQuery(
     () => api.get(`mensalidade?id_time=eq.${time?.id_time}&select=*&order=ano.desc,mes.desc`),
     [time?.id_time]
@@ -4862,7 +5045,9 @@ function CrudMensalidades({ idTime, show, readOnly }) {
     if(_mesNum(ano,mes)<_inicioCobranca) return [];
     return (jogadores||[]).filter(j=>_elegivel(j,mes,ano)).map(j=>{
       const pag=(todasMens||[]).find(m=>m.id_jogador===j.id_jogador&&m.mes===mes&&m.ano===ano)||null;
-      return {...j,pag,status:pag?.status||"nao_pago",valor_esperado:pag?.valor_esperado??(time?.valor_mensalidade||0),valor_pago:pag?.valor_pago||0,mes,ano};
+      const esp=pag?.valor_esperado??(time?.valor_mensalidade||0), pg=pag?.valor_pago||0;
+      // REGRA 13 (leitura): pago antigo devendo aparece como parcial/não pago
+      return {...j,pag,status:normalizarStatusMensalidade(pag?.status||"nao_pago",esp,pg),valor_esperado:esp,valor_pago:pg,mes,ano};
     });
   };
   const jogadoresComStatus = cobrancasMes(mesSel,anoSel);
@@ -4883,9 +5068,13 @@ function CrudMensalidades({ idTime, show, readOnly }) {
 
   const inadimplentes = (jogadores||[]).map(j=>{
     const debitos=[]; const atual=_mesNum(hoje.getFullYear(),hoje.getMonth()+1);
-    for(let n=_inicioCobranca;n<=atual;n++){ const ano=Math.floor((n-1)/12),mes=n-ano*12; const c=cobrancasMes(mes,ano).find(x=>x.id_jogador===j.id_jogador); if(c&&(c.status==="nao_pago"||c.status==="parcial")&&Math.max(0,c.valor_esperado-c.valor_pago)>0) debitos.push({...c,valor_esperado:c.valor_esperado,valor_pago:c.valor_pago}); }
-    return {...j,debitos,totalDev:debitos.reduce((sum,m)=>sum+Math.max(0,m.valor_esperado-m.valor_pago),0)};
-  }).filter(j=>j.debitos.length>=2);
+    for(let n=_inicioCobranca;n<=atual;n++){ const ano=Math.floor((n-1)/12),mes=n-ano*12; const c=cobrancasMes(mes,ano).find(x=>x.id_jogador===j.id_jogador); if(c&&(c.status==="nao_pago"||c.status==="parcial")&&Math.max(0,c.valor_esperado-c.valor_pago)>0) debitos.push({...c,_mesNum:n,valor_esperado:c.valor_esperado,valor_pago:c.valor_pago}); }
+    const atualNum=_mesNum(hoje.getFullYear(),hoje.getMonth()+1);
+    // Qualifica: qualquer saldo de mês passado, ou parcial de qualquer mês
+    // (a meia mensalidade do mês corrente já aparece aqui, não só com 2+).
+    const qualifica=debitos.some(d=>d._mesNum<atualNum || d.status==="parcial");
+    return {...j,debitos,qualifica,totalDev:debitos.reduce((sum,m)=>sum+Math.max(0,m.valor_esperado-m.valor_pago),0)};
+  }).filter(j=>j.qualifica);
 
   function abrirModal(jog) {
     const valorPadrao = time?.valor_mensalidade || 0;
@@ -4941,12 +5130,15 @@ function CrudMensalidades({ idTime, show, readOnly }) {
   }
 
   async function salvarPagamento() {
-    const esp=Number(formPag.valor_esperado)||0, pg=Number(formPag.valor_pago)||0;
-    if(esp<0||pg<0){show("Valores não podem ser negativos.","error");return;}
-    if(formPag.status==="parcial"&&pg>=esp&&esp>0){formPag.status="pago";}
-    if(formPag.status==="parcial"&&pg<=0){show("Pagamento parcial precisa de valor maior que zero.","error");return;}
-    if(formPag.status==="nao_pago") formPag.valor_pago=0;
-    if((formPag.status==="pago"||formPag.status==="parcial")&&!formPag.data_pagamento) formPag.data_pagamento=hojeLocalYMD();
+    const esp=Number(formPag.valor_esperado)||0, pgBruto=Number(formPag.valor_pago)||0;
+    if(esp<0||pgBruto<0){show("Valores não podem ser negativos.","error");return;}
+    if(formPag.status==="parcial"&&pgBruto<=0){show("Pagamento parcial precisa de valor maior que zero. Se não pagou nada, use Não pago.","error");return;}
+    // REGRA 13 (salvar): status final sai dos valores, não só do botão —
+    // pago menor que o esperado vira parcial (zero vira não pago) e
+    // parcial que cobre o esperado vira pago.
+    const statusFinal=normalizarStatusMensalidade(formPag.status,esp,pgBruto);
+    const pg=(statusFinal==="nao_pago"||statusFinal==="isento")?0:pgBruto;
+    const dataPag=(statusFinal==="pago"||statusFinal==="parcial")?(formPag.data_pagamento||hojeLocalYMD()):null;
     setSaving(true);
     try {
       const body = {
@@ -4954,10 +5146,10 @@ function CrudMensalidades({ idTime, show, readOnly }) {
         id_time:       formPag.id_time,
         mes:           formPag.mes,
         ano:           formPag.ano,
-        status:        formPag.status,
-        valor_esperado: Number(formPag.valor_esperado) || 0,
-        valor_pago:    Number(formPag.valor_pago) || 0,
-        data_pagamento: formPag.data_pagamento || null,
+        status:        statusFinal,
+        valor_esperado: esp,
+        valor_pago:    pg,
+        data_pagamento: dataPag,
         observacoes:   formPag.observacoes || null,
         atualizado_em: new Date().toISOString(),
       };
@@ -4971,17 +5163,25 @@ function CrudMensalidades({ idTime, show, readOnly }) {
         idMens = Array.isArray(criado) ? criado?.[0]?.id_mensalidade : criado?.id_mensalidade;
       }
       await sincronizarMovimentoMensalidade(idMens, body, modalJog.apelido || modalJog.nome);
-      show("Pagamento salvo!"); setModalJog(null); reloadPag(); reloadTodasMens && reloadTodasMens();
+      show(statusFinal!==formPag.status
+        ? (statusFinal==="parcial" ? `Salvo como PARCIAL: pagou ${fmtMoeda(pg)} de ${fmtMoeda(esp)} — faltam ${fmtMoeda(Math.max(0,esp-pg))}, que seguem pendentes/inadimplentes.`
+          : statusFinal==="nao_pago" ? "Salvo como NÃO PAGO (valor pago zero não fecha mensalidade)."
+          : "Pagamento salvo como PAGO (o valor cobre o esperado)!")
+        : "Pagamento salvo!");
+      setModalJog(null); reloadPag(); reloadTodasMens && reloadTodasMens();
     } catch(e) { show("Não consegui salvar o pagamento. Confira os dados e tente de novo.", "error"); }
     finally { setSaving(false); }
   }
 
   async function marcarPago(jog, opts = {}) {
     const valorPadrao = time?.valor_mensalidade || 0;
+    const espPago = jog.pag?.valor_esperado ?? valorPadrao;
     const body = {
       id_jogador: jog.id_jogador, id_time: time?.id_time,
-      mes: mesSel, ano: anoSel, status: "pago",
-      valor_esperado: jog.pag?.valor_esperado ?? valorPadrao, valor_pago: jog.pag?.valor_esperado ?? valorPadrao,
+      // REGRA 13: um clique paga o esperado inteiro; status passa pela
+      // mesma normalização dos outros caminhos (nunca "pago devendo").
+      mes: mesSel, ano: anoSel, status: normalizarStatusMensalidade("pago", espPago, espPago),
+      valor_esperado: espPago, valor_pago: espPago,
       data_pagamento: hojeLocalYMD(),
       atualizado_em: new Date().toISOString(),
     };
@@ -5153,7 +5353,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
       {abaRel === "inadimplentes" && (
         <Card style={{ padding:0, overflow:"hidden" }}>
           <div style={{ padding:"16px 20px", borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-            <div style={{ fontSize:15, fontWeight:700, color:C.cream }}>🚨 Inadimplentes — 2 ou mais meses em aberto</div>
+            <div style={{ fontSize:15, fontWeight:700, color:C.cream }}>🚨 Inadimplentes — saldo de mês passado ou pagamento parcial</div>
             <span style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:8, padding:"4px 14px", fontSize:13, fontWeight:800 }}>
               {inadimplentes.length} jogador(es)
             </span>
@@ -5178,7 +5378,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
                     <td style={{ padding:"12px 14px" }}>
                       <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
                         {j.debitos.map(d => (
-                          <span key={d.id_mensalidade} style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700 }}>
+                          <span key={`${d.ano}-${d.mes}`} style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700 }}>
                             {MESES_LABEL[d.mes-1].slice(0,3)}/{d.ano}
                           </span>
                         ))}
@@ -5825,7 +6025,7 @@ function PaginaAjuda() {
           O manual contém o guia completo do sistema — desde o cadastro inicial
           até o controle de mensalidades. Atualizado para a versão atual.
         </div>
-        <a href="/manual.pdf?v=1.42.2" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.43.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -10348,7 +10548,11 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
     try {
       const id_time_val = idTime || null;
       for (const row of resultadoImport._dados) {
-        const body = { nome: String(row.nome||"").trim(), data_inicio: row.data_inicio||null, data_fim: row.data_fim||null, publico: row.publico !== "NAO" && row.publico !== false, tecnico: row.tecnico||null, presidente: row.presidente||null, vice_presidente: row.vice_presidente||null, financeiro: row.financeiro||null, vice_financeiro: row.vice_financeiro||null, marca_jogos: row.marca_jogos||null, resp_redes_sociais: row.resp_redes_sociais||null, resp_eventos: row.resp_eventos||null, id_time: id_time_val };
+        const body = { nome: String(row.nome||"").trim(), data_inicio: row.data_inicio||null, data_fim: row.data_fim||null, publico: row.publico !== "NAO" && row.publico !== false, tecnico: row.tecnico||null, presidente: row.presidente||null, vice_presidente: row.vice_presidente||null, financeiro: row.financeiro||null, vice_financeiro: row.vice_financeiro||null, marca_jogos: row.marca_jogos||null, resp_redes_sociais: row.resp_redes_sociais||null, resp_eventos: row.resp_eventos||null, id_time: id_time_val,
+          // REGRA 5 (importação): temporada NOVA nasce com o escudo padrão
+          // do time (ou o da planilha, se vier). Atualização não mexe no
+          // escudo já cadastrado da temporada.
+          ...(row.id_temporada ? {} : { escudo_url: row.escudo_url || times?.[0]?.escudo_url || null }) };
         if (row.id_temporada) await api.patch(`temporada?id_temporada=eq.${row.id_temporada}`, body);
         else await api.post("temporada", body);
       }
@@ -10366,6 +10570,8 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
     }
     const ultima = temporadas?.[0]; // mais recente (ordenado por data_inicio desc)
     setForm({ nome:"", id_time: t ? String(t.id_time) : "", data_inicio:"", data_fim:"", publico: true,
+      // REGRA 5 (cadastro manual): mantém a herança da última temporada,
+      // caindo no escudo padrão do time — decisão mantida na v1.43.
       escudo_url: ultima?.escudo_url || t?.escudo_url || null,
       uniforme_1_url: ultima?.uniforme_1_url || null,
       uniforme_2_url: ultima?.uniforme_2_url || null,
