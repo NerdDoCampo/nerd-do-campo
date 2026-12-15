@@ -8,8 +8,34 @@
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
+      // v1.55: links de confirmar/craque/recuperação carregam token na URL.
+      // O Analytics só recebe caminho e parâmetros públicos (time/cadastro):
+      // nunca query sensível, hash de recuperação nem referrer completo.
+      var ndcUrlSegura = (function () {
+        try {
+          var u = new URL(window.location.href);
+          var q = new URLSearchParams();
+          ['time', 'cadastro'].forEach(function (k) {
+            if (u.searchParams.has(k)) q.set(k, u.searchParams.get(k));
+          });
+          var qs = q.toString();
+          return {
+            page_location: u.origin + u.pathname + (qs ? '?' + qs : ''),
+            page_path: u.pathname + (qs ? '?' + qs : ''),
+            page_referrer: document.referrer ? new URL(document.referrer).origin + new URL(document.referrer).pathname : ''
+          };
+        } catch (e) {
+          return { page_location: window.location.origin + window.location.pathname, page_path: window.location.pathname, page_referrer: '' };
+        }
+      })();
       gtag('js', new Date());
-      gtag('config', 'G-QVW29B1FDL');
+      gtag('config', 'G-QVW29B1FDL', {
+        send_page_view: false,
+        page_location: ndcUrlSegura.page_location,
+        page_path: ndcUrlSegura.page_path,
+        page_referrer: ndcUrlSegura.page_referrer
+      });
+      gtag('event', 'page_view', ndcUrlSegura);
     </script>
 
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />

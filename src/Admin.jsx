@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo} from "./i18n";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.54.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.55.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -2169,6 +2169,72 @@ function VitrineCaptacao() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+
+// v1.55: admin criado com senha provisória só entra no painel depois de
+// trocar a senha. A marca fica no vínculo (usuario_time.deve_trocar_senha)
+// e só é baixada pela RPC depois que o Auth aceita a nova senha.
+function TrocarSenhaProvisoria({ onDone, onSair }) {
+  const { t } = useIdioma();
+  const [nova, setNova] = useState("");
+  const [confirma, setConfirma] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState("");
+  const [senhaAceita, setSenhaAceita] = useState(false); // Auth ok, falta baixar a marca
+
+  async function salvar() {
+    setErro("");
+    if (!senhaAceita) {
+      if (nova.length < 10 || !/[A-Za-z]/.test(nova) || !/\d/.test(nova)) { setErro(t("login.troca_fraca")); return; }
+      if (nova !== confirma) { setErro(t("login.troca_nao_coincidem")); return; }
+    }
+    setSalvando(true);
+    let aceita = senhaAceita;
+    try {
+      if (!aceita) {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+          method: "PUT",
+          headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ password: nova }),
+        });
+        if (!res.ok) throw new Error(t("login.troca_erro"));
+        aceita = true; setSenhaAceita(true);
+      }
+      await api.post("rpc/senha_provisoria_trocada", {});
+      onDone();
+    } catch (e) {
+      setErro(aceita ? t("login.troca_marca_erro") : (e.message || t("login.troca_erro")));
+    } finally { setSalvando(false); }
+  }
+
+  return (
+    <div style={{ minHeight:"100vh", background:C.bg, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-start", padding:16, paddingTop:48, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+      <style>{`@media(max-width:768px){button{min-height:44px;} input{min-height:44px;box-sizing:border-box;}}`}</style>
+      <div style={{ width:"100%", maxWidth:380, display:"flex", justifyContent:"flex-end", marginBottom:10 }}>
+        <SeletorIdioma C={C}/>
+      </div>
+      <Card style={{ width:"100%", maxWidth:380, padding:"32px 24px" }}>
+        <div style={{ textAlign:"center", marginBottom:20 }}>
+          <div style={{ fontSize:40, marginBottom:10 }}>🔑</div>
+          <div style={{ fontSize:21, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("login.troca_titulo")}</div>
+          <div style={{ fontSize:13, color:C.dim, marginTop:10, lineHeight:1.6 }}>{t("login.troca_texto")}</div>
+        </div>
+        <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+          <Input label={t("login.troca_nova")} type="password" value={nova} onChange={e => setNova(e.target.value)} placeholder={t("login.troca_minimo")} autoComplete="new-password" disabled={senhaAceita} />
+          <Input label={t("login.troca_confirmar")} type="password" value={confirma} onChange={e => setConfirma(e.target.value)} placeholder={t("login.troca_repita")} autoComplete="new-password" disabled={senhaAceita}
+            onKeyDown={e => e.key === "Enter" && salvar()} />
+          {erro && <div role="alert" style={{ color:C.loss, fontSize:13, textAlign:"center", lineHeight:1.5 }}>{erro}</div>}
+          <Btn onClick={salvar} disabled={salvando} style={{ marginTop:4, padding:"12px" }}>
+            {salvando ? t("comum.salvando") : senhaAceita ? t("login.troca_tentar_novo") : t("login.troca_botao")}
+          </Btn>
+          <button onClick={onSair} style={{ background:"none", border:"none", color:C.dim, fontSize:13, cursor:"pointer", fontFamily:"inherit", textDecoration:"underline" }}>
+            {t("login.troca_sair")}
+          </button>
+        </div>
+      </Card>
     </div>
   );
 }
@@ -6236,7 +6302,7 @@ function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.54.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.55.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -8034,6 +8100,7 @@ function AdminAppConteudo() {
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
   }, [idTime]);
   const [timeInativo, setTimeInativo] = useState(false);
+  const [deveTrocarSenha, setDeveTrocarSenha] = useState(null); // null = ainda conferindo o vínculo
   const [isSuperadmin, setIsSuperadmin] = useState(false);
   const [menu, setMenu] = useState("inicio");
   const [menuAberto, setMenuAberto] = useState(false); // gaveta do menu no mobile
@@ -8050,7 +8117,7 @@ function AdminAppConteudo() {
   }
 
   useEffect(() => {
-    const handler = () => { setSessaoExpirou(true); setSession(null); };
+    const handler = () => { setSessaoExpirou(true); setSession(null); setDeveTrocarSenha(false); };
     window.addEventListener("ndc-sessao-expirada", handler);
     return () => window.removeEventListener("ndc-sessao-expirada", handler);
   }, []);
@@ -8075,6 +8142,7 @@ function AdminAppConteudo() {
     if (session && !session.user?.id) {
       buscarUsuarioAtual().then(u => {
         if (u?.id) setSession(s => ({ ...(s||{}), user: u }));
+        else setDeveTrocarSenha(false);
       });
     }
   }, [session]);
@@ -8086,6 +8154,7 @@ function AdminAppConteudo() {
     api.get(`usuario_time?user_id=eq.${uid}&select=*,time(*)`)
       .then(data => {
         if (data?.length) {
+          setDeveTrocarSenha(data.some(ut => ut.deve_trocar_senha === true));
           // Superadmin: vê tudo (tem vínculo com role superadmin)
           const sa = data.find(ut => ut.role === 'superadmin');
           if (sa) {
@@ -8117,8 +8186,10 @@ function AdminAppConteudo() {
               return null;
             });
           }
+        } else {
+          setDeveTrocarSenha(false);
         }
-      }).catch(() => {});
+      }).catch(() => setDeveTrocarSenha(false));
   }, [session]);
 
   const { data: times, reload: reloadTimes, error: _errTimes }      = useQuery(() => 
@@ -8243,7 +8314,16 @@ function AdminAppConteudo() {
     );
   }
 
-  if (!session) return <Login onLogin={(r) => { setSessaoExpirou(false); setSession(r); }} aviso={sessaoExpirou ? t("shell.sessao_expirou") : ""} />;
+  if (!session) return <Login onLogin={(r) => { setSessaoExpirou(false); setDeveTrocarSenha(null); setSession(r); }} aviso={sessaoExpirou ? t("shell.sessao_expirou") : ""} />;
+
+  if (deveTrocarSenha === null) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</div>;
+
+  if (deveTrocarSenha) return (
+    <TrocarSenhaProvisoria
+      onDone={() => setDeveTrocarSenha(false)}
+      onSair={() => { SESSION_TOKEN = null; REFRESH_TOKEN = null; sessionStorage.removeItem("ndc_token"); sessionStorage.removeItem("ndc_refresh"); setDeveTrocarSenha(false); setSession(null); }}
+    />
+  );
 
   // Bloqueio de time inativo
   if (timeInativo) {
