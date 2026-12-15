@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma, localeAtual } from "../i18n";
-import { C, emailUsuarioLogado, api, hojeLocalYMD, temporadaPadrao, linkLocalValido, normalizarLink, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, MenuAcoes, useQuery, ErroLeitura, _semAcento, nomeTipoMovExibicao, nomeMes, resultado, fmtMoeda, fmtNumeroExport } from "./compartilhado";
+import { C, emailUsuarioLogado, api, hojeLocalYMD, temporadaPadrao, linkLocalValido, normalizarLink, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, MenuAcoes, useQuery, ErroLeitura, _semAcento, nomeTipoMovExibicao, nomeMes, resultado, fmtMoeda, fmtNumeroExport, obterTipoMovimentoSistema, sincronizarMovimentoUnico } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao } from "./jogos";
 
 export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
@@ -59,6 +59,7 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
   }, { cartoes: 0, arrecadado: 0, bateram: 0, abertos: 0 });
 
   async function adicionar() {
+    if (eventoEncerrado) { show(tr("eventos.encerrado_reabra_antes"), "error"); return; }
     if (novoTipo === "atleta") {
       if (!novoJogador) { show(tr("eventos.escolha_atleta"), "error"); return; }
       if (lista.some(v => String(v.id_jogador) === String(novoJogador))) { show(tr("eventos.atleta_ja_lista"), "error"); return; }
@@ -102,6 +103,7 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
   }
 
   async function atualizarCampo(v, campo, valor) {
+    if (eventoEncerrado) { show(tr("eventos.encerrado_reabra_antes"), "error"); return; }
     try {
       await api.patch(`evento_vendedor?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { [campo]: valor, atualizado_em: new Date().toISOString() });
       reload();
@@ -122,18 +124,8 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
   async function lancarReceitaVendedor(v) {
     const c = calc(v);
     // acha (ou cria) o lançamento de receita vinculado a este vendedor
-    const existentes = await api.get(`movimento_caixa?id_evento_vendedor=eq.${v.id_evento_vendedor}&select=id_movimento`);
-    const temMov = existentes && existentes.length > 0;
-    // tipo de receita "Venda de cartões": busca; se não existir no time, cria na hora
-    let idTipo = null;
-    try {
-      const tEspec = await api.get(`tipo_movimento?id_time=eq.${idTime}&natureza=eq.receita&descricao=eq.${encodeURIComponent("Venda de cartões")}&select=id_tipo_movimento&limit=1`);
-      idTipo = tEspec?.[0]?.id_tipo_movimento || null;
-      if (!idTipo) {
-        const criado = await api.post(`tipo_movimento`, { descricao:"Venda de cartões", natureza:"receita", status:"Ativo", id_time: idTime });
-        idTipo = Array.isArray(criado) ? criado?.[0]?.id_tipo_movimento : criado?.id_tipo_movimento;
-      }
-    } catch(e) { idTipo = null; } // se falhar, lança sem categoria (não bloqueia a receita)
+    // tipo do sistema pelo código interno (cria se não existir no time)
+    const idTipo = await obterTipoMovimentoSistema(idTime, "venda_cartoes", "Venda de cartões");
     const body = {
       id_time: idTime, id_tipo_movimento: idTipo, natureza: "receita",
       valor: c.entregue,
@@ -142,14 +134,14 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
       origem: "venda_evento", id_evento: evento.id_evento, id_evento_vendedor: v.id_evento_vendedor,
       registrado_por: emailUsuarioLogado(),
     };
-    if (temMov) await api.patch(`movimento_caixa?id_evento_vendedor=eq.${v.id_evento_vendedor}`, body);
-    else await api.post(`movimento_caixa`, body);
+    await sincronizarMovimentoUnico("id_evento_vendedor", v.id_evento_vendedor, body);
   }
   async function removerReceitaVendedor(v) {
     await api.delete(`movimento_caixa?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { permitirZero:true });
   }
 
   async function acertar(v) {
+    if (eventoEncerrado) { show(tr("eventos.encerrado_reabra_antes"), "error"); return; }
     const c = calc(v);
     let msg = tr("eventos.acertar_confirma", { nome: nomeVend(v), valor: fm(c.entregue) });
     if (c.faltante > 0) msg += tr("eventos.acertar_faltante", { meta: fm(c.metaValor), falta: fm(c.faltante) });
@@ -169,6 +161,7 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
     }
   }
   async function reabrir(v) {
+    if (eventoEncerrado) { show(tr("eventos.encerrado_reabra_antes"), "error"); return; }
     if (!(await confirmar(tr("eventos.reabrir_confirma", { nome: nomeVend(v), valor: fm(calc(v).entregue) }), { perigoso:true, textoOk: tr("comum.reabrir") }))) return;
     try {
       await removerReceitaVendedor(v);
@@ -181,6 +174,7 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
     }
   }
   async function remover(v) {
+    if (eventoEncerrado) { show(tr("eventos.encerrado_reabra_antes"), "error"); return; }
     if (v.status === "acertado") { show(tr("eventos.reabra_antes_remover"), "error"); return; }
     if (!(await confirmar(tr("eventos.remover_confirma", { nome: nomeVend(v) }), { perigoso:true, textoOk: tr("comum.remover") }))) return;
     try {
@@ -608,22 +602,12 @@ export function CrudEventos({ idTime, show, readOnly }) {
           if (Number(v.complemento||0) > 0) partes.push(`+ ${fm(v.complemento)} complemento`);
           let obs = `Venda de cartões — ${ev.nome} — ${nome} (${partes.join(" ")})`;
           if (faltante > 0) obs += ` — faltaram ${fm(faltante)}`;
-          let idTipo = null;
-          try {
-            const t = await api.get(`tipo_movimento?id_time=eq.${idTime}&natureza=eq.receita&descricao=eq.${encodeURIComponent("Venda de cartões")}&select=id_tipo_movimento&limit=1`);
-            idTipo = t?.[0]?.id_tipo_movimento || null;
-            if (!idTipo) {
-              const cr = await api.post(`tipo_movimento`, { descricao:"Venda de cartões", natureza:"receita", status:"Ativo", id_time: idTime });
-              idTipo = Array.isArray(cr) ? cr?.[0]?.id_tipo_movimento : cr?.id_tipo_movimento;
-            }
-          } catch(e){ idTipo = null; }
-          const existe = await api.get(`movimento_caixa?id_evento_vendedor=eq.${v.id_evento_vendedor}&select=id_movimento`);
+          const idTipo = await obterTipoMovimentoSistema(idTime, "venda_cartoes", "Venda de cartões");
           const body = { id_time:idTime, id_tipo_movimento:idTipo, natureza:"receita", valor:entregue,
             data_movimento: ev.data_evento || hojeLocalYMD(), observacao:obs,
             origem:"venda_evento", id_evento:ev.id_evento, id_evento_vendedor:v.id_evento_vendedor, registrado_por: emailUsuarioLogado() };
           // lança no caixa PRIMEIRO; só marca acertado se o lançamento deu certo
-          if (existe && existe.length>0) await api.patch(`movimento_caixa?id_evento_vendedor=eq.${v.id_evento_vendedor}`, body);
-          else await api.post(`movimento_caixa`, body);
+          await sincronizarMovimentoUnico("id_evento_vendedor", v.id_evento_vendedor, body);
           await api.patch(`evento_vendedor?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { status:"acertado", atualizado_em:new Date().toISOString() });
           okCount++;
         } catch(errV) {
@@ -653,12 +637,13 @@ export function CrudEventos({ idTime, show, readOnly }) {
   async function reabrir(ev) {
     if (!(await confirmar(tr("eventos.reabrir_confirma_evento", { nome: ev.nome, modo: tr(ev.modo==="direto" ? "eventos.modo_digitado" : "eventos.modo_calculado") }), { textoOk: tr("comum.reabrir") }))) return;
     try {
-      await api.patch(`evento?id_evento=eq.${ev.id_evento}`, { status:"aberto", resultado_final:null, meta_atingida:null });
+      await api.patch(`evento?id_evento=eq.${ev.id_evento}`, { status:"aberto", resultado_final:null, meta_atingida:null, reaberto_em:new Date().toISOString(), reaberto_por:emailUsuarioLogado() });
       show(tr("eventos.reaberto_ok")); reload();
     } catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
   }
 
   async function excluir(ev) {
+    if (ev.status==="encerrado") { show(tr("eventos.encerrado_reabra_antes"), "error"); return; }
     const temMov = (movsEvento||[]).some(m=>m.id_evento===ev.id_evento);
     if (temMov) { show(tr("eventos.tem_lancamentos"), "error"); return; }
     if (!(await confirmar(tr("eventos.excluir_confirma", { nome: ev.nome }), { perigoso:true, textoOk: tr("comum.excluir") }))) return;
@@ -674,6 +659,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
   function setM(k,v){ setFormMov(f=>({ ...f, [k]:v })); }
 
   async function salvarMov() {
+    if (detalhe?.status==="encerrado") { show(tr("eventos.encerrado_reabra_antes"), "error"); return; }
     const tipo = (tiposMov||[]).find(item=>String(item.id_tipo_movimento)===String(formMov.id_tipo_movimento));
     if (!tipo) { show(tr("eventos.selecione_tipo"), "error"); return; }
     if (!formMov.valor || Number(formMov.valor)<=0) { show(tr("eventos.valor_valido"), "error"); return; }
@@ -794,6 +780,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
                 </div>
                 <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>
                   {ev.temporada?.nome || tr("comum.sem_temporada")}
+                  {ev.reaberto_em && <> · {tr("eventos.reaberto_em", { data: new Date(ev.reaberto_em).toLocaleDateString(localeAtual(idioma)), quem: ev.reaberto_por || "—" })}</>}
                   {ehFin && ` · ${tr(ev.modo==="direto" ? "eventos.resultado_direto_curto" : "eventos.detalhado_curto")}`}
                 </div>
 
@@ -859,7 +846,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
                         ehFin && !encerrado && ev.controla_venda && { label:tr("eventos.relatorio_vendas_menu"), onClick:()=>setRelatorioDe(ev) },
                         ehFin && !encerrado && { label:tr("eventos.encerrar_evento"), onClick:()=>encerrar(ev) },
                         ehFin && encerrado && { label:tr("eventos.reabrir_evento"), onClick:()=>reabrir(ev) },
-                        (!movs.length && !(movsEvento||[]).some(m=>m.id_evento===ev.id_evento)) && { label:tr("eventos.excluir_evento_menu"), perigoso:true, onClick:()=>excluir(ev) },
+                        (!encerrado && !movs.length && !(movsEvento||[]).some(m=>m.id_evento===ev.id_evento)) && { label:tr("eventos.excluir_evento_menu"), perigoso:true, onClick:()=>excluir(ev) },
                       ]}/>
                     </span>
                   </div>

@@ -2,7 +2,7 @@ import {
   limiteTitularesValido, camisaNormalizada, camisaDuplicada,
   normalizarStatusMensalidade, partesParede, dataParede,
   montarDataHoraUTC, horaDeTS, dataDeTS, telefoneValido, emailValido,
-  totaisCaixa, extratoAcumulado, contarGolsPorNome, contarAssistPorNome,
+  totaisCaixa, extratoAcumulado, resumoCaixa, resumoPeriodo, contarGolsPorNome, contarAssistPorNome,
   sanitizarTextoLog, urlSegura,
   mesNumero, valorVigenteMensalidade, saldoJogadorMensalidade,
 } from "./regras";
@@ -103,6 +103,37 @@ describe("caixa", () => {
     expect(t.saldoAtual).toBe(99.5);
     expect(totaisCaixa([], 0).saldoAtual).toBe(0);
     expect(totaisCaixa(null, null).saldoAtual).toBe(0);
+  });
+  test("futuro fora do saldo atual: atual, previsto e projetado", () => {
+    const r = resumoCaixa([
+      { natureza:"receita", valor:1000, data_movimento:"2026-12-01" },
+      { natureza:"despesa", valor:400, data_movimento:"2027-01-10" },
+      { natureza:"receita", valor:300, data_movimento:"2027-01-05" },
+      { natureza:"despesa", valor:50, data_movimento:"2026-12-15" },
+    ], 0, "2026-12-15");
+    expect(r.saldoAtual).toBe(950);
+    expect(r.previstoLiquido).toBe(-100);
+    expect(r.saldoProjetado).toBe(850);
+    expect(r.qtdFuturos).toBe(2);
+    expect(resumoCaixa([], 100, "2026-12-15").saldoProjetado).toBe(100);
+  });
+  test("período abre, movimenta e fecha (exemplo da análise)", () => {
+    const movs = [
+      { natureza:"receita", valor:1000, data_movimento:"2026-03-01" },
+      { natureza:"despesa", valor:700, data_movimento:"2026-05-01" },
+      { natureza:"receita", valor:200, data_movimento:"2026-07-10" },
+      { natureza:"despesa", valor:50, data_movimento:"2026-07-20" },
+      { natureza:"receita", valor:999, data_movimento:"2026-08-01" },
+    ];
+    const r = resumoPeriodo(movs, 100, { de:"2026-07-01", ate:"2026-07-31" });
+    expect(r.abertura).toBe(400);
+    expect(r.entradas).toBe(200);
+    expect(r.saidas).toBe(50);
+    expect(r.fechamento).toBe(550);
+    expect(r.movimentos).toHaveLength(2);
+    const tudo = resumoPeriodo(movs, 100, {});
+    expect(tudo.abertura).toBe(100);
+    expect(tudo.fechamento).toBe(1549);
   });
   test("extrato acumulado", () => {
     const e = extratoAcumulado(movs.slice(0, 3), 10);

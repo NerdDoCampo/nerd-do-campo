@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma, localeAtual } from "../i18n";
-import { totaisCaixa, extratoAcumulado } from "../regras";
+import { extratoAcumulado, resumoCaixa, resumoPeriodo } from "../regras";
 import { C, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, fmtDataParede, carregarXLSX, exportarExcel, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeTipoMovExibicao, nomeMes, erroCaixaAmigavel, fmtMoeda, fmtNumeroExport } from "./compartilhado";
 
 export function CrudTiposMov({ idTime, show, readOnly }) {
@@ -101,7 +101,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
   const { t: tr, idioma } = useIdioma();
   const fm = (v) => fmtMoeda(v, idioma);
   // idTime recebido por prop (filtrado pelo usuário logado no componente pai)
-  const { data: timeData } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=saldo_inicial,nome`) : Promise.resolve([]), [idTime]);
+  const { data: timeData } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=saldo_inicial,saldo_inicial_data,nome`) : Promise.resolve([]), [idTime]);
   const saldoInicial = Number(timeData?.[0]?.saldo_inicial || 0);
 
   const { data: movimentos, loading, reload, error: erroMovs } = useQuery(
@@ -127,7 +127,9 @@ export function CrudCaixa({ idTime, show, readOnly }) {
   if (erroMovs) return <ErroLeitura onRetry={reload}/>;
 
   const movs = movimentos || [];
-  const { totalReceitas, totalDespesas, saldoAtual } = totaisCaixa(movs, saldoInicial);
+  const hoje = hojeLocalYMD();
+  const resumo = resumoCaixa(movs, saldoInicial, hoje);
+  const { totalReceitas, totalDespesas, saldoAtual } = resumo;
 
   // Aplicar filtros (origem, temporada via evento, intervalo de datas, natureza, tipo)
   const filtrados = movs.filter(m => {
@@ -160,8 +162,15 @@ export function CrudCaixa({ idTime, show, readOnly }) {
   ).sort((a,b) => a[1].localeCompare(b[1]));
 
   // Extrato com saldo acumulado
-  const temFiltro = filtroOrigem!=="todos" || filtroNatureza!=="todas" || filtroTipo!=="todos" || filtroTemporada!=="todas" || !!dataDe || !!dataAte || !!buscaObs.trim();
-  const extrato = extratoAcumulado(filtrados, saldoInicial);
+  const temFiltroSelecao = filtroOrigem!=="todos" || filtroNatureza!=="todas" || filtroTipo!=="todos" || filtroTemporada!=="todas" || !!buscaObs.trim();
+  const temFiltro = temFiltroSelecao || !!dataDe || !!dataAte;
+  // Abertura real: saldo inicial + tudo antes do período. Com filtro de
+  // seleção (categoria/origem/busca) o acumulado é só da seleção (começa 0).
+  const aberturaExtrato = temFiltroSelecao ? 0 : resumoPeriodo(movs, saldoInicial, { de: dataDe || null }).abertura;
+  const entradasSel = filtrados.filter(m=>m.natureza==="receita").reduce((acc,m)=>acc+Number(m.valor||0),0);
+  const saidasSel = filtrados.filter(m=>m.natureza==="despesa").reduce((acc,m)=>acc+Number(m.valor||0),0);
+  const fechamentoExtrato = Math.round((aberturaExtrato + entradasSel - saidasSel)*100)/100;
+  const extrato = extratoAcumulado(filtrados, aberturaExtrato);
 
   function origemLabel(m) {
     if (m.origem==="mensalidade") return tr("caixa.origem_mensalidade");
@@ -183,7 +192,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
 
   // Monta as linhas do extrato (recalcula saldo acumulado sobre o filtrado)
   function linhasRelatorio() {
-    let a = saldoInicial;
+    let a = aberturaExtrato;
     return filtrados.map(m => {
       a += m.natureza==="receita" ? Number(m.valor||0) : -Number(m.valor||0);
       return {
@@ -210,10 +219,14 @@ export function CrudCaixa({ idTime, show, readOnly }) {
     XLSX.utils.book_append_sheet(wb, ws, tr("caixa.aba_extrato"));
     // Resumo
     const resumo = [
-      { [tr("caixa.campo")]: tr("caixa.saldo_inicial"), [tr("comum.valor")]: saldoInicial },
-      { [tr("caixa.campo")]: tr("caixa.total_receitas"), [tr("comum.valor")]: filtrados.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0) },
-      { [tr("caixa.campo")]: tr("caixa.total_despesas"), [tr("comum.valor")]: filtrados.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0) },
-      { [tr("caixa.campo")]: tr("caixa.saldo_final"), [tr("comum.valor")]: linhas.length ? linhas[linhas.length-1][tr("comum.saldo")] : saldoInicial },
+      { [tr("caixa.campo")]: tr("caixa.saldo_abertura"), [tr("comum.valor")]: aberturaExtrato },
+      { [tr("caixa.campo")]: tr("caixa.entradas"), [tr("comum.valor")]: entradasSel },
+      { [tr("caixa.campo")]: tr("caixa.saidas"), [tr("comum.valor")]: saidasSel },
+      { [tr("caixa.campo")]: tr("caixa.saldo_fechamento"), [tr("comum.valor")]: fechamentoExtrato },
+      ...(!temFiltro && resumo.qtdFuturos > 0 ? [
+        { [tr("caixa.campo")]: tr("caixa.previsto_futuro"), [tr("comum.valor")]: resumo.previstoLiquido },
+        { [tr("caixa.campo")]: tr("caixa.saldo_projetado"), [tr("comum.valor")]: resumo.saldoProjetado },
+      ] : []),
     ];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumo), tr("caixa.aba_resumo"));
     XLSX.writeFile(wb, `${nomeArq}.xlsx`);
@@ -223,8 +236,10 @@ export function CrudCaixa({ idTime, show, readOnly }) {
     const linhas = linhasRelatorio();
     if (!linhas.length) { show(tr("caixa.nenhum_exportar"), "error"); return; }
     const cab = Object.keys(linhas[0]);
+    const linhaResumo = (rotulo, saldo) => ({ [tr("comum.data")]:"", [tr("comum.descricao")]:rotulo, [tr("comum.origem")]:"", [tr("comum.tipo")]:"", [tr("comum.valor")]:"", [tr("comum.saldo")]:saldo, [tr("comum.observacao")]:"", [tr("comum.lancado_por")]:"" });
+    const todas = [linhaResumo(tr("caixa.saldo_abertura"), aberturaExtrato), ...linhas, linhaResumo(tr("caixa.saldo_fechamento"), fechamentoExtrato)];
     const csv = [cab.join(";")].concat(
-      linhas.map(l => cab.map(k => {
+      todas.map(l => cab.map(k => {
         let v = l[k];
         if (typeof v === "number") v = fmtNumeroExport(v, idioma);
         return `"${String(v).replace(/"/g,'""')}"`;
@@ -241,7 +256,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
     const linhas = linhasRelatorio();
     const totR = filtrados.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0);
     const totD = filtrados.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0);
-    const saldoFim = linhas.length ? linhas[linhas.length-1][tr("comum.saldo")] : saldoInicial;
+    const saldoFim = fechamentoExtrato;
     const brl = v => fm(v);
     const escHtml = v => String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
     const linhasHtml = linhas.map(l => `<tr>
@@ -269,10 +284,10 @@ export function CrudCaixa({ idTime, show, readOnly }) {
       <h1>⚽ ${tr("caixa.extrato_titulo")} — ${timeData?.[0]?.nome || ""}</h1>
       <div class="sub">${periodo} · ${tr("caixa.gerado_em", { data: new Date().toLocaleDateString(localeAtual(idioma)) })}</div>
       <div class="resumo">
-        <div class="box"><span>${tr("caixa.saldo_inicial")}</span><b>${brl(saldoInicial)}</b></div>
-        <div class="box"><span>${tr("comum.receitas")}</span><b style="color:#2e7d32">${brl(totR)}</b></div>
-        <div class="box"><span>${tr("comum.despesas")}</span><b style="color:#c62828">${brl(totD)}</b></div>
-        <div class="box"><span>${tr("caixa.saldo_final")}</span><b style="color:#0B3D2E">${brl(saldoFim)}</b></div>
+        <div class="box"><span>${tr("caixa.saldo_abertura")}</span><b>${brl(aberturaExtrato)}</b></div>
+        <div class="box"><span>${tr("caixa.entradas")}</span><b style="color:#2e7d32">${brl(totR)}</b></div>
+        <div class="box"><span>${tr("caixa.saidas")}</span><b style="color:#c62828">${brl(totD)}</b></div>
+        <div class="box"><span>${tr("caixa.saldo_fechamento")}</span><b style="color:#0B3D2E">${brl(saldoFim)}</b></div>
       </div>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table><thead><tr>
         <th>${tr("comum.data")}</th><th>${tr("comum.descricao")}</th><th>${tr("comum.origem")}</th><th>${tr("comum.tipo")}</th>
@@ -315,18 +330,28 @@ export function CrudCaixa({ idTime, show, readOnly }) {
       {/* Cards de saldo */}
       <div style={{ display:"flex", gap:12, flexWrap:"wrap" }}>
         {[
-          { label:tr("caixa.saldo_inicial"), valor:saldoInicial, cor:C.dim },
+          { label:tr("caixa.saldo_inicial"), valor:saldoInicial, cor:C.dim,
+            sub: timeData?.[0]?.saldo_inicial_data ? tr("caixa.saldo_inicial_em", { data: new Date(String(timeData[0].saldo_inicial_data).slice(0,10)+"T12:00:00").toLocaleDateString(localeAtual(idioma)) }) : null },
           { label:tr("comum.receitas"), valor:totalReceitas, cor:C.win },
           { label:tr("comum.despesas"), valor:totalDespesas, cor:C.loss },
           { label:tr("caixa.saldo_atual"), valor:saldoAtual, cor: saldoAtual>=0?C.gold:C.loss, destaque:true },
+          { label:tr("caixa.previsto_futuro"), valor:resumo.previstoLiquido, cor: resumo.previstoLiquido>=0?C.win:C.loss,
+            sub: `+${fm(resumo.previstoReceitas)} / −${fm(resumo.previstoDespesas)}` },
+          { label:tr("caixa.saldo_projetado"), valor:resumo.saldoProjetado, cor: resumo.saldoProjetado>=0?C.cream:C.loss },
         ].map(c => (
           <div key={c.label} style={{ flex:1, minWidth:140, background: c.destaque?C.gold+"11":C.surface,
             border:`1px solid ${c.destaque?C.gold:C.border}`, borderRadius:12, padding:"16px 20px" }}>
             <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:4 }}>{c.label}</div>
             <div style={{ fontSize:20, fontWeight:800, color:c.cor }}>{fm(c.valor)}</div>
+            {c.sub && <div style={{ fontSize:11, color:C.dim, marginTop:2 }}>{c.sub}</div>}
           </div>
         ))}
       </div>
+      {resumo.qtdFuturos > 0 && (
+        <div style={{ fontSize:12, color:C.gold, background:C.gold+"14", border:`1px solid ${C.gold}44`, borderRadius:8, padding:"8px 12px" }}>
+          {tr("caixa.futuro_aviso", { n: resumo.qtdFuturos, valor: fm(resumo.previstoLiquido), projetado: fm(resumo.saldoProjetado) })}
+        </div>
+      )}
 
       {/* Filtro de origem */}
       <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
@@ -424,7 +449,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
             <tbody>
               {extrato.map((m,i) => (
                 <tr key={m.id_movimento} style={{ background:i%2===0?C.surface:C.bg }}>
-                  <td data-label={tr("comum.data")} style={{ padding:"10px 14px", color:C.dim, fontSize:12, whiteSpace:"nowrap" }}>{new Date(m.data_movimento+"T12:00:00").toLocaleDateString(localeAtual(idioma))}</td>
+                  <td data-label={tr("comum.data")} style={{ padding:"10px 14px", color:C.dim, fontSize:12, whiteSpace:"nowrap" }}>{new Date(m.data_movimento+"T12:00:00").toLocaleDateString(localeAtual(idioma))}{String(m.data_movimento).slice(0,10) > hoje && <span style={{ marginLeft:6, fontSize:10, fontWeight:700, color:C.gold, border:`1px solid ${C.gold}66`, borderRadius:5, padding:"1px 5px", textTransform:"uppercase" }}>{tr("caixa.previsto_tag")}</span>}</td>
                   <td className="td-titulo" style={{ padding:"10px 14px", color:C.cream, fontWeight:700 }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao) || "—"}</td>
                   <td data-label={tr("comum.origem")} style={{ padding:"10px 14px", color:C.dim, fontSize:12 }}>{origemLabel(m)}</td>
                   <td data-label={tr("comum.valor")} style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.natureza==="receita"?C.win:C.loss }}>
@@ -524,14 +549,22 @@ export function RelatorioFinanceiro({ idTime, show }) {
     });
   }, [movs, modoPeriodo, tempSel, dataIni, dataFim, temporadas]);
 
-  // totais
+  // totais + abertura/fechamento do período (v1.61 fase 3)
   const receitas = movsFiltrados.filter(m => m.natureza === "receita");
   const despesas = movsFiltrados.filter(m => m.natureza === "despesa");
-  const totalRec = receitas.reduce((s,m) => s + Number(m.valor||0), 0);
-  const totalDesp = despesas.reduce((s,m) => s + Number(m.valor||0), 0);
-  const saldoPeriodo = totalRec - totalDesp;
-  // saldo considerando inicial só faz sentido em "tudo"
-  const saldoComInicial = saldoInicial + totalRec - totalDesp;
+  const tempBounds = modoPeriodo === "temporada" && tempSel
+    ? (temporadas||[]).find(x => String(x.id_temporada) === String(tempSel)) : null;
+  const bounds = modoPeriodo === "intervalo" ? { de: dataIni || null, ate: dataFim || null }
+    : tempBounds ? { de: tempBounds.data_inicio?.slice(0,10) || null, ate: tempBounds.data_fim?.slice(0,10) || null }
+    : { de: null, ate: null };
+  const resumoPer = resumoPeriodo(movs, saldoInicial, bounds);
+  const totalRec = resumoPer.entradas;
+  const totalDesp = resumoPer.saidas;
+  const saldoPeriodo = resumoPer.saldoPeriodo;
+  const hojeRel = hojeLocalYMD();
+  const futurosPeriodo = movsFiltrados.filter(m => String(m.data_movimento||"").slice(0,10) > hojeRel);
+  const previstoPeriodo = Math.round(futurosPeriodo.reduce((acc,m) => acc + (m.natureza==="receita" ? Number(m.valor||0) : -Number(m.valor||0)), 0)*100)/100;
+  const saldoAtualHoje = resumoCaixa(movs, saldoInicial, hojeRel).saldoAtual;
 
   // agrupamento por categoria (tipo de movimento)
   function agrupaPorCategoria(lista) {
@@ -568,17 +601,24 @@ export function RelatorioFinanceiro({ idTime, show }) {
   // ── exportações ──
   function exportarCSV() {
     if (!movsFiltrados.length) { show(tr("relfin.nada_exportar")); return; }
-    const linhas = movsFiltrados.map(m => ({
-      [tr("comum.data")]: m.data_movimento ? new Date(String(m.data_movimento).slice(0,10)+"T12:00:00").toLocaleDateString(localeAtual(idioma)) : "",
-      [tr("relfin.csv_natureza")]: tr(m.natureza==="receita" ? "comum.receita" : "comum.despesa"),
-      [tr("relfin.csv_categoria")]: nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao) || "",
-      [tr("comum.valor")]: fmtNumeroExport(m.valor, idioma),
-      [tr("comum.origem")]: m.evento?.nome || (m.partida ? tr("relfin.csv_partida", { nome: m.partida?.adversario?.nome||"" }) : ""),
-      [tr("comum.observacao")]: m.observacao || "",
-    }));
+    let acc = resumoPer.abertura;
+    const linhas = movsFiltrados.map(m => {
+      acc += m.natureza==="receita" ? Number(m.valor||0) : -Number(m.valor||0);
+      return {
+        [tr("comum.data")]: m.data_movimento ? new Date(String(m.data_movimento).slice(0,10)+"T12:00:00").toLocaleDateString(localeAtual(idioma)) : "",
+        [tr("relfin.csv_natureza")]: tr(m.natureza==="receita" ? "comum.receita" : "comum.despesa"),
+        [tr("relfin.csv_categoria")]: nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao) || "",
+        [tr("comum.valor")]: fmtNumeroExport(m.valor, idioma),
+        [tr("comum.saldo")]: fmtNumeroExport(Math.round(acc*100)/100, idioma),
+        [tr("comum.origem")]: m.evento?.nome || (m.partida ? tr("relfin.csv_partida", { nome: m.partida?.adversario?.nome||"" }) : ""),
+        [tr("comum.observacao")]: m.observacao || "",
+      };
+    });
+    const linhaResumo = (rotulo, saldo) => ({ [tr("comum.data")]:"", [tr("relfin.csv_natureza")]:"", [tr("relfin.csv_categoria")]:rotulo, [tr("comum.valor")]:"", [tr("comum.saldo")]:fmtNumeroExport(saldo, idioma), [tr("comum.origem")]:"", [tr("comum.observacao")]:"" });
+    const todas = [linhaResumo(tr("relfin.saldo_abertura"), resumoPer.abertura), ...linhas, linhaResumo(tr("relfin.saldo_fechamento"), resumoPer.fechamento)];
     const cols = Object.keys(linhas[0]);
     const esc = (v) => `"${String(v).replace(/"/g,'""')}"`;
-    const csv = [cols.join(";"), ...linhas.map(l => cols.map(c => esc(l[c])).join(";"))].join("\n");
+    const csv = [cols.join(";"), ...todas.map(l => cols.map(c => esc(l[c])).join(";"))].join("\n");
     const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8;" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -649,24 +689,28 @@ export function RelatorioFinanceiro({ idTime, show }) {
       {/* 1) RESUMO */}
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))", gap:12, marginBottom:16 }}>
         <Card style={{ padding:18 }} className="card-rel">
-          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("comum.receitas")}</div>
+          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.saldo_abertura")}</div>
+          <div style={{ fontSize:22, fontWeight:800, color:C.cream }} className="txt-claro">{fm(resumoPer.abertura)}</div>
+        </Card>
+        <Card style={{ padding:18 }} className="card-rel">
+          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.entradas")}</div>
           <div style={{ fontSize:22, fontWeight:800, color:C.win }}>{fm(totalRec)}</div>
         </Card>
         <Card style={{ padding:18 }} className="card-rel">
-          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("comum.despesas")}</div>
+          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.saidas")}</div>
           <div style={{ fontSize:22, fontWeight:800, color:C.loss }}>{fm(totalDesp)}</div>
         </Card>
         <Card style={{ padding:18 }} className="card-rel">
-          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.saldo_periodo")}</div>
-          <div style={{ fontSize:22, fontWeight:800, color: saldoPeriodo>=0?C.win:C.loss }}>{fm(saldoPeriodo)}</div>
+          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.saldo_fechamento")}</div>
+          <div style={{ fontSize:22, fontWeight:800, color: resumoPer.fechamento>=0?C.win:C.loss }}>{fm(resumoPer.fechamento)}</div>
+          <div style={{ fontSize:11, color:C.dim }} className="txt-dim">{tr("relfin.saldo_periodo")}: {fm(saldoPeriodo)}</div>
         </Card>
-        {modoPeriodo === "tudo" && (
-          <Card style={{ padding:18 }} className="card-rel">
-            <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.saldo_atual_inicial")}</div>
-            <div style={{ fontSize:22, fontWeight:800, color: saldoComInicial>=0?C.win:C.loss }}>{fm(saldoComInicial)}</div>
-          </Card>
-        )}
       </div>
+      {futurosPeriodo.length > 0 && (
+        <div style={{ fontSize:12, color:C.gold, background:C.gold+"14", border:`1px solid ${C.gold}44`, borderRadius:8, padding:"8px 12px", marginBottom:16 }}>
+          {tr("relfin.futuro_aviso", { valor: fm(previstoPeriodo), atual: fm(saldoAtualHoje) })}
+        </div>
+      )}
 
       {/* 2) MENSAL com gráfico */}
       <Card style={{ padding:20, marginBottom:16 }} className="card-rel">

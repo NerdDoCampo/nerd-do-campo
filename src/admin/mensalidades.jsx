@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useIdioma } from "../i18n";
 import { normalizarStatusMensalidade, saldoJogadorMensalidade, anoMesDeNumero, valorVigenteMensalidade, mesNumero } from "../regras";
-import { C, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, f, Card, Btn, Input, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeMes, fmtMoeda } from "./compartilhado";
+import { C, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, f, Card, Btn, Input, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeMes, fmtMoeda, obterTipoMovimentoSistema, sincronizarMovimentoUnico } from "./compartilhado";
 
 export const STATUS_CFG = {
   pago:      { chave:"mensal.status_pago",     cor: C.win,  icon:"✅" },
@@ -148,14 +148,11 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   async function sincronizarMovimentoMensalidade(id_mensalidade, dados, nomeJogador) {
     if (!id_mensalidade) return;
     try {
-      const existentes = await api.get(`movimento_caixa?id_mensalidade=eq.${id_mensalidade}&select=id_movimento`);
-      const temMov = existentes && existentes.length > 0;
       const geraReceita = (dados.status === "pago" || dados.status === "parcial") && Number(dados.valor_pago) > 0;
 
       if (geraReceita) {
-        // achar o tipo "Mensalidade" (receita) do time
-        const tipos = await api.get(`tipo_movimento?id_time=eq.${dados.id_time}&natureza=eq.receita&descricao=eq.Mensalidade&select=id_tipo_movimento&limit=1`);
-        const idTipo = tipos?.[0]?.id_tipo_movimento || null;
+        // tipo do sistema pelo código interno (renomear na tela não quebra)
+        const idTipo = await obterTipoMovimentoSistema(dados.id_time, "mensalidade", "Mensalidade");
         const body = {
           id_time: dados.id_time, id_tipo_movimento: idTipo, natureza: "receita",
           valor: Number(dados.valor_pago), data_movimento: dados.data_pagamento || hojeLocalYMD(),
@@ -163,9 +160,8 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
           origem: "mensalidade", id_mensalidade,
           registrado_por: emailUsuarioLogado(),
         };
-        if (temMov) await api.patch(`movimento_caixa?id_mensalidade=eq.${id_mensalidade}`, body);
-        else await api.post(`movimento_caixa`, body);
-      } else if (temMov) {
+        await sincronizarMovimentoUnico("id_mensalidade", id_mensalidade, body);
+      } else {
         // status virou nao_pago/isento → remove o movimento
         await api.delete(`movimento_caixa?id_mensalidade=eq.${id_mensalidade}`, { permitirZero:true });
       }
