@@ -61,6 +61,14 @@ export default function RecuperarSenha() {
         if (res.status === 401 || res.status === 403) msg = traduzirSalvo("recuperar.link_expirou");
         throw new Error(msg);
       }
+      // Se era senha provisória, a redefinição também baixa a marca de troca.
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/rpc/senha_provisoria_trocada`, {
+          method: "POST",
+          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: "{}",
+        });
+      } catch { /* best-effort: o painel pede a troca de novo se a marca ficar */ }
       setSucesso(true);
       // Limpa o hash da URL (remove o token)
       window.history.replaceState(null, "", window.location.pathname);

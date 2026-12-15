@@ -26,6 +26,33 @@ const RE_POSICAO_MESCLADA = /\s*\(duplicad[ao] mesclad[ao] em #\d+\)\s*$/i;
 const posicaoMesclada = (pos) => RE_POSICAO_MESCLADA.test(String(pos?.nome || ""));
 const posicaoAtivaLimpa = (pos) => !!pos && !pos.data_fim && !posicaoMesclada(pos);
 
+
+// v1.55: senha provisória forte e aleatória (nunca padrão nome+4 dígitos).
+// 16 caracteres sem ambíguos (0/O, 1/l/I), com maiúscula, minúscula, número
+// e símbolo garantidos, sorteados com crypto.getRandomValues.
+function gerarSenhaProvisoria() {
+  const grupos = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnpqrstuvwxyz", "23456789", "!@#$%*-_+"];
+  const todos = grupos.join("");
+  const sortear = (alfabeto) => {
+    const limite = Math.floor(256 / alfabeto.length) * alfabeto.length;
+    const buf = new Uint8Array(1);
+    do { window.crypto.getRandomValues(buf); } while (buf[0] >= limite);
+    return alfabeto[buf[0] % alfabeto.length];
+  };
+  const chars = grupos.map(sortear);
+  while (chars.length < 16) chars.push(sortear(todos));
+  for (let i = chars.length - 1; i > 0; i--) {
+    const buf = new Uint8Array(1); window.crypto.getRandomValues(buf);
+    const j = buf[0] % (i + 1); [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+function senhaProvisoriaForte(senha) {
+  const s = String(senha || "");
+  return s.length >= 12 && /[A-Z]/.test(s) && /[a-z]/.test(s) && /\d/.test(s) && /[^A-Za-z0-9]/.test(s);
+}
+const MSG_SENHA_FRACA = "Senha provisória fraca: use o botão Gerar (mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo).";
+
 async function sbAuth(path, body) {
   const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
     method: "POST",
@@ -1502,11 +1529,12 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
 
   function abrirAprovar(s) {
     setObs("");
-    setSenhaInicial("nerd" + Math.floor(1000 + Math.random() * 9000));
+    setSenhaInicial(gerarSenhaProvisoria());
     setModalSol(s);
   }
 
   async function aprovar() {
+    if (!senhaProvisoriaForte(senhaInicial)) { show(MSG_SENHA_FRACA, "error"); return; }
     setSaving(true);
     try {
       const email = String(modalSol.email || "").trim().toLowerCase();
@@ -1534,6 +1562,10 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
         throw new Error(`Não foi possível vincular o admin ao time: ${vincData?.error || efData?.error || "erro"}`);
       }
       const user_id = vincData.user_id;
+
+      // 2b. Usuário novo entra com senha provisória: troca obrigatória no
+      // primeiro acesso (marca no vínculo; quem já tinha conta usa a própria).
+      if (usuarioNovo) await api.post("rpc/marcar_senha_provisoria", { p_user_id: user_id, p_id_time: id_time });
 
       // 3. Telefone no vínculo (só dígitos)
       try {
@@ -1569,7 +1601,7 @@ Pra entrar no painel:
 
 🔗 Acesso: https://nerddocampo.com.br/admin
 📧 Login: ${email}
-${usuarioNovo ? `🔑 Senha provisória: ${senhaInicial}\n\nNo primeiro acesso, recomendo trocar a senha por uma sua.` : `🔑 Senha: use a mesma senha que você já usa no Nerd do Campo (você já tinha cadastro).`}
+${usuarioNovo ? `🔑 Senha provisória: ${senhaInicial}\n\nNo primeiro acesso, o sistema vai pedir para você trocar essa senha provisória por uma sua.` : `🔑 Senha: use a mesma senha que você já usa no Nerd do Campo (você já tinha cadastro).`}
 
 P.S.: se este e-mail caiu no spam, marca como "não é spam" pra receber os próximos avisos na caixa de entrada. 👍
 
@@ -1658,11 +1690,15 @@ Abraço do Nerd!`,
                 </div>;
               })}
             </div>
-            <Input label="Senha provisória do novo admin *" value={senhaInicial} onChange={e=>setSenhaInicial(e.target.value)}/>
+            <div style={{ display:"flex", gap:8, alignItems:"flex-end" }}>
+              <Input label="Senha provisória forte do novo admin *" value={senhaInicial} onChange={e=>setSenhaInicial(e.target.value)} style={{ flex:1 }}/>
+              <Btn variant="secondary" onClick={() => setSenhaInicial(gerarSenhaProvisoria())} style={{ fontSize:11, whiteSpace:"nowrap" }}>🎲 Gerar</Btn>
+            </div>
+            <div style={{ fontSize:11, color:C.dim }}>Troca obrigatória no primeiro acesso. Mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo.</div>
             <Input label="Observação (opcional)" value={obs} onChange={e=>setObs(e.target.value)} placeholder="Anotação interna"/>
             <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
               <Btn variant="secondary" onClick={() => setModalSol(null)}>Cancelar</Btn>
-              <Btn onClick={aprovar} disabled={saving || senhaInicial.length < 4}>{saving ? "Criando..." : "Aprovar e criar acesso"}</Btn>
+              <Btn onClick={aprovar} disabled={saving || !senhaProvisoriaForte(senhaInicial)}>{saving ? "Criando..." : "Aprovar e criar acesso"}</Btn>
             </div>
           </div>
         </Modal>
@@ -1705,8 +1741,8 @@ function CrudSolicitacoes({ show, onMudou }) {
     MODULOS_ADMIN.forEach(m => { p[m.id] = { ver: true, editar: true }; });
     setPermsForm(p);
     setObs("");
-    // Sugere uma senha inicial fácil (o superadmin pode trocar). Ex: nerd + 4 dígitos
-    setSenhaInicial("nerd" + Math.floor(1000 + Math.random() * 9000));
+    // Senha provisória forte gerada; troca obrigatória no primeiro acesso.
+    setSenhaInicial(gerarSenhaProvisoria());
     setModalSol(s);
   }
 
@@ -1722,6 +1758,7 @@ function CrudSolicitacoes({ show, onMudou }) {
   }
 
   async function aprovar() {
+    if (!senhaProvisoriaForte(senhaInicial)) { show(MSG_SENHA_FRACA, "error"); return; }
     setSaving(true);
     try {
       // 0. Buscar o raio padrão geral do sistema (semente para o novo time)
@@ -1802,6 +1839,9 @@ function CrudSolicitacoes({ show, onMudou }) {
         throw new Error(`Usuário criado, mas o vínculo com o time falhou: ${motivo}`);
       }
 
+      // 3b2. Senha provisória: troca obrigatória no primeiro acesso.
+      await api.post("rpc/marcar_senha_provisoria", { p_user_id: user_id, p_id_time: id_time });
+
       // 3c. Gravar o telefone (da solicitação) no vínculo do admin — só dígitos.
       try {
         const telAdmin = String(modalSol.telefone || "").replace(/\D/g, "");
@@ -1840,7 +1880,7 @@ Pra começar a mexer, é só entrar no painel de administração com os dados ab
 📧 Login: ${modalSol.email_responsavel}
 🔑 Senha provisória: ${senhaInicial}
 
-No primeiro acesso, recomendo trocar a senha por uma sua.
+No primeiro acesso, o sistema vai pedir para você trocar essa senha provisória por uma sua.
 
 Uma dica: a plataforma é bem completa, mas você não precisa usar tudo de uma vez. Dá pra começar simples — só com o calendário de jogos, ou só com a presença — e ir ativando o resto (estatísticas, mensalidades, financeiro) conforme a necessidade do time. O sistema se adapta ao que você quiser controlar.
 
@@ -2026,16 +2066,16 @@ nerddocampo.com.br/admin`;
 
             {/* Senha inicial do admin do time */}
             <div>
-              <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>Senha inicial do acesso (você define — passe ao responsável)</div>
+              <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>Senha provisória forte do acesso (gerada — passe ao responsável)</div>
               <div style={{ display:"flex", gap:8 }}>
                 <input value={senhaInicial} onChange={e => setSenhaInicial(e.target.value)}
                   placeholder="Senha inicial"
                   style={{ flex:1, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
                     color:C.cream, fontFamily:"inherit", fontSize:13, padding:"10px 12px",
                     boxSizing:"border-box" }}/>
-                <Btn variant="secondary" onClick={() => setSenhaInicial("nerd" + Math.floor(1000 + Math.random() * 9000))} style={{ fontSize:11, whiteSpace:"nowrap" }}>🎲 Gerar</Btn>
+                <Btn variant="secondary" onClick={() => setSenhaInicial(gerarSenhaProvisoria())} style={{ fontSize:11, whiteSpace:"nowrap" }}>🎲 Gerar</Btn>
               </div>
-              <div style={{ fontSize:10, color:C.dim, marginTop:4 }}>Mínimo 6 caracteres. Anote antes de aprovar — a mensagem de sucesso também mostra e-mail e senha.</div>
+              <div style={{ fontSize:10, color:C.dim, marginTop:4 }}>Troca obrigatória no primeiro acesso. Mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo. Anote antes de aprovar.</div>
             </div>
 
             {/* Observações */}
@@ -2053,7 +2093,7 @@ nerddocampo.com.br/admin`;
               <Btn variant="danger" onClick={recusar} disabled={saving} style={{ fontSize:12 }}>
                 ❌ Recusar
               </Btn>
-              <Btn onClick={aprovar} disabled={saving}>
+              <Btn onClick={aprovar} disabled={saving || !senhaProvisoriaForte(senhaInicial)}>
                 {saving ? "Processando..." : "✅ Aprovar e Criar Admin"}
               </Btn>
             </div>
@@ -3130,7 +3170,7 @@ function AjudaSuper() {
           Guia completo de gestão do sistema: times, mensalidades, solicitações,
           tipos, configurações, permissões e os fluxos do dia a dia.
         </div>
-        <a href="/manual-super.pdf?v=1.54.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual-super.pdf?v=1.55.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -3524,7 +3564,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.54.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.55.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

@@ -34,6 +34,25 @@ const ERR_APP = isCraque ? 'craque' : isConfirmacao ? 'confirmar' : isRecuperaca
 const _errVistos = new Set(); // dedup por sessão
 let _errCota = 5;             // no máx. 5 registros por sessão (evita loop gravar milhares)
 
+// v1.55: token de confirmar/craque (?t=) e de recuperação (#access_token=)
+// nunca pode ir para o log de erros — nem na URL, nem dentro de mensagem/stack.
+function _sanitizarTextoLog(valor) {
+  return String(valor || '')
+    .replace(/([?&#](?:t|token|access_token|refresh_token|code|senha|password)=)[^&#\s'\"]+/gi, '$1[removido]')
+    .replace(/\b(access_token|refresh_token|token|senha|password)\s*[:=]\s*[^\s,;]+/gi, '$1=[removido]')
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [removido]')
+    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[jwt-removido]');
+}
+function _urlSeguraLog() {
+  try {
+    const u = new URL(window.location.href);
+    const q = new URLSearchParams();
+    ['time', 'cadastro'].forEach((k) => { if (u.searchParams.has(k)) q.set(k, u.searchParams.get(k)); });
+    const qs = q.toString();
+    return (u.origin + u.pathname + (qs ? `?${qs}` : '')).slice(0, 500);
+  } catch { return String(window.location.pathname || '').slice(0, 500); }
+}
+
 function _hashErr(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h >>> 0); }
 
 // Ruído de EXTENSÕES/RECURSOS do navegador (não é erro do nosso código).
@@ -55,8 +74,8 @@ function _ehRuido(msg, stack) {
 
 export function reportarErro(mensagem, stack, origem) {
   try {
-    const msg = String(mensagem || 'erro desconhecido').slice(0, 500);
-    const st = String(stack || '').slice(0, 4000);
+    const msg = _sanitizarTextoLog(mensagem || 'erro desconhecido').slice(0, 500);
+    const st = _sanitizarTextoLog(stack || '').slice(0, 4000);
     if (_ehRuido(msg, st)) return; // ignora ruído de extensão de navegador
     const hash = _hashErr(ERR_APP + '|' + msg + '|' + st.split('\n')[0]);
     if (_errVistos.has(hash) || _errCota <= 0) return;
@@ -72,8 +91,8 @@ export function reportarErro(mensagem, stack, origem) {
         versao: (typeof window !== 'undefined' && window.__NDC_VERSAO) || process.env.REACT_APP_VERSION || null,
         mensagem: msg,
         stack: st,
-        origem: origem || null,
-        url: String(window.location.href).slice(0, 500),
+        origem: origem ? _sanitizarTextoLog(origem).slice(0, 200) : null,
+        url: _urlSeguraLog(),
         navegador: String(navigator.userAgent).slice(0, 300),
         id_time: idTime,
       }),
