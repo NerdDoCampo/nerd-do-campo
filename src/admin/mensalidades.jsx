@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useIdioma } from "../i18n";
-import { normalizarStatusMensalidade, saldoJogadorMensalidade, anoMesDeNumero, valorVigenteMensalidade, mesNumero } from "../regras";
+import { normalizarStatusMensalidade, saldoJogadorMensalidade, anoMesDeNumero, valorVigenteMensalidade, valorVigenteJogador, excecaoVigenteJogador, mesNumero } from "../regras";
 import { C, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, f, Card, Btn, Input, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeMes, fmtMoeda, obterTipoMovimentoSistema, sincronizarMovimentoUnico } from "./compartilhado";
 
 export const STATUS_CFG = {
@@ -54,8 +54,11 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
     () => time?.id_time ? Promise.all([
       api.get(`mensalidade_vigencia?id_time=eq.${time.id_time}&select=ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc`).catch(()=>null),
       api.get(`time?id_time=eq.${time.id_time}&select=cobranca_desde_ano,cobranca_desde_mes&limit=1`).catch(()=>null),
-    ]).then(([vigencias, marco]) => (vigencias && marco?.[0]?.cobranca_desde_ano)
-      ? { vigencias, marco:{ ano:marco[0].cobranca_desde_ano, mes:marco[0].cobranca_desde_mes } } : null)
+      // v1.62: exceção individual por jogador (tolerante sem o SQL)
+      api.getAll(`jogador_mensalidade_vigencia?id_time=eq.${time.id_time}&select=id_jogador,ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc`).catch(()=>null),
+    ]).then(([vigencias, marco, vigJogadores]) => (vigencias || vigJogadores)
+      ? { vigencias: vigencias||[], vigJogadores: vigJogadores||[],
+          marco: marco?.[0]?.cobranca_desde_ano ? { ano:marco[0].cobranca_desde_ano, mes:marco[0].cobranca_desde_mes } : null } : null)
       : Promise.resolve(null),
     [time?.id_time]
   );
@@ -76,9 +79,12 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   const valorMes = (mes,ano) => baseHistorica
     ? valorVigenteMensalidade(baseHistorica.vigencias, ano, mes, time?.valor_mensalidade||0)
     : (time?.valor_mensalidade||0);
+  const vigJogDe = (j) => (baseHistorica?.vigJogadores||[]).filter(v=>v.id_jogador===j.id_jogador);
+  // Valor que o jogador deve no mês: exceção individual (0=isento) ou time.
+  const valorJogMes = (j,mes,ano) => valorVigenteJogador(vigJogDe(j), baseHistorica?.vigencias||[], ano, mes, time?.valor_mensalidade||0);
   const saldoDe = (j, ateAno, ateMes, marcoUso=marco) => saldoJogadorMensalidade({
     marco:marcoUso, ate:{ ano:ateAno, mes:ateMes },
-    vigencias:baseHistorica?.vigencias||[], valorAtual:time?.valor_mensalidade||0,
+    vigencias:baseHistorica?.vigencias||[], vigenciasJogador:vigJogDe(j), valorAtual:time?.valor_mensalidade||0,
     registros:(todasMens||[]).filter(m=>m.id_jogador===j.id_jogador),
     elegivelMes:(mes,ano)=>_elegivel(j,mes,ano),
   });
@@ -86,14 +92,17 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
     if(_mesNum(ano,mes)<_inicioCobranca) return [];
     return (jogadores||[]).filter(j=>_elegivel(j,mes,ano)).map(j=>{
       const pag=(todasMens||[]).find(m=>m.id_jogador===j.id_jogador&&m.mes===mes&&m.ano===ano)||null;
-      const esp=pag?.valor_esperado??valorMes(mes,ano), pg=pag?.valor_pago||0;
+      const excecao=excecaoVigenteJogador(vigJogDe(j),ano,mes);
+      const esp=pag?.valor_esperado??valorJogMes(j,mes,ano), pg=pag?.valor_pago||0;
       let status=normalizarStatusMensalidade(pag?.status||"nao_pago",esp,pg);
+      // Exceção individual zero sem registro = isento explícito
+      if(!pag && excecao===0) status="isento";
       const saldoTotal=saldoDe(j,ano,mes);
       const ant=anoMesDeNumero(_mesNum(ano,mes)-1);
       const saldoAnterior=_mesNum(ano,mes)>_inicioCobranca ? saldoDe(j,ant.ano,ant.mes) : { saldo:0, deve:0, credito:0 };
       // Crédito anterior que cobre o mês: quitado, não pendente.
       if((status==="nao_pago"||status==="parcial") && saldoTotal.deve<=0.005 && saldoTotal.devido>0) status="pago";
-      return {...j,pag,status,valor_esperado:esp,valor_pago:pg,mes,ano,saldoTotal,saldoAnterior};
+      return {...j,pag,status,valor_esperado:esp,valor_pago:pg,mes,ano,saldoTotal,saldoAnterior,excecaoIndividual:(excecao===undefined||excecao===null)?null:excecao};
     });
   };
   const jogadoresComStatus = cobrancasMes(mesSel,anoSel);
@@ -125,7 +134,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   if (erroPag || erroTodasMens) return <ErroLeitura onRetry={() => { reloadPag(); reloadTodasMens(); }}/>;
 
   function abrirModal(jog) {
-    const valorPadrao = valorMes(mesSel,anoSel);
+    const valorPadrao = valorJogMes(jog,mesSel,anoSel);
     setFormPag({
       id_jogador:     jog.id_jogador,
       id_time:        time?.id_time,
@@ -218,7 +227,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   }
 
   async function marcarPago(jog, opts = {}) {
-    const espPago = jog.pag?.valor_esperado ?? valorMes(mesSel,anoSel);
+    const espPago = jog.pag?.valor_esperado ?? valorJogMes(jog,mesSel,anoSel);
     // Quita o saldo total (mês + parcial antigo − crédito), não só o mês.
     const falta = jog.saldoTotal?.deve ?? Math.max(0, espPago-(jog.pag?.valor_pago||0));
     const pagoTotal = (jog.pag?.valor_pago||0) + falta;
@@ -288,7 +297,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                 <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>{nomeMes(idioma, mesSel)} {anoSel}</div>
                 <div style={{ fontSize:11, color:C.dim }}>{tr("mensal.padrao_mes", { valor: fm(valorMes(mesSel,anoSel)) })}</div>
                 <div style={{ fontSize:11, color:C.dim }}>{tr("mensal.cobrando_desde", { mes:nomeMes(idioma,marco.mes), ano:marco.ano })}
-                  {!readOnly && baseHistorica && <button onClick={()=>{ setMarcoForm({ mes:marco.mes, ano:marco.ano }); setModalMarco(true); }} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:11, fontWeight:700, padding:"2px 4px" }}>{tr("comum.editar")}</button>}
+                  {!readOnly && baseHistorica?.marco && <button onClick={()=>{ setMarcoForm({ mes:marco.mes, ano:marco.ano }); setModalMarco(true); }} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:11, fontWeight:700, padding:"2px 4px" }}>{tr("comum.editar")}</button>}
                 </div>
               </div>
               <button onClick={() => { let m=mesSel+1, a=anoSel; if(m>12){m=1;a++;} setMesSel(m); setAnoSel(a); }} aria-label={tr("mensal.proximo_mes")}
@@ -344,7 +353,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                     {cfg.icon} {tr(cfg.chave)}
                   </span>
                 </td>
-                <td data-label={tr("mensal.esperado")} style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" ? "—" : fm(esperado)}</td>
+                <td data-label={tr("mensal.esperado")} style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" && j.excecaoIndividual!==0 ? "—" : fm(esperado)}{j.excecaoIndividual!=null && <span style={{ marginLeft:6, background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"1px 7px", fontSize:10, fontWeight:700, whiteSpace:"nowrap" }}>{tr("mensal.individual")}</span>}</td>
                 <td data-label={tr("mensal.status_pago")} style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fm(pago) : "—"}</td>
                 <td data-label={tr("mensal.saldo_total")} style={{ padding:"11px 14px", color: (j.saldoTotal?.deve||0)>0 ? C.loss : C.win, fontWeight:700 }}>
                   {j.status==="isento" && !(j.saldoTotal?.deve>0) ? "—" : (j.saldoTotal?.deve||0)>0 ? `-${fm(j.saldoTotal.deve)}` : (j.saldoTotal?.credito||0)>0 ? tr("mensal.credito", { valor: fm(j.saldoTotal.credito) }) : "✓"}
@@ -518,6 +527,11 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
         <Modal title={tr("mensal.modal_titulo", { nome: modalJog.apelido||modalJog.nome, mes: nomeMes(idioma, mesSel), ano: anoSel })}
           onClose={() => setModalJog(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+            {modalJog.excecaoIndividual!=null && (
+              <div style={{ background:C.gold+"18", border:`1px solid ${C.gold}44`, borderRadius:8, padding:"10px 14px", fontSize:12, color:C.cream }}>
+                {tr("mensal.individual_aviso", { valor: fm(modalJog.excecaoIndividual) })}
+              </div>
+            )}
             {/* Status */}
             <div>
               <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:8 }}>{tr("comum.status")}</div>
