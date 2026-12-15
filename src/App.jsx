@@ -1504,7 +1504,8 @@ function ModalSolicitacao({ onClose }) {
     nome_time:"", id_tipo_time:"", id_subtipo:"", data_fundacao:"", cidade:"", id_cidade:"",
     nome_responsavel:"", email_responsavel:"", telefone:"", senha:"", hp:"",
   });
-  const [uf, setUf] = useState("RS"); // RS é o padrão (público inicial)
+  const [uf, setUf] = useState(""); // v1.54: sem estado pré-selecionado
+  const [buscaCidade, setBuscaCidade] = useState("");
   const [modoJogo, setModoJogo] = useState(null); // null | "enfrenta" | "entre_si" — define como o time joga
   const [step, setStep]     = useState(1); // 1=dados, 2=confirmação
   const [saving, setSaving] = useState(false);
@@ -1528,14 +1529,13 @@ function ModalSolicitacao({ onClose }) {
     if (!form.nome_responsavel.trim())   return t("cadastro.erro.nome_resp");
     if (!form.email_responsavel.trim())  return t("cadastro.erro.email_obrig");
     if (!/\S+@\S+\.\S+/.test(form.email_responsavel)) return t("cadastro.erro.email_invalido");
-    if (form.telefone.replace(/\D/g, "").length < 10) return t("cadastro.erro.telefone");
+    if (form.telefone && form.telefone.replace(/\D/g, "").length < 10) return t("cadastro.erro.telefone");
     if ((form.senha||"").length < 6) return t("cadastro.erro.senha");
     {
       if (!modoJogo) return t("cadastro.erro.modo_jogo");
       if (!form.id_tipo_time) return t("cadastro.erro.modalidade");
       const tipoSel = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(form.id_tipo_time));
       if (tipoSel?.eh_turma_fechada && !form.id_subtipo) return t("cadastro.erro.modalidade_turma");
-      if (!form.id_cidade) return t("cadastro.erro.cidade");
       if (form.data_fundacao && form.data_fundacao > hojeLocalYMD()) return t("cadastro.erro.fundacao_futuro");
     }
     return "";
@@ -1562,7 +1562,7 @@ function ModalSolicitacao({ onClose }) {
           id_cidade:        form.id_cidade ? Number(form.id_cidade) : null,
           nome_responsavel: form.nome_responsavel.trim(),
           email,
-          telefone:         form.telefone.replace(/\D/g, ""),
+          telefone:         form.telefone.replace(/\D/g, "") || null,
           senha:            form.senha,
           hp:               form.hp,          // honeypot (humano não preenche)
           t0:               tsAbertura,       // anti-bot: tempo mínimo de preenchimento
@@ -1725,26 +1725,42 @@ function ModalSolicitacao({ onClose }) {
             <div style={{ display:"grid", gridTemplateColumns:"110px 1fr", gap:12 }}>
               <div>
                 <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.estado")}</div>
-                <select value={uf} onChange={e => { setErro(""); setUf(e.target.value); set("id_cidade", ""); }}
+                <select value={uf} onChange={e => { setErro(""); setUf(e.target.value); set("id_cidade", ""); setBuscaCidade(""); }}
+                  aria-label={t("cadastro.estado")}
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}>
+                  <option value="">{t("cadastro.selecione_estado")}</option>
                   {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
                 </select>
               </div>
               <div>
-                <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.cidade")}</div>
-                <select value={form.id_cidade} onChange={e => set("id_cidade", e.target.value)}
-                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}>
-                  <option value="">{cidadesUf === null ? t("cadastro.carregando") : t("cadastro.selecione_cidade")}</option>
-                  {(cidadesUf || []).map(c => <option key={c.id_cidade} value={c.id_cidade}>{c.nome}</option>)}
-                </select>
+                <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.cidade_opcional")}</div>
+                <input value={buscaCidade} disabled={!uf}
+                  onChange={e => { setBuscaCidade(e.target.value); set("id_cidade", ""); }}
+                  placeholder={!uf ? t("cadastro.cidade_escolha_estado") : cidadesUf === null ? t("cadastro.carregando") : t("cadastro.cidade_buscar_ph")}
+                  aria-label={t("cadastro.cidade")}
+                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none", opacity: uf ? 1 : 0.55 }}/>
+                {uf && buscaCidade.trim() && !form.id_cidade && (
+                  <div style={{ display:"flex", flexDirection:"column", gap:4, marginTop:6, maxHeight:180, overflowY:"auto" }}>
+                    {(cidadesUf || [])
+                      .filter(c => c.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+                        .includes(buscaCidade.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()))
+                      .slice(0, 8)
+                      .map(c => (
+                        <button key={c.id_cidade} type="button"
+                          onClick={() => { set("id_cidade", String(c.id_cidade)); setBuscaCidade(c.nome); }}
+                          style={{ textAlign:"left", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
+                            color:C.cream, fontFamily:"inherit", fontSize:13, padding:"9px 12px", cursor:"pointer" }}>
+                          📍 {c.nome} - {c.estado}
+                        </button>
+                      ))}
+                    {(cidadesUf || []).length > 0 && !(cidadesUf || []).some(c => c.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(buscaCidade.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim())) && (
+                      <div style={{ fontSize:12, color:C.dim, padding:"4px 2px" }}>{t("cadastro.cidade_nenhuma")}</div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
-            <div>
-              <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.data_fundacao")}</div>
-              <input type="date" value={form.data_fundacao} onChange={e => set("data_fundacao", e.target.value)}
-                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
-            </div>
 
             {erro && <div style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:12, color:C.loss }}>{erro}</div>}
             <button onClick={() => {
@@ -1753,7 +1769,6 @@ function ModalSolicitacao({ onClose }) {
                 if(!form.id_tipo_time){setErro(t("cadastro.erro.modalidade"));return;}
                 const _ts=(tipos||[]).find(tp=>String(tp.id_tipo_time)===String(form.id_tipo_time));
                 if(_ts?.eh_turma_fechada&&!form.id_subtipo){setErro(t("cadastro.erro.modalidade_turma"));return;}
-                if(!form.id_cidade){setErro(t("cadastro.erro.cidade_continuar"));return;}
                 if(form.data_fundacao&&form.data_fundacao>hojeLocalYMD()){setErro(t("cadastro.erro.fundacao_futuro"));return;}
                 setErro(""); setStep(2);
               }}
@@ -1774,24 +1789,25 @@ function ModalSolicitacao({ onClose }) {
             <div>
               <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.nome_resp")}</div>
               <input value={form.nome_responsavel} onChange={e => set("nome_responsavel", e.target.value)}
-                placeholder={t("cadastro.nome_resp_ph")}
+                placeholder={t("cadastro.nome_resp_ph")} autoComplete="name"
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
             </div>
 
             <div>
               <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.email")}</div>
               <input type="email" value={form.email_responsavel} onChange={e => set("email_responsavel", e.target.value)}
-                placeholder={t("comum.email_ph")}
+                placeholder={t("comum.email_ph")} autoComplete="email" inputMode="email"
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
               <div style={{ fontSize:10, color:C.dim, marginTop:4 }}>{t("cadastro.email_acesso")}</div>
             </div>
 
             <div>
-              <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.telefone")}</div>
+              <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.telefone_opcional")}</div>
               <input value={form.telefone} onChange={e => set("telefone", e.target.value.replace(/\D/g, ""))}
                 inputMode="numeric" maxLength={13}
-                placeholder={t("cadastro.telefone_ph")}
+                placeholder={t("cadastro.telefone_ph")} autoComplete="tel"
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
+              <div style={{ fontSize:10, color:C.dim, marginTop:4 }}>{t("cadastro.telefone_justificativa")}</div>
             </div>
 
             <div>

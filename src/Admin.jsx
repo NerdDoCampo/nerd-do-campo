@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo} from "./i18n";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.53.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.54.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -4829,110 +4829,74 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
   // até as respostas chegarem. Dado null = ainda carregando, não "não tem".
   if (dados.carregando) return <Spinner />;
 
-  const etapas = ehTurmaFechada ? [
+  // v1.54 ativação: ordem pelo caminho até o valor, terminando na primeira
+  // partida/encontro. Posições saiu da lista: vem pré-cadastrada pela
+  // modalidade, então nascia "concluída" sem o gestor fazer nada.
+  // Critério útil: elenco mínimo para jogar, temporada vigente/futura,
+  // partida/encontro não cancelado. A ordem é sugestão — nada fica travado.
+  const jogadoresAtivos = (jogadores||[]).filter(j => !j.data_fim).length;
+  const minJogadores = ehTurmaFechada ? 8 : 5;
+  const hojeEtapa = hojeLocalYMD();
+  const temporadaUtil = (temporadas||[]).some(tp => !tp.data_fim || String(tp.data_fim).slice(0,10) >= hojeEtapa);
+  const etapaJogadores = {
+    titulo: t("menu.jogadores"), icone: "👕", menu: "jogadores",
+    descricao: t(ehTurmaFechada ? "inicio.turma_jog_desc" : "inicio.jog_desc"),
+    exemplo: t("inicio.jog_ex"),
+    detalhe: t("inicio.etapa_jogadores_contagem", { n: jogadoresAtivos, min: minJogadores }),
+    concluido: jogadoresAtivos >= minJogadores, obrigatorio: true,
+    dica: t(ehTurmaFechada ? "inicio.turma_jog_dica" : "inicio.jog_dica"),
+  };
+  const etapaTemporada = {
+    titulo: t("inicio.etapa_temporada"), icone: "📆", menu: "temporadas",
+    descricao: t(ehTurmaFechada ? "inicio.turma_temp_desc" : "inicio.temp_desc"),
+    exemplo: t(ehTurmaFechada ? "inicio.temp_ex" : "inicio.temp_ex2"),
+    concluido: temporadaUtil, obrigatorio: true,
+    dica: t(ehTurmaFechada ? "inicio.turma_temp_dica" : "inicio.temp_dica"),
+  };
+  const etapas = (ehTurmaFechada ? [
+    etapaJogadores,
+    etapaTemporada,
     {
-      numero: 1, titulo: t("menu.posicoes"), icone: "🎯", menu: "posicoes",
-      descricao: t("inicio.turma_pos_desc"),
-      exemplo: t("inicio.turma_pos_ex"),
-      concluido: (posicoes||[]).length > 0, obrigatorio: true,
-      dica: t("inicio.turma_pos_dica"),
-    },
-    {
-      numero: 2, titulo: t("menu.times_internos"), icone: "🎽", menu: "times_internos",
+      titulo: t("menu.times_internos"), icone: "🎽", menu: "times_internos",
       descricao: t("inicio.turma_ti_desc"),
       exemplo: t("inicio.turma_ti_ex"),
-      concluido: (timesInternos||[]).length > 0, obrigatorio: true,
+      detalhe: t("inicio.etapa_times_contagem", { n: (timesInternos||[]).length, min: 2 }),
+      concluido: (timesInternos||[]).length >= 2, obrigatorio: true,
       dica: t("inicio.turma_ti_dica"),
     },
     {
-      numero: 3, titulo: t("menu.jogadores"), icone: "👕", menu: "jogadores",
-      descricao: t("inicio.turma_jog_desc"),
-      exemplo: t("inicio.jog_ex"),
-      concluido: (jogadores||[]).length > 0, obrigatorio: true,
-      dica: t("inicio.turma_jog_dica"),
-    },
-    {
-      numero: 4, titulo: t("inicio.etapa_temporada"), icone: "📆", menu: "temporadas",
-      descricao: t("inicio.turma_temp_desc"),
-      exemplo: t("inicio.temp_ex"),
-      concluido: (temporadas||[]).length > 0, obrigatorio: true,
-      dica: t("inicio.turma_temp_dica"),
-    },
-    {
-      numero: 5, titulo: t("menu.encontros"), icone: "📅", menu: "partidas",
+      titulo: t("menu.encontros"), icone: "📅", menu: "partidas",
       descricao: t("inicio.turma_enc_desc"),
       exemplo: t("inicio.turma_enc_ex"),
-      concluido: (encontros||[]).length > 0, obrigatorio: true,
+      concluido: (encontros||[]).some(e => e.status !== "cancelado"), obrigatorio: true,
       dica: t("inicio.turma_enc_dica"),
     },
   ] : [
+    etapaJogadores,
+    etapaTemporada,
     {
-      numero: 1,
-      titulo: t("menu.campos"),
-      icone: "🏟️",
-      menu: "campos",
+      titulo: t("menu.campos"), icone: "🏟️", menu: "campos",
       descricao: t("inicio.campos_desc"),
       exemplo: t("inicio.campos_ex"),
-      concluido: (campos||[]).length > 0,
-      obrigatorio: true,
+      concluido: (campos||[]).length > 0, obrigatorio: true,
       dica: t("inicio.campos_dica"),
     },
     {
-      numero: 2,
-      titulo: t("menu.posicoes"),
-      icone: "🎯",
-      menu: "posicoes",
-      descricao: t("inicio.pos_desc"),
-      exemplo: t("inicio.pos_ex"),
-      concluido: (posicoes||[]).length > 0,
-      obrigatorio: true,
-      dica: t("inicio.pos_dica"),
-    },
-    {
-      numero: 3,
-      titulo: t("menu.adversarios"),
-      icone: "⚔️",
-      menu: "adversarios",
+      titulo: t("menu.adversarios"), icone: "⚔️", menu: "adversarios",
       descricao: t("inicio.adv_desc"),
       exemplo: t("inicio.adv_ex"),
-      concluido: (adversarios||[]).length > 0,
-      obrigatorio: true,
+      concluido: (adversarios||[]).length > 0, obrigatorio: true,
       dica: t("inicio.adv_dica"),
     },
     {
-      numero: 4,
-      titulo: t("menu.jogadores"),
-      icone: "👕",
-      menu: "jogadores",
-      descricao: t("inicio.jog_desc"),
-      exemplo: t("inicio.jog_ex"),
-      concluido: (jogadores||[]).length > 0,
-      obrigatorio: true,
-      dica: t("inicio.jog_dica"),
-    },
-    {
-      numero: 5,
-      titulo: t("inicio.etapa_temporada"),
-      icone: "📆",
-      menu: "temporadas",
-      descricao: t("inicio.temp_desc"),
-      exemplo: t("inicio.temp_ex2"),
-      concluido: (temporadas||[]).length > 0,
-      obrigatorio: true,
-      dica: t("inicio.temp_dica"),
-    },
-    {
-      numero: 6,
-      titulo: t("menu.partidas"),
-      icone: "📅",
-      menu: "partidas",
+      titulo: t("menu.partidas"), icone: "📅", menu: "partidas",
       descricao: t("inicio.part_desc"),
       exemplo: t("inicio.part_ex"),
-      concluido: (partidas||[]).length > 0,
-      obrigatorio: true,
+      concluido: (partidas||[]).some(pp => pp.cancelada !== "S"), obrigatorio: true,
       dica: t("inicio.part_dica"),
     },
-  ];
+  ]).map((etapa, i) => ({ ...etapa, numero: i + 1 }));
+
 
   const concluidas = etapas.filter(e => e.concluido).length;
   const pct = Math.round((concluidas / etapas.length) * 100);
@@ -5118,9 +5082,8 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
 
       {/* Lista de etapas */}
       <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-        {etapas.map((etapa, i) => {
-          const anterior = i > 0 ? etapas[i-1] : null;
-          const bloqueado = anterior && !anterior.concluido;
+        {etapas.map((etapa) => {
+          const bloqueado = false; // v1.54: ordem livre, a lista é sugestão
 
           return (
             <button key={etapa.numero}
@@ -5174,7 +5137,7 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
                     </span>
                   )}
                 </div>
-                <div style={{ fontSize: 13, color: C.dim, marginBottom: 3 }}>{etapa.descricao}</div>
+                <div style={{ fontSize: 13, color: C.dim, marginBottom: 3 }}>{etapa.descricao}{etapa.detalhe ? <> · <span style={{ color: etapa.concluido ? C.win : C.gold, fontWeight:700 }}>{etapa.detalhe}</span></> : null}</div>
                 <div style={{ fontSize: 11, color: C.dim, fontStyle: "italic" }}>{etapa.exemplo}</div>
                 {!etapa.concluido && !bloqueado && (
                   <div style={{ fontSize: 11, color: C.gold, marginTop: 4 }}>ℹ️ {etapa.dica}</div>
@@ -6273,7 +6236,7 @@ function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.53.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.54.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -8222,11 +8185,11 @@ function AdminAppConteudo() {
   const { data: _campos, reload: _reloadCampos, error: _errCampos }     = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo&limit=1`) : Promise.resolve([]), [session, idTime]);
   const { data: _posicoes }   = useQuery(() => api.get(`posicao?select=id_posicao&limit=1`), [session]);
   const { data: _adversarios, reload: _reloadAdversarios, error: _errAdversarios } = useQuery(() => idTime ? api.get(`adversario?id_time=eq.${idTime}&select=id_adversario&limit=1`) : Promise.resolve([]), [session, idTime]);
-  const { data: _jogadores, reload: _reloadJogadores, error: _errJogadores }  = useQuery(() => idTime ? api.get(`jogador?id_time=eq.${idTime}&id_jogador=gt.0&select=id_jogador&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _jogadores, reload: _reloadJogadores, error: _errJogadores }  = useQuery(() => idTime ? api.get(`jogador?id_time=eq.${idTime}&id_jogador=gt.0&select=id_jogador,data_fim&limit=500`) : Promise.resolve([]), [session, idTime]);
   const _idsTemp = (temporadas||[]).map(t=>t.id_temporada).join(",");
   // Dados ricos (com limite defensivo): alimentam tanto o checklist quanto a Home operacional
   const { data: _partidas, reload: _reloadPartidas, error: _errPartidas }   = useQuery(() => _idsTemp ? api.get(`partida?id_temporada=in.(${_idsTemp})&select=id_partida,data,cancelada,gols_marcados,gols_sofridos,id_adversario,adversario(nome)&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
-  const { data: _timesInternos, reload: _reloadTimesInternos, error: _errTimesInternos } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=id_time_interno&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _timesInternos, reload: _reloadTimesInternos, error: _errTimesInternos } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=id_time_interno&limit=50`) : Promise.resolve([]), [session, idTime]);
   const { data: _encontros, reload: _reloadEncontros, error: _errEncontros }  = useQuery(() => _idsTemp ? api.get(`encontro?id_temporada=in.(${_idsTemp})&select=id_encontro,data,status&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
   // Ao voltar para o Início, refaz a busca de partidas/encontros — assim o que foi
   // cadastrado durante a sessão aparece na agenda sem precisar relogar.
@@ -8859,6 +8822,45 @@ function CrudJogadores({ idTime, show, readOnly }) {
   function abrirNovo() { setForm({ nome:"", apelido:"", camisa:"", id_posicao:"", forca:2, telefone:"", email:"", data_nascimento:"", data_inicio:"", observacoes:"" }); setModal("novo"); }
   function abrirEditar(j) { setForm({ ...j, id_posicao: j.id_posicao ? String(j.id_posicao) : "", forca: j.forca || 2 }); setModal(j); }
 
+  // ── Colar lista de nomes (v1.54 ativação): um por linha, prévia com
+  // duplicados marcados (já cadastrado ou repetido na lista) e fora do envio.
+  const [modalColar, setModalColar] = useState(false);
+  const [textoColar, setTextoColar] = useState("");
+  const [salvandoColar, setSalvandoColar] = useState(false);
+  const nomesColados = (() => {
+    const existentes = new Set((jogadores||[]).flatMap(j => [nomeNormalizado(j.nome), nomeNormalizado(j.apelido)]).filter(Boolean));
+    const vistos = new Set();
+    return textoColar.split(/\r?\n/)
+      .map(l => l.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, "").trim())
+      .filter(Boolean)
+      .map(nome => {
+        const chave = nomeNormalizado(nome);
+        const duplicado = existentes.has(chave) || vistos.has(chave);
+        vistos.add(chave);
+        return { nome, duplicado };
+      });
+  })();
+  const novosColados = nomesColados.filter(n => !n.duplicado);
+  async function salvarColados() {
+    if (!novosColados.length) return;
+    setSalvandoColar(true);
+    const falhas = [];
+    let ok = 0;
+    for (const item of novosColados) {
+      try { await api.post("jogador", { nome: item.nome, forca: 2, id_time: idTime || null }); ok++; }
+      catch (e) { falhas.push(item.nome); }
+    }
+    setSalvandoColar(false);
+    reload();
+    if (falhas.length) {
+      setTextoColar(falhas.join("\n"));
+      show(t("cadjogadores.colar_parcial", { ok, falhas: falhas.length }), "error");
+    } else {
+      show(t("cadjogadores.colar_criados", { n: ok }));
+      setTextoColar(""); setModalColar(false);
+    }
+  }
+
   async function salvar() {
     if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
     if (form.telefone && !telefoneValido(form.telefone)) { show(t("comum.telefone_invalido"), "error"); return; }
@@ -8984,7 +8986,12 @@ function CrudJogadores({ idTime, show, readOnly }) {
           }}
           loadingImport={loadingImport==="jogadores"}
         />
-        {!readOnly && <Btn onClick={abrirNovo}>{t("cadjogadores.novo_btn")}</Btn>}
+        {!readOnly && (
+          <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+            <Btn variant="secondary" onClick={() => setModalColar(true)}>{t("cadjogadores.colar_btn")}</Btn>
+            <Btn onClick={abrirNovo}>{t("cadjogadores.novo_btn")}</Btn>
+          </div>
+        )}
       </div>
       <Input placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
         aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
@@ -9014,6 +9021,41 @@ function CrudJogadores({ idTime, show, readOnly }) {
       {inativos.length > 0 && (
         <TabelaJogadores grupo="Inativos" lista={sortData(inativos, _sk, _asc)}
           onEditar={abrirEditar} onInativar={inativar} onReativar={reativar} readOnly={readOnly} mapaPosJog={mapaPosJog}/>
+      )}
+      {modalColar && (
+        <Modal title={t("cadjogadores.colar_titulo")} onClose={() => setModalColar(false)} size="lg">
+          <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
+            <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>{t("cadjogadores.colar_texto")}</div>
+            <textarea value={textoColar} onChange={e => setTextoColar(e.target.value)} rows={8}
+              placeholder={t("cadjogadores.colar_ph")} aria-label={t("cadjogadores.colar_titulo")}
+              style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream,
+                fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none", resize:"vertical" }}/>
+            {nomesColados.length > 0 && (
+              <>
+                <div style={{ fontSize:12, color:C.dim }}>
+                  {t("cadjogadores.colar_resumo", { novos: novosColados.length, duplicados: nomesColados.length - novosColados.length })}
+                </div>
+                <div style={{ maxHeight:220, overflowY:"auto", display:"flex", flexDirection:"column", gap:4 }}>
+                  {nomesColados.map((item, i) => (
+                    <div key={i} style={{ display:"flex", alignItems:"center", gap:8, fontSize:13,
+                      color: item.duplicado ? C.dim : C.cream, textDecoration: item.duplicado ? "line-through" : "none",
+                      background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 10px" }}>
+                      <span aria-hidden="true">{item.duplicado ? "⚠️" : "✅"}</span>
+                      <span style={{ flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{item.nome}</span>
+                      {item.duplicado && <span style={{ fontSize:11, color:C.gold, flexShrink:0 }}>{t("cadjogadores.colar_duplicado")}</span>}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
+              <Btn variant="secondary" onClick={() => setModalColar(false)}>{t("comum.cancelar")}</Btn>
+              <Btn onClick={salvarColados} disabled={salvandoColar || !novosColados.length}>
+                {salvandoColar ? t("comum.salvando") : t("cadjogadores.colar_salvar", { n: novosColados.length })}
+              </Btn>
+            </div>
+          </div>
+        </Modal>
       )}
       {modal && (
         <Modal title={modal === "novo" ? t("cadjogadores.modal_novo") : t("cadjogadores.modal_editar")} onClose={() => setModal(null)} size="lg">
