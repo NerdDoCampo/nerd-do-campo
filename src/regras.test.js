@@ -5,7 +5,11 @@ import {
   totaisCaixa, extratoAcumulado, contarGolsPorNome, contarAssistPorNome,
   sanitizarTextoLog, urlSegura,
 } from "./regras";
-import { DICT } from "./i18n";
+import PT from "./i18n/pt";
+import EN from "./i18n/en";
+import ES from "./i18n/es";
+import { carregarIdioma, traduzirSalvo } from "./i18n";
+const DICT = { pt: PT, en: EN, es: ES };
 
 describe("titulares e camisa", () => {
   test("limite só inteiro positivo", () => {
@@ -157,5 +161,11 @@ describe("i18n paridade", () => {
         expect(v.trim().length).toBeGreaterThan(0);
       });
     });
+  });
+  test("carregamento sob demanda e fallback PT", async () => {
+    expect(traduzirSalvo("geral.carregando")).toBe(PT["geral.carregando"]);
+    const en = await carregarIdioma("en");
+    expect(en["geral.carregando"]).toBe(EN["geral.carregando"]);
+    expect(await carregarIdioma("xx")).toBe(PT);
   });
 });
