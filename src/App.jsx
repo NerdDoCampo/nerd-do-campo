@@ -78,7 +78,7 @@ const C = {
 
 function Logo({ size = 44 }) {
   return (
-    <img src="/logo.png" alt="Nerd do Campo"
+    <img src="/logo.webp" alt="Nerd do Campo"
       style={{ width:size, height:size, borderRadius:"50%", objectFit:"cover", flexShrink:0 }}/>
   );
 }
@@ -302,7 +302,7 @@ function SeletorTimes({ onSelect }) {
             <div style={{ position:"absolute", inset:-12, borderRadius:"50%",
               background:`radial-gradient(circle, ${C.gold}33 0%, transparent 70%)`,
               filter:"blur(8px)" }}/>
-            <img src="/logo.png" alt="Nerd do Campo"
+            <img src="/logo.webp" alt="Nerd do Campo"
               style={{ width:120, height:120, borderRadius:"50%", objectFit:"cover",
                 border:`3px solid ${C.gold}`, position:"relative",
                 boxShadow:`0 8px 32px ${C.gold}44` }}/>
@@ -327,11 +327,11 @@ function SeletorTimes({ onSelect }) {
             </div>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(125px, 1fr))", gap:14, marginBottom:30, maxWidth:760, marginLeft:"auto", marginRight:"auto" }}>
               {[
-                ["📅", t("home.hero.item1_tit"), t("home.hero.item1_desc"), "/recurso-estatisticas.png"],
-                ["📋", t("home.hero.item2_tit"), t("home.hero.item2_desc"), "/recurso-financeiro.png"],
-                ["💰", t("home.hero.item3_tit"), t("home.hero.item3_desc"), "/recurso-presenca.png"],
-                ["🎟️", t("home.hero.item4_tit"), t("home.hero.item4_desc"), "/recurso-whatsapp.png"],
-                ["🔒", t("home.hero.item5_tit"), t("home.hero.item5_desc"), "/recurso-privacidade.png"],
+                ["📅", t("home.hero.item1_tit"), t("home.hero.item1_desc"), "/recurso-estatisticas.webp"],
+                ["📋", t("home.hero.item2_tit"), t("home.hero.item2_desc"), "/recurso-financeiro.webp"],
+                ["💰", t("home.hero.item3_tit"), t("home.hero.item3_desc"), "/recurso-presenca.webp"],
+                ["🎟️", t("home.hero.item4_tit"), t("home.hero.item4_desc"), "/recurso-whatsapp.webp"],
+                ["🔒", t("home.hero.item5_tit"), t("home.hero.item5_desc"), "/recurso-privacidade.webp"],
               ].map(([ic, tit, desc, img]) => (
                 <div key={tit} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, padding:"18px 16px", textAlign:"left", display:"flex", flexDirection:"column", height:"100%" }}>
                   <div style={{ fontSize:26, marginBottom:8 }}>{ic}</div>
@@ -340,7 +340,7 @@ function SeletorTimes({ onSelect }) {
                   {/* Miniatura clicável: mostra o print quando existir; senão, um placeholder */}
                   <div onClick={() => setImgAmpliada({ src: img, titulo: tit })}
                     style={{ position:"relative", borderRadius:8, overflow:"hidden", cursor:"pointer", border:`1px solid ${C.border}`, aspectRatio:"16/10", background:C.surf2 }}>
-                    <img src={img} alt={tit}
+                    <img src={img} alt={tit} loading="lazy" decoding="async"
                       onError={e => { e.currentTarget.style.display="none"; e.currentTarget.nextSibling.style.display="flex"; }}
                       style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/>
                     <div style={{ display:"none", width:"100%", height:"100%", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:4, color:C.dim, fontSize:11, textAlign:"center", padding:8 }}>
@@ -1339,7 +1339,7 @@ function TimeApp({ time, onVoltar }) {
       {/* Header compacto */}
       <header style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 12px", display:"flex", alignItems:"center", gap:10, height:56, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 24px #00000066" }}>
         <button onClick={onVoltar} style={{ background:"none", border:"none", cursor:"pointer", padding:"4px 8px 4px 0", color:C.dim, fontSize:24, lineHeight:1, flexShrink:0 }}>‹</button>
-        <img src="/logo.png" alt="Nerd do Campo" style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover", flexShrink:0 }}/>
+        <img src="/logo.webp" alt="Nerd do Campo" style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover", flexShrink:0 }}/>
         {(temporadaSel?.escudo_url || time.escudo_url) && <img src={temporadaSel?.escudo_url || time.escudo_url} alt={time.nome} style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>}
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:13, fontWeight:800, textTransform:"uppercase", color:C.cream, lineHeight:1.1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{time.nome}</div>

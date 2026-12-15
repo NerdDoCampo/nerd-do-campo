@@ -319,7 +319,7 @@ function ConhecaConteudo() {
         </div>
 
         <div style={{ textAlign:"center", marginBottom:44 }}>
-          <img src="/logo.png" alt="Nerd do Campo" style={{ width:84, height:84, borderRadius:"50%", objectFit:"cover", margin:"0 auto 18px", display:"block" }}/>
+          <img src="/logo.webp" alt="Nerd do Campo" style={{ width:84, height:84, borderRadius:"50%", objectFit:"cover", margin:"0 auto 18px", display:"block" }}/>
           <div style={{ fontSize:30, fontWeight:800, color:C.cream, marginBottom:10, lineHeight:1.25 }}>{t("conheca.titulo")}</div>
           <div style={{ fontSize:15, color:C.dim, maxWidth:560, margin:"0 auto", lineHeight:1.6 }}>
             {t("conheca.subtitulo")}
@@ -377,7 +377,7 @@ function ConhecaConteudo() {
 
         {/* Manual do usuário — disponível para quem quer se aprofundar antes */}
         <div style={{ textAlign:"center", marginBottom:40 }}>
-          <a href={`/manual.pdf?v=1.51.0`} target="_blank" rel="noopener noreferrer"
+          <a href={`/manual.pdf?v=1.52.0`} target="_blank" rel="noopener noreferrer"
             style={{ display:"inline-flex", alignItems:"center", gap:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 24px", color:C.cream, textDecoration:"none", fontSize:14, fontWeight:700 }}>
             <span style={{ fontSize:24 }}>📖</span>
             <span style={{ textAlign:"left" }}>

@@ -133,7 +133,7 @@ function ConfirmarInner() {
     <div style={wrap}>
       <div style={card}>
         <div style={{ textAlign:"center", marginBottom:18 }}>
-          <img src="/logo.png" alt="" aria-hidden="true" style={{ width:88, height:88, borderRadius:"50%", objectFit:"cover", border:`3px solid ${C.gold}`, boxShadow:"0 6px 24px rgba(0,0,0,0.45)", background:C.surface }} onError={e => { e.target.style.display="none"; }} />
+          <img src="/logo.webp" alt="" aria-hidden="true" style={{ width:88, height:88, borderRadius:"50%", objectFit:"cover", border:`3px solid ${C.gold}`, boxShadow:"0 6px 24px rgba(0,0,0,0.45)", background:C.surface }} onError={e => { e.target.style.display="none"; }} />
           <div style={{ display:"flex", justifyContent:"center", marginTop:10 }}><SeletorIdioma C={C} /></div>
           <h1 style={{ fontSize:20, margin:"10px 0 4px" }}>{t("confirmar.titulo")}</h1>
           <div style={{ fontSize:13, color:C.dim }}>{t("confirmar.subtitulo")}</div>

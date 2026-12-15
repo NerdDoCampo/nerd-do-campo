@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo} from "./i18n";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.51.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.52.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -33,11 +33,11 @@ function carregarLogo() {
   if (_logoPromise) return _logoPromise;
   _logoPromise = (async () => {
     // Via fetch+blob: a imagem vira blob: da mesma origem e NUNCA contamina
-    // (taint) o canvas — mesmo se /logo.png redirecionar p/ outro domínio.
+    // (taint) o canvas — mesmo se /logo.webp redirecionar p/ outro domínio.
     try {
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
-      const res = await fetch("/logo.png", ctrl ? { signal: ctrl.signal } : undefined);
+      const res = await fetch("/logo.webp", ctrl ? { signal: ctrl.signal } : undefined);
       if (timer) clearTimeout(timer);
       if (res.ok) {
         const blob = await res.blob();
@@ -59,7 +59,7 @@ function carregarLogo() {
       const timer = setTimeout(() => resolve(null), 4000);
       i.onload = () => { clearTimeout(timer); resolve(i); };
       i.onerror = () => { clearTimeout(timer); resolve(null); };
-      i.src = "/logo.png";
+      i.src = "/logo.webp";
     });
     _logoCache = img;
     return img;
@@ -1350,10 +1350,26 @@ async function carregarTodasCidades() {
   return todas;
 }
 
-function exportarExcel(dados, colunas, nomeArquivo, instrucoes, abaReferencia) {
-  const XLSX = window.XLSX;
-  // alert() proposital: helper global fora da árvore React (sem acesso ao Toast); falha rara de CDN.
-  if (!XLSX) { alert(traduzirSalvo("comum.recarregue_funcao")); return; }
+// v1.52: biblioteca de planilha (XLSX) sob demanda — antes o script da CDN
+// bloqueava o carregamento de TODAS as páginas, mesmo sem importar/exportar.
+let _xlsxPromise = null;
+function carregarXLSX() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!_xlsxPromise) {
+    _xlsxPromise = new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      el.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+      el.onload = () => (window.XLSX ? resolve(window.XLSX) : reject(new Error("xlsx")));
+      el.onerror = () => { _xlsxPromise = null; reject(new Error("xlsx")); };
+      document.head.appendChild(el);
+    });
+  }
+  return _xlsxPromise;
+}
+
+async function exportarExcel(dados, colunas, nomeArquivo, instrucoes, abaReferencia) {
+  let XLSX;
+  try { XLSX = await carregarXLSX(); } catch { alert(traduzirSalvo("comum.recarregue_funcao")); return; }
   const wb = XLSX.utils.book_new();
   const header = colunas.map(c => c.label);
   const rows = dados.map(row => colunas.map(c => {
@@ -1383,10 +1399,10 @@ function exportarExcel(dados, colunas, nomeArquivo, instrucoes, abaReferencia) {
   XLSX.writeFile(wb, `${nomeArquivo}.xlsx`);
 }
 
-function lerExcel(file) {
+async function lerExcel(file) {
+  let XLSX;
+  try { XLSX = await carregarXLSX(); } catch { throw new Error(traduzirSalvo("comum.excel_indisponivel")); }
   return new Promise((resolve, reject) => {
-    const XLSX = window.XLSX;
-    if (!XLSX) { reject(new Error(traduzirSalvo("comum.excel_indisponivel"))); return; }
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
@@ -2019,11 +2035,11 @@ function VitrineCaptacao() {
         </div>
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(125px, 1fr))", gap:14, marginBottom:30, maxWidth:760, marginLeft:"auto", marginRight:"auto" }}>
           {[
-            ["📅", t("home.hero.item1_tit"), t("home.hero.item1_desc"), "/recurso-estatisticas.png"],
-            ["📋", t("home.hero.item2_tit"), t("home.hero.item2_desc"), "/recurso-financeiro.png"],
-            ["💰", t("home.hero.item3_tit"), t("home.hero.item3_desc"), "/recurso-presenca.png"],
-            ["🎟️", t("home.hero.item4_tit"), t("home.hero.item4_desc"), "/recurso-whatsapp.png"],
-            ["🔒", t("home.hero.item5_tit"), t("home.hero.item5_desc"), "/recurso-privacidade.png"],
+            ["📅", t("home.hero.item1_tit"), t("home.hero.item1_desc"), "/recurso-estatisticas.webp"],
+            ["📋", t("home.hero.item2_tit"), t("home.hero.item2_desc"), "/recurso-financeiro.webp"],
+            ["💰", t("home.hero.item3_tit"), t("home.hero.item3_desc"), "/recurso-presenca.webp"],
+            ["🎟️", t("home.hero.item4_tit"), t("home.hero.item4_desc"), "/recurso-whatsapp.webp"],
+            ["🔒", t("home.hero.item5_tit"), t("home.hero.item5_desc"), "/recurso-privacidade.webp"],
           ].map(([ic, tit, desc, img]) => (
             <div key={tit} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, padding:"18px 16px", textAlign:"left", display:"flex", flexDirection:"column", height:"100%" }}>
               <div style={{ fontSize:26, marginBottom:8 }}>{ic}</div>
@@ -2031,7 +2047,7 @@ function VitrineCaptacao() {
               <div style={{ fontSize:12, color:C.dim, lineHeight:1.5, marginBottom:12, flex:1 }}>{desc}</div>
               <div onClick={() => setImgAmpliada({ src: img, titulo: tit })}
                 style={{ position:"relative", borderRadius:8, overflow:"hidden", cursor:"pointer", border:`1px solid ${C.border}`, aspectRatio:"16/10", background:C.surf2 }}>
-                <img src={img} alt={tit}
+                <img src={img} alt={tit} loading="lazy" decoding="async"
                   onError={e => { e.currentTarget.style.display="none"; e.currentTarget.nextSibling.style.display="flex"; }}
                   style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/>
                 <div style={{ display:"none", width:"100%", height:"100%", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:4, color:C.dim, fontSize:11, textAlign:"center", padding:8 }}>
@@ -2134,7 +2150,7 @@ function Login({ onLogin, aviso }) {
             <div style={{ position:"absolute", inset:-10, borderRadius:"50%",
               background:`radial-gradient(circle, ${C.gold}33 0%, transparent 70%)`,
               filter:"blur(8px)" }}/>
-            <img src="/logo.png" alt="Nerd do Campo"
+            <img src="/logo.webp" alt="Nerd do Campo"
               style={{ width:88, height:88, borderRadius:"50%", objectFit:"cover",
                 border:`3px solid ${C.gold}`, position:"relative",
                 boxShadow:`0 8px 28px ${C.gold}44` }}/>
@@ -6168,7 +6184,7 @@ function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.51.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.52.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -6419,9 +6435,9 @@ function CrudCaixa({ idTime, show, readOnly }) {
 
   const nomeArq = `${tr("caixa.arquivo_extrato")}_${timeData?.[0]?.nome?.replace(/\s+/g,"_") || tr("relfin.time")}`;
 
-  function exportarExcel() {
-    const XLSX = window.XLSX;
-    if (!XLSX) { show(tr("fin.recarregue_funcao"), "error"); return; }
+  async function exportarExcel() {
+    let XLSX;
+    try { XLSX = await carregarXLSX(); } catch { show(tr("fin.recarregue_funcao"), "error"); return; }
     const linhas = linhasRelatorio();
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(linhas);
@@ -8332,7 +8348,7 @@ function AdminAppConteudo() {
       <header className="admin-header" style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 24px", display:"flex", alignItems:"center", gap:16, height:64, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 20px #00000066" }}>
         <button className="menu-toggle" aria-label={t("header.abrir_menu")} aria-expanded={menuAberto} onClick={() => setMenuAberto(true)}
           style={{ display:"none", background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontSize:20, lineHeight:1, padding:"5px 11px", cursor:"pointer", flexShrink:0 }}>☰</button>
-        <img src="/logo.png" alt="Nerd do Campo" style={{ width:36, height:36, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
+        <img src="/logo.webp" alt="Nerd do Campo" style={{ width:36, height:36, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
         <div className="header-titulo" style={{ fontSize:18, fontWeight:800, letterSpacing:"0.06em", textTransform:"uppercase", color:C.cream }}>Nerd do Campo</div>
         <div className="header-badge" style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px" }}>Admin</div>
         {process.env.REACT_APP_ENV === "development" && (
