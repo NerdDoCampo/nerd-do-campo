@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo} from "./i18n";
+import { limiteTitularesValido, camisaNormalizada, normalizarStatusMensalidade, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, telefoneValido, emailValido, totaisCaixa, extratoAcumulado, contarGolsPorNome, contarAssistPorNome } from "./regras";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.55.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.56.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -357,8 +358,6 @@ function temporadaPadrao(lista) {
   if(futuras.length) return futuras[0];
   return [...l].sort((a,b)=>ini(b).localeCompare(ini(a)))[0];
 }
-function telefoneValido(v){ if(!v||!String(v).trim()) return true; const d=String(v).replace(/\D/g,""); return d.length>=10&&d.length<=13; }
-function emailValido(v){ if(!v||!String(v).trim()) return true; return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v).trim()); }
 async function canvasParaBlob(canvas){
   if(!canvas) return null;
   const blob = await new Promise(res=>{ try{ canvas.toBlob(b=>res(b&&b.size?b:null),"image/png"); }catch(e){ res(null); } });
@@ -423,7 +422,6 @@ async function compartilharCanvas(canvasOuDesenhar, nomeArquivo, texto, show){
 }
 
 // ── Limite de titulares (P0-9): vale em TODOS os caminhos ──
-function limiteTitularesValido(v){ const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; }
 // Se o limite não veio pronto (time ainda carregando ou numero_titulares vazio),
 // busca do time e, se vazio, da modalidade (tipo_time do subtipo/tipo).
 async function resolverLimiteTitulares(idTime, limiteAtual){
@@ -451,12 +449,6 @@ async function contarTitularesBanco(idPartida, excluirIdParticipacao){
 // ── REGRA 2: camisa única na partida (jogador real; camisa vazia não bloqueia) ──
 // "07", 7 e " 7 " são a mesma camisa. Vazio/null/0? 0 é camisa digitada: só
 // vazio de verdade (null/""/espaços) fica fora da unicidade.
-function camisaNormalizada(v){
-  if(v===null||v===undefined) return null;
-  const t=String(v).trim();
-  if(!t) return null;
-  return /^\d+$/.test(t) ? String(Number(t)) : t.toUpperCase();
-}
 // Consulta fresca no banco (a lista da tela pode estar velha). Devolve a
 // participação que já usa a camisa, ou null. Erro de rede PROPAGA: quem chama
 // não salva sem conferir, senão a regra furava em silêncio.
@@ -502,15 +494,6 @@ async function garantirParticipacaoJogadorZero(idPartida){
 // vira PAGO. Vale ao SALVAR (todos os caminhos) e ao LER (registro antigo
 // gravado como pago devendo já aparece pendente/inadimplente, sem precisar
 // regravar). Isento/não pago não são reclassificados por valor.
-function normalizarStatusMensalidade(status, valorEsperado, valorPago){
-  const esp=Number(valorEsperado)||0, pg=Number(valorPago)||0;
-  if(status==="pago" && esp>0 && pg+0.005<esp) return pg>0 ? "parcial" : "nao_pago";
-  if(status==="parcial"){
-    if(esp>0 && pg+0.005>=esp) return "pago";
-    if(pg<=0) return "nao_pago";
-  }
-  return status;
-}
 
 // ── REGRA 10: uma partida por data por TIME (todas as temporadas) ──
 // Partida não tem id_time direto: o vínculo é via temporada. Cancelada não
@@ -553,17 +536,8 @@ function mensagemPartidaMesmaData(ocupante, idTemporadaAtual, tr){
 //   instante convertido (14h digitado -> 17:00Z) não tem como ser
 //   distinguido de um 17h digitado; ele continua exibindo o que está
 //   gravado, sem deslocamento novo.
-function partesParede(ts) {
-  const m = String(ts || "").match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
-  if (!m) return null;
-  return { ano:+m[1], mes:+m[2], dia:+m[3], hora:+(m[4]||0), minuto:+(m[5]||0), temHora: m[4] !== undefined };
-}
 // Date "de mentira" em UTC com os componentes da parede — só para formatar
 // (toLocale* com timeZone:"UTC") e comparar; nunca é instante real.
-function dataParede(ts) {
-  const p = partesParede(ts);
-  return p ? new Date(Date.UTC(p.ano, p.mes-1, p.dia, p.hora, p.minuto)) : null;
-}
 // "Agora" na parede de São Paulo, no mesmo relógio de dataParede (comparações).
 function agoraParede() {
   try {
@@ -573,21 +547,8 @@ function agoraParede() {
   } catch(e) { return new Date(); }
 }
 // Monta o timestamp para salvar: data (YYYY-MM-DD) + hora (HH:MM) -> ISO com Z
-function montarDataHoraUTC(dataYMD, horaHM) {
-  if (!dataYMD) return null;
-  const h = (horaHM && /^\d{1,2}:\d{2}$/.test(horaHM)) ? horaHM : "00:00";
-  const [hh, mm] = h.split(":");
-  return `${dataYMD}T${hh.padStart(2,"0")}:${mm}:00.000Z`;
-}
 // Lê a hora (HH:MM) literal, sem conversão de fuso
-function horaDeTS(ts) {
-  const p = partesParede(ts);
-  return p ? `${String(p.hora).padStart(2,"0")}:${String(p.minuto).padStart(2,"0")}` : "";
-}
 // Lê a data (YYYY-MM-DD) literal, sem conversão de fuso
-function dataDeTS(ts) {
-  return ts ? String(ts).slice(0,10) : "";
-}
 function fmtDataParede(ts, opcoes) {
   const d = dataParede(ts);
   return d ? d.toLocaleDateString(localeNerd(), { ...(opcoes||{}), timeZone:"UTC" }) : "—";
@@ -2768,32 +2729,11 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
 
   // agrupa gols e assistências do jogo por jogador → "Fulano (2), Beltrano"
   function listaGols() {
-    const cont = {};
-    if ((gols||[]).length > 0) {
-      // modo detalhado: um registro por gol (autor = participacao.jogador)
-      (gols||[]).forEach(g => { const n = nomeCurto(g.participacao?.jogador); if (n) cont[n] = (cont[n]||0) + 1; });
-    } else {
-      // modo simplificado: total de gols por jogador em participacao.gols
-      (participacoesPartida||[]).forEach(p => { const q = Number(p.gols)||0; if (q>0) { const n = nomeCurto(p.jogador); if (n) cont[n] = (cont[n]||0) + q; } });
-    }
+    const cont = contarGolsPorNome(gols, participacoesPartida, nomeCurto);
     return Object.entries(cont).map(([n,q]) => q>1 ? `${n} (${q})` : n).join(", ");
   }
   function listaAssist() {
-    const cont = {};
-    if ((gols||[]).length > 0) {
-      // modo detalhado: assistente via id_assistente do registro de gol
-      const mapaJog = {};
-      (jogadores||[]).forEach(j => { mapaJog[j.id_jogador] = j; });
-      (gols||[]).forEach(g => {
-        const a = g.id_assistente;
-        if (!a) return;
-        const nome = nomeCurto(mapaJog[a]);
-        if (nome) cont[nome] = (cont[nome]||0) + 1;
-      });
-    } else {
-      // modo simplificado: total de assistências por jogador em participacao.assistencias
-      (participacoesPartida||[]).forEach(p => { const q = Number(p.assistencias)||0; if (q>0) { const n = nomeCurto(p.jogador); if (n) cont[n] = (cont[n]||0) + q; } });
-    }
+    const cont = contarAssistPorNome(gols, participacoesPartida, jogadores, nomeCurto);
     return Object.entries(cont).map(([n,q]) => q>1 ? `${n} (${q})` : n).join(", ");
   }
 
@@ -6302,7 +6242,7 @@ function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.55.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.56.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -6473,9 +6413,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
   if (erroMovs) return <ErroLeitura onRetry={reload}/>;
 
   const movs = movimentos || [];
-  const totalReceitas = movs.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0);
-  const totalDespesas = movs.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0);
-  const saldoAtual = saldoInicial + totalReceitas - totalDespesas;
+  const { totalReceitas, totalDespesas, saldoAtual } = totaisCaixa(movs, saldoInicial);
 
   // Aplicar filtros (origem, temporada via evento, intervalo de datas, natureza, tipo)
   const filtrados = movs.filter(m => {
@@ -6509,12 +6447,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
 
   // Extrato com saldo acumulado
   const temFiltro = filtroOrigem!=="todos" || filtroNatureza!=="todas" || filtroTipo!=="todos" || filtroTemporada!=="todas" || !!dataDe || !!dataAte || !!buscaObs.trim();
-  let acc = saldoInicial;
-  const extrato = filtrados.map(m => {
-    const delta = m.natureza==="receita" ? Number(m.valor||0) : -Number(m.valor||0);
-    acc += delta;
-    return { ...m, saldoAcc: acc, delta };
-  });
+  const extrato = extratoAcumulado(filtrados, saldoInicial);
 
   function origemLabel(m) {
     if (m.origem==="mensalidade") return tr("caixa.origem_mensalidade");

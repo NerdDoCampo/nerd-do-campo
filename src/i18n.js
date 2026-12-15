@@ -33,7 +33,7 @@ export function localeSalvo() { return localeAtual(idiomaSalvo()); }
 // Conheca.jsx (chrome — SECOES/FAQ ficam como arrays por idioma no
 // próprio arquivo, não aqui) e Admin.jsx (só login + menu principal).
 // Todas as telas devem usar t() para textos visíveis e localeAtual() para formatação.
-const DICT = {
+export const DICT = {
   pt: {
     // navegação / geral
     "nav.area_gestor": "🔑 Área do gestor",
