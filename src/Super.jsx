@@ -237,7 +237,8 @@ function useQuery(fetcher, deps=[], opts={}) {
     catch(e) { setError(e.message); }
     finally { setLoading(false); }
   }, deps);
-  useEffect(() => { load(); }, [load]);
+  const _seq = useRef(0);
+  useEffect(() => { setData(null); const seq=++_seq.current; (async()=>{ setLoading(true); try{ const r=await fetcher(); if(_seq.current===seq) setData(r); }catch(e){ if(_seq.current===seq) setError(e.message); }finally{ if(_seq.current===seq) setLoading(false); } })(); }, [load]);
   useEffect(() => {
     if (!opts.refetchInterval) return;
     const id = setInterval(() => { load(); }, opts.refetchInterval);
@@ -1094,6 +1095,8 @@ const MODULOS_ADMIN = [
   { id:"caixa",        label:"💵 Caixa" },
   { id:"eventos",      label:"🎉 Eventos" },
   { id:"tiposmov",     label:"🏷️ Tipos de Movimento" },
+  { id:"premiacao",    label:"🏆 Premiação" },
+  { id:"times_internos", label:"🆚 Times Internos" },
 ];
 
 function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
@@ -3441,7 +3444,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.41.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

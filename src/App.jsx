@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
 
@@ -16,50 +16,16 @@ async function sb(path) {
 
 // ── Paleta ────────────────────────────────────────────────────
 // Conta pública de demonstração — divulgada no login, no /conheca e no app público.
-const DEMO_EMAIL = "vemtestar@nerddocampo.com.br";
-const DEMO_SENHA = "teste2026";
-// Copia um valor solto (e-mail OU senha) para colar direto no campo.
-// Usa a API moderna e cai num fallback que funciona no iOS.
-async function copiarDemo(txt) {
-  try { if (navigator?.clipboard) { await navigator.clipboard.writeText(txt); return true; } } catch (e) { /* cai no fallback */ }
-  try {
-    const ta = document.createElement("textarea");
-    ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(ta);
-    return ok;
-  } catch (e) { return false; }
-}
 
 // Bloco da conta de demonstração (usado no /conheca e no app público)
 function BlocoDemo({ titulo, texto, rodape }) {
-  const [copiado, setCopiado] = useState("");
-  async function copiar(campo, valor) {
-    const ok = await copiarDemo(valor);
-    setCopiado(ok ? campo : "erro");
-    setTimeout(() => setCopiado(""), 2000);
-  }
-  const linha = (campo, rotulo, valor) => (
-    <div style={{ display:"flex", alignItems:"center", gap:8, padding:"5px 0" }}>
-      <span style={{ color:C.dim, fontSize:12, width:48, flexShrink:0 }}>{rotulo}</span>
-      <span style={{ color:C.cream, fontFamily:"monospace", fontSize:12, flex:1, wordBreak:"break-all" }}>{valor}</span>
-      <button onClick={() => copiar(campo, valor)} aria-label={`Copiar ${rotulo.toLowerCase()}`}
-        style={{ background:"transparent", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:6, padding:"4px 9px", fontSize:11, fontWeight:700, cursor:"pointer", fontFamily:"inherit", flexShrink:0, whiteSpace:"nowrap" }}>
-        {copiado === campo ? "✅" : "📋"}
-      </button>
-    </div>
-  );
   return (
     <div style={{ border:`1px dashed ${C.gold}`, background:`${C.gold}12`, borderRadius:12, padding:"14px 16px", margin:"18px auto", maxWidth:520, textAlign:"left" }}>
       <div style={{ fontSize:14, fontWeight:800, color:C.gold, marginBottom:5 }}>{titulo}</div>
       <div style={{ fontSize:12.5, color:C.cream, lineHeight:1.5, marginBottom:10 }}>{texto}</div>
       <div style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 11px", marginBottom:10 }}>
-        {linha("email", "E-mail", DEMO_EMAIL)}
-        <div style={{ borderTop:`1px solid ${C.border}` }} />
-        {linha("senha", "Senha", DEMO_SENHA)}
+        <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>Entre com um toque na tela seguinte — sem digitar e-mail nem senha. É uma conta de demonstração compartilhada: não coloque dados reais nela.</div>
       </div>
-      {copiado === "erro" && <div style={{ fontSize:11, color:C.dim, marginBottom:8 }}>Não deu pra copiar — segure o texto para selecionar.</div>}
       <a href="/admin" style={{ display:"block", background:C.gold, color:"#0B3D2E", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, textAlign:"center", textDecoration:"none" }}>
         Abrir a demonstração
       </a>
@@ -115,7 +81,8 @@ function useQuery(fetcher, deps = []) {
     catch (e) { setError(e.message); }
     finally { setLoading(false); }
   }, deps);
-  useEffect(() => { load(); }, [load]);
+  const _seq = useRef(0);
+  useEffect(() => { setData(null); const seq=++_seq.current; (async()=>{ setLoading(true); try{ const r=await fetcher(); if(_seq.current===seq) setData(r); }catch(e){ if(_seq.current===seq) setError(e.message); }finally{ if(_seq.current===seq) setLoading(false); } })(); }, [load]);
   return { data, loading, error };
 }
 
@@ -126,6 +93,8 @@ function resultado(p) {
   if (p.gols_marcados < p.gols_sofridos) return { label:"Derrota", cor:C.loss };
   return { label:"Empate", cor:C.draw };
 }
+function hojeLocalYMD(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
+function temporadaPadrao(lista){const l=(lista||[]).filter(Boolean);if(!l.length)return null;const hoje=hojeLocalYMD();return l.find(t=>t.atual===true||t.atual==="S")||l.find(t=>{const i=String(t.data_inicio||"").slice(0,10),f=String(t.data_fim||"").slice(0,10);return i&&i<=hoje&&(!f||f>=hoje);})||[...l].sort((a,b)=>String(b.data_inicio||"").localeCompare(String(a.data_inicio||"")))[0];}
 function fmtData(ts) { return ts ? new Date(ts).toLocaleDateString(localeNerd(), { timeZone:"UTC" }) : "—"; }
 // distância em km entre duas coordenadas (haversine)
 function distanciaKm(lat1, lon1, lat2, lon2) {
@@ -220,12 +189,7 @@ function SeletorTimes({ onSelect }) {
     (tiposAtivos||[]).forEach(t => { if (!vistos.has(t.descricao)) { vistos.add(t.descricao); out.push(t); } });
     return out;
   }, [tiposAtivos]);
-  // Abre em "Futebol de Campo" se existir; senão, "todos". Compara por NOME (robusto a duplicados).
-  useEffect(() => { if (tiposAtivos?.length && tipoFiltro === null) {
-    const temCampo = (tiposAtivos||[]).some(t => t.descricao.toLowerCase().includes("campo"));
-    const fc = (tiposAtivos||[]).find(t => t.descricao.toLowerCase().includes("campo"));
-    setTipoFiltro(temCampo ? fc.descricao : "todos");
-  } }, [tiposAtivos]);
+  useEffect(() => { if (tipoFiltro === null) setTipoFiltro("todos"); }, [tipoFiltro]);
 
   // Filtrar times (e enriquecer com cidade/campo resolvidos das listas separadas)
   const times = useMemo(() => {
@@ -484,9 +448,15 @@ function SeletorTimes({ onSelect }) {
           <div style={{ fontSize:13, fontWeight:800, color:C.dim, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:16 }}>{t("home.destaque.todos_times")}</div>
         )}
 
+        {times.length===0 ? (
+          <div style={{textAlign:"center",padding:"32px 16px",color:C.dim}}>
+            <div style={{fontSize:15,fontWeight:700,color:C.cream,marginBottom:8}}>Nenhum time encontrado com esses filtros.</div>
+            <button onClick={()=>{setTipoFiltro("todos");}} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>Limpar filtros</button>
+          </div>
+        ) : (
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(260px,1fr))", gap:16 }}>
           {timesNormais.map(tm => <CardTime key={tm.id_time} t={tm} onSelect={onSelect} />)}
-        </div>
+        </div>)}
       </main>
 
       {/* Conta de demonstração */}
@@ -673,7 +643,7 @@ function VisaoGeralTurma({ temporada }) {
               <span style={{ fontWeight:800, color:C.gold }}>{g.placar_a} × {g.placar_b}</span>
               <span>{g.nome_b}</span>
               <span style={{ display:"inline-block", width:11, height:11, borderRadius:"50%", background:g.cor_b||C.dim }} />
-              <span style={{ marginLeft:"auto", fontSize:11, color:C.dim }}>{g.data ? new Date(g.data).toLocaleDateString(localeNerd()) : ""}</span>
+              <span style={{ marginLeft:"auto", fontSize:11, color:C.dim }}>{g.data ? new Date(g.data).toLocaleDateString(localeNerd(),{timeZone:"UTC"}) : ""}</span>
             </div>
           ))}
         </Card>
@@ -1251,7 +1221,7 @@ function TimeApp({ time, onVoltar }) {
     [time.id_time]
   );
   const [temporadaSel, setTemporadaSel] = useState(null);
-  useEffect(() => { if (temporadas?.length && !temporadaSel) setTemporadaSel(temporadas[0]); }, [temporadas]);
+  useEffect(() => { if (temporadas?.length && !temporadaSel) setTemporadaSel(temporadaPadrao(temporadas)); }, [temporadas, temporadaSel]);
 
   const screens = temporadaSel ? [
     <VisaoGeral   key="vg"    temporada={temporadaSel}/>,
@@ -1272,6 +1242,8 @@ function TimeApp({ time, onVoltar }) {
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:13, fontWeight:800, textTransform:"uppercase", color:C.cream, lineHeight:1.1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{time.nome}</div>
         </div>
+        <button onClick={async()=>{ const url=`${window.location.origin}/?time=${time.id_time}`; try{ if(navigator.share){ await navigator.share({title:time.nome,text:`Acompanhe o ${time.nome} no Nerd do Campo`,url}); } else { await navigator.clipboard.writeText(url); alert("Link do time copiado!"); } }catch(e){} }}
+          style={{flexShrink:0,background:"none",border:`1px solid ${C.gold}`,borderRadius:8,color:C.gold,fontFamily:"inherit",fontWeight:700,fontSize:11,padding:"6px 10px",cursor:"pointer"}}>🔗 Compartilhar</button>
         {(temporadas||[]).length > 0 && (
           <select
             value={temporadaSel?.id_temporada || ""}
@@ -1428,6 +1400,8 @@ function ModalSolicitacao({ onClose }) {
       if (!form.id_tipo_time) return t("cadastro.erro.modalidade");
       const tipoSel = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(form.id_tipo_time));
       if (tipoSel?.eh_turma_fechada && !form.id_subtipo) return t("cadastro.erro.modalidade_turma");
+      if (!form.id_cidade) return "Escolha a cidade do time.";
+      if (form.data_fundacao && form.data_fundacao > hojeLocalYMD()) return "A data de fundação não pode estar no futuro.";
     }
     return "";
   }
@@ -1636,12 +1610,21 @@ function ModalSolicitacao({ onClose }) {
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
             </div>
 
-            <button onClick={() => setStep(2)}
-              disabled={!form.nome_time.trim()}
-              style={{ background: form.nome_time.trim() ? C.gold : C.surf2,
-                color: form.nome_time.trim() ? "#0B3D2E" : C.dim,
+            {erro && <div style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:12, color:C.loss }}>{erro}</div>}
+            <button onClick={() => {
+                if(!form.nome_time.trim()){setErro(t("cadastro.erro.nome_time"));return;}
+                if(!modoJogo){setErro(t("cadastro.erro.modo_jogo"));return;}
+                if(!form.id_tipo_time){setErro(t("cadastro.erro.modalidade"));return;}
+                const _ts=(tipos||[]).find(tp=>String(tp.id_tipo_time)===String(form.id_tipo_time));
+                if(_ts?.eh_turma_fechada&&!form.id_subtipo){setErro(t("cadastro.erro.modalidade_turma"));return;}
+                if(!form.id_cidade){setErro("Escolha a cidade do time para continuar.");return;}
+                if(form.data_fundacao&&form.data_fundacao>hojeLocalYMD()){setErro("A data de fundação não pode estar no futuro.");return;}
+                setErro(""); setStep(2);
+              }}
+              style={{ background: C.gold,
+                color: "#0B3D2E",
                 border:"none", borderRadius:10, padding:"13px", fontFamily:"inherit",
-                fontWeight:800, fontSize:14, cursor: form.nome_time.trim() ? "pointer" : "not-allowed",
+                fontWeight:800, fontSize:14, cursor: "pointer",
                 textTransform:"uppercase", marginTop:4 }}>
               {t("cadastro.proximo")}
             </button>
@@ -1740,11 +1723,21 @@ export default function App() {
 
 function AppConteudo() {
   const [timeSel, setTimeSel] = useState(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("time");
+    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&select=*&limit=1`).then(r=>{ if(r?.[0]) setTimeSel(r[0]); }).catch(()=>{});
+    // eslint-disable-next-line
+  }, []);
+  useEffect(() => {
+    document.title = timeSel ? `${timeSel.nome} — Nerd do Campo` : "Nerd do Campo — organize seu time de futebol amador";
+    const url = timeSel ? `${window.location.pathname}?time=${timeSel.id_time}` : window.location.pathname;
+    window.history.replaceState(null,"",url);
+  }, [timeSel]);
   const { data: manut, loading: loadManut } = useQuery(() =>
     sb(`config_sistema?chave=eq.sistema_manutencao&select=valor&limit=1`)
   );
 
-  if (loadManut) return null;
+  if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>⚽ Carregando o Nerd do Campo…</div>;
   if (["true","1"].includes(String(manut?.[0]?.valor ?? "").trim().toLowerCase())) return <TelaManutencao/>;
 
   if (timeSel) return <TimeApp time={timeSel} onVoltar={() => setTimeSel(null)} />;

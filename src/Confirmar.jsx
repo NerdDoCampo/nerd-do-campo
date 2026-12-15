@@ -98,10 +98,10 @@ export default function Confirmar() {
     if (!q) return null;
     try {
       const d = new Date(q);
-      const data = d.toLocaleDateString(localeNerd(), { weekday: "long", day: "2-digit", month: "long" });
+      const data = d.toLocaleDateString(localeNerd(), { weekday: "long", day: "2-digit", month: "long", timeZone:"UTC" });
       // se tiver hora significativa (não meia-noite), mostra
-      const temHora = d.getHours() !== 0 || d.getMinutes() !== 0;
-      const hora = temHora ? d.toLocaleTimeString(localeNerd(), { hour: "2-digit", minute: "2-digit" }) : null;
+      const temHora = d.getUTCHours() !== 0 || d.getUTCMinutes() !== 0;
+      const hora = temHora ? d.toLocaleTimeString(localeNerd(), { hour: "2-digit", minute: "2-digit", timeZone:"UTC" }) : null;
       return hora ? `${data} às ${hora}` : data;
     } catch { return null; }
   }

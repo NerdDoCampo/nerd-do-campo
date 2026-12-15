@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.41.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -9,19 +9,6 @@ const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG"
 // Conta pública de demonstração — divulgada no login, no /conheca e no app público.
 const DEMO_EMAIL = "vemtestar@nerddocampo.com.br";
 const DEMO_SENHA = "teste2026";
-// Copia um valor solto (e-mail OU senha) para colar direto no campo.
-// Usa a API moderna e cai num fallback que funciona no iOS.
-async function copiarDemo(txt) {
-  try { if (navigator?.clipboard) { await navigator.clipboard.writeText(txt); return true; } } catch (e) { /* cai no fallback */ }
-  try {
-    const ta = document.createElement("textarea");
-    ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(ta);
-    return ok;
-  } catch (e) { return false; }
-}
 
 const C = {
   bg:      "#0B3D2E", surface: "#103D2A", surf2: "#174D36",
@@ -291,8 +278,44 @@ function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
 // ── Paleta ────────────────────────────────────────────────────
 
 
+
+// ── Helpers v1.42: data local, temporada padrão, validações, compartilhar ──
+function hojeLocalYMD() {
+  try { return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()); }
+  catch(e){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+}
+function temporadaPadrao(lista) {
+  const l=(lista||[]).filter(Boolean); if(!l.length) return null;
+  const hoje=hojeLocalYMD();
+  const atual=l.find(t=>t.atual===true||t.atual==="S"||t.eh_atual===true);
+  if(atual) return atual;
+  const contem=l.find(t=>{const i=String(t.data_inicio||"").slice(0,10),f=String(t.data_fim||"").slice(0,10);return i&&i<=hoje&&(!f||f>=hoje);});
+  if(contem) return contem;
+  return [...l].sort((a,b)=>String(b.data_inicio||"").localeCompare(String(a.data_inicio||"")))[0];
+}
+function telefoneValido(v){ if(!v||!String(v).trim()) return true; const d=String(v).replace(/\D/g,""); return d.length>=10&&d.length<=13; }
+function emailValido(v){ if(!v||!String(v).trim()) return true; return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v).trim()); }
+async function canvasParaBlob(canvas){ return await new Promise(res=>{ try{canvas.toBlob(b=>res(b&&b.size?b:null),"image/png");}catch(e){res(null);} }); }
+async function compartilharCanvas(canvas,nomeArquivo,texto,show){
+  const blob=await canvasParaBlob(canvas);
+  if(!blob){ show&&show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.","error"); return false; }
+  const arquivo=new File([blob],nomeArquivo,{type:"image/png"});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[arquivo]})){ await navigator.share(texto?{files:[arquivo],text:texto}:{files:[arquivo]}); return true; }
+    throw new Error("sem-share");
+  }catch(e){
+    if(e&&e.name==="AbortError") return false;
+    try{
+      const url=URL.createObjectURL(blob); const a=document.createElement("a");
+      a.href=url; a.download=nomeArquivo; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),4000);
+      show&&show("Imagem baixada! É só anexar no grupo.","success"); return true;
+    }catch(e2){ show&&show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.","error"); return false; }
+  }
+}
+
 // Funções auxiliares compartilhadas
-function fmtDataP(ts) { return ts ? new Date(ts).toLocaleDateString(localeNerd()) : "—"; }
+function fmtDataP(ts) { return ts ? new Date(ts).toLocaleDateString(localeNerd(), { timeZone:"UTC" }) : "—"; }
 // ── Tratamento de HORA — "hora da parede" (Caminho A) ──
 // Convenção: a hora é gravada e lida literalmente em UTC, sem conversão
 // de fuso. Assim "14h" digitado é "14h" em qualquer lugar do mundo.
@@ -374,8 +397,14 @@ function VisaoGeral({ temporada }) {
   );
   const { data: topGols }   = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&order=gols_marcados.desc&limit=5`), [temporada.id_temporada]);
   const { data: topAssist } = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&order=assistencias.desc&limit=5`), [temporada.id_temporada]);
+  const { data: turmaJogsVG } = useQuery(() => sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`).catch(()=>[]), [temporada.id_temporada]);
+  const { data: encontrosVG } = useQuery(() => sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro,data`).catch(()=>[]), [temporada.id_temporada]);
+  const { data: jogosVG } = useQuery(() => sb(`encontro_jogo?select=id_encontro_jogo,placar_a,placar_b,encontro!inner(id_temporada)&encontro.id_temporada=eq.${temporada.id_temporada}`).catch(()=>[]), [temporada.id_temporada]);
 
   if (loading) return <Spinner />;
+  const ehTurmaVG = (encontrosVG||[]).length>0;
+  const topGolsEfetivo = ehTurmaVG ? [...(turmaJogsVG||[])].filter(j=>(j.gols||0)>0).sort((a,b)=>b.gols-a.gols).slice(0,5).map(j=>({jogador:j.apelido||j.nome,camisa:j.camisa||"",posicao:`${j.presencas||0} presença(s)`,gols_marcados:j.gols})) : topGols;
+  const topAssistEfetivo = ehTurmaVG ? [...(turmaJogsVG||[])].filter(j=>(j.assistencias||0)>0).sort((a,b)=>b.assistencias-a.assistencias).slice(0,5).map(j=>({jogador:j.apelido||j.nome,camisa:j.camisa||"",posicao:`${j.presencas||0} presença(s)`,assistencias:j.assistencias})) : topAssist;
 
   const jogadas = (partidas||[]).filter(p => p.cancelada !== "S" && p.gols_marcados !== null);
   const v  = jogadas.filter(p => p.gols_marcados > p.gols_sofridos).length;
@@ -449,6 +478,14 @@ function VisaoGeral({ temporada }) {
         </Card>
       )}
       <style>{`.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}@media(max-width:480px){.stat-grid{grid-template-columns:repeat(2,1fr)}}`}</style>
+      {ehTurmaVG ? (<>
+      <div className="stat-grid">
+        <StatCard label="Encontros" value={(encontrosVG||[]).length}/>
+        <StatCard label="Jogos de rodízio" value={(jogosVG||[]).length}/>
+        <StatCard label="Gols" value={(turmaJogsVG||[]).reduce((a,j)=>a+(j.gols||0),0)}/>
+        <StatCard label="Presenças" value={(turmaJogsVG||[]).reduce((a,j)=>a+(j.presencas||0),0)}/>
+      </div>
+      </>) : (<>
       <div className="stat-grid">
         <StatCard label="Jogos" value={jogadas.length}/>
         <StatCard label="Vitórias" value={v} cor={C.win}/>
@@ -461,6 +498,7 @@ function VisaoGeral({ temporada }) {
         <StatCard label="Gols Contra" value={gs} cor={C.dim}/>
         <StatCard label="Aproveit." value={`${pct}%`} cor={pct>=60?C.win:pct>=40?C.draw:C.loss}/>
       </div>
+      </>)}
 
       <style>{`.duo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:480px){.duo-grid{grid-template-columns:1fr}}`}</style>
       <div className="duo-grid">
@@ -490,8 +528,8 @@ function VisaoGeral({ temporada }) {
       </div>
 
       <div className="duo-grid">
-        <Card><div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>⚽ Artilheiros</div><RankList items={topGols} valKey="gols_marcados" cor={C.gold}/></Card>
-        <Card><div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>🅰️ Assistências</div><RankList items={topAssist} valKey="assistencias" cor={C.win}/></Card>
+        <Card><div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>⚽ Artilheiros</div><RankList items={topGolsEfetivo} valKey="gols_marcados" cor={C.gold}/></Card>
+        <Card><div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>🅰️ Assistências</div><RankList items={topAssistEfetivo} valKey="assistencias" cor={C.win}/></Card>
       </div>
     </div>
   );
@@ -794,8 +832,21 @@ function Estatisticas({ time, temporada }) {
     () => temporada?.id_temporada ? sb(`vw_craque_ano?id_temporada=eq.${temporada.id_temporada}&select=id_jogador,titulos,jogador:id_jogador(nome,apelido,camisa,foto_url)&order=titulos.desc`) : Promise.resolve([]),
     [temporada?.id_temporada]
   );
+  const { data: turmaJogs } = useQuery(
+    () => temporada?.id_temporada ? sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`).catch(()=>[]) : Promise.resolve([]),
+    [temporada?.id_temporada]
+  );
   if (loading) return <Spinner />;
-  const sorted = [...(stats||[])].sort((a,b) => {
+  const _mapaStats={}; (stats||[]).forEach(j=>{_mapaStats[j.id_jogador]={...j};});
+  (turmaJogs||[]).forEach(j=>{ const atual=_mapaStats[j.id_jogador]||{id_jogador:j.id_jogador,jogador:j.apelido||j.nome,camisa:j.camisa||"",posicao:"",total_partidas:0,partidas_titular:0,partidas_reserva:0,partidas_capitao:0,gols_marcados:0,assistencias:0,gols_contra:0,cartoes_amarelos:0,cartoes_vermelhos:0};
+    atual.total_partidas=(atual.total_partidas||0)+(j.presencas||0);
+    atual.gols_marcados=(atual.gols_marcados||0)+(j.gols||0);
+    atual.assistencias=(atual.assistencias||0)+(j.assistencias||0);
+    atual.gols_contra=(atual.gols_contra||0)+(j.gols_contra||0);
+    atual.cartoes_amarelos=(atual.cartoes_amarelos||0)+(j.cartoes_amarelos||j.cartao_amarelo||0);
+    atual.cartoes_vermelhos=(atual.cartoes_vermelhos||0)+(j.cartoes_vermelhos||j.cartao_vermelho||0);
+    _mapaStats[j.id_jogador]=atual; });
+  const sorted = Object.values(_mapaStats).sort((a,b) => {
     const va=a[sortKey]??0; const vb=b[sortKey]??0;
     return asc?va-vb:vb-va;
   });
@@ -927,7 +978,7 @@ function Gols({ temporada }) {
 function VisaoAppPublico({ time, temporadas, onNavegar }) {
   const [aba, setAba] = useState(0);
   const [temporadaSel, setTemporadaSel] = useState(null);
-  useEffect(() => { if (temporadas?.length && !temporadaSel) setTemporadaSel(temporadas[0]); }, [temporadas]);
+  useEffect(() => { if (temporadas?.length && !temporadaSel) setTemporadaSel(temporadaPadrao(temporadas)); }, [temporadas, temporadaSel]);
 
   const TABS_P = [
     { label:"Visão Geral", icon:"📊" },
@@ -1071,8 +1122,13 @@ function lerExcel(file) {
         const wb = XLSX.read(e.target.result, { type: "array", cellDates: true });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(ws, { defval: "", raw: false });
-        resolve(rows);
-      } catch (err) { reject(err); }
+        const uteis = (rows||[]).filter(r=>Object.values(r).some(v=>String(v||"").trim()!==""));
+        if(!uteis.length) { reject(new Error("Arquivo vazio ou formato não reconhecido. Nenhum dado foi importado. Baixe o modelo em Exportar e preencha a aba Dados.")); return; }
+        const cabecalhos = Object.keys(uteis[0]||{});
+        if(!cabecalhos.some(c=>["nome","descricao","data"].includes(String(c).trim().toLowerCase()))) { reject(new Error(`Formato não reconhecido: a primeira linha deve ter as colunas do modelo (encontrei: ${cabecalhos.join(", ")||"nenhuma"}). Nenhum dado foi importado.`)); return; }
+        uteis.forEach(r=>{ if(r.id!==undefined&&r.id!==""){ ["id_jogador","id_adversario","id_campo","id_temporada","id_partida","id_time_interno","id_evento"].forEach(k=>{ if(r[k]===undefined||r[k]==="") r[k]=r.id; }); } });
+        resolve(uteis);
+      } catch (err) { reject(err?.message?.includes("importado")?err:new Error("Arquivo vazio ou formato não reconhecido. Nenhum dado foi importado. Use o modelo baixado em Exportar (.xlsx).")); }
     };
     reader.onerror = () => reject(new Error("Erro ao ler arquivo"));
     reader.readAsArrayBuffer(file);
@@ -1085,12 +1141,13 @@ function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
   return (
     <div style={{ display:"flex", gap:8 }}>
       <button onClick={onExportar} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
-        📥 {t("comum.exportar")}
+        📥 {t("comum.exportar")} / modelo
       </button>
       <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📤 {loadingImport?t("comum.validando"):t("comum.importar")}
       </button>
       <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={e => { if(e.target.files[0]) onImportar(e.target.files[0]); e.target.value=""; }} style={{ display:"none" }}/>
+      <span style={{ fontSize:11, color:"#8FAF9A", alignSelf:"center" }}>Importar: baixe o modelo em Exportar, preencha a aba Dados sem mudar os cabeçalhos e envie o .xlsx. É tudo-ou-nada: se der erro, nada é importado.</span>
     </div>
   );
 }
@@ -1099,13 +1156,13 @@ function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
   const { t } = useIdioma();
   if (!resultado) return null;
   const { erros, validos, mensagem, resumo } = resultado;
-  const temErros = erros && erros.length > 0;
+  const temErros = (erros && erros.length > 0) || !validos;
   return (
     <div style={{ position:"fixed", inset:0, background:"#00000088", display:"flex", alignItems:"center", justifyContent:"center", zIndex:600, padding:24 }}>
       <div style={{ background:"#103D2A", borderRadius:12, border:"1px solid #1F5C3E", width:"100%", maxWidth:600, maxHeight:"80vh", display:"flex", flexDirection:"column" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 20px", borderBottom:"1px solid #1F5C3E" }}>
           <span style={{ fontWeight:700, fontSize:16, textTransform:"uppercase", color:temErros?"#E53935":"#4CAF50" }}>
-            {temErros?`❌ ${t("comum.erros_encontrados")}`:`✅ ${t("comum.pronto_importar")}`}
+            {temErros?"❌ Nada para importar":`✅ ${t("comum.pronto_importar")}`}
           </span>
           <button onClick={onClose} aria-label={t("comum.fechar")} style={{ background:"none", border:"none", color:"#8FAF9A", fontSize:20, cursor:"pointer" }}>✕</button>
         </div>
@@ -1425,12 +1482,13 @@ function useQuery(fetcher, deps = []) {
     catch (e) { setError(e.message); }
     finally { setLoading(false); }
   }, deps);
-  useEffect(() => { load(); }, [load]);
+  const _seq = useRef(0);
+  useEffect(() => { setData(null); const seq=++_seq.current; (async()=>{ setLoading(true); try{ const r=await fetcher(); if(_seq.current===seq) setData(r); }catch(e){ if(_seq.current===seq) setError(e.message); }finally{ if(_seq.current===seq) setLoading(false); } })(); }, [load]);
   return { data, loading, error, reload: load };
 }
 
 const _semAcento = (s) => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-function fmtData(ts) { return ts ? new Date(ts).toLocaleDateString(localeNerd()) : "—"; }
+function fmtData(ts) { return ts ? new Date(String(ts).length===10?ts+"T12:00:00Z":ts).toLocaleDateString(localeNerd(), { timeZone:"UTC" }) : "—"; }
 function fmtHora(ts) { return ts ? new Date(ts).toLocaleTimeString(localeNerd(), { hour: "2-digit", minute: "2-digit", timeZone:"UTC" }) : "—"; }
 function resultado(p) {
   if (p.cancelada === "S")      return { label: "Cancelado", cor: C.dim };
@@ -1592,7 +1650,6 @@ function Login({ onLogin, aviso }) {
   const [emailRec, setEmailRec] = useState("");
   const [enviandoRec, setEnviandoRec] = useState(false);
   const [msgRec, setMsgRec] = useState(null);
-  const [copiadoDemo, setCopiadoDemo] = useState("");
 
   async function handleLogin(emailArg, senhaArg) {
     const mail = typeof emailArg === "string" ? emailArg : email;
@@ -1677,20 +1734,7 @@ function Login({ onLogin, aviso }) {
         <div style={{ fontSize:12, color:C.cream, lineHeight:1.5, marginBottom:10 }}>
           {t("login.demo_texto")}
         </div>
-        <div style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 11px", marginBottom:10 }}>
-          {[["email",t("login.email"),DEMO_EMAIL],["senha",t("login.senha"),DEMO_SENHA]].map(([campo, rotulo, valor], idx) => (
-            <div key={campo} style={{ display:"flex", alignItems:"center", gap:8, padding:"5px 0", borderTop: idx === 0 ? "none" : `1px solid ${C.border}` }}>
-              <span style={{ color:C.dim, fontSize:11.5, width:46, flexShrink:0 }}>{rotulo}</span>
-              <span style={{ color:C.cream, fontFamily:"monospace", fontSize:11.5, flex:1, wordBreak:"break-all" }}>{valor}</span>
-              <button onClick={async () => { const ok = await copiarDemo(valor); setCopiadoDemo(ok ? campo : "erro"); setTimeout(() => setCopiadoDemo(""), 2000); }}
-                aria-label={`Copiar ${rotulo.toLowerCase()}`}
-                style={{ background:"transparent", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:6, padding:"4px 9px", fontSize:11, fontWeight:700, cursor:"pointer", fontFamily:"inherit", flexShrink:0 }}>
-                {copiadoDemo === campo ? "✅" : "📋"}
-              </button>
-            </div>
-          ))}
-        </div>
-        {copiadoDemo === "erro" && <div style={{ fontSize:11, color:C.dim, marginBottom:8 }}>{t("login.copiar_erro")}</div>}
+        <div style={{fontSize:12,color:C.dim,lineHeight:1.5,marginBottom:10}}>Entre com um toque, sem digitar nada. Conta compartilhada de demonstração: não coloque dados reais.</div>
         <button onClick={() => { setEmail(DEMO_EMAIL); setSenha(DEMO_SENHA); handleLogin(DEMO_EMAIL, DEMO_SENHA); }} disabled={loading}
           style={{ width:"100%", background:C.gold, color:"#0B3D2E", border:"none", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, cursor:loading?"default":"pointer", fontFamily:"inherit" }}>
           {loading ? t("login.entrando") : t("login.demo_botao")}
@@ -1722,6 +1766,7 @@ function Login({ onLogin, aviso }) {
                 {msgRec.txt}
               </div>
             )}
+            <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>A recuperação é pelo e-mail cadastrado. Se o e-mail estiver errado ou você não tiver mais acesso a ele, chama a gente no WhatsApp <a href="https://wa.me/5551994418950?text=Oi!%20N%C3%A3o%20consigo%20recuperar%20minha%20senha%20do%20Nerd%20do%20Campo." target="_blank" rel="noopener noreferrer" style={{color:C.win,fontWeight:700}}>(51) 99441-8950</a> que a gente ajuda a recuperar o acesso.</div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
               <Btn variant="secondary" onClick={() => setModalRecuperar(false)}>{t("login.fechar")}</Btn>
               <Btn onClick={enviarRecuperacao} disabled={enviandoRec}>{enviandoRec ? t("login.enviando") : t("login.enviar_link")}</Btn>
@@ -2254,25 +2299,9 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
   async function compartilhar() {
     setGerando(true);
     try {
-      const canvas = await desenharCard();
-      const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
-      if (!blob) throw new Error("Falha ao gerar imagem");
-      const arquivo = new File([blob], "resultado-nerd-do-campo.png", { type: "image/png" });
-
-      // tenta Web Share com arquivo (celular)
-      if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-        await navigator.share({ files: [arquivo] });
-      } else {
-        // fallback: baixar a imagem
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url; a.download = "resultado-nerd-do-campo.png";
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        show && show("Imagem baixada! É só anexar no grupo.", "success");
-      }
+      const canvas = await desenharCard(); await compartilharCanvas(canvas,"resultado-nerd-do-campo.png",null,show);
     } catch (e) {
-      if (e.name !== "AbortError") show && show("Não consegui compartilhar: " + e.message, "error");
+      if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
     } finally { setGerando(false); }
   }
 
@@ -2438,7 +2467,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
         show && show("Imagem baixada e link copiado! Cole no grupo junto da imagem.", "success");
       }
     } catch (e) {
-      if (e.name !== "AbortError") show && show("Não consegui convocar: " + e.message, "error");
+      if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
     } finally { setGerando(false); }
   }
 
@@ -2635,7 +2664,7 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
         show && show("Imagem baixada e link copiado! Cole no grupo junto da imagem.", "success");
       }
     } catch (e) {
-      if (e.name !== "AbortError") show && show("Não consegui compartilhar: " + e.message, "error");
+      if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
     } finally { setGerando(false); }
   }
 
@@ -2910,6 +2939,13 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
         if (!(await confirmar(`A escalação tem ${titularesEscalados} titulares, mas o time joga com ${numeroTitulares}. Confirmar mesmo assim? (Ex: faltaram jogadores no dia.)`, { textoOk:"Salvar assim mesmo" }))) return;
       }
     }
+    const gm=Number(placar.gols_marcados), gs=Number(placar.gols_sofridos);
+    if(!Number.isInteger(gm)||!Number.isInteger(gs)||gm<0||gs<0){show("Placar precisa ser número inteiro maior ou igual a zero.","error");return;}
+    const somaGols=(participacoes||[]).reduce((sum,x)=>sum+(x.gols||0),0)+(gols||[]).length;
+    const somaContra=(participacoes||[]).reduce((sum,x)=>sum+(x.gols_contra||0),0);
+    if((somaGols>0&&somaGols!==gm)||(somaContra>0&&somaContra!==gs)){
+      if(!(await confirmar(`O placar (${gm} x ${gs}) não bate com os gols lançados (${somaGols} a favor${somaContra?`, ${somaContra} contra`:""}). Salvar mesmo assim?`,{textoOk:"Salvar assim mesmo"}))) return;
+    }
     setSavingPlacar(true);
     try {
       const upd = await api.patch(`partida?id_partida=eq.${partida.id_partida}`, {
@@ -2978,7 +3014,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   }
 
   function abrirMovP() {
-    setFormMovP({ id_tipo_movimento:"", valor:"", data_movimento: (partida.data ? partida.data.split("T")[0] : new Date().toISOString().split("T")[0]), observacao:"" });
+    setFormMovP({ id_tipo_movimento:"", valor:"", data_movimento: (partida.data ? partida.data.split("T")[0] : hojeLocalYMD()), observacao:"" });
     setModalMovP(true);
   }
   async function salvarMovP() {
@@ -3115,7 +3151,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
                         <td style={{ padding: "10px 12px" }}><CamisaCell pa={pa} reload={reloadPart} show={show} readOnly={readOnly} /></td>
                         <td style={{ padding: "10px 12px", fontWeight: 700 }}>{pa.jogador?.apelido || pa.jogador?.nome}</td>
                         <td style={{ padding: "10px 12px" }}><PosicaoCell pa={pa} posicoes={posicoes} reload={reloadPart} show={show} readOnly={readOnly} /></td>
-                        <td style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="titular" reload={reloadPart} show={show} /></td>
+                        <td style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="titular" reload={reloadPart} show={show} limiteTitulares={meuTime?.numero_titulares||null} titularesAtuais={(participacoes||[]).filter(x=>x.titular==="S"&&x.id_jogador>0).length} /></td>
                         <td style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="capitao" reload={reloadPart} show={show} exclusivo /></td>
                         <td style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_amarelo" reload={reloadPart} show={show} /></td>
                         <td style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_vermelho" reload={reloadPart} show={show} /></td>
@@ -3331,7 +3367,30 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
           onMudou={async () => { try { const r = await api.get(`partida?id_partida=eq.${partida.id_partida}&select=votacao_craque,id_craque&limit=1`); if (r?.[0]) setPartida(u => ({ ...u, ...r[0] })); } catch {} }} />
       )}
 
-      {/* Ação destrutiva: isolada no fim da página, longe das ações rotineiras */}
+      {/* Status especial + substituições */}
+      {!readOnly && (
+        <Card style={{padding:"16px 20px"}}>
+          <div style={{fontSize:13,color:C.gold,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:700,marginBottom:10}}>Status da partida e substituições</div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
+            {cancelada ? (
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{cancelada:"N"}); setPartida(u=>({...u,cancelada:"N"})); show("Cancelamento desfeito."); }catch(e){ show("Não consegui desfazer. Tente de novo.","error"); } }}>↺ Desfazer cancelamento</Btn>
+            ) : (<>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ if(!(await confirmar("Registrar WO a favor? Placar fica 3 x 0 e a observação marca WO.",{textoOk:"Registrar WO"})))return; const obs=`[WO] ${partida.observacoes||""}`.trim(); try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{gols_marcados:3,gols_sofridos:0,observacoes:obs}); setPartida(u=>({...u,gols_marcados:3,gols_sofridos:0,observacoes:obs})); setPlacar({gols_marcados:3,gols_sofridos:0}); show("WO registrado (3 x 0)."); }catch(e){ show("Não consegui registrar o WO.","error"); } }}>🏳️ WO a favor (3x0)</Btn>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ const obs=`[ADIADA] ${partida.observacoes||""}`.trim(); try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}); setPartida(u=>({...u,observacoes:obs})); show("Partida marcada como adiada. Edite a data em Editar dados quando remarcar."); }catch(e){ show("Não consegui marcar como adiada.","error"); } }}>📅 Marcar adiada</Btn>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{
+                const sai=window.prompt("Substituição — quem SAIU?"); if(!sai) return;
+                const entra=window.prompt("Quem ENTROU?"); if(!entra) return;
+                const min=window.prompt("Minuto (opcional):")||"";
+                const linha=`Substituição${min?` ${min}'`:""}: saiu ${sai}, entrou ${entra}.`;
+                const obs=[partida.observacoes,linha].filter(Boolean).join(" ");
+                try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}); setPartida(u=>({...u,observacoes:obs})); show("Substituição registrada nas observações."); }catch(e){ show("Não consegui registrar a substituição.","error"); }
+              }}>🔄 Registrar substituição</Btn>
+            </>)}
+          </div>
+          {partida.observacoes && <div style={{fontSize:12,color:C.dim}}>📝 {partida.observacoes}</div>}
+          <div style={{fontSize:11,color:C.dim,marginTop:6}}>Comissão técnica (técnico, presidente etc.) fica em Meu Time → Comissão Atual.</div>
+        </Card>
+      )}
       {!cancelada && !readOnly && (
         <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8, paddingTop:16, borderTop:`1px solid ${C.border}` }}>
           <Btn variant="danger" style={{ fontSize: 11, padding: "8px 16px" }} onClick={cancelarPartida}>Cancelar Partida</Btn>
@@ -3428,7 +3487,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
 }
 
 // ── Células editáveis da escalação ────────────────────────────
-function ToggleCell({ pa, field, reload, show, exclusivo = false }) {
+function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteTitulares=null, titularesAtuais=0 }) {
   const [val, setVal]     = useState(pa[field]);
   const [saving, setSaving] = useState(false);
   // sem isso, um toggle "exclusivo" (capitão) não refletiria nas OUTRAS linhas
@@ -3438,6 +3497,7 @@ function ToggleCell({ pa, field, reload, show, exclusivo = false }) {
   async function toggle() {
     setSaving(true);
     const novo = val === "S" ? "N" : "S";
+    if(field==="titular"&&novo==="S"&&limiteTitulares&&titularesAtuais>=limiteTitulares){ show(`Este time joga com ${limiteTitulares} titulares e a escalação já está completa.`,"error"); setSaving(false); return; }
     try {
       // campo exclusivo (ex: capitão): só um por partida — desmarca os outros antes
       if (exclusivo && novo === "S" && pa.id_partida) {
@@ -3462,8 +3522,9 @@ function NumCell({ pa, field, reload, show }) {
     if (novo < 0) return;
     setSaving(true);
     try {
-      await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { [field]: novo });
-      setVal(novo);
+      const extra = field==="cartao_amarelo"&&novo>=2 ? {cartao_vermelho: Math.max(1,pa.cartao_vermelho||0)} : {};
+      await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { [field]: novo, ...extra });
+      setVal(novo); if(extra.cartao_vermelho) { show("Segundo amarelo: cartão vermelho registrado."); reload&&reload(); }
     } catch (e) { show(e.message, "error"); }
     finally { setSaving(false); }
   }
@@ -3781,7 +3842,7 @@ const MENU_BASE = [
   { id:"jogadores",   label:"Jogadores",   icon:"👕", grupo:"Cadastros",   hint:"Os craques (e os pernas de pau também). Seu elenco completo." },
   { id:"premiacao",   label:"Premiação",   icon:"🏆", grupo:"Cadastros",   hint:"A Lenda do Ano e os craques de cada categoria. Você define o peso de cada uma." },
   { id:"partidas",    label:"Partidas",    icon:"📅", grupo:"Jogos",       hint:"Aqui o jogo acontece. Escale, marque o placar, registre os gols." },
-  { id:"tiposmov",    label:"Tipos de Mov.", icon:"🏷️", grupo:"Financeiro", hint:"Organize as entradas e saídas. Cada real no seu lugar." },
+  { id:"tiposmov",    label:"Tipos de Movimentação", icon:"🏷️", grupo:"Financeiro", hint:"Organize as entradas e saídas. Cada real no seu lugar." },
   { id:"mensalidades",label:"Mensalidades", icon:"💰", grupo:"Financeiro", hint:"Quem tá em dia e quem tá devendo. Você vai saber na hora." },
   { id:"caixa",       label:"Caixa",        icon:"💵", grupo:"Financeiro", hint:"O cofre do time. Bateu o olho, sabe quanto tem." },
   { id:"eventos",     label:"Eventos",      icon:"🎉", grupo:"Financeiro", hint:"Churrasco, rifa, confraternização. Organize e arrecade sem dor de cabeça." },
@@ -3803,7 +3864,7 @@ const MENU_LABEL_KEY = {
   jogadores:"menu.jogadores", premiacao:"menu.premiacao", partidas:"menu.partidas",
   tiposmov:"menu.tiposmov", mensalidades:"menu.mensalidades", caixa:"menu.caixa",
   eventos:"menu.eventos", relatorio:"menu.relatorio", app:"menu.visaoapp",
-  dicas:"menu.dicas", indique:"menu.indique", avaliar:"menu.avaliar", ajuda:"menu.ajuda",
+  dicas:"menu.dicas", indique:"menu.indique", avaliar:"menu.avaliar", ajuda:"menu.ajuda", times_internos:"menu.times_internos",
 };
 // Grupo (português, chave interna — usada em comparação de lógica) → chave de tradução
 const MENU_GRUPO_KEY = {
@@ -4445,7 +4506,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
   const time = times?.[0];
 
   const { data: jogadores } = useQuery(
-    () => api.get(`jogador?id_time=eq.${time?.id_time}&id_jogador=gt.0&select=id_jogador,nome,apelido,camisa,foto_url&data_fim=is.null&order=nome.asc`),
+    () => api.get(`jogador?id_time=eq.${time?.id_time}&id_jogador=gt.0&select=id_jogador,nome,apelido,camisa,foto_url,data_inicio,data_fim,telefone&order=nome.asc`),
     [time?.id_time]
   );
 
@@ -4455,16 +4516,27 @@ function CrudMensalidades({ idTime, show, readOnly }) {
   );
 
   // Relatório — inadimplentes (2+ meses em aberto)
-  const { data: todasMens } = useQuery(
+  const { data: todasMens, reload: reloadTodasMens } = useQuery(
     () => api.get(`mensalidade?id_time=eq.${time?.id_time}&select=*&order=ano.desc,mes.desc`),
     [time?.id_time]
   );
 
-  // Cruzar jogadores com pagamentos do mês
-  const jogadoresComStatus = (jogadores||[]).map(j => {
-    const pag = (pagamentos||[]).find(p => p.id_jogador === j.id_jogador);
-    return { ...j, pag: pag || null, status: pag?.status || "nao_pago" };
-  });
+  const _mesNum = (ano,mes)=>ano*12+mes;
+  const _elegivel = (j,mes,ano) => {
+    const ini=j.data_inicio?String(j.data_inicio).slice(0,7):null;
+    const fim=j.data_fim?String(j.data_fim).slice(0,7):null;
+    const ref=`${ano}-${String(mes).padStart(2,"0")}`;
+    return (!ini||ref>=ini)&&(!fim||ref<=fim);
+  };
+  const _inicioCobranca = (()=>{ const regs=(todasMens||[]).map(m=>_mesNum(m.ano,m.mes)); const atual=_mesNum(hoje.getFullYear(),hoje.getMonth()+1); return regs.length?Math.min(...regs,atual):atual; })();
+  const cobrancasMes = (mes,ano) => {
+    if(_mesNum(ano,mes)<_inicioCobranca) return [];
+    return (jogadores||[]).filter(j=>_elegivel(j,mes,ano)).map(j=>{
+      const pag=(todasMens||[]).find(m=>m.id_jogador===j.id_jogador&&m.mes===mes&&m.ano===ano)||null;
+      return {...j,pag,status:pag?.status||"nao_pago",valor_esperado:pag?.valor_esperado??(time?.valor_mensalidade||0),valor_pago:pag?.valor_pago||0,mes,ano};
+    });
+  };
+  const jogadoresComStatus = cobrancasMes(mesSel,anoSel);
 
   const filtrados = filtroStatus === "todos"
     ? jogadoresComStatus
@@ -4478,24 +4550,13 @@ function CrudMensalidades({ idTime, show, readOnly }) {
     .reduce((s, j) => s + (j.pag?.valor_pago || 0), 0);
   const totalPendente = jogadoresComStatus
     .filter(j => j.status === "nao_pago" || j.status === "parcial")
-    .reduce((s, j) => s + ((j.pag?.valor_esperado || time?.valor_mensalidade || 0) - (j.pag?.valor_pago || 0)), 0);
+    .reduce((s, j) => s + Math.max(0,(j.valor_esperado||0)-(j.valor_pago||0)), 0);
 
-  // Inadimplentes — 2+ meses em aberto
-  const inadimplentes = (jogadores||[]).filter(j => {
-    const debitos = (todasMens||[]).filter(m =>
-      m.id_jogador === j.id_jogador &&
-      (m.status === "nao_pago" || m.status === "parcial")
-    );
-    return debitos.length >= 2;
-  }).map(j => {
-    const debitos = (todasMens||[]).filter(m =>
-      m.id_jogador === j.id_jogador &&
-      (m.status === "nao_pago" || m.status === "parcial")
-    );
-    const totalDev = debitos.reduce((s,m) =>
-      s + ((m.valor_esperado||0) - (m.valor_pago||0)), 0);
-    return { ...j, debitos, totalDev };
-  });
+  const inadimplentes = (jogadores||[]).map(j=>{
+    const debitos=[]; const atual=_mesNum(hoje.getFullYear(),hoje.getMonth()+1);
+    for(let n=_inicioCobranca;n<=atual;n++){ const ano=Math.floor((n-1)/12),mes=n-ano*12; const c=cobrancasMes(mes,ano).find(x=>x.id_jogador===j.id_jogador); if(c&&(c.status==="nao_pago"||c.status==="parcial")&&Math.max(0,c.valor_esperado-c.valor_pago)>0) debitos.push({...c,valor_esperado:c.valor_esperado,valor_pago:c.valor_pago}); }
+    return {...j,debitos,totalDev:debitos.reduce((sum,m)=>sum+Math.max(0,m.valor_esperado-m.valor_pago),0)};
+  }).filter(j=>j.debitos.length>=2);
 
   function abrirModal(jog) {
     const valorPadrao = time?.valor_mensalidade || 0;
@@ -4504,10 +4565,10 @@ function CrudMensalidades({ idTime, show, readOnly }) {
       id_time:        time?.id_time,
       mes:            mesSel,
       ano:            anoSel,
-      status:         jog.pag?.status || "pago",
+      status:         jog.status || jog.pag?.status || "nao_pago",
       valor_esperado: jog.pag?.valor_esperado ?? valorPadrao,
-      valor_pago:     jog.pag?.valor_pago ?? valorPadrao,
-      data_pagamento: jog.pag?.data_pagamento || new Date().toISOString().split("T")[0],
+      valor_pago:     jog.pag?.valor_pago ?? 0,
+      data_pagamento: jog.pag?.data_pagamento || null,
       observacoes:    jog.pag?.observacoes || "",
       _jog: jog,
     });
@@ -4531,7 +4592,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
         const idTipo = tipos?.[0]?.id_tipo_movimento || null;
         const body = {
           id_time: dados.id_time, id_tipo_movimento: idTipo, natureza: "receita",
-          valor: Number(dados.valor_pago), data_movimento: dados.data_pagamento || new Date().toISOString().split("T")[0],
+          valor: Number(dados.valor_pago), data_movimento: dados.data_pagamento || hojeLocalYMD(),
           observacao: `Mensalidade ${String(dados.mes).padStart(2,"0")}/${dados.ano}${nomeJogador?` — ${nomeJogador}`:""}`,
           origem: "mensalidade", id_mensalidade,
           registrado_por: emailUsuarioLogado(),
@@ -4551,6 +4612,12 @@ function CrudMensalidades({ idTime, show, readOnly }) {
   }
 
   async function salvarPagamento() {
+    const esp=Number(formPag.valor_esperado)||0, pg=Number(formPag.valor_pago)||0;
+    if(esp<0||pg<0){show("Valores não podem ser negativos.","error");return;}
+    if(formPag.status==="parcial"&&pg>=esp&&esp>0){formPag.status="pago";}
+    if(formPag.status==="parcial"&&pg<=0){show("Pagamento parcial precisa de valor maior que zero.","error");return;}
+    if(formPag.status==="nao_pago") formPag.valor_pago=0;
+    if((formPag.status==="pago"||formPag.status==="parcial")&&!formPag.data_pagamento) formPag.data_pagamento=hojeLocalYMD();
     setSaving(true);
     try {
       const body = {
@@ -4575,8 +4642,8 @@ function CrudMensalidades({ idTime, show, readOnly }) {
         idMens = Array.isArray(criado) ? criado?.[0]?.id_mensalidade : criado?.id_mensalidade;
       }
       await sincronizarMovimentoMensalidade(idMens, body, modalJog.apelido || modalJog.nome);
-      show("Pagamento salvo!"); setModalJog(null); reloadPag();
-    } catch(e) { show("Erro: " + e.message, "error"); }
+      show("Pagamento salvo!"); setModalJog(null); reloadPag(); reloadTodasMens && reloadTodasMens();
+    } catch(e) { show("Não consegui salvar o pagamento. Confira os dados e tente de novo.", "error"); }
     finally { setSaving(false); }
   }
 
@@ -4585,8 +4652,8 @@ function CrudMensalidades({ idTime, show, readOnly }) {
     const body = {
       id_jogador: jog.id_jogador, id_time: time?.id_time,
       mes: mesSel, ano: anoSel, status: "pago",
-      valor_esperado: valorPadrao, valor_pago: valorPadrao,
-      data_pagamento: new Date().toISOString().split("T")[0],
+      valor_esperado: jog.pag?.valor_esperado ?? valorPadrao, valor_pago: jog.pag?.valor_esperado ?? valorPadrao,
+      data_pagamento: hojeLocalYMD(),
       atualizado_em: new Date().toISOString(),
     };
     try {
@@ -4598,10 +4665,19 @@ function CrudMensalidades({ idTime, show, readOnly }) {
         idMens = Array.isArray(criado) ? criado?.[0]?.id_mensalidade : criado?.id_mensalidade;
       }
       await sincronizarMovimentoMensalidade(idMens, body, jog.apelido || jog.nome);
-      show(`${jog.apelido||jog.nome}: Pago ✅`); reloadPag();
+      show(`${jog.apelido||jog.nome}: Pago ✅`); reloadPag(); reloadTodasMens && reloadTodasMens();
     } catch(e) { show("Erro: " + e.message, "error"); }
   }
 
+  async function marcarTodosPagos(){
+    const alvo=jogadoresComStatus.filter(j=>j.status==="nao_pago"||j.status==="parcial");
+    if(!alvo.length){show("Ninguém pendente neste mês.","success");return;}
+    if(!window.confirm(`Marcar ${alvo.length} jogador(es) como pagos neste mês?`)) return;
+    setSaving(true); let ok=0; const falhas=[];
+    for(const j of alvo){ try{ await marcarPago(j); ok++; }catch(e){ falhas.push(j.apelido||j.nome); } }
+    setSaving(false); reloadPag(); reloadTodasMens && reloadTodasMens();
+    show(falhas.length?`${ok} marcado(s). Falhou: ${falhas.join(", ")}`:`${ok} jogador(es) marcado(s) como pagos!`,falhas.length?"error":"success");
+  }
   if (!time) return <Spinner/>;
 
   return (
@@ -4654,7 +4730,8 @@ function CrudMensalidades({ idTime, show, readOnly }) {
         </Card>
 
         {/* Filtros de status */}
-        <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+        <div style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center" }}>
+          {!readOnly && <Btn onClick={marcarTodosPagos} disabled={saving} style={{fontSize:11,padding:"6px 14px"}}>✅ Marcar todos como pagos</Btn>}
           {[["todos","Todos",C.cream], ...Object.entries(STATUS_CFG).map(([k,v])=>[k,v.label,v.cor])].map(([k,l,c]) => (
             <button key={k} onClick={() => setFiltroStatus(k)}
               style={{ background: filtroStatus===k ? c+"33" : C.surface, color: filtroStatus===k ? c : C.dim,
@@ -4686,7 +4763,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
                 <td style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" ? "—" : fmtMoeda(esperado)}</td>
                 <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fmtMoeda(pago) : "—"}</td>
                 <td style={{ padding:"11px 14px", color: saldo>0 ? C.loss : C.win, fontWeight:700 }}>
-                  {j.status==="isento" ? "—" : saldo>0 ? `-${fmtMoeda(saldo)}` : "✓"}
+                  {j.status==="isento" ? "—" : saldo>0 ? `-${fmtMoeda(saldo)}` : saldo<0 ? `crédito ${fmtMoeda(-saldo)}` : "✓"}
                 </td>
                 <td style={{ padding:"11px 14px", display:"flex", gap:6 }}>
                   {!readOnly && j.status !== "pago" && j.status !== "isento" && (
@@ -4806,13 +4883,13 @@ function CrudMensalidades({ idTime, show, readOnly }) {
             <tbody>
               {MESES_LABEL.map((mes, idx) => {
                 const m = idx + 1;
-                const mens = (todasMens||[]).filter(p => p.mes===m && p.ano===anoSel);
+                const mens = cobrancasMes(m,anoSel);
                 const pagos    = mens.filter(p=>p.status==="pago").length;
                 const parciais = mens.filter(p=>p.status==="parcial").length;
                 const nao_pagos= mens.filter(p=>p.status==="nao_pago").length;
                 const isentos  = mens.filter(p=>p.status==="isento").length;
                 const arrec    = mens.reduce((s,p)=>s+(p.valor_pago||0), 0);
-                const pend     = mens.reduce((s,p)=>s+((p.valor_esperado||0)-(p.valor_pago||0)), 0);
+                const pend     = mens.filter(p=>p.status!=="isento").reduce((s,p)=>s+Math.max(0,(p.valor_esperado||0)-(p.valor_pago||0)), 0);
                 const ehAtual  = m===mesSel && anoSel===hoje.getFullYear();
                 return (
                   <tr key={m} style={{ background: ehAtual ? C.gold+"11" : idx%2===0?C.surface:C.bg,
@@ -4849,8 +4926,8 @@ function CrudMensalidades({ idTime, show, readOnly }) {
                 {Object.entries(STATUS_CFG).map(([k,v]) => (
                   <button key={k} onClick={() => {
                     setFP("status", k);
-                    if (k === "pago") setFP("valor_pago", formPag.valor_esperado);
-                    if (k === "isento") { setFP("valor_esperado", 0); setFP("valor_pago", 0); }
+                    if (k === "pago") { setFP("valor_pago", formPag.valor_esperado); if(!formPag.data_pagamento) setFP("data_pagamento", hojeLocalYMD()); }
+                    if (k === "isento") { setFP("valor_pago", 0); }
                     if (k === "nao_pago") setFP("valor_pago", 0);
                   }}
                     style={{ background: formPag.status===k ? v.cor+"33" : C.surface,
@@ -4905,7 +4982,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
 // PÁGINA DE AJUDA
 // ══════════════════════════════════════════════════════════════
 function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
-  const [nota, setNota] = useState(5);
+  const [nota, setNota] = useState(0);
   const [hover, setHover] = useState(0);
   const [texto, setTexto] = useState("");
   const [publicar, setPublicar] = useState(true);
@@ -4921,6 +4998,7 @@ function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
   const nomeExib = meuNome.includes("@") ? meuNome.split("@")[0] : meuNome;
 
   async function enviar() {
+    if (!nota) { show("Toque nas estrelas para dar sua nota.", "error"); return; }
     if (!texto.trim()) { show("Escreva um comentário antes de enviar.", "error"); return; }
     if (texto.trim().length > 500) { show("O texto passou de 500 caracteres.", "error"); return; }
     setEnviando(true);
@@ -4971,7 +5049,7 @@ function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
             style={{ fontSize:44, cursor:"pointer", color: n <= estrelaAtiva ? C.gold : C.border, letterSpacing:6, transition:"color .1s" }}>★</span>
         ))}
       </div>
-      <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>Toque nas estrelas — você deu {nota} de 5</div>
+      <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>{nota ? `Você deu ${nota} de 5` : "Toque nas estrelas para avaliar"}</div>
 
       <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>Conta como tem sido sua experiência</div>
       <textarea value={texto} onChange={e => setTexto(e.target.value.slice(0,500))} rows={4}
@@ -5000,7 +5078,7 @@ function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
       </div>
 
       <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
-        <Btn onClick={enviar} disabled={enviando || !texto.trim()}>{enviando ? "Enviando..." : "Enviar avaliação"}</Btn>
+        <Btn onClick={enviar} disabled={enviando || !texto.trim() || !nota}>{enviando ? "Enviando..." : "Enviar avaliação"}</Btn>
       </div>
     </Card>
   );
@@ -5182,6 +5260,9 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
   const { data: rodizio } = useQuery(
     () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_premiacao_rodizio?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
     [temporada?.id_temporada, ehTurmaFechada]);
+  const { data: turmaJogsPremio } = useQuery(
+    () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`).catch(()=>[]) : Promise.resolve([]),
+    [temporada?.id_temporada, ehTurmaFechada]);
   const { data: lavagem } = useQuery(
     () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_premiacao_lavagem?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
     [temporada?.id_temporada, ehTurmaFechada]);
@@ -5196,8 +5277,13 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
   const jogadores = useMemo(() => {
     const mapaR = {}; (rodizio||[]).forEach(r => { mapaR[r.id_jogador] = r.vitorias_internas; });
     const mapaL = {}; (lavagem||[]).forEach(l => { mapaL[l.id_jogador] = l.lavagens; });
-    return (base||[]).map(j => ({ ...j, vitorias_internas: mapaR[j.id_jogador]||0, lavagens: mapaL[j.id_jogador]||0 }));
-  }, [base, rodizio, lavagem]);
+    const mapa={}; (base||[]).forEach(j=>{mapa[j.id_jogador]={...j};});
+    (turmaJogsPremio||[]).forEach(j=>{ const a=mapa[j.id_jogador]||{id_jogador:j.id_jogador,nome:j.nome,apelido:j.apelido,foto_url:j.foto_url,jogos:0,gols:0,assistencias:0,cartoes:0,craque_titulos:0,aproveitamento_pct:0};
+      a.jogos=(a.jogos||0)+(j.presencas||0); a.gols=(a.gols||0)+(j.gols||0); a.assistencias=(a.assistencias||0)+(j.assistencias||0);
+      a.cartoes=(a.cartoes||0)+(j.cartoes_amarelos||j.cartao_amarelo||0)+(j.cartoes_vermelhos||j.cartao_vermelho||0);
+      if(!a.nome)a.nome=j.nome; if(!a.apelido)a.apelido=j.apelido; mapa[j.id_jogador]=a; });
+    return Object.values(mapa).map(j => ({ ...j, vitorias_internas: mapaR[j.id_jogador]||j.vitorias_internas||0, lavagens: mapaL[j.id_jogador]||0 }));
+  }, [base, rodizio, lavagem, turmaJogsPremio]);
 
   const catsAtivas = PREMIO_CATS.filter(c => (!c.tf || ehTurmaFechada) && Number(cfg[c.peso]||0) > 0);
 
@@ -5404,7 +5490,7 @@ function PaginaAjuda() {
           O manual contém o guia completo do sistema — desde o cadastro inicial
           até o controle de mensalidades. Atualizado para a versão atual.
         </div>
-        <a href="/manual.pdf?v=1.35.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.42.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -5467,13 +5553,15 @@ function CrudTiposMov({ idTime, show, readOnly }) {
 
   async function salvar() {
     if (!form.descricao?.trim()) { show("Informe a descrição.", "error"); return; }
+    const dup=(tipos||[]).find(x=>x.descricao.trim().toLowerCase()===form.descricao.trim().toLowerCase()&&x.natureza===form.natureza&&x.id_tipo_movimento!==form.id_tipo_movimento);
+    if(dup){ show(`Já existe um tipo "${dup.descricao}" (${form.natureza}). Use outro nome.`,"error"); return; }
     setSaving(true);
     try {
       const body = { descricao: form.descricao.trim(), natureza: form.natureza, status: form.status||"Ativo", id_time: idTime };
       if (modal === "editar") await api.patch(`tipo_movimento?id_tipo_movimento=eq.${form.id_tipo_movimento}`, body);
       else await api.post(`tipo_movimento`, body);
       show("Tipo salvo!"); setModal(null); reload();
-    } catch(e){ show("Erro: "+e.message, "error"); }
+    } catch(e){ show("Não consegui salvar o tipo. Ele pode já existir com esse nome.", "error"); }
     finally { setSaving(false); }
   }
 
@@ -5559,6 +5647,9 @@ function CrudCaixa({ idTime, show, readOnly }) {
   const [buscaObs, setBuscaObs] = useState("");
   const [dataDe, setDataDe] = useState("");
   const [dataAte, setDataAte] = useState("");
+  const [modalManual, setModalManual] = useState(null);
+  const [formManual, setFormManual] = useState({});
+  const { data: tiposManual } = useQuery(() => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&status=eq.Ativo&select=*&order=descricao.asc`) : Promise.resolve([]), [idTime]);
 
   if (loading) return <Spinner/>;
 
@@ -5612,7 +5703,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
     if (m.origem==="venda_evento") return `🎟️ ${m.evento?.nome || "Venda de cartões"}`;
     if (m.origem==="partida") return `📅 vs ${m.partida?.adversario?.nome || "Adversário"}`;
     if (m.origem==="encontro") return `🤝 Encontro${m.encontro?.data ? " " + new Date(m.encontro.data).toLocaleDateString(localeNerd()) : ""}`;
-    return m.origem;
+    return m.origem==="manual" ? "✏️ Manual" : m.origem;
   }
 
   function origemTexto(m) {
@@ -5621,7 +5712,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
     if (m.origem==="venda_evento") return `Venda de cartões: ${m.evento?.nome || ""}`;
     if (m.origem==="partida") return `Partida vs ${m.partida?.adversario?.nome || ""}`;
     if (m.origem==="encontro") return `Encontro${m.encontro?.data ? " de " + new Date(m.encontro.data).toLocaleDateString(localeNerd()) : ""}`;
-    return m.origem;
+    return m.origem==="manual" ? "Manual" : m.origem;
   }
 
   // Monta as linhas do extrato (recalcula saldo acumulado sobre o filtrado)
@@ -5686,12 +5777,13 @@ function CrudCaixa({ idTime, show, readOnly }) {
     const totD = filtrados.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0);
     const saldoFim = linhas.length ? linhas[linhas.length-1].Saldo : saldoInicial;
     const brl = v => "R$ " + Number(v).toFixed(2).replace(".",",");
+    const escHtml = v => String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
     const linhasHtml = linhas.map(l => `<tr>
-      <td>${l.Data}</td><td>${l.Descrição}</td><td>${l.Origem}</td>
+      <td>${escHtml(l.Data)}</td><td>${escHtml(l.Descrição)}</td><td>${escHtml(l.Origem)}</td>
       <td style="color:${l.Tipo==="Receita"?"#2e7d32":"#c62828"}">${l.Tipo}</td>
       <td style="text-align:right">${brl(l.Valor)}</td>
       <td style="text-align:right">${brl(l.Saldo)}</td>
-      <td>${l.Observação}</td><td>${l["Lançado por"]||""}</td></tr>`).join("");
+      <td>${escHtml(l.Observação)}</td><td>${escHtml(l["Lançado por"]||"")}</td></tr>`).join("");
     const periodo = (dataDe||dataAte) ? `Período: ${dataDe?new Date(dataDe+"T12:00:00").toLocaleDateString(localeNerd()):"início"} a ${dataAte?new Date(dataAte+"T12:00:00").toLocaleDateString(localeNerd()):"hoje"}` : "Período: completo";
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Extrato de Caixa</title>
       <style>
@@ -5815,7 +5907,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
           <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
             <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarExcel}>📊 Excel</Btn>
             <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarCSV}>📄 CSV</Btn>
-            <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarPDF}>📕 PDF</Btn>
+            <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarPDF}>🖨️ Imprimir / PDF</Btn>
           </div>
         </div>
         </details>
@@ -5825,6 +5917,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
           <span style={{ fontSize:14, fontWeight:700, color:C.cream }}>📋 Extrato de Movimentos</span>
+          {!readOnly && <Btn style={{fontSize:11,padding:"6px 12px"}} onClick={()=>{setFormManual({natureza:"despesa",valor:"",data_movimento:hojeLocalYMD(),observacao:"",id_tipo_movimento:""});setModalManual("novo");}}>+ Lançamento manual</Btn>}
           <span style={{ fontSize:12, color:C.dim }}>
             {filtrados.length} mov. ·
             <span style={{ color:C.win }}> +{fmtMoeda(filtrados.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0))}</span> ·
@@ -5834,7 +5927,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
         <div style={{ overflowX:"auto" }}>
           <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {["Data","Descrição","Origem","Valor", temFiltro?"Acum. (seleção)":"Saldo","Obs.","Lançado por"].map(h=>(
+              {["Data","Descrição","Origem","Valor", temFiltro?"Acum. (seleção)":"Saldo","Obs.","Lançado por",""].map(h=>(
                 <th key={h} className={(h==="Obs."||h==="Lançado por")?"col-ocultar-mobile":undefined} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>
               ))}
             </tr></thead>
@@ -5850,6 +5943,10 @@ function CrudCaixa({ idTime, show, readOnly }) {
                   <td style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.saldoAcc>=0?C.cream:C.loss }}>{fmtMoeda(m.saldoAcc)}</td>
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, maxWidth:160 }}>{m.observacao || "—"}</td>
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, whiteSpace:"nowrap" }}>{m.registrado_por || "—"}</td>
+                  <td style={{ padding:"10px 14px", whiteSpace:"nowrap" }}>{!readOnly && m.origem==="manual" && (<>
+                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setModalManual("editar");}}>Editar</Btn>{" "}
+                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!window.confirm("Excluir este lançamento manual?"))return; try{ await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`); show("Lançamento excluído."); reload(); }catch(e){ show("Não consegui excluir. Tente de novo.","error"); } }}>Excluir</Btn>
+                  </>)}</td>
                 </tr>
               ))}
               {extrato.length===0 && <tr><td colSpan={7} style={{ padding:24, textAlign:"center", color:C.dim }}>Nenhum movimento registrado.</td></tr>}
@@ -5857,13 +5954,43 @@ function CrudCaixa({ idTime, show, readOnly }) {
           </table>
         </div>
       </Card>
+      {modalManual && (
+        <Modal title={modalManual==="novo"?"Novo lançamento manual":"Editar lançamento manual"} onClose={()=>setModalManual(null)}>
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            <Select label="Tipo" value={formManual.id_tipo_movimento||""} onChange={e=>{const tp=(tiposManual||[]).find(x=>String(x.id_tipo_movimento)===e.target.value); setFormManual(f=>({...f,id_tipo_movimento:e.target.value,natureza:tp?.natureza||f.natureza}));}}>
+              <option value="">Selecione...</option>
+              <optgroup label="Receitas">{(tiposManual||[]).filter(x=>x.natureza==="receita").map(x=><option key={x.id_tipo_movimento} value={x.id_tipo_movimento}>{x.descricao}</option>)}</optgroup>
+              <optgroup label="Despesas">{(tiposManual||[]).filter(x=>x.natureza==="despesa").map(x=><option key={x.id_tipo_movimento} value={x.id_tipo_movimento}>{x.descricao}</option>)}</optgroup>
+            </Select>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+              <Input label="Valor (R$)" type="number" min="0" step="0.01" value={formManual.valor||""} onChange={e=>setFormManual(f=>({...f,valor:e.target.value}))}/>
+              <Input label="Data" type="date" value={formManual.data_movimento||""} onChange={e=>setFormManual(f=>({...f,data_movimento:e.target.value}))}/>
+            </div>
+            <Input label="Observação" value={formManual.observacao||""} onChange={e=>setFormManual(f=>({...f,observacao:e.target.value}))}/>
+            <div style={{display:"flex",justifyContent:"flex-end",gap:8}}>
+              <Btn variant="secondary" onClick={()=>setModalManual(null)}>Cancelar</Btn>
+              <Btn onClick={async()=>{
+                const v=Number(formManual.valor);
+                if(!formManual.id_tipo_movimento){show("Escolha o tipo do lançamento.","error");return;}
+                if(!(v>0)){show("Informe um valor maior que zero.","error");return;}
+                if(!formManual.data_movimento){show("Informe a data.","error");return;}
+                const tp=(tiposManual||[]).find(x=>String(x.id_tipo_movimento)===String(formManual.id_tipo_movimento));
+                const body={id_time:idTime,id_tipo_movimento:Number(formManual.id_tipo_movimento),natureza:tp?.natureza||formManual.natureza,valor:Math.round(v*100)/100,data_movimento:formManual.data_movimento,observacao:formManual.observacao||null,origem:"manual",registrado_por:emailUsuarioLogado()};
+                try{ if(modalManual==="editar") await api.patch(`movimento_caixa?id_movimento=eq.${formManual.id_movimento}`,body); else await api.post("movimento_caixa",body);
+                  show("Lançamento salvo!"); setModalManual(null); reload();
+                }catch(e){ show("Não consegui salvar o lançamento. Confira os dados e tente de novo.","error"); }
+              }}>Salvar</Btn>
+            </div>
+          </div>
+        </Modal>
+      )}
       {temFiltro && (
         <div style={{ fontSize:11, color:C.gold, fontStyle:"italic" }}>
           ℹ️ Com filtros ativos, a coluna "Acum. (seleção)" soma apenas os movimentos exibidos — não representa o saldo real do caixa.
         </div>
       )}
       <div style={{ fontSize:11, color:C.dim, fontStyle:"italic" }}>
-        💡 Movimentos são lançados nas Partidas (custos do jogo), nos Eventos (arrecadações) e automaticamente nas Mensalidades pagas.
+        💡 Movimentos vêm das Partidas, Eventos e Mensalidades pagas — ou lance um avulso em "+ Lançamento manual". Só lançamento manual pode ser editado/excluído aqui; os outros se corrigem na origem.
       </div>
     </div>
   );
@@ -5972,7 +6099,7 @@ function RelatorioFinanceiro({ idTime, show }) {
     const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = `relatorio-${nomeTime.replace(/\s+/g,"-")}-${new Date().toISOString().slice(0,10)}.csv`;
+    a.href = url; a.download = `relatorio-${nomeTime.replace(/\s+/g,"-")}-${hojeLocalYMD()}.csv`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
     show(`${linhas.length} lançamentos exportados.`);
   }
@@ -6003,7 +6130,7 @@ function RelatorioFinanceiro({ idTime, show }) {
         </div>
         <div style={{ display:"flex", gap:8 }} className="no-print">
           <Btn variant="secondary" onClick={exportarCSV}>⬇ CSV</Btn>
-          <Btn onClick={exportarPDF}>🖨️ PDF</Btn>
+          <Btn onClick={exportarPDF}>🖨️ Imprimir / PDF</Btn>
         </div>
       </div>
 
@@ -6251,7 +6378,7 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
     const body = {
       id_time: idTime, id_tipo_movimento: idTipo, natureza: "receita",
       valor: c.entregue,
-      data_movimento: evento.data_evento || new Date().toISOString().split("T")[0],
+      data_movimento: evento.data_evento || hojeLocalYMD(),
       observacao: montarObservacaoVenda(v),
       origem: "venda_evento", id_evento: evento.id_evento, id_evento_vendedor: v.id_evento_vendedor,
       registrado_por: emailUsuarioLogado(),
@@ -6520,7 +6647,7 @@ function RelatorioVendas({ evento, idTime, onClose }) {
           </div>
           <div style={{ display:"flex", gap:8 }} className="no-print">
             <Btn variant="secondary" onClick={exportarCSV}>⬇ CSV</Btn>
-            <Btn onClick={exportarPDF}>🖨️ PDF</Btn>
+            <Btn onClick={exportarPDF}>🖨️ Imprimir / PDF</Btn>
           </div>
         </div>
 
@@ -6636,7 +6763,7 @@ function CrudEventos({ idTime, show, readOnly }) {
   const [buscaEv, setBuscaEv] = useState("");
 
   function abrirNovo() {
-    setForm({ nome:"", data_evento:new Date().toISOString().split("T")[0], link_local:"", meta:"", modo:"detalhado", resultado_direto:"", id_temporada: temporadas?.[0]?.id_temporada || "", observacoes:"", eh_financeiro:true, controla_venda:false, valor_unitario:"", meta_padrao:"" });
+    setForm({ nome:"", data_evento:hojeLocalYMD(), link_local:"", meta:"", modo:"detalhado", resultado_direto:"", id_temporada: temporadaPadrao(temporadas)?.id_temporada || "", observacoes:"", eh_financeiro:true, controla_venda:false, valor_unitario:"", meta_padrao:"" });
     setModal("novo");
   }
   function set(k,v){ setForm(f=>({ ...f, [k]:v })); }
@@ -6729,7 +6856,7 @@ function CrudEventos({ idTime, show, readOnly }) {
           } catch(e){ idTipo = null; }
           const existe = await api.get(`movimento_caixa?id_evento_vendedor=eq.${v.id_evento_vendedor}&select=id_movimento`);
           const body = { id_time:idTime, id_tipo_movimento:idTipo, natureza:"receita", valor:entregue,
-            data_movimento: ev.data_evento || new Date().toISOString().split("T")[0], observacao:obs,
+            data_movimento: ev.data_evento || hojeLocalYMD(), observacao:obs,
             origem:"venda_evento", id_evento:ev.id_evento, id_evento_vendedor:v.id_evento_vendedor, registrado_por: emailUsuarioLogado() };
           // lança no caixa PRIMEIRO; só marca acertado se o lançamento deu certo
           if (existe && existe.length>0) await api.patch(`movimento_caixa?id_evento_vendedor=eq.${v.id_evento_vendedor}`, body);
@@ -6771,7 +6898,7 @@ function CrudEventos({ idTime, show, readOnly }) {
 
   // Lançar movimento dentro de um evento detalhado
   function abrirLancar(ev) {
-    setFormMov({ id_evento:ev.id_evento, id_tipo_movimento:"", valor:"", data_movimento:ev.data_evento||new Date().toISOString().split("T")[0], observacao:"" });
+    setFormMov({ id_evento:ev.id_evento, id_tipo_movimento:"", valor:"", data_movimento:ev.data_evento||hojeLocalYMD(), observacao:"" });
     setDetalhe(ev);
   }
   function setM(k,v){ setFormMov(f=>({ ...f, [k]:v })); }
@@ -7231,10 +7358,12 @@ function AdminAppConteudo() {
 
   const perms = React.useMemo(() => {
     const mapa = {};
-    ["inicio","app","partidas","jogadores","adversarios","campos","posicoes","temporadas","time","mensalidades","caixa","eventos","tiposmov"]
+    const _temPerms = (permissoesRaw||[]).length > 0;
+    ["inicio","app","partidas","jogadores","adversarios","campos","posicoes","temporadas","time","mensalidades","caixa","eventos","tiposmov","premiacao","times_internos"]
       .forEach(m => {
         const p = (permissoesRaw||[]).find(x => x.modulo === m);
-        mapa[m] = { ver: p ? p.pode_ver : true, editar: p ? p.pode_editar : true };
+        // Sem nenhuma linha = dono (acesso total). Com linhas, módulo sem linha = sem acesso.
+        mapa[m] = p ? { ver: !!p.pode_ver, editar: !!p.pode_editar } : { ver: !_temPerms, editar: !_temPerms };
       });
     return mapa;
   }, [permissoesRaw]);
@@ -7251,27 +7380,26 @@ function AdminAppConteudo() {
     }
   }, [permissoesRaw]);
 
-  const { data: temporadas } = useQuery(() => 
-    idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]),
-    [session, idTime]
-  );
+  const { data: temporadas, reload: reloadTemporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]), [session, idTime]);
   // Dados para onboarding
   const { data: _cidades }    = useQuery(() => api.get(`cidade?select=id_cidade&limit=1`), [session]);
-  const { data: _campos }     = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _campos, reload: _reloadCampos }     = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo&limit=1`) : Promise.resolve([]), [session, idTime]);
   const { data: _posicoes }   = useQuery(() => api.get(`posicao?select=id_posicao&limit=1`), [session]);
-  const { data: _adversarios } = useQuery(() => idTime ? api.get(`adversario?id_time=eq.${idTime}&select=id_adversario&limit=1`) : Promise.resolve([]), [session, idTime]);
-  const { data: _jogadores }  = useQuery(() => idTime ? api.get(`jogador?id_time=eq.${idTime}&id_jogador=gt.0&select=id_jogador&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _adversarios, reload: _reloadAdversarios } = useQuery(() => idTime ? api.get(`adversario?id_time=eq.${idTime}&select=id_adversario&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _jogadores, reload: _reloadJogadores }  = useQuery(() => idTime ? api.get(`jogador?id_time=eq.${idTime}&id_jogador=gt.0&select=id_jogador&limit=1`) : Promise.resolve([]), [session, idTime]);
   const _idsTemp = (temporadas||[]).map(t=>t.id_temporada).join(",");
   // Dados ricos (com limite defensivo): alimentam tanto o checklist quanto a Home operacional
   const { data: _partidas, reload: _reloadPartidas }   = useQuery(() => _idsTemp ? api.get(`partida?id_temporada=in.(${_idsTemp})&select=id_partida,data,cancelada,gols_marcados,gols_sofridos,id_adversario,adversario(nome)&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
-  const { data: _timesInternos } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=id_time_interno&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _timesInternos, reload: _reloadTimesInternos } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=id_time_interno&limit=1`) : Promise.resolve([]), [session, idTime]);
   const { data: _encontros, reload: _reloadEncontros }  = useQuery(() => _idsTemp ? api.get(`encontro?id_temporada=in.(${_idsTemp})&select=id_encontro,data,status&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
   // Ao voltar para o Início, refaz a busca de partidas/encontros — assim o que foi
   // cadastrado durante a sessão aparece na agenda sem precisar relogar.
   useEffect(() => {
-    if (menu === "inicio") {
-      _reloadPartidas && _reloadPartidas();
-      _reloadEncontros && _reloadEncontros();
+    if (menu === "inicio" || menu === "partidas" || menu === "premiacao" || menu === "app") {
+      reloadTemporadas && reloadTemporadas();
+      _reloadCampos && _reloadCampos(); _reloadAdversarios && _reloadAdversarios();
+      _reloadJogadores && _reloadJogadores(); _reloadTimesInternos && _reloadTimesInternos();
+      _reloadPartidas && _reloadPartidas(); _reloadEncontros && _reloadEncontros();
     }
   }, [menu]);
   const [temporadaSel, setTemporadaSel] = useState(null);
@@ -7279,10 +7407,10 @@ function AdminAppConteudo() {
     const lista = temporadas || [];
     if (lista.length === 0) { if (temporadaSel) setTemporadaSel(null); return; }
     const aindaValida = temporadaSel && lista.some(t => t.id_temporada === temporadaSel.id_temporada);
-    if (!aindaValida) setTemporadaSel(lista[0]);
+    if (!aindaValida) setTemporadaSel(temporadaPadrao(lista));
   }, [temporadas]);
 
-  if (loadManut) return null;
+  if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>⚽ Carregando o Nerd do Campo…</div>;
 
   // Sistema em manutenção — bloqueia tudo, exceto superadmin já logado
   if (emManutencao && !isSuperadmin) {
@@ -7441,6 +7569,9 @@ function AdminAppConteudo() {
         <div className="header-versao" style={{ fontSize:10, color:C.dim, letterSpacing:"0.05em" }}>
           v{APP_VERSION}
         </div>
+        {emailUsuarioLogado()===DEMO_EMAIL && (
+          <div className="header-badge" title="Conta de demonstração compartilhada: não coloque dados reais" style={{ fontSize:10, color:"#0B3D2E", textTransform:"uppercase", letterSpacing:"0.05em", background:C.gold, borderRadius:6, padding:"2px 8px", fontWeight:800 }}>👀 Demonstração</div>
+        )}
         <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:12 }}>
           {isSuperadmin && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
@@ -7628,7 +7759,7 @@ function AdminAppConteudo() {
           {menu === "campos"      && (<>{secTitle("Campos")}<CrudCampos idTime={idTime} show={show} readOnly={!canEdit("campos")} /></>)}
           {menu === "posicoes"    && (<>{secTitle("Posições")}<CrudPosicoes idTime={idTime} show={show} readOnly={!canEdit("posicoes")} /></>)}
           {menu === "times_internos" && (<>{secTitle("Times Internos")}<CrudTimesInternos idTime={idTime} show={show} readOnly={!canEdit("times_internos")} /></>)}
-          {menu === "temporadas"  && (<>{secTitle("Temporadas")}<CrudTemporadas idTime={idTime} show={show} readOnly={!canEdit("temporadas")} ehTurmaFechada={ehTurmaFechada} /></>)}
+          {menu === "temporadas"  && (<>{secTitle("Temporadas")}<CrudTemporadas idTime={idTime} show={show} readOnly={!canEdit("temporadas")} ehTurmaFechada={ehTurmaFechada} onMudou={reloadTemporadas} /></>)}
           {menu === "premiacao"   && (<PaginaPremiacao idTime={idTime} temporada={temporadaSel} ehTurmaFechada={ehTurmaFechada} show={show} readOnly={!canEdit("premiacao")} />)}
           {menu === "mensalidades" && (<CrudMensalidades idTime={idTime} show={show} readOnly={!canEdit("mensalidades")}/>)}
           {menu === "caixa"         && (<CrudCaixa idTime={idTime} show={show} readOnly={!canEdit("caixa")}/>)}
@@ -7811,14 +7942,21 @@ function CrudJogadores({ idTime, show, readOnly }) {
   function abrirEditar(j) { setForm({ ...j, id_posicao: j.id_posicao ? String(j.id_posicao) : "", forca: j.forca || 2 }); setModal(j); }
 
   async function salvar() {
-    if (!form.nome) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (form.telefone && !telefoneValido(form.telefone)) { show("Telefone inválido: informe DDD + número (10 ou 11 dígitos).", "error"); return; }
+    if (form.email && !emailValido(form.email)) { show("E-mail inválido: confira o formato (ex.: nome@exemplo.com).", "error"); return; }
+    if (form.camisa && String(form.camisa).trim()) {
+      const dono=(jogadores||[]).find(j=>!j.data_fim&&String(j.camisa)===String(form.camisa).trim()&&j.id_jogador!==form.id_jogador);
+      if(dono){ show(`A camisa ${form.camisa} já é de ${dono.apelido||dono.nome}. Escolha outro número.`,"error"); return; }
+    }
+    if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show("A data de nascimento não pode estar no futuro.","error"); return; }
     setSaving(true);
     try {
-      const body = { nome: form.nome, apelido: form.apelido||null, camisa: form.camisa||null, id_posicao: form.id_posicao ? Number(form.id_posicao) : null, forca: Number(form.forca)||2, telefone: form.telefone||null, email: form.email||null, data_nascimento: form.data_nascimento||null, data_inicio: form.data_inicio||null, observacoes: form.observacoes||null, foto_url: form.foto_url||null, id_time: idTime||null };
+      const body = { nome: form.nome.trim(), apelido: form.apelido||null, camisa: form.camisa||null, id_posicao: form.id_posicao ? Number(form.id_posicao) : null, forca: Number(form.forca)||2, telefone: form.telefone||null, email: form.email||null, data_nascimento: form.data_nascimento||null, data_inicio: form.data_inicio||null, observacoes: form.observacoes||null, foto_url: form.foto_url||null, id_time: idTime||null };
       if (modal === "novo") await api.post("jogador", body);
       else await api.patch(`jogador?id_jogador=eq.${form.id_jogador}`, body);
       show(modal === "novo" ? t("cadjogadores.criado") : t("cadjogadores.atualizado")); setModal(null); reload();
-    } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
+    } catch (e) { show("Não consegui salvar o jogador. Confira os dados e tente de novo.", "error"); } finally { setSaving(false); }
   }
 
   const [loadingImport, setLoadingImport] = useState(null);
@@ -7854,7 +7992,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
 
   async function inativar(j) {
     if (!(await confirmar(t("cadjogadores.inativar_confirma", { nome: j.apelido || j.nome }), { perigoso:true, textoOk:t("comum.inativar") }))) return;
-    try { await api.patch(`jogador?id_jogador=eq.${j.id_jogador}`, { data_fim: new Date().toISOString().split("T")[0] }); show(t("cadjogadores.inativado")); reload(); }
+    try { await api.patch(`jogador?id_jogador=eq.${j.id_jogador}`, { data_fim: hojeLocalYMD() }); show(t("cadjogadores.inativado")); reload(); }
     catch (e) { show(e.message, "error"); }
   }
 
@@ -7911,6 +8049,8 @@ function CrudJogadores({ idTime, show, readOnly }) {
                 if (camisa && !row["id_jogador"] && camisasVistas.has(camisa))
                   erros.push({ linha, mensagem: t("cadjogadores.erro_camisa", { camisa }) });
                 if (camisa && !row["id_jogador"]) camisasVistas.add(camisa);
+                if (row["telefone"] && !telefoneValido(row["telefone"])) erros.push({ linha, mensagem: "Telefone inválido (DDD + número)." });
+                if (row["email"] && !emailValido(row["email"])) erros.push({ linha, mensagem: "E-mail inválido." });
                 if (!erros.find(e => e.linha === linha)) validos.push(row);
               });
               setResultadoImport({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r.id_jogador).length, new: validos.filter(r=>!r.id_jogador).length }, _dados: validos });
@@ -7935,9 +8075,11 @@ function CrudJogadores({ idTime, show, readOnly }) {
         </div>
       )}
       {ativos.length === 0 && inativos.length === 0 && !loading && (
-        <EstadoVazio icone="👟" titulo={t("cadjogadores.vazio_titulo")}
-          texto={t("cadjogadores.vazio_texto")}
-          acaoLabel={!readOnly ? t("cadjogadores.cadastrar_primeiro") : null} onAcao={!readOnly ? abrirNovo : null}/>
+        busca.trim()
+          ? <EstadoVazio icone="🔍" titulo="Nenhum jogador encontrado" texto={`Nada para "${busca}". Confira a escrita ou limpe a busca.`} acaoLabel="Limpar busca" onAcao={()=>setBusca("")}/>
+          : <EstadoVazio icone="👟" titulo={t("cadjogadores.vazio_titulo")}
+              texto={t("cadjogadores.vazio_texto")}
+              acaoLabel={!readOnly ? t("cadjogadores.cadastrar_primeiro") : null} onAcao={!readOnly ? abrirNovo : null}/>
       )}
       {ativos.length > 0 && (
         <TabelaJogadores grupo="Ativos" lista={sortData(ativos, _sk, _asc)}
@@ -8004,6 +8146,13 @@ function CrudJogadores({ idTime, show, readOnly }) {
   );
 }
 
+
+async function excluirCadastro({tabela,idCol,id,nome,show,reload,onMudou}) {
+  if(!window.confirm(`Excluir "${nome}"? Se houver histórico vinculado, a exclusão é barrada para não apagar o passado.`)) return;
+  try { await api.delete(`${tabela}?${idCol}=eq.${id}`); show(`"${nome}" excluído.`); reload&&reload(); onMudou&&onMudou(); }
+  catch(e){ show(`Não dá para excluir "${nome}": ele tem histórico vinculado (jogos/encontros). Mantenha o cadastro para preservar o histórico.`,"error"); }
+}
+
 // ── CRUD ADVERSÁRIOS ──────────────────────────────────────────
 function CrudAdversarios({ idTime, show, readOnly }) {
   const { t } = useIdioma();
@@ -8042,10 +8191,17 @@ function CrudAdversarios({ idTime, show, readOnly }) {
   function abrirEditar(a) { setForm({ ...a, id_campo: a.id_campo?String(a.id_campo):"", id_cidade: a.id_cidade?String(a.id_cidade):"" }); setModal(a); if (a.id_cidade) { api.get(`cidade?id_cidade=eq.${a.id_cidade}&select=estado&limit=1`).then(d => { if (d?.[0]?.estado) setUfAdv(d[0].estado); }).catch(()=>{}); } }
 
   async function salvar() {
-    if (!form.nome) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (form.telefone && !telefoneValido(form.telefone)) { show("Telefone inválido: informe DDD + número (10 ou 11 dígitos).", "error"); return; }
+    if (form.email && !emailValido(form.email)) { show("E-mail inválido: confira o formato (ex.: nome@exemplo.com).", "error"); return; }
+    if (form.camisa && String(form.camisa).trim()) {
+      const dono=(jogadores||[]).find(j=>!j.data_fim&&String(j.camisa)===String(form.camisa).trim()&&j.id_jogador!==form.id_jogador);
+      if(dono){ show(`A camisa ${form.camisa} já é de ${dono.apelido||dono.nome}. Escolha outro número.`,"error"); return; }
+    }
+    if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show("A data de nascimento não pode estar no futuro.","error"); return; }
     setSaving(true);
     try {
-      const body = { nome: form.nome, id_campo: form.id_campo?Number(form.id_campo):null, id_cidade: form.id_cidade?Number(form.id_cidade):null, contato: form.contato||null, observacoes: form.observacoes||null, id_time: idTime||null };
+      const body = { nome: form.nome.trim(), id_campo: form.id_campo?Number(form.id_campo):null, id_cidade: form.id_cidade?Number(form.id_cidade):null, contato: form.contato||null, observacoes: form.observacoes||null, id_time: idTime||null };
       if (modal === "novo") await api.post("adversario", body);
       else await api.patch(`adversario?id_adversario=eq.${form.id_adversario}`, body);
       show(t("comum.salvo")); setModal(null); reload();
@@ -8121,6 +8277,7 @@ function CrudAdversarios({ idTime, show, readOnly }) {
                   {a.observacoes && <div style={{ fontSize:12, color:C.dim, marginTop:3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={a.observacoes}>{a.observacoes}</div>}
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(a)}>{t("comum.editar")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"adversario",idCol:"id_adversario",id:a.id_adversario,nome:a.nome,show,reload})}>Excluir</Btn>}
               </Card>
             );
           })}
@@ -8220,12 +8377,10 @@ function CrudCampos({ idTime, show, readOnly }) {
               { key:"nome",      label:"nome",     width:30, descricao:"Nome do campo. OBRIGATÓRIO." },
               { key:"endereco",  label:"endereco", width:40, descricao:"Endereço do campo." },
               { key:"uf",        label:"uf",       width:8,  descricao:"Sigla do estado (ex: RS). Ajuda a localizar a cidade certa." },
-              { key:"cidade",    label:"cidade",   width:25, descricao:"Nome da cidade. Consulte a aba 'Cidades' para os nomes válidos." },
+              { key:"cidade",    label:"cidade",   width:25, descricao:"Nome oficial da cidade." },
             ],
             "campos",
-            ["- id preenchido = atualiza", "- id vazio = cria novo", "- Consulte a aba 'Cidades' para ver os nomes válidos", "- Preencha UF + cidade para evitar ambiguidade (ex: duas cidades com o mesmo nome em estados diferentes)"],
-            { nome:"Cidades", colunas:["uf","cidade"], larguras:[8,30],
-              dados:(cidadesBR||[]).map(c => [c.estado, c.nome]) }
+            ["- id preenchido = atualiza", "- id vazio = cria novo", "- Preencha UF + cidade com o nome oficial da cidade para evitar ambiguidade (ex: duas cidades com o mesmo nome em estados diferentes)"]
           )}
           onImportar={async (file) => {
             setLoadingImport("campos");
@@ -8282,6 +8437,7 @@ function CrudCampos({ idTime, show, readOnly }) {
                   {c.link_local && <a href={c.link_local} target="_blank" rel="noopener noreferrer" style={{ fontSize:12, color:C.gold, marginTop:4, display:"inline-block", textDecoration:"none" }}>🔗 {t("comum.abrir_mapa")}</a>}
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(c)}>{t("comum.editar")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"campo",idCol:"id_campo",id:c.id_campo,nome:c.nome,show,reload})}>Excluir</Btn>}
               </Card>
             );
           })}
@@ -8439,11 +8595,13 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
                   </div>
                   <div style={{ fontSize:12, color:C.dim, marginTop:4 }}>
                     {inativo
-                      ? `${t.data_inicio ? new Date(t.data_inicio).toLocaleDateString(localeNerd()) : "—"} — ${new Date(t.data_fim).toLocaleDateString(localeNerd())}`
-                      : (t.data_inicio ? `Desde ${new Date(t.data_inicio).toLocaleDateString(localeNerd())}` : "—")}
+                      ? `${t.data_inicio ? new Date(String(t.data_inicio).slice(0,10)+"T12:00:00Z").toLocaleDateString(localeNerd(),{timeZone:"UTC"}) : "—"} — ${new Date(String(t.data_fim).slice(0,10)+"T12:00:00Z").toLocaleDateString(localeNerd(),{timeZone:"UTC"})}`
+                      : (t.data_inicio ? `Desde ${new Date(String(t.data_inicio).slice(0,10)+"T12:00:00Z").toLocaleDateString(localeNerd(),{timeZone:"UTC"})}` : "—")}
                   </div>
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(t)}>Editar</Btn>}
+                {!readOnly && !t.data_fim && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={async()=>{ if(!window.confirm(`Encerrar o time interno "${t.nome}"? Ele sai dos sorteios, mas o histórico fica.`))return; try{ await api.patch(`time_interno?id_time_interno=eq.${t.id_time_interno}`,{data_fim:hojeLocalYMD()}); show("Time interno encerrado."); reload(); }catch(e){ show("Não consegui encerrar. Tente de novo.","error"); } }}>Encerrar</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"time_interno",idCol:"id_time_interno",id:t.id_time_interno,nome:t.nome,show,reload})}>Excluir</Btn>}
               </Card>
             );
           })}
@@ -8583,12 +8741,21 @@ function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido }) {
       const expira = dataRef ? new Date(new Date(dataRef).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
       await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
       show("Link de confirmação gerado!"); reload();
-    } catch (e) { show(e.message, "error"); } finally { setGerando(false); }
+    } catch (e) { show("Não consegui gerar o link. Tente de novo.", "error"); } finally { setGerando(false); }
   }
   function copiar() {
     const url = urlBase + link.token;
-    if (navigator?.clipboard) navigator.clipboard.writeText(url).then(() => show("Link copiado!")).catch(() => {});
+    if (navigator?.clipboard) navigator.clipboard.writeText(url).then(() => show("Link copiado!")).catch(() => show("Não consegui copiar — selecione o link e copie manualmente.","error"));
   }
+  async function revogar() {
+    if(!window.confirm("Revogar este link? Quem tiver o link antigo não consegue mais responder. Você pode gerar um novo depois.")) return;
+    try { const novo=(crypto?.randomUUID?crypto.randomUUID().replace(/-/g,""):(Math.random().toString(36).slice(2)+Date.now().toString(36))); await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`,{token:novo}); show("Link antigo revogado — um novo foi gerado (respostas já dadas foram mantidas)."); reload(); }
+    catch(e){ show("Não consegui revogar o link. Tente de novo.","error"); }
+  }
+  const { data: confsLink } = useQuery(
+    () => link?.id_link ? api.get(`confirmacao_presenca?id_link=eq.${link.id_link}&select=*,jogador(nome,apelido)&order=criado_em.asc`).catch(()=>[]) : Promise.resolve([]),
+    [link?.id_link]
+  );
 
   const Wrap = embutido ? "div" : Card;
   return (
@@ -8605,7 +8772,14 @@ function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido }) {
             <input readOnly value={urlBase + link.token} onFocus={e => e.target.select()}
               style={{ flex:1, minWidth:200, background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontSize:12, padding:"8px 10px", fontFamily:"monospace" }} />
             <Btn onClick={copiar}>Copiar</Btn>
+            <Btn variant="secondary" style={{color:C.loss}} onClick={revogar}>Revogar link</Btn>
           </div>
+          {(confsLink||[]).length>0 && (
+            <div style={{fontSize:12,color:C.dim,lineHeight:1.7}}>
+              <b style={{color:C.win}}>✅ Vão ({confsLink.filter(c=>c.status==="vou").length}):</b> {confsLink.filter(c=>c.status==="vou").map(c=>c.jogador?.apelido||c.jogador?.nome||c.nome||"Convidado").join(", ")||"—"}<br/>
+              <b style={{color:C.loss}}>❌ Não vão ({confsLink.filter(c=>c.status!=="vou").length}):</b> {confsLink.filter(c=>c.status!=="vou").map(c=>c.jogador?.apelido||c.jogador?.nome||c.nome||"Convidado").join(", ")||"—"}
+            </div>
+          )}
           <div style={{ fontSize:11, color:C.dim }}>
             {link.expira_em ? `Expira em ${new Date(link.expira_em).toLocaleDateString(localeNerd())} ${new Date(link.expira_em).toLocaleTimeString(localeNerd(),{hour:"2-digit",minute:"2-digit"})}.` : "Sem data de expiração."} Qualquer pessoa com o link pode responder pelos nomes da lista.
           </div>
@@ -8870,7 +9044,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
         URL.revokeObjectURL(u);
         show("Imagem dos times baixada!", "success");
       }
-    } catch (e) { show("Erro ao gerar card: " + (e.message||e), "error"); }
+    } catch (e) { show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error"); }
   }
 
   async function compartilharCardAgora() {
@@ -9046,7 +9220,7 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
   const [formMovEnc, setFormMovEnc] = useState({});
   const [savingMovEnc, setSavingMovEnc] = useState(false);
   function abrirMovEnc() {
-    setFormMovEnc({ id_tipo_movimento:"", valor:"", data_movimento: (cabecalho.data || new Date().toISOString().split("T")[0]), observacao:"" });
+    setFormMovEnc({ id_tipo_movimento:"", valor:"", data_movimento: (cabecalho.data || hojeLocalYMD()), observacao:"" });
     setModalMovEnc(true);
   }
   async function salvarMovEnc() {
@@ -9587,10 +9761,17 @@ function CrudPosicoes({ idTime, show, readOnly }) {
   function abrirEditar(p) { setForm({ ...p, id_posicao_pai: p.id_posicao_pai ? String(p.id_posicao_pai) : "" }); setModal(p); }
 
   async function salvar() {
-    if (!form.nome) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (form.telefone && !telefoneValido(form.telefone)) { show("Telefone inválido: informe DDD + número (10 ou 11 dígitos).", "error"); return; }
+    if (form.email && !emailValido(form.email)) { show("E-mail inválido: confira o formato (ex.: nome@exemplo.com).", "error"); return; }
+    if (form.camisa && String(form.camisa).trim()) {
+      const dono=(jogadores||[]).find(j=>!j.data_fim&&String(j.camisa)===String(form.camisa).trim()&&j.id_jogador!==form.id_jogador);
+      if(dono){ show(`A camisa ${form.camisa} já é de ${dono.apelido||dono.nome}. Escolha outro número.`,"error"); return; }
+    }
+    if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show("A data de nascimento não pode estar no futuro.","error"); return; }
     setSaving(true);
     try {
-      const body = { nome: form.nome, descricao: form.descricao || null, ordem: form.ordem ? Number(form.ordem) : null, id_posicao_pai: form.id_posicao_pai ? Number(form.id_posicao_pai) : null };
+      const body = { nome: form.nome.trim(), descricao: form.descricao || null, ordem: form.ordem ? Number(form.ordem) : null, id_posicao_pai: form.id_posicao_pai ? Number(form.id_posicao_pai) : null };
       if (modal === "novo") await api.post("posicao", body);
       else await api.patch(`posicao?id_posicao=eq.${form.id_posicao}`, body);
       show(t("comum.salvo")); setModal(null); reload();
@@ -9600,7 +9781,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
 
   async function inativar(p) {
     if (!(await confirmar(t("cadposicoes.inativar_confirma", { nome: p.nome }), { perigoso:true, textoOk:t("comum.inativar") }))) return;
-    try { await api.patch(`posicao?id_posicao=eq.${p.id_posicao}`, { data_fim: new Date().toISOString().split("T")[0] }); show(t("comum.inativado")); reload(); }
+    try { await api.patch(`posicao?id_posicao=eq.${p.id_posicao}`, { data_fim: hojeLocalYMD() }); show(t("comum.inativado")); reload(); }
     catch (e) { show(e.message, "error"); }
   }
 
@@ -9669,7 +9850,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
 }
 
 // ── CRUD TEMPORADAS ───────────────────────────────────────────
-function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
+function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
   const { data: temporadas, loading, reload } = useQuery(() =>
     idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]),
     [idTime]
@@ -9691,7 +9872,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
         if (row.id_temporada) await api.patch(`temporada?id_temporada=eq.${row.id_temporada}`, body);
         else await api.post("temporada", body);
       }
-      show(`${resultadoImport._dados.length} temporada(s) importada(s)!`); setResultadoImport(null); reload();
+      show(`${resultadoImport._dados.length} temporada(s) importada(s)!`); setResultadoImport(null); reload(); onMudou && onMudou();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -9716,13 +9897,14 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
 
   async function salvar() {
     if (!form.nome || !form.data_inicio || !form.data_fim) { show("Nome e datas são obrigatórios.", "error"); return; }
+    if (String(form.data_inicio).slice(0,10) > String(form.data_fim).slice(0,10)) { show("A data de início não pode ser depois da data de fim da temporada.", "error"); return; }
     setSaving(true);
     try {
       const body = { nome: form.nome, id_time: idTime || (form.id_time ? Number(form.id_time) : null), data_inicio: form.data_inicio, data_fim: form.data_fim, publico: form.publico !== false, uniforme_1_url: form.uniforme_1_url||null, uniforme_2_url: form.uniforme_2_url||null, uniforme_3_url: form.uniforme_3_url||null, escudo_url: form.escudo_url||null, tecnico: form.tecnico||null, presidente: form.presidente||null, vice_presidente: form.vice_presidente||null, financeiro: form.financeiro||null, vice_financeiro: form.vice_financeiro||null, marca_jogos: form.marca_jogos||null, resp_redes_sociais: form.resp_redes_sociais||null, resp_eventos: form.resp_eventos||null, observacoes: form.observacoes||null };
       if (modal === "novo") await api.post("temporada", body);
       else await api.patch(`temporada?id_temporada=eq.${form.id_temporada}`, body);
-      show("Salvo!"); setModal(null); reload();
-    } catch (e) { show(e.message, "error"); }
+      show("Salvo!"); setModal(null); reload(); onMudou && onMudou();
+    } catch (e) { show("Não consegui salvar a temporada. Confira os dados e tente de novo.", "error"); }
     finally { setSaving(false); }
   }
 
@@ -9794,11 +9976,11 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
         {/* Lista de temporadas em cards (2 linhas cada) */}
         <div style={{ display:"flex", flexDirection:"column", gap:12, padding:16 }}>
           {(sortData(temporadas, _sk, _asc)||[]).map((t) => {
-            const h = new Date().toISOString().split("T")[0];
+            const h = hojeLocalYMD();
             const ini = t.data_inicio ? String(t.data_inicio).split("T")[0] : null;
             const fim = t.data_fim ? String(t.data_fim).split("T")[0] : null;
             const atual = ini && ini <= h && (!fim || fim >= h);
-            const fmt = (d) => d ? new Date(d).toLocaleDateString(localeNerd()) : "—";
+            const fmt = (d) => d ? new Date(String(d).slice(0,10)+"T12:00:00Z").toLocaleDateString(localeNerd(),{timeZone:"UTC"}) : "—";
             const uniformes = [
               { url: t.uniforme_1_url, label:"Uniforme 1" },
               { url: t.uniforme_2_url, label:"Uniforme 2" },
@@ -9826,6 +10008,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
                     <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>{fmt(t.data_inicio)} &nbsp;—&nbsp; {fmt(t.data_fim)}</div>
                   </div>
                   {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0 }} onClick={() => abrirEditar(t)}>Editar</Btn>}
+                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"temporada",idCol:"id_temporada",id:t.id_temporada,nome:t.nome,show,reload,onMudou})}>Excluir</Btn>}
                 </div>
 
                 {/* Linha 2 — uniformes em destaque + comissão */}
@@ -9976,6 +10159,7 @@ const MODULOS_ADMIN = [
   { id:"caixa",        label:"💵 Caixa" },
   { id:"eventos",      label:"🎉 Eventos" },
   { id:"tiposmov",     label:"🏷️ Tipos de Movimento" },
+  { id:"times_internos", label:"🆚 Times Internos" },
 ];
 
 // Admin logado solicita um novo administrador para o time (com permissões por módulo).
@@ -9985,7 +10169,7 @@ function ModalSolicitarAdmin({ idTime, onClose, show }) {
   const [telefone, setTelefone] = useState("");
   const [saving, setSaving] = useState(false);
   const [perms, setPerms] = useState(() => {
-    const m = {}; MODULOS_ADMIN.forEach(x => { m[x.id] = { pode_ver: true, pode_editar: true }; }); return m;
+    const m = {}; MODULOS_ADMIN.forEach(x => { m[x.id] = { pode_ver: ["inicio","app","partidas","jogadores","premiacao"].includes(x.id), pode_editar: false }; }); return m;
   });
   function toggle(modulo, campo) {
     setPerms(prev => ({ ...prev, [modulo]: {
@@ -10014,7 +10198,7 @@ function ModalSolicitarAdmin({ idTime, onClose, show }) {
       });
       show("✅ Solicitação enviada! Assim que for aprovada, o novo admin recebe o acesso.");
       onClose();
-    } catch (e) { show("Erro ao enviar solicitação: " + e.message, "error"); }
+    } catch (e) { show("Não consegui enviar a solicitação. Confira e-mail e telefone e tente de novo.", "error"); }
     finally { setSaving(false); }
   }
   const Sw = ({ on, onClick }) => (
@@ -10027,7 +10211,7 @@ function ModalSolicitarAdmin({ idTime, onClose, show }) {
     <Modal title="Solicitar novo administrador" onClose={onClose}>
       <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
         <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>
-          O acesso é criado após a aprovação da nossa equipe. Escolha o que esse admin poderá <b style={{color:C.cream}}>ver</b> e <b style={{color:C.cream}}>editar</b> em cada módulo.
+          Por segurança, ele começa só visualizando os módulos operacionais — nada de editar, nem Financeiro/Meu Time. Marque Editar só onde você quiser. Nenhum e-mail é enviado agora: o acesso é criado após a aprovação da nossa equipe, e aí ele recebe as instruções. Escolha o que esse admin poderá <b style={{color:C.cream}}>ver</b> e <b style={{color:C.cream}}>editar</b> em cada módulo.
         </div>
         <Input label="E-mail do novo admin *" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="email@exemplo.com"/>
         <Input label="Telefone / WhatsApp *" value={telefone} onChange={e=>setTelefone(e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={13} placeholder="51999999999 (só números, com DDD)"/>
@@ -10070,6 +10254,7 @@ function ConfigTime({ idTime, show, readOnly }) {
   const [textoConfirma, setTextoConfirma] = useState("");
   const [dirty, setDirty] = useState(false); // há alterações não salvas?
   const [pedirAdmin, setPedirAdmin] = useState(false); // modal de solicitar novo admin
+  const { data: solicitacoesPend, reload: reloadSolic } = useQuery(() => idTime ? api.get(`solicitacao_admin?id_time=eq.${idTime}&status=eq.pendente&select=id_solicitacao,email,criado_em&order=criado_em.desc`).catch(()=>[]) : Promise.resolve([]), [idTime]);
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setDirty(true); };
   // É turma fechada? (pelo tipo selecionado no form)
   const tipoSelecionado = (tipos||[]).find(t => String(t.id_tipo_time) === String(form?.id_tipo_time));
@@ -10105,7 +10290,20 @@ function ConfigTime({ idTime, show, readOnly }) {
   }
 
   async function salvar() {
-    if (!form?.nome) { show("Nome obrigatório.", "error"); return; }
+    if (!form?.nome?.trim()) { show("Informe o nome do time.", "error"); return; }
+    if (form.telefone && !telefoneValido(form.telefone)) { show("Telefone inválido: informe DDD + número (10 ou 11 dígitos).", "error"); return; }
+    if (form.data_fundacao && form.data_fundacao > hojeLocalYMD()) { show("A data de fundação não pode estar no futuro.", "error"); return; }
+    if (form.valor_mensalidade !== "" && form.valor_mensalidade != null && !(Number(form.valor_mensalidade) >= 0)) { show("O valor da mensalidade não pode ser negativo.", "error"); return; }
+    if (form.saldo_inicial !== "" && form.saldo_inicial != null && !(Number(form.saldo_inicial) >= 0)) { show("O saldo inicial não pode ser negativo.", "error"); return; }
+    const _tit=Number(form.numero_titulares), _per=Number(form.quantidade_periodos), _min=Number(form.minutos_padrao_periodo);
+    if (form.numero_titulares && (!Number.isInteger(_tit)||_tit<1||_tit>15)) { show("Nº de titulares deve ficar entre 1 e 15.", "error"); return; }
+    if (form.quantidade_periodos && (!Number.isInteger(_per)||_per<1||_per>4)) { show("Quantidade de períodos deve ficar entre 1 e 4.", "error"); return; }
+    if (form.minutos_padrao_periodo && (!Number.isInteger(_min)||_min<1||_min>90)) { show("Minutos por período deve ficar entre 1 e 90.", "error"); return; }
+    if (form.raio_busca_km && !(Number(form.raio_busca_km)>0&&Number(form.raio_busca_km)<=500)) { show("Raio de busca deve ficar entre 1 e 500 km.", "error"); return; }
+    const _mensOriginal = times?.[0]?.valor_mensalidade;
+    if (_mensOriginal != null && form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(_mensOriginal)) {
+      if (!window.confirm(`Trocar a mensalidade de ${fmtMoeda(_mensOriginal)} para ${fmtMoeda(form.valor_mensalidade)}? Cobranças já registradas mantêm o valor antigo; quem ainda não foi marcado neste mês passa a dever o valor novo.`)) return;
+    }
     // Detecta troca de tipo OU de subtipo — ambas zeram posições dos jogadores
     const tipoMudou = tipoOriginal && form.id_tipo_time && String(form.id_tipo_time) !== String(tipoOriginal);
     const subtipoMudou = ehTurmaFechada && form.id_subtipo && String(form.id_subtipo) !== String(subtipoOriginal);
@@ -10172,7 +10370,7 @@ function ConfigTime({ idTime, show, readOnly }) {
           await api.patch(`jogador?id_time=eq.${form.id_time}&id_jogador=gt.0`, { id_posicao: null });
           show("Tipo alterado. As posições dos jogadores foram removidas — recadastre-as.");
         } catch(e) {
-          show("Time salvo, mas houve erro ao limpar posições: " + e.message, "error");
+          show("Time salvo, mas não consegui limpar as posições. Tente salvar de novo.", "error");
         }
       } else {
         show("Configurações salvas!");
@@ -10215,7 +10413,7 @@ function ConfigTime({ idTime, show, readOnly }) {
           <ImageUpload label="Escudo" value={form.escudo_url||""} onUpload={url => set("escudo_url", url)} bucket="escudos" nomeArquivo={`time_${form.id_time}`}/>
           <div className="cfg-grid-2">
             <Input label="Nome do Time *" value={form.nome||""} onChange={e => set("nome", e.target.value)}/>
-            <Input label="Telefone" value={form.telefone||""} onChange={e => set("telefone", e.target.value)}/>
+            <div><Input label="Telefone" value={form.telefone||""} onChange={e => set("telefone", e.target.value)}/>{form.publico!==false&&<div style={{fontSize:11,color:C.gold,marginTop:4}}>⚠️ Com o perfil público, este telefone fica visível na vitrine para outros times entrarem em contato.</div>}</div>
             <Input label="Data de Fundação" type="date" value={form.data_fundacao||""} onChange={e => set("data_fundacao", e.target.value)}/>
             <Select label="Estado (UF)" value={ufSede} onChange={e => { setUfSede(e.target.value); set("id_cidade_sede", ""); }}>
               {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
@@ -10362,6 +10560,12 @@ function ConfigTime({ idTime, show, readOnly }) {
             Precisa de mais alguém ajudando a gerir o time? Solicite um novo administrador e escolha o que ele poderá ver e editar em cada módulo. O acesso é liberado após aprovação da nossa equipe.
           </div>
           <Btn onClick={() => setPedirAdmin(true)}>➕ Solicitar novo administrador</Btn>
+          {(solicitacoesPend||[]).map(sol=>(
+            <div key={sol.id_solicitacao} style={{display:"flex",gap:10,alignItems:"center",marginTop:10,fontSize:13,color:C.dim}}>
+              <span>⏳ Solicitação pendente: <b style={{color:C.cream}}>{sol.email}</b></span>
+              <Btn variant="secondary" style={{fontSize:11,padding:"4px 10px",color:C.loss}} onClick={async()=>{ if(!window.confirm(`Cancelar a solicitação de ${sol.email}?`))return; try{ await api.patch(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`,{status:"cancelada"}); show("Solicitação cancelada."); reloadSolic(); }catch(e){ try{ await api.delete(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`); show("Solicitação cancelada."); reloadSolic(); }catch(e2){ show("Não consegui cancelar a solicitação. Tente de novo.","error"); } } }}>Cancelar solicitação</Btn>
+            </div>
+          ))}
         </div>
       )}
       {pedirAdmin && <ModalSolicitarAdmin idTime={idTime} show={show} onClose={() => setPedirAdmin(false)}/>}
@@ -10542,16 +10746,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
   async function compartilharCard() {
     setGerandoCard(true);
     try {
-      const canvas = await desenharCardCraque();
-      const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
-      if (!blob) throw new Error("Falha ao gerar imagem");
-      const arquivo = new File([blob], "craque-nerd-do-campo.png", { type: "image/png" });
-      if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-        await navigator.share({ files: [arquivo] });
-      } else {
-        const url = URL.createObjectURL(blob); const a = document.createElement("a");
-        a.href = url; a.download = "craque-nerd-do-campo.png"; a.click(); URL.revokeObjectURL(url);
-      }
+      const canvas = await desenharCardCraque(); await compartilharCanvas(canvas,"craque-nerd-do-campo.png",null,show);
     } catch (e) { if (e?.name !== "AbortError") show("Não consegui gerar o card. Tente novamente.", "error"); }
     finally { setGerandoCard(false); }
   }
@@ -10599,9 +10794,12 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
               ))}
             </div>
           )}
+          {token && <input readOnly value={urlBase+token} onFocus={e=>e.target.select()} style={{width:"100%",boxSizing:"border-box",background:C.bg,border:`1px solid ${C.border}`,borderRadius:6,color:C.cream,fontSize:12,padding:"8px 10px",fontFamily:"monospace",marginBottom:10}}/>}
+          <div style={{fontSize:11,color:C.dim,marginBottom:10}}>Qualquer pessoa com o link pode votar, sem login.</div>
           {!readOnly && (
             <div style={{ display: "flex", gap: 8 }}>
               <Btn variant="secondary" style={{ flex: 1 }} onClick={copiarLink}>🔗 Copiar link</Btn>
+              <Btn variant="secondary" style={{ flex: 1, color:C.loss }} onClick={async()=>{ if(!window.confirm("Revogar o link de votação? O link antigo para de funcionar e um novo será gerado ao copiar de novo."))return; try{ const novo=(crypto?.randomUUID?crypto.randomUUID().replace(/-/g,""):(Math.random().toString(36).slice(2)+Date.now().toString(36))); await api.patch(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}`,{token:novo}); setToken(novo); show("Link antigo revogado — novo link gerado (votos mantidos)."); }catch(e){ show("Não consegui revogar. Tente de novo.","error"); } }}>Revogar link</Btn>
               <Btn style={{ flex: 1 }} onClick={abrirCoroar} disabled={ord.length === 0}>🏆 Encerrar e coroar</Btn>
             </div>
           )}
