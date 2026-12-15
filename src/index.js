@@ -1,12 +1,20 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App';
-import { default as AdminApp } from './Admin';
-import SuperApp from './Super';
-import RecuperarSenha, { ehLinkRecuperacao } from './RecuperarSenha';
-import Confirmar, { ehLinkConfirmacao } from './Confirmar';
-import Craque, { ehLinkCraque } from './Craque';
-import Conheca from './Conheca';
+// v1.52 performance: cada rota baixa só o seu pacote (React.lazy).
+// Antes era um bundle único: link de confirmação baixava Admin+Super.
+const App = React.lazy(() => import(/* webpackChunkName: "app" */ './App'));
+const AdminApp = React.lazy(() => import(/* webpackChunkName: "admin" */ './Admin'));
+const SuperApp = React.lazy(() => import(/* webpackChunkName: "super" */ './Super'));
+const RecuperarSenha = React.lazy(() => import(/* webpackChunkName: "recuperar" */ './RecuperarSenha'));
+const Confirmar = React.lazy(() => import(/* webpackChunkName: "confirmar" */ './Confirmar'));
+const Craque = React.lazy(() => import(/* webpackChunkName: "craque" */ './Craque'));
+const Conheca = React.lazy(() => import(/* webpackChunkName: "conheca" */ './Conheca'));
+
+// Detecção de rota inline (mesma regra dos ehLink* de cada tela) para não
+// importar os módulos só para decidir qual carregar.
+const ehLinkRecuperacao = () => { const h = window.location.hash || ''; return h.includes('type=recovery') && h.includes('access_token='); };
+const ehLinkConfirmacao = () => window.location.pathname.startsWith('/confirmar');
+const ehLinkCraque = () => window.location.pathname.startsWith('/craque');
 
 const path = window.location.pathname;
 const isAdmin = path.startsWith('/admin');
@@ -109,7 +117,9 @@ const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
     <ErroFatal>
-      {isCraque ? <Craque /> : isConfirmacao ? <Confirmar /> : isRecuperacao ? <RecuperarSenha /> : isSuper ? <SuperApp /> : isAdmin ? <AdminApp /> : isConheca ? <Conheca /> : <App />}
+      <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#8FAF9A', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontSize: 15, letterSpacing: '0.06em' }}><img src="/logo.webp" alt="" width="72" height="72" style={{ borderRadius: '50%', animation: 'pulse 1.2s ease-in-out infinite' }} />CARREGANDO…</div>}>
+        {isCraque ? <Craque /> : isConfirmacao ? <Confirmar /> : isRecuperacao ? <RecuperarSenha /> : isSuper ? <SuperApp /> : isAdmin ? <AdminApp /> : isConheca ? <Conheca /> : <App />}
+      </React.Suspense>
     </ErroFatal>
   </React.StrictMode>
 );
