@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo } from "./i18n";
-const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
+import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
+const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
 // ── Supabase ──────────────────────────────────────────────────
 const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
@@ -198,6 +198,9 @@ function SeletorTimes({ onSelect }) {
     try { return new URLSearchParams(window.location.search).get("cadastro") === "1"; } catch(e) { return false; }
   });
   const [imgAmpliada, setImgAmpliada] = useState(null); // {src, titulo} da imagem de recurso ampliada
+  const [buscaNome, setBuscaNome] = useState("");
+  const [mostrarDemo, setMostrarDemo] = useState(false); // diretório nasce sem os [DEMO]
+  const ehDemo = (tm) => /\[\s*demo\s*\]/i.test(String(tm?.nome||""));
 
   const { data: allTimes, loading } = useQuery(() => sb(`time?select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol,temporada(id_temporada,nome,data_inicio,data_fim,publico)&publico=eq.true&order=nome.asc`));
   // resolve apenas as cidades que os times realmente usam (poucas — evita o limite de 1000 do Brasil inteiro)
@@ -243,6 +246,8 @@ function SeletorTimes({ onSelect }) {
     const raioNum = raioRef ? Number(raioRef) : null;
     const filtroRaioAtivo = cidadeRefObj && raioNum > 0 && cidadeRefObj.latitude != null && cidadeRefObj.longitude != null;
     return allTimes.filter(t => {
+      if (!mostrarDemo && ehDemo(t)) return false;
+      if (buscaNome.trim() && !nomeNormalizado(t.nome).includes(nomeNormalizado(buscaNome))) return false;
       const tempsPublicas = (t.temporada||[]).filter(temp => temp.publico === true);
       if (!tempsPublicas.length) return false;
       if (tipoFiltro && tipoFiltro !== "todos" && descricaoDoTipo.get(t.id_tipo_time) !== tipoFiltro) return false;
@@ -265,7 +270,7 @@ function SeletorTimes({ onSelect }) {
       cidade: t.id_cidade_sede ? mapaCidade.get(t.id_cidade_sede) : null,
       campo: t.id_campo ? mapaCampo.get(t.id_campo) : null,
     }));
-  }, [allTimes, dataRef, tipoFiltro, _cidades, _campos, descricaoDoTipo, cidadeRef, raioRef, _cidadesUf]);
+  }, [allTimes, dataRef, tipoFiltro, _cidades, _campos, descricaoDoTipo, cidadeRef, raioRef, _cidadesUf, buscaNome, mostrarDemo]);
 
   const timesDestaque = useMemo(() => (times||[]).filter(t => t.destaque === true), [times]);
   const timesNormais  = useMemo(() => (times||[]).filter(t => !t.destaque), [times]);
@@ -371,6 +376,16 @@ function SeletorTimes({ onSelect }) {
         )}
 
         <BlocoAvaliacoes />
+
+        {/* Busca por nome + demos fora por padrão */}
+        <div style={{ display:"flex", gap:10, flexWrap:"wrap", justifyContent:"center", alignItems:"center", marginBottom:16 }}>
+          <input value={buscaNome} onChange={e=>setBuscaNome(e.target.value)} placeholder={t("home.busca.nome_ph")} aria-label={t("home.busca.nome_ph")}
+            style={{ flex:"1 1 260px", maxWidth:420, background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"11px 14px", outline:"none" }} />
+          <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:12, color:C.dim, cursor:"pointer" }}>
+            <input type="checkbox" checked={mostrarDemo} onChange={e=>setMostrarDemo(e.target.checked)} />
+            {mostrarDemo ? t("home.filtro.mostrar_demo") : t("home.filtro.somente_reais")}
+          </label>
+        </div>
 
         {/* Filtro de tipo de time */}
         {(tiposAtivos||[]).length > 0 && (
@@ -493,7 +508,7 @@ function SeletorTimes({ onSelect }) {
         {times.length===0 ? (
           <div style={{textAlign:"center",padding:"32px 16px",color:C.dim}}>
             <div style={{fontSize:15,fontWeight:700,color:C.cream,marginBottom:8}}>{t("publico.nenhum_time_filtros")}</div>
-            <button onClick={()=>{setTipoFiltro("todos");}} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>{t("publico.limpar_filtros")}</button>
+            <button onClick={()=>{setTipoFiltro("todos"); setBuscaNome(""); setMostrarDemo(false); setDataRef("");}} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>{t("publico.limpar_filtros")}</button>
           </div>
         ) : (
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(260px,1fr))", gap:16 }}>
@@ -538,7 +553,7 @@ function SeletorTimes({ onSelect }) {
         </div>
       </footer>
 
-      {modalCadastro && <ModalSolicitacao onClose={() => setModalCadastro(false)}/>}
+      {modalCadastro && <ModalSolicitacao onClose={() => { setModalCadastro(false); try { const u = new URL(window.location.href); u.searchParams.delete("cadastro"); window.history.replaceState(null,"",u.pathname + (u.search || "")); } catch(e) {} }} />}
 
       {/* Lightbox: imagem do recurso ampliada */}
       {imgAmpliada && (
@@ -569,16 +584,19 @@ function VisaoGeralTurma({ temporada }) {
   const { data: aprov, loading: l1 } = useQuery(() => sb(`vw_turma_aproveitamento?id_temporada=eq.${tid}&select=*&order=aproveitamento.desc,gols_pro.desc`), [tid]);
   const { data: jogs, loading: l2 }  = useQuery(() => sb(`vw_turma_jogador?id_temporada=eq.${tid}&select=*`), [tid]);
   const { data: goleadas }           = useQuery(() => sb(`vw_turma_goleadas?id_temporada=eq.${tid}&select=*&order=diferenca.desc,total_gols.desc&limit=5`), [tid]);
+  const { data: encontros }          = useQuery(() => sb(`encontro?id_temporada=eq.${tid}&select=id_encontro,data,campo:id_campo(nome)&order=data.asc`).catch(()=>[]), [tid]);
 
   if (l1 || l2) return <Spinner />;
 
   const lista = (jogs || []);
   const artilheiros = [...lista].filter(j => (j.gols||0) > 0).sort((a,b) => b.gols - a.gols).slice(0, 10);
   const assistentes = [...lista].filter(j => (j.assistencias||0) > 0).sort((a,b) => b.assistencias - a.assistencias).slice(0, 10);
-  const presenca    = [...lista].sort((a,b) => b.presencas - a.presencas).slice(0, 10);
+  const presenca    = [...lista].filter(j => (j.presencas||0) > 0).sort((a,b) => b.presencas - a.presencas).slice(0, 10);
   const eficiencia  = [...lista].filter(j => (j.presencas||0) >= 1 && (j.gols||0) > 0).sort((a,b) => (b.media_gols||0) - (a.media_gols||0)).slice(0, 10);
   const nomeJog = j => j.apelido || j.nome || "?";
-  const medalha = i => i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i+1}`;
+  // posição empatada: mesmo valor = mesma posição (1,2,2,4)
+  const posicao = (arr, j, campo) => 1 + arr.filter(x => (x[campo]||0) > (j[campo]||0)).length;
+  const medalha = (arr, j, campo) => { const p = posicao(arr, j, campo); return p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : `${p}`; };
 
   const SecTitle = ({ children }) => (
     <div style={{ fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", margin:"22px 0 12px" }}>{children}</div>
@@ -592,12 +610,33 @@ function VisaoGeralTurma({ temporada }) {
     </Card>
   );
 
-  if (lista.length === 0 && (aprov||[]).length === 0) {
+  if (lista.length === 0 && (aprov||[]).length === 0 && (encontros||[]).length === 0) {
     return <Card><div style={{ padding:24, textAlign:"center", color:C.dim }}>{t("publico.turma_sem_encontros")}</div></Card>;
   }
+  const _hoje = hojeLocalYMD();
+  const _encs = [...(encontros||[])].sort((a,b)=>String(a.data).localeCompare(String(b.data)));
+  const ultimoEnc  = [..._encs].reverse().find(e => String(e.data).slice(0,10) <= _hoje);
+  const proximoEnc = _encs.find(e => String(e.data).slice(0,10) > _hoje);
 
   return (
     <div>
+      <style>{`.duo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:480px){.duo-grid{grid-template-columns:1fr}}`}</style>
+      <div className="duo-grid">
+        <Card>
+          <SecTitle accent>{t("inicio.ultimo_encontro")}</SecTitle>
+          {ultimoEnc ? (<>
+            <div style={{ fontSize:20, fontWeight:700 }}>{fmtData(ultimoEnc.data)} · {fmtHora(ultimoEnc.data)}</div>
+            {ultimoEnc.campo?.nome && <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>🏟️ {ultimoEnc.campo.nome}</div>}
+          </>) : <div style={{color:C.dim}}>{t("publico.turma_sem_encontros")}</div>}
+        </Card>
+        <Card>
+          <SecTitle accent>{t("inicio.proximo_encontro")}</SecTitle>
+          {proximoEnc ? (<>
+            <div style={{ fontSize:20, fontWeight:700 }}>{fmtData(proximoEnc.data)} · {fmtHora(proximoEnc.data)}</div>
+            {proximoEnc.campo?.nome && <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>🏟️ {proximoEnc.campo.nome}</div>}
+          </>) : <div style={{color:C.dim}}>{t("inicio.nenhum_encontro")}</div>}
+        </Card>
+      </div>
       {/* Aproveitamento dos times internos */}
       <SecTitle>{t("publico.aprov_internos")}</SecTitle>
       <Card style={{ padding:0, overflow:"hidden" }}>
@@ -628,7 +667,7 @@ function VisaoGeralTurma({ temporada }) {
         <SecTitle>{t("publico.artilheiros")}</SecTitle>
         <RankTable cols={["#",t("publico.jogador"),t("publico.gols"),t("publico.presencas")]} rows={artilheiros.map((j,i) => (
           <tr key={j.id_jogador} style={{ borderBottom:`1px solid ${C.border}` }}>
-            <td style={{ padding:"8px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{medalha(i)}</td>
+            <td style={{ padding:"8px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{medalha(artilheiros, j, "gols")}</td>
             <td style={{ padding:"8px 10px", fontWeight:700 }}>{nomeJog(j)}</td>
             <td style={{ padding:"8px 10px" }}>{j.gols}</td>
             <td style={{ padding:"8px 10px", color:C.dim }}>{j.presencas}</td>
@@ -641,7 +680,7 @@ function VisaoGeralTurma({ temporada }) {
         <SecTitle>{t("publico.assistencias")}</SecTitle>
         <RankTable cols={["#",t("publico.jogador"),t("publico.assist_curto"),t("publico.presencas")]} rows={assistentes.map((j,i) => (
           <tr key={j.id_jogador} style={{ borderBottom:`1px solid ${C.border}` }}>
-            <td style={{ padding:"8px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{medalha(i)}</td>
+            <td style={{ padding:"8px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{medalha(assistentes, j, "assistencias")}</td>
             <td style={{ padding:"8px 10px", fontWeight:700 }}>{nomeJog(j)}</td>
             <td style={{ padding:"8px 10px" }}>{j.assistencias}</td>
             <td style={{ padding:"8px 10px", color:C.dim }}>{j.presencas}</td>
@@ -654,7 +693,7 @@ function VisaoGeralTurma({ temporada }) {
         <SecTitle>{t("publico.ranking_presenca")}</SecTitle>
         <RankTable cols={["#",t("publico.jogador"),t("publico.presencas")]} rows={presenca.map((j,i) => (
           <tr key={j.id_jogador} style={{ borderBottom:`1px solid ${C.border}` }}>
-            <td style={{ padding:"8px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{medalha(i)}</td>
+            <td style={{ padding:"8px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{medalha(presenca, j, "presencas")}</td>
             <td style={{ padding:"8px 10px", fontWeight:700 }}>{nomeJog(j)}</td>
             <td style={{ padding:"8px 10px" }}>{j.presencas}</td>
           </tr>
@@ -666,7 +705,7 @@ function VisaoGeralTurma({ temporada }) {
         <SecTitle>{t("publico.media_gols_presenca")}</SecTitle>
         <RankTable cols={["#",t("publico.jogador"),t("publico.gols"),t("publico.pres_curto"),t("publico.media")]} rows={eficiencia.map((j,i) => (
           <tr key={j.id_jogador} style={{ borderBottom:`1px solid ${C.border}` }}>
-            <td style={{ padding:"8px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{medalha(i)}</td>
+            <td style={{ padding:"8px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{medalha(eficiencia, j, "media_gols")}</td>
             <td style={{ padding:"8px 10px", fontWeight:700 }}>{nomeJog(j)}</td>
             <td style={{ padding:"8px 10px" }}>{j.gols}</td>
             <td style={{ padding:"8px 10px", color:C.dim }}>{j.presencas}</td>
@@ -713,8 +752,8 @@ function VisaoGeral({ temporada }) {
     () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome)&order=data.asc`),
     [temporada.id_temporada]
   );
-  const { data: topGols }   = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&order=gols_marcados.desc&limit=5`), [temporada.id_temporada]);
-  const { data: topAssist } = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&order=assistencias.desc&limit=5`), [temporada.id_temporada]);
+  const { data: topGols }   = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&gols_marcados=gt.0&order=gols_marcados.desc&limit=5`), [temporada.id_temporada]);
+  const { data: topAssist } = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&assistencias=gt.0&order=assistencias.desc&limit=5`), [temporada.id_temporada]);
 
   if (ehTurma) return <VisaoGeralTurma temporada={temporada} />;
   if (loading) return <Spinner />;
@@ -743,9 +782,9 @@ function VisaoGeral({ temporada }) {
     const max = items?.[0]?.[valKey] || 1;
     return (
       <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-        {(items||[]).map((j,i) => (
+        {(items||[]).filter(j=>(j[valKey]||0)>0).map((j,i,arr) => (
           <div key={i} style={{ display:"flex", alignItems:"center", gap:10 }}>
-            <span style={{ fontSize:13, color:cor, fontWeight:800, width:18, textAlign:"center" }}>{i+1}</span>
+            <span style={{ fontSize:13, color:cor, fontWeight:800, width:18, textAlign:"center" }}>{1+arr.filter(x=>(x[valKey]||0)>(j[valKey]||0)).length}</span>
             <div style={{ width:34, height:34, borderRadius:"50%", background:C.surf2, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:cor, fontSize:13 }}>{j.camisa||"?"}</div>
             <div style={{ flex:1 }}>
               <div style={{ fontWeight:700, fontSize:13 }}>{j.jogador}</div>
@@ -1202,19 +1241,23 @@ function Gols({ temporada }) {
   const [filtroPartida, setFiltroPartida] = useState("todos");
   const { data: gols, loading } = useQuery(() => sb(`vw_gols_partida?id_temporada=eq.${temporada.id_temporada}&select=*&order=data_partida.asc,periodo.asc,minuto.asc`), [temporada.id_temporada]);
   const { data: partidas } = useQuery(
-    () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,data,adversario(nome)&cancelada=eq.N&gols_marcados=not.is.null&order=data.asc`),
+    () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,data,adversario(nome)&or=(cancelada.eq.N,cancelada.is.null)&gols_marcados=not.is.null&order=data.asc`),
     [temporada.id_temporada]
   );
   if (loading) return <Spinner />;
-  const lista = filtroPartida==="todos"?(gols||[]):(gols||[]).filter(g=>g.id_partida===Number(filtroPartida));
+  // vw_gols_partida inclui gol de partida CANCELADA: filtra pelos ids
+  // das partidas válidas (não canceladas e já jogadas) — lista e contagem.
+  const idsValidas = new Set((partidas||[]).map(x=>x.id_partida));
+  const golsValidos = (gols||[]).filter(g=>idsValidas.has(g.id_partida));
+  const lista = filtroPartida==="todos"?golsValidos:golsValidos.filter(g=>g.id_partida===Number(filtroPartida));
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", gap:10, alignItems:"center", flexWrap:"wrap" }}>
         <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("publico.filtrar")}</span>
         <select value={filtroPartida} onChange={e=>setFiltroPartida(e.target.value)} style={{ background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 14px", fontFamily:"inherit", fontSize:13 }}>
-          <option value="todos">{t("publico.todos_jogos",{n:(gols||[]).length})}</option>
+          <option value="todos">{t("publico.todos_jogos",{n:golsValidos.length})}</option>
           {(partidas||[]).map(p => {
-            const qtd = (gols||[]).filter(g=>g.id_partida===p.id_partida).length;
+            const qtd = golsValidos.filter(g=>g.id_partida===p.id_partida).length;
             return <option key={p.id_partida} value={p.id_partida}>{fmtData(p.data)} — {p.adversario?.nome || t("publico.a_definir")} ({t(qtd!==1?"publico.gol_plur":"publico.gol_sing",{n:qtd})})</option>;
           })}
         </select>
@@ -1265,6 +1308,8 @@ const TABS = [
 function TimeApp({ time, onVoltar }) {
   const { t } = useIdioma();
   const [tab, setTab] = useState(0);
+  const [toast, setToast] = useState("");
+  const mostrarToast = (msg) => { setToast(msg); setTimeout(() => setToast(""), 3500); };
   const { data: temporadas } = useQuery(
     () => sb(`temporada?id_time=eq.${time.id_time}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,publico&publico=eq.true&order=data_inicio.desc`),
     [time.id_time]
@@ -1299,7 +1344,7 @@ function TimeApp({ time, onVoltar }) {
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:13, fontWeight:800, textTransform:"uppercase", color:C.cream, lineHeight:1.1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{time.nome}</div>
         </div>
-        <button onClick={async()=>{ const url=`${window.location.origin}/?time=${time.id_time}`; try{ if(navigator.share){ await navigator.share({title:time.nome,text:t("publico.compartilhar_texto",{nome:time.nome}),url}); } else { await navigator.clipboard.writeText(url); alert(t("publico.link_copiado")); } }catch(e){} }}
+        <button onClick={async()=>{ const url=`${window.location.origin}/?time=${time.id_time}`; try{ if(navigator.share){ await navigator.share({title:time.nome,text:t("publico.compartilhar_texto",{nome:time.nome}),url}); mostrarToast(t("publico.compartilhado")); } else { await navigator.clipboard.writeText(url); mostrarToast(t("publico.link_copiado")); } }catch(e){ if(e?.name!=="AbortError") mostrarToast(t("publico.compartilhar_erro")); } }}
           style={{flexShrink:0,background:"none",border:`1px solid ${C.gold}`,borderRadius:8,color:C.gold,fontFamily:"inherit",fontWeight:700,fontSize:11,padding:"6px 10px",cursor:"pointer"}}>{t("publico.compartilhar")}</button>
         {(temporadas||[]).length > 0 && (
           <select
@@ -1326,6 +1371,7 @@ function TimeApp({ time, onVoltar }) {
         </div>
       </main>
 
+      {toast && <div role="status" aria-live="polite" style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:84, zIndex:200, background:C.surface, border:`1px solid ${C.gold}`, color:C.cream, borderRadius:10, padding:"11px 18px", fontSize:13, fontWeight:700, boxShadow:"0 8px 28px #00000088", maxWidth:"92vw", textAlign:"center" }}>{toast}</div>}
       {/* Menu inferior fixo */}
       <nav style={{ position:"fixed", bottom:0, left:0, right:0, background:"#091F15", borderTop:`2px solid ${C.gold}`, display:"flex", zIndex:100, boxShadow:"0 -4px 20px #00000066" }}>
         {TABS.map((tab,i) => (
@@ -1792,7 +1838,11 @@ function AppConteudo() {
   }, []);
   useEffect(() => {
     document.title = timeSel ? `${timeSel.nome} — Nerd do Campo` : traduzirSalvo("publico.titulo_site");
-    const url = timeSel ? `${window.location.pathname}?time=${timeSel.id_time}` : window.location.pathname;
+    // Preserva ?cadastro=1: sem isso o replaceState apagava o parâmetro
+    // antes do SeletorTimes montar (loadManut) e o CTA do /conheca caía
+    // na home sem abrir o cadastro.
+    const querCadastro = !timeSel && new URLSearchParams(window.location.search).get("cadastro") === "1";
+    const url = timeSel ? `${window.location.pathname}?time=${timeSel.id_time}` : querCadastro ? `${window.location.pathname}?cadastro=1` : window.location.pathname;
     window.history.replaceState(null,"",url);
   }, [timeSel]);
   const { data: manut, loading: loadManut } = useQuery(() =>

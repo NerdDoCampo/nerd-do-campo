@@ -94,7 +94,7 @@ function ConfirmarInner() {
   if (erro && !dados) return <div style={wrap}><div style={{ ...card, textAlign:"center" }}><div style={{ fontSize:34, marginBottom:10 }}>🔗</div><div style={{ color:C.loss, fontWeight:700 }}>{erro}</div></div></div>;
 
   const expirado = dados?.expirado;
-  const jogadores = dados?.jogadores || [];
+  const jogadores = (dados?.jogadores || []).filter(j => !j.data_fim); // inativo fora da confirmação
   const info = dados?.info || {};
   const TIPO_LABEL = { encontro: t("confirmar.tipo_encontro"), partida: t("confirmar.tipo_partida"), evento: t("confirmar.tipo_evento") };
   const tipoLabel = TIPO_LABEL[dados?.tipo] || t("confirmar.tipo_padrao");
@@ -147,7 +147,7 @@ function ConfirmarInner() {
           <div style={{ display:"flex", flexDirection:"column", gap:4, fontSize:13.5 }}>
             {quandoFmt && <div style={{ color:C.cream, textTransform:"capitalize" }}>🗓️ {quandoFmt}</div>}
             {localFmt && <div style={{ color:C.cream }}>📍 {localFmt}</div>}
-            {info.descricao && <div style={{ color:C.dim, fontStyle:"italic", marginTop:2 }}>{info.descricao}</div>}
+            {info.descricao && <div style={{ color:C.dim, fontStyle:"italic", marginTop:2 }}>{/^em casa$/i.test(String(info.descricao).trim()) ? t("confirmar.em_casa") : /^fora( de casa)?$/i.test(String(info.descricao).trim()) ? t("confirmar.fora_de_casa") : info.descricao}</div>}
           </div>
         </div>
 
