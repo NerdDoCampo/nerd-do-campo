@@ -199,7 +199,7 @@ function SeletorTimes({ onSelect }) {
   });
   const [imgAmpliada, setImgAmpliada] = useState(null); // {src, titulo} da imagem de recurso ampliada
 
-  const { data: allTimes, loading } = useQuery(() => sb(`time?select=*,temporada(id_temporada,nome,data_inicio,data_fim,publico)&publico=eq.true&order=nome.asc`));
+  const { data: allTimes, loading } = useQuery(() => sb(`time?select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol,temporada(id_temporada,nome,data_inicio,data_fim,publico)&publico=eq.true&order=nome.asc`));
   // resolve apenas as cidades que os times realmente usam (poucas — evita o limite de 1000 do Brasil inteiro)
   const idsCidadesTimes = useMemo(() => {
     const ids = [...new Set((allTimes||[]).map(t => t.id_cidade_sede).filter(Boolean))];
@@ -710,7 +710,7 @@ function VisaoGeral({ temporada }) {
   const ehTurma = !!_tt?.[0]?.eh_turma_fechada;
 
   const { data: partidas, loading } = useQuery(
-    () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=*,adversario(nome),campo:id_campo(nome)&order=data.asc`),
+    () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome)&order=data.asc`),
     [temporada.id_temporada]
   );
   const { data: topGols }   = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&order=gols_marcados.desc&limit=5`), [temporada.id_temporada]);
@@ -845,11 +845,11 @@ function VisaoGeral({ temporada }) {
 function FichaPartidaPublica({ partida, onVoltar }) {
   const { t } = useIdioma();
   const { data: participacoes, loading: loadPart } = useQuery(
-    () => sb(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=gt.0&select=*,jogador(nome,apelido,camisa,foto_url),posicao(nome)&order=titular.desc,camisa.asc`),
+    () => sb(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=gt.0&select=id_participacao,id_jogador,id_partida,id_posicao,camisa,titular,capitao,cartao_amarelo,cartao_vermelho,gols_contra,gols,assistencias,jogador(nome,apelido,camisa,foto_url),posicao(nome)&order=titular.desc,camisa.asc`),
     [partida.id_partida]
   );
   const { data: gols, loading: loadGols } = useQuery(
-    () => sb(`gol?select=*,participacao!inner(id_jogador,jogador(nome,apelido,camisa))&participacao.id_partida=eq.${partida.id_partida}&participacao.id_jogador=gt.0&order=periodo.asc,minuto.asc`),
+    () => sb(`gol?select=id_gol,id_participacao,periodo,minuto,penalti,gol_contra,id_assistente,participacao!inner(id_jogador,jogador(nome,apelido,camisa))&participacao.id_partida=eq.${partida.id_partida}&participacao.id_jogador=gt.0&order=periodo.asc,minuto.asc`),
     [partida.id_partida]
   );
 
@@ -874,7 +874,6 @@ function FichaPartidaPublica({ partida, onVoltar }) {
           <Badge {...res}/>
         </div>
         <div style={{ fontSize:12, color:C.dim }}>🏟️ {partida.campo?.nome}</div>
-        {partida.observacoes && <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>📝 {partida.observacoes}</div>}
       </Card>
 
       {/* Gols */}
@@ -978,7 +977,7 @@ function Calendario({ temporada }) {
   const [filtro, setFiltro] = useState("pendentes");
   const [partidaSel, setPartidaSel] = useState(null);
   const { data: partidas, loading } = useQuery(
-    () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=*,adversario(nome),campo:id_campo(nome)&order=data.asc`),
+    () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome)&order=data.asc`),
     [temporada.id_temporada]
   );
   if (loading) return <Spinner />;
@@ -1043,7 +1042,7 @@ function Calendario({ temporada }) {
 function Elenco({ time, temporada }) {
   const { t } = useIdioma();
   const { data: jogadores, loading } = useQuery(
-    () => sb(`jogador?id_jogador=gt.0&id_time=eq.${time.id_time}&select=*,posicao(nome,ordem)&order=camisa.asc`),
+    () => sb(`jogador?id_jogador=gt.0&id_time=eq.${time.id_time}&select=id_jogador,nome,apelido,camisa,id_posicao,data_inicio,data_fim,id_time,foto_url,posicao(nome,ordem)&order=camisa.asc`),
     [time.id_time]
   );
   if (loading) return <Spinner />;
@@ -1267,7 +1266,7 @@ function TimeApp({ time, onVoltar }) {
   const { t } = useIdioma();
   const [tab, setTab] = useState(0);
   const { data: temporadas } = useQuery(
-    () => sb(`temporada?id_time=eq.${time.id_time}&select=*&publico=eq.true&order=data_inicio.desc`),
+    () => sb(`temporada?id_time=eq.${time.id_time}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,publico&publico=eq.true&order=data_inicio.desc`),
     [time.id_time]
   );
   const [temporadaSel, setTemporadaSel] = useState(null);
@@ -1788,7 +1787,7 @@ function AppConteudo() {
   const [timeSel, setTimeSel] = useState(null);
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("time");
-    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&select=*&limit=1`).then(r=>{ if(r?.[0]) setTimeSel(r[0]); }).catch(()=>{});
+    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol&limit=1`).then(r=>{ if(r?.[0]) setTimeSel(r[0]); }).catch(()=>{});
     // eslint-disable-next-line
   }, []);
   useEffect(() => {
