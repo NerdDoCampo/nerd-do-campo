@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.47.1";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.48.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1925,6 +1925,7 @@ function Badge({ label, cor }) {
 // Bloco de avaliações no login do admin (mesmo conceito do público).
 // Só aparece com 3+ aprovadas. Reutiliza o padrão de exibição.
 function BlocoAvaliacoesLogin() {
+  const { t, idioma } = useIdioma();
   const { data: avals } = useQuery(
     () => api.get(`avaliacao?status=eq.aprovado&select=id,nota,texto,publicar_identidade,nome_exibicao,nome_time,criado_em,time(nome,escudo_url)&order=criado_em.desc`),
     []
@@ -1933,25 +1934,26 @@ function BlocoAvaliacoesLogin() {
   const lista = avals || [];
   if (lista.length < 3) return null;
 
-  const media = (lista.reduce((s, a) => s + a.nota, 0) / lista.length).toFixed(1);
+  const mediaNum = lista.reduce((s, a) => s + a.nota, 0) / lista.length;
+  const media = mediaNum.toLocaleString(localeAtual(idioma), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const mostrar = verTodas ? lista.slice(0, 30) : lista.slice(0, 3);
   const estrelas = (n) => "★".repeat(n) + "☆".repeat(5 - n);
   function tempoRel(iso) {
     const d = new Date(iso), dias = Math.floor((new Date() - d) / 86400000);
-    if (dias === 0) return "hoje";
-    if (dias === 1) return "há 1 dia";
-    if (dias < 30) return `há ${dias} dias`;
+    if (dias === 0) return t("aval.hoje");
+    if (dias === 1) return t("aval.ha_1_dia");
+    if (dias < 30) return t("aval.ha_dias", { n: dias });
     return d.toLocaleDateString(localeNerd(), { month: "short", year: "numeric" });
   }
 
   return (
     <div style={{ width:"100%", maxWidth:760, margin:"26px auto 0", background:`linear-gradient(135deg, ${C.surface}, ${C.surf2})`, border:`1px solid ${C.border}`, borderRadius:16, padding:"28px 24px" }}>
-      <div style={{ fontSize:21, fontWeight:800, color:C.cream, textAlign:"center", marginBottom:18 }}>O que os gestores estão achando 💬</div>
+      <div style={{ fontSize:21, fontWeight:800, color:C.cream, textAlign:"center", marginBottom:18 }}>{t("aval.titulo")} 💬</div>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:16, marginBottom:22, paddingBottom:18, borderBottom:`1px solid ${C.border}` }}>
         <div style={{ fontSize:52, fontWeight:900, color:C.gold, lineHeight:1 }}>{media}</div>
         <div>
-          <div style={{ fontSize:24, color:C.gold, letterSpacing:2 }}>{estrelas(Math.round(media))}</div>
-          <div style={{ fontSize:13, color:C.dim, marginTop:3 }}>{lista.length} avaliações</div>
+          <div style={{ fontSize:24, color:C.gold, letterSpacing:2 }}>{estrelas(Math.round(mediaNum))}</div>
+          <div style={{ fontSize:13, color:C.dim, marginTop:3 }}>{lista.length} {t("aval.count")}</div>
         </div>
       </div>
       {mostrar.map(av => {
@@ -1965,8 +1967,8 @@ function BlocoAvaliacoesLogin() {
                 ? <img src={escudo} alt="" style={{ width:40, height:40, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }} onError={e=>{e.currentTarget.style.display="none";}}/>
                 : <div style={{ width:40, height:40, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.dim}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, fontWeight:900, color:C.cream, flexShrink:0 }}>{av.publicar_identidade ? (av.nome_time?.[0]||"?").toUpperCase() : "?"}</div>}
               <div style={{ flex:1 }}>
-                <div style={{ fontSize:14, fontWeight:800, color:C.cream }}>{av.publicar_identidade ? (av.nome_exibicao || "Gestor") : "Gestor de time amador"}</div>
-                <div style={{ fontSize:13, color:C.dim }}>{av.publicar_identidade ? (av.nome_time || av.time?.nome || "") : "identidade não divulgada"}</div>
+                <div style={{ fontSize:14, fontWeight:800, color:C.cream }}>{av.publicar_identidade ? (av.nome_exibicao || t("aval.gestor")) : t("aval.gestor_amador")}</div>
+                <div style={{ fontSize:13, color:C.dim }}>{av.publicar_identidade ? (av.nome_time || av.time?.nome || "") : t("aval.identidade_oculta")}</div>
               </div>
               <div style={{ fontSize:12, color:C.dim, whiteSpace:"nowrap" }}>{tempoRel(av.criado_em)}</div>
             </div>
@@ -1977,7 +1979,7 @@ function BlocoAvaliacoesLogin() {
         <div style={{ textAlign:"center", marginTop:8 }}>
           <button onClick={() => setVerTodas(true)}
             style={{ background:"none", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:10, fontFamily:"inherit", fontWeight:800, fontSize:14, padding:"12px 28px", cursor:"pointer" }}>
-            Ver todas as {lista.length} avaliações
+            {t("aval.ver_todas")} {lista.length} {t("aval.count")}
           </button>
         </div>
       )}
@@ -1989,23 +1991,24 @@ function BlocoAvaliacoesLogin() {
 // com miniaturas clicáveis, lightbox, preço e botões). Usada na tela de login
 // do admin, para quem cai no /admin sem ter visto o público.
 function VitrineCaptacao() {
+  const { t } = useIdioma();
   const [imgAmpliada, setImgAmpliada] = useState(null);
   return (
     <div style={{ width:"100%", maxWidth:820, margin:"32px auto 0" }}>
       <div style={{ marginBottom:24, background:`linear-gradient(135deg, ${C.surface}, ${C.surf2})`, border:`1px solid ${C.border}`, borderRadius:16, padding:"32px 28px", textAlign:"center" }}>
         <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:10, lineHeight:1.3 }}>
-          O sistema completo para o seu time amador
+          {t("home.hero.titulo")}
         </div>
         <div style={{ fontSize:14, color:C.dim, marginBottom:28, maxWidth:560, margin:"0 auto 28px", lineHeight:1.6 }}>
-          Organize estatísticas, finanças e presença num só lugar — e mostre os números do seu time numa página como as que você vê no app.
+          {t("login.vitrine_desc")}
         </div>
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(125px, 1fr))", gap:14, marginBottom:30, maxWidth:760, marginLeft:"auto", marginRight:"auto" }}>
           {[
-            ["📅", "Calendário e adversários", "Agenda da temporada e busca de adversários pelo app.", "/recurso-estatisticas.png"],
-            ["📋", "Ficha completa da partida", "Tático, confirmação pré-jogo e estatísticas pós-jogo.", "/recurso-financeiro.png"],
-            ["💰", "Financeiro robusto", "Mensalidades, gastos e receitas num fluxo de caixa só.", "/recurso-presenca.png"],
-            ["🎟️", "Eventos e venda de cartões", "Do churras à arrecadação, com venda por atleta e convidado.", "/recurso-whatsapp.png"],
-            ["🔒", "Seus dados, suas regras", "Temporada ruim? Deixe as informações privadas.", "/recurso-privacidade.png"],
+            ["📅", t("home.hero.item1_tit"), t("home.hero.item1_desc"), "/recurso-estatisticas.png"],
+            ["📋", t("home.hero.item2_tit"), t("home.hero.item2_desc"), "/recurso-financeiro.png"],
+            ["💰", t("home.hero.item3_tit"), t("home.hero.item3_desc"), "/recurso-presenca.png"],
+            ["🎟️", t("home.hero.item4_tit"), t("home.hero.item4_desc"), "/recurso-whatsapp.png"],
+            ["🔒", t("home.hero.item5_tit"), t("home.hero.item5_desc"), "/recurso-privacidade.png"],
           ].map(([ic, tit, desc, img]) => (
             <div key={tit} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, padding:"18px 16px", textAlign:"left", display:"flex", flexDirection:"column", height:"100%" }}>
               <div style={{ fontSize:26, marginBottom:8 }}>{ic}</div>
@@ -2018,29 +2021,29 @@ function VitrineCaptacao() {
                   style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/>
                 <div style={{ display:"none", width:"100%", height:"100%", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:4, color:C.dim, fontSize:11, textAlign:"center", padding:8 }}>
                   <span style={{ fontSize:22, opacity:0.6 }}>{ic}</span>
-                  <span>Imagem em breve</span>
+                  <span>{t("home.hero.img_em_breve")}</span>
                 </div>
-                <div style={{ position:"absolute", bottom:6, right:6, background:"#000000aa", color:C.cream, fontSize:10, padding:"2px 7px", borderRadius:6 }}>🔍 ampliar</div>
+                <div style={{ position:"absolute", bottom:6, right:6, background:"#000000aa", color:C.cream, fontSize:10, padding:"2px 7px", borderRadius:6 }}>{t("home.hero.ampliar")}</div>
               </div>
             </div>
           ))}
         </div>
 
         <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:5, marginBottom:8, flexWrap:"wrap" }}>
-          <span style={{ fontSize:15, color:C.dim, marginRight:6 }}>E quanto custa?</span>
+          <span style={{ fontSize:15, color:C.dim, marginRight:6 }}>{t("home.preco.pergunta")}</span>
           <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>R$</span>
-          <span style={{ fontSize:38, lineHeight:1 }} role="img" aria-label="zero">⚽</span>
+          <span style={{ fontSize:38, lineHeight:1 }} role="img" aria-label={t("login.zero")}>⚽</span>
           <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>,00</span>
-          <span style={{ fontSize:15, color:C.gold, fontWeight:800, marginLeft:6 }}>(ZERO)</span>
+          <span style={{ fontSize:15, color:C.gold, fontWeight:800, marginLeft:6 }}>{t("home.preco.zero")}</span>
         </div>
-        <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>Sim, de graça. Aquela bola ali no lugar do zero.</div>
+        <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>{t("home.preco.legenda")}</div>
 
         <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
           <a href="/?cadastro=1" style={{ background:C.gold, border:"none", borderRadius:10, color:"#0B3D2E", fontFamily:"inherit", fontWeight:800, fontSize:14, padding:"13px 28px", cursor:"pointer", textTransform:"uppercase", letterSpacing:"0.06em", boxShadow:`0 6px 20px ${C.gold}44`, textDecoration:"none", display:"inline-block" }}>
-            🏆 Quero o meu time aqui
+            {t("home.cta.principal")}
           </a>
           <a href="/conheca" style={{ background:"none", border:`1px solid ${C.gold}`, borderRadius:10, color:C.gold, fontFamily:"inherit", fontWeight:800, fontSize:14, padding:"13px 28px", cursor:"pointer", textTransform:"uppercase", letterSpacing:"0.06em", textDecoration:"none", display:"inline-block" }}>
-            Ver tudo que o app faz
+            {t("home.cta.ver_tudo")}
           </a>
         </div>
       </div>
@@ -2051,7 +2054,7 @@ function VitrineCaptacao() {
           <div style={{ maxWidth:"100%", maxHeight:"100%", textAlign:"center" }}>
             <div style={{ color:C.gold, fontSize:15, fontWeight:800, marginBottom:10 }}>{imgAmpliada.titulo}</div>
             <img src={imgAmpliada.src} alt={imgAmpliada.titulo} style={{ maxWidth:"100%", maxHeight:"80vh", borderRadius:10, border:`2px solid ${C.gold}` }}/>
-            <div style={{ color:C.dim, fontSize:12, marginTop:10 }}>Toque para fechar</div>
+            <div style={{ color:C.dim, fontSize:12, marginTop:10 }}>{t("login.toque_fechar")}</div>
           </div>
         </div>
       )}
@@ -2155,7 +2158,7 @@ function Login({ onLogin, aviso }) {
         <div style={{ fontSize:12, color:C.cream, lineHeight:1.5, marginBottom:10 }}>
           {t("login.demo_texto")}
         </div>
-        <div style={{fontSize:12,color:C.dim,lineHeight:1.5,marginBottom:10}}>Entre com um toque, sem digitar nada. Conta compartilhada de demonstração: não coloque dados reais.</div>
+        <div style={{fontSize:12,color:C.dim,lineHeight:1.5,marginBottom:10}}>{t("login.demo_um_toque")}</div>
         <button onClick={() => { setEmail(DEMO_EMAIL); setSenha(DEMO_SENHA); handleLogin(DEMO_EMAIL, DEMO_SENHA); }} disabled={loading}
           style={{ width:"100%", background:C.gold, color:"#0B3D2E", border:"none", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, cursor:loading?"default":"pointer", fontFamily:"inherit" }}>
           {loading ? t("login.entrando") : t("login.demo_botao")}
@@ -2187,7 +2190,8 @@ function Login({ onLogin, aviso }) {
                 {msgRec.txt}
               </div>
             )}
-            <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>A recuperação é pelo e-mail cadastrado. Se o e-mail estiver errado ou você não tiver mais acesso a ele, chama a gente no WhatsApp <a href="https://wa.me/5551994418950?text=Oi!%20N%C3%A3o%20consigo%20recuperar%20minha%20senha%20do%20Nerd%20do%20Campo." target="_blank" rel="noopener noreferrer" style={{color:C.win,fontWeight:700}}>(51) 99441-8950</a> que a gente ajuda a recuperar o acesso.</div>
+            <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>{t("login.recuperar_whats_antes")}<a href="https://wa.me/5551994418950?text=Oi!%20N%C3%A3o%20consigo%20recuperar%20minha%20senha%20do%20Nerd%20do%20Campo." target="_blank" rel="noopener noreferrer" style={{color:C.win,fontWeight:700}}>(51) 99441-8950</a>{t("login.recuperar_whats_depois")}</div>
+
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
               <Btn variant="secondary" onClick={() => setModalRecuperar(false)}>{t("login.fechar")}</Btn>
               <Btn onClick={enviarRecuperacao} disabled={enviandoRec}>{enviandoRec ? t("login.enviando") : t("login.enviar_link")}</Btn>
@@ -4485,24 +4489,25 @@ const MENU_GRUPO_KEY = {
 // ══════════════════════════════════════════════════════════════
 // ── Tour de boas-vindas: modal exibido na primeira entrada ──
 function TourBoasVindas({ ehTurmaFechada, onFechar, onIr }) {
+  const { t } = useIdioma();
   const [passo, setPasso] = useState(0);
   const telas = ehTurmaFechada ? [
-    { ic:"👋", tit:"Bem-vindo ao Nerd do Campo!", txt:"Aqui você gerencia sua turma: jogadores, encontros, presença e estatísticas — tudo num lugar só." },
-    { ic:"📋", tit:"Comece pelo básico", txt:"Cadastre seus times internos e jogadores, crie a temporada e registre os encontros. A tela inicial tem um passo a passo que se completa sozinho conforme você avança." },
-    { ic:"📲", tit:"Compartilhe e engaje", txt:"Gere convites e resultados em imagem para mandar no grupo do WhatsApp, e use o link de presença para a galera confirmar sem precisar de login." },
+    { ic:"👋", tit:t("tour.bemvindo"), txt:t("tour.turma1") },
+    { ic:"📋", tit:t("tour.basico_tit"), txt:t("tour.turma2") },
+    { ic:"📲", tit:t("tour.compartilhe_tit"), txt:t("tour.turma3") },
   ] : [
-    { ic:"👋", tit:"Bem-vindo ao Nerd do Campo!", txt:"Aqui você gerencia seu time: elenco, partidas, estatísticas, presença e até as finanças — tudo num lugar só." },
-    { ic:"📋", tit:"Comece pelo básico", txt:"Cadastre seus campos, jogadores e a temporada, depois registre suas partidas. A tela inicial tem um passo a passo que se completa sozinho conforme você avança." },
-    { ic:"📲", tit:"Compartilhe e engaje", txt:"Gere convocações e resultados em imagem para mandar no grupo do WhatsApp, e use o link de presença para a galera confirmar sem precisar de login." },
+    { ic:"👋", tit:t("tour.bemvindo"), txt:t("tour.time1") },
+    { ic:"📋", tit:t("tour.basico_tit"), txt:t("tour.time2") },
+    { ic:"📲", tit:t("tour.compartilhe_tit"), txt:t("tour.time3") },
   ];
   const ultima = passo === telas.length - 1;
-  const t = telas[passo];
+  const tela = telas[passo];
   return (
     <Modal title="" onClose={onFechar}>
       <div style={{ textAlign:"center", padding:"8px 4px" }}>
-        <div style={{ fontSize:56, marginBottom:16 }}>{t.ic}</div>
-        <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:12 }}>{t.tit}</div>
-        <div style={{ fontSize:15, color:C.dim, lineHeight:1.6, marginBottom:24, maxWidth:420, marginLeft:"auto", marginRight:"auto" }}>{t.txt}</div>
+        <div style={{ fontSize:56, marginBottom:16 }}>{tela.ic}</div>
+        <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:12 }}>{tela.tit}</div>
+        <div style={{ fontSize:15, color:C.dim, lineHeight:1.6, marginBottom:24, maxWidth:420, marginLeft:"auto", marginRight:"auto" }}>{tela.txt}</div>
         {/* indicadores de passo */}
         <div style={{ display:"flex", gap:8, justifyContent:"center", marginBottom:24 }}>
           {telas.map((_,i) => (
@@ -4510,11 +4515,11 @@ function TourBoasVindas({ ehTurmaFechada, onFechar, onIr }) {
           ))}
         </div>
         <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
-          {!ultima && <Btn variant="secondary" onClick={onFechar}>Pular</Btn>}
+          {!ultima && <Btn variant="secondary" onClick={onFechar}>{t("tour.pular")}</Btn>}
           {ultima ? (
-            <Btn onClick={() => { onFechar(); onIr && onIr("inicio"); }}>Começar 🚀</Btn>
+            <Btn onClick={() => { onFechar(); onIr && onIr("inicio"); }}>{t("tour.comecar")}</Btn>
           ) : (
-            <Btn onClick={() => setPasso(p => p+1)}>Próximo</Btn>
+            <Btn onClick={() => setPasso(p => p+1)}>{t("tour.proximo")}</Btn>
           )}
         </div>
       </div>
@@ -4635,6 +4640,7 @@ function EscolherModoGol({ idTime, time, show, onDefinido, compacto }) {
 
 // ── Aniversariantes do mês (e do próximo, nos últimos 5 dias) ──
 function AniversariantesDoMes({ idTime }) {
+  const { t, idioma } = useIdioma();
   const { data: jogadores } = useQuery(
     () => idTime ? api.get(`jogador?id_time=eq.${idTime}&id_jogador=gt.0&data_fim=is.null&data_nascimento=not.is.null&select=id_jogador,nome,apelido,camisa,foto_url,data_nascimento`) : Promise.resolve([]),
     [idTime]
@@ -4647,7 +4653,7 @@ function AniversariantesDoMes({ idTime }) {
   const ultimoDiaMes = new Date(hoje.getFullYear(), mesAtual, 0).getDate();
   const estaNosUltimos5 = (ultimoDiaMes - diaHoje) < 5; // faltam menos de 5 dias p/ acabar o mês
   const proxMes = mesAtual === 12 ? 1 : mesAtual + 1;
-  const nomesMes = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  const mesNome = (m) => { const x = nomeMes(idioma, m); return idioma === "pt" ? x.charAt(0).toLowerCase() + x.slice(1) : x; };
 
   // extrai dia/mês do nascimento (YYYY-MM-DD), ignorando ano e fuso
   function diaMes(dn) {
@@ -4672,7 +4678,7 @@ function AniversariantesDoMes({ idTime }) {
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:14 }}>
         <span style={{ fontSize:22 }}>🎂</span>
         <div style={{ fontSize:15, fontWeight:800, color:C.cream }}>
-          Aniversariantes {estaNosUltimos5 ? <span style={{ color:C.dim, fontWeight:600, fontSize:13 }}>de {nomesMes[mesAtual-1]} e {nomesMes[proxMes-1]}</span> : <span style={{ color:C.dim, fontWeight:600, fontSize:13 }}>de {nomesMes[mesAtual-1]}</span>}
+          {t("inicio.aniversariantes")} {estaNosUltimos5 ? <span style={{ color:C.dim, fontWeight:600, fontSize:13 }}>{t("inicio.aniv_de_e", { mes: mesNome(mesAtual), mes2: mesNome(proxMes) })}</span> : <span style={{ color:C.dim, fontWeight:600, fontSize:13 }}>{t("inicio.aniv_de", { mes: mesNome(mesAtual) })}</span>}
         </div>
       </div>
       <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
@@ -4686,7 +4692,8 @@ function AniversariantesDoMes({ idTime }) {
                 {j.apelido || j.nome}{j.camisa ? <span style={{ color:C.dim, fontWeight:400 }}> · #{j.camisa}</span> : ""}
               </div>
               <div style={{ fontSize:12, color: ehHoje(j) ? C.gold : C.dim }}>
-                {String(j.dia).padStart(2,"0")}/{String(j.mes).padStart(2,"0")} {ehHoje(j) ? "🎉 é hoje!" : `· ${nomesMes[j.mes-1]}`}
+                {String(j.dia).padStart(2,"0")}/{String(j.mes).padStart(2,"0")} {ehHoje(j) ? t("inicio.aniv_hoje") : `· ${mesNome(j.mes)}`}
+
               </div>
             </div>
           </div>
@@ -4697,6 +4704,7 @@ function AniversariantesDoMes({ idTime }) {
 }
 
 function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido }) {
+  const { t } = useIdioma();
   const { cidades, campos, posicoes, adversarios, jogadores, temporadas, partidas, ehTurmaFechada, timesInternos, encontros } = dados;
   // Ao trocar de time as queries voltam a null (useQuery limpa o dado velho).
   // Sem esta trava o checklist "regredia" para 0% e a Home virava onboarding
@@ -4705,106 +4713,106 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
 
   const etapas = ehTurmaFechada ? [
     {
-      numero: 1, titulo: "Posições", icone: "🎯", menu: "posicoes",
-      descricao: "Confira as posições da modalidade da turma (vêm da modalidade escolhida).",
-      exemplo: "Ex: Goleiro, Fixo, Ala, Pivô",
+      numero: 1, titulo: t("menu.posicoes"), icone: "🎯", menu: "posicoes",
+      descricao: t("inicio.turma_pos_desc"),
+      exemplo: t("inicio.turma_pos_ex"),
       concluido: (posicoes||[]).length > 0, obrigatorio: true,
-      dica: "Definidas pela modalidade (subtipo) do time.",
+      dica: t("inicio.turma_pos_dica"),
     },
     {
-      numero: 2, titulo: "Times Internos", icone: "🎽", menu: "times_internos",
-      descricao: "Cadastre os times internos que se enfrentam na turma.",
-      exemplo: "Ex: Laranja, Preto, Branco",
+      numero: 2, titulo: t("menu.times_internos"), icone: "🎽", menu: "times_internos",
+      descricao: t("inicio.turma_ti_desc"),
+      exemplo: t("inicio.turma_ti_ex"),
       concluido: (timesInternos||[]).length > 0, obrigatorio: true,
-      dica: "Os times fixos que jogam entre si nos encontros.",
+      dica: t("inicio.turma_ti_dica"),
     },
     {
-      numero: 3, titulo: "Jogadores", icone: "👕", menu: "jogadores",
-      descricao: "Cadastre os jogadores da turma com nome, camisa e posição.",
-      exemplo: "Ex: Dudu (camisa 9), Leo (camisa 5)",
+      numero: 3, titulo: t("menu.jogadores"), icone: "👕", menu: "jogadores",
+      descricao: t("inicio.turma_jog_desc"),
+      exemplo: t("inicio.jog_ex"),
       concluido: (jogadores||[]).length > 0, obrigatorio: true,
-      dica: "Necessário para registrar presença e estatísticas.",
+      dica: t("inicio.turma_jog_dica"),
     },
     {
-      numero: 4, titulo: "Temporada", icone: "📆", menu: "temporadas",
-      descricao: "Configure a temporada atual com datas.",
-      exemplo: "Ex: Temporada 2025",
+      numero: 4, titulo: t("inicio.etapa_temporada"), icone: "📆", menu: "temporadas",
+      descricao: t("inicio.turma_temp_desc"),
+      exemplo: t("inicio.temp_ex"),
       concluido: (temporadas||[]).length > 0, obrigatorio: true,
-      dica: "Necessária antes de registrar encontros.",
+      dica: t("inicio.turma_temp_dica"),
     },
     {
-      numero: 5, titulo: "Encontros", icone: "📅", menu: "partidas",
-      descricao: "Registre os encontros (dias de jogo) com os jogos do rodízio e a presença.",
-      exemplo: "Ex: Encontro de 21/06 — Laranja 3x2 Preto",
+      numero: 5, titulo: t("menu.encontros"), icone: "📅", menu: "partidas",
+      descricao: t("inicio.turma_enc_desc"),
+      exemplo: t("inicio.turma_enc_ex"),
       concluido: (encontros||[]).length > 0, obrigatorio: true,
-      dica: "O coração da turma: jogos e estatísticas de cada dia.",
+      dica: t("inicio.turma_enc_dica"),
     },
   ] : [
     {
       numero: 1,
-      titulo: "Campos",
+      titulo: t("menu.campos"),
       icone: "🏟️",
       menu: "campos",
-      descricao: "Cadastre os campos/locais onde os jogos são realizados.",
-      exemplo: "Ex: Assoc. Esp. Sapiranga, CT do XV",
+      descricao: t("inicio.campos_desc"),
+      exemplo: t("inicio.campos_ex"),
       concluido: (campos||[]).length > 0,
       obrigatorio: true,
-      dica: "Necessário antes de cadastrar adversários e partidas.",
+      dica: t("inicio.campos_dica"),
     },
     {
       numero: 2,
-      titulo: "Posições",
+      titulo: t("menu.posicoes"),
       icone: "🎯",
       menu: "posicoes",
-      descricao: "Configure as posições dos jogadores (já vêm pré-cadastradas).",
-      exemplo: "Ex: Goleiro, Zagueiro, Meia, Atacante",
+      descricao: t("inicio.pos_desc"),
+      exemplo: t("inicio.pos_ex"),
       concluido: (posicoes||[]).length > 0,
       obrigatorio: true,
-      dica: "Necessário antes de cadastrar jogadores.",
+      dica: t("inicio.pos_dica"),
     },
     {
       numero: 3,
-      titulo: "Adversários",
+      titulo: t("menu.adversarios"),
       icone: "⚔️",
       menu: "adversarios",
-      descricao: "Cadastre os times adversários que vocês enfrentam.",
-      exemplo: "Ex: Trianon, Valencia, Borussia",
+      descricao: t("inicio.adv_desc"),
+      exemplo: t("inicio.adv_ex"),
       concluido: (adversarios||[]).length > 0,
       obrigatorio: true,
-      dica: "Necessário antes de cadastrar partidas.",
+      dica: t("inicio.adv_dica"),
     },
     {
       numero: 4,
-      titulo: "Jogadores",
+      titulo: t("menu.jogadores"),
       icone: "👕",
       menu: "jogadores",
-      descricao: "Cadastre o elenco do time com nome, camisa e posição.",
-      exemplo: "Ex: Dudu (camisa 9), Leo (camisa 5)",
+      descricao: t("inicio.jog_desc"),
+      exemplo: t("inicio.jog_ex"),
       concluido: (jogadores||[]).length > 0,
       obrigatorio: true,
-      dica: "Necessário para registrar escalações e gols.",
+      dica: t("inicio.jog_dica"),
     },
     {
       numero: 5,
-      titulo: "Temporada",
+      titulo: t("inicio.etapa_temporada"),
       icone: "📆",
       menu: "temporadas",
-      descricao: "Configure a temporada atual com datas e comissão técnica.",
-      exemplo: "Ex: Temporada 2025 (Jan/2025 - Dez/2025)",
+      descricao: t("inicio.temp_desc"),
+      exemplo: t("inicio.temp_ex2"),
       concluido: (temporadas||[]).length > 0,
       obrigatorio: true,
-      dica: "Necessário antes de cadastrar partidas.",
+      dica: t("inicio.temp_dica"),
     },
     {
       numero: 6,
-      titulo: "Partidas",
+      titulo: t("menu.partidas"),
       icone: "📅",
       menu: "partidas",
-      descricao: "Monte o calendário com todos os jogos da temporada.",
-      exemplo: "Ex: Nerd do Campo FC x Trianon — 21/06/2025 14:00",
+      descricao: t("inicio.part_desc"),
+      exemplo: t("inicio.part_ex"),
       concluido: (partidas||[]).length > 0,
       obrigatorio: true,
-      dica: "Após cadastrar, registre o placar e escalação após cada jogo.",
+      dica: t("inicio.part_dica"),
     },
   ];
 
@@ -4824,11 +4832,10 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
   const proximoEncontro = ehTurmaFechada ? encontrosLista.find(e => e.data && String(e.data).split("T")[0] >= hojeYMD) : null;
   const ultimoEncontro  = ehTurmaFechada ? [...encontrosLista].reverse().find(e => e.data && String(e.data).split("T")[0] < hojeYMD) : null;
   const resUlt = ultimoResultado ? (
-    ultimoResultado.gols_marcados > ultimoResultado.gols_sofridos ? { label:"Vitória", cor:C.win } :
-    ultimoResultado.gols_marcados < ultimoResultado.gols_sofridos ? { label:"Derrota", cor:C.loss } :
-    { label:"Empate", cor:C.draw }
+    ultimoResultado.gols_marcados > ultimoResultado.gols_sofridos ? { label:t("inicio.vitoria"), cor:C.win } :
+    ultimoResultado.gols_marcados < ultimoResultado.gols_sofridos ? { label:t("inicio.derrota"), cor:C.loss } :
+    { label:t("inicio.empate"), cor:C.draw }
   ) : null;
-  const rotuloJogo = ehTurmaFechada ? "encontro" : "partida";
 
   if (configurado) return (
     <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
@@ -4842,12 +4849,12 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
       {(!ehTurmaFechada ? proximaPartida : proximoEncontro) ? (
         <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#174D36)", border:`1px solid ${C.gold}55` }}>
           <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>
-            {ehTurmaFechada ? "Próximo encontro" : "Próxima partida"}
+            {ehTurmaFechada ? t("inicio.proximo_encontro") : t("inicio.proxima_partida")}
           </div>
           {!ehTurmaFechada ? (
             <>
               <div style={{ fontSize:24, fontWeight:800, color:C.cream, marginBottom:4 }}>
-                {proximaPartida.id_adversario ? (proximaPartida.adversario?.nome || "Adversário") : "🔍 Procurando adversário"}
+                {proximaPartida.id_adversario ? (proximaPartida.adversario?.nome || t("inicio.adversario")) : t("inicio.procurando_adv")}
               </div>
               <div style={{ fontSize:14, color:C.dim, marginBottom:16 }}>
                 📅 {fmtData(proximaPartida.data)} · {fmtHora(proximaPartida.data)}
@@ -4859,17 +4866,17 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
             </div>
           )}
           <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
-            <Btn onClick={() => onNavegar("partidas")}>{ehTurmaFechada ? "Abrir encontro" : "Abrir partida"}</Btn>
+            <Btn onClick={() => onNavegar("partidas")}>{ehTurmaFechada ? t("inicio.abrir_encontro") : t("inicio.abrir_partida")}</Btn>
             <span style={{ alignSelf:"center", fontSize:12, color:C.dim }}>
-              {ehTurmaFechada ? "Organize a presença e o sorteio por lá." : "Convoque a galera por lá 📣"}
+              {ehTurmaFechada ? t("inicio.organize_presenca") : t("inicio.convoque")}
             </span>
           </div>
         </Card>
       ) : (
         <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#174D36)" }}>
-          <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>Agenda</div>
-          <div style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:12 }}>Nenhum {rotuloJogo} marcado</div>
-          <Btn onClick={() => onNavegar("partidas")}>+ {ehTurmaFechada ? "Registrar encontro" : "Marcar partida"}</Btn>
+          <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>{t("inicio.agenda")}</div>
+          <div style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:12 }}>{ehTurmaFechada ? t("inicio.nenhum_encontro") : t("inicio.nenhuma_partida")}</div>
+          <Btn onClick={() => onNavegar("partidas")}>+ {ehTurmaFechada ? t("inicio.registrar_encontro") : t("inicio.marcar_partida")}</Btn>
         </Card>
       )}
 
@@ -4881,8 +4888,8 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
             display:"flex", alignItems:"center", gap:14 }}>
           <span style={{ fontSize:24 }} aria-hidden="true">⚠️</span>
           <span style={{ flex:1 }}>
-            <span style={{ fontWeight:800, color:C.gold }}>{pendentesPlacar.length} partida(s) sem placar lançado</span>
-            <span style={{ display:"block", fontSize:12, color:C.dim, marginTop:2 }}>Toque para lançar os resultados e manter as estatísticas em dia.</span>
+            <span style={{ fontWeight:800, color:C.gold }}>{t(pendentesPlacar.length === 1 ? "inicio.sem_placar_sing" : "inicio.sem_placar_plur", { n: pendentesPlacar.length })}</span>
+            <span style={{ display:"block", fontSize:12, color:C.dim, marginTop:2 }}>{t("inicio.lancar_resultados")}</span>
           </span>
           <span style={{ color:C.gold, fontSize:20 }} aria-hidden="true">›</span>
         </button>
@@ -4892,10 +4899,10 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
       {!ehTurmaFechada && ultimoResultado && (
         <Card style={{ padding:"18px 22px", display:"flex", alignItems:"center", gap:16, flexWrap:"wrap" }}>
           <div style={{ flex:1, minWidth:180 }}>
-            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>Último resultado</div>
+            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>{t("inicio.ultimo_resultado")}</div>
             <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>
               <span style={{ color:resUlt.cor }}>{ultimoResultado.gols_marcados} × {ultimoResultado.gols_sofridos}</span>
-              {" "}vs {ultimoResultado.adversario?.nome || "Adversário"}
+              {" "}vs {ultimoResultado.adversario?.nome || t("inicio.adversario")}
             </div>
             <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{fmtData(ultimoResultado.data)}</div>
           </div>
@@ -4904,7 +4911,7 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
       )}
       {ehTurmaFechada && ultimoEncontro && (
         <Card style={{ padding:"18px 22px" }}>
-          <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>Último encontro</div>
+          <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>{t("inicio.ultimo_encontro")}</div>
           <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>📅 {fmtDataA(ultimoEncontro.data)}</div>
         </Card>
       )}
@@ -4918,7 +4925,7 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
       {/* Checklist de configuração: recolhido, para consulta */}
       <details>
         <summary style={{ cursor:"pointer", fontSize:12, color:C.dim, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", listStyle:"none", padding:"4px 0" }}>
-          ⚙️ Rever etapas de configuração <span style={{ color:C.win }}>({concluidas}/{etapas.length} ✓)</span>
+          {t("inicio.rever_etapas")} <span style={{ color:C.win }}>({concluidas}/{etapas.length} ✓)</span>
         </summary>
         <div style={{ display:"flex", flexDirection:"column", gap:6, marginTop:10 }}>
           {etapas.map(etapa => (
@@ -4939,10 +4946,10 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
         <div style={{ display:"flex", alignItems:"center", gap:16, flexWrap:"wrap" }}>
           <div style={{ fontSize:34 }} aria-hidden="true">⭐</div>
           <div style={{ flex:1, minWidth:200 }}>
-            <div style={{ fontWeight:800, fontSize:16, color:C.cream, marginBottom:4 }}>Tá gostando do Nerd do Campo?</div>
-            <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>Deixe sua avaliação! Ela pode aparecer na página inicial e ajudar outros times a conhecerem o app.</div>
+            <div style={{ fontWeight:800, fontSize:16, color:C.cream, marginBottom:4 }}>{t("inicio.gostando")}</div>
+            <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>{t("inicio.deixe_avaliacao")}</div>
           </div>
-          <Btn onClick={() => onNavegar("avaliar")} style={{ fontSize:13, whiteSpace:"nowrap" }}>⭐ Avaliar o app</Btn>
+          <Btn onClick={() => onNavegar("avaliar")} style={{ fontSize:13, whiteSpace:"nowrap" }}>{t("inicio.avaliar_app")}</Btn>
         </div>
       </Card>
     </div>
@@ -4960,10 +4967,10 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
       {/* Header de boas-vindas */}
       <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#174D36)" }}>
         <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>
-          Bem-vindo ao Nerd do Campo
+          {t("inicio.bemvindo")}
         </div>
         <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:12 }}>
-          {pct === 100 ? "✅ Configuração completa!" : `Configure seu time em ${etapas.length} passos`}
+          {pct === 100 ? t("inicio.config_completa") : t("inicio.configure_passos", { n: etapas.length })}
         </div>
 
         {/* Barra de progresso */}
@@ -4975,12 +4982,12 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
         </div>
 
         <div style={{ fontSize:13, color:C.dim }}>
-          {concluidas} de {etapas.length} etapas concluídas
-          {proxima && <> · <span style={{ color:C.cream }}>Próxima: {proxima.titulo}</span></>}
+          {t("inicio.etapas_concluidas", { n: concluidas, total: etapas.length })}
+          {proxima && <> · <span style={{ color:C.cream }}>{t("inicio.proxima_etapa", { titulo: proxima.titulo })}</span></>}
         </div>
         {pct === 100 && (
           <div style={{ marginTop:14, padding:"12px 16px", background:`${C.win}22`, border:`1px solid ${C.win}66`, borderRadius:10, fontSize:14, color:C.cream, fontWeight:600 }}>
-            🎉 Tudo pronto! Seu time está configurado. Agora é só registrar os jogos e acompanhar as estatísticas.
+            {t("inicio.tudo_pronto")}
           </div>
         )}
       </Card>
@@ -5040,12 +5047,12 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
                   </span>
                   {etapa.concluido && (
                     <span style={{ fontSize: 11, color: C.win, background: C.win+"22", border:`1px solid ${C.win}44`, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>
-                      CONCLUÍDO
+                      {t("inicio.concluido")}
                     </span>
                   )}
                   {!etapa.concluido && !bloqueado && proxima?.numero === etapa.numero && (
                     <span style={{ fontSize: 11, color: C.gold, background: C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>
-                      PRÓXIMO
+                      {t("inicio.proximo_badge")}
                     </span>
                   )}
                 </div>
@@ -5068,9 +5075,9 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
       {pct === 100 && (
         <Card style={{ padding:"20px 24px", textAlign:"center", background:C.win+"11", border:`1px solid ${C.win}44` }}>
           <div style={{ fontSize:32, marginBottom:8 }}>🎉</div>
-          <div style={{ fontWeight:800, fontSize:18, color:C.win, marginBottom:6 }}>Sistema configurado!</div>
+          <div style={{ fontWeight:800, fontSize:18, color:C.win, marginBottom:6 }}>{t("inicio.sistema_configurado")}</div>
           <div style={{ fontSize:13, color:C.dim }}>
-            Agora vá em <strong style={{color:C.cream}}>Partidas</strong> para registrar os resultados dos jogos e acompanhar as estatísticas em tempo real.
+            {t("inicio.agora_partidas_antes")}<strong style={{color:C.cream}}>{t("menu.partidas")}</strong>{t("inicio.agora_partidas_depois")}
           </div>
         </Card>
       )}
@@ -5080,10 +5087,10 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
         <div style={{ display:"flex", alignItems:"center", gap:16, flexWrap:"wrap" }}>
           <div style={{ fontSize:34 }}>⭐</div>
           <div style={{ flex:1, minWidth:200 }}>
-            <div style={{ fontWeight:800, fontSize:16, color:C.cream, marginBottom:4 }}>Tá gostando do Nerd do Campo?</div>
-            <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>Deixe sua avaliação! Ela pode aparecer na página inicial e ajudar outros times a conhecerem o app.</div>
+            <div style={{ fontWeight:800, fontSize:16, color:C.cream, marginBottom:4 }}>{t("inicio.gostando")}</div>
+            <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>{t("inicio.deixe_avaliacao")}</div>
           </div>
-          <Btn onClick={() => onNavegar("avaliar")} style={{ fontSize:13, whiteSpace:"nowrap" }}>⭐ Avaliar o app</Btn>
+          <Btn onClick={() => onNavegar("avaliar")} style={{ fontSize:13, whiteSpace:"nowrap" }}>{t("inicio.avaliar_app")}</Btn>
         </div>
       </Card>
     </div>
@@ -5633,6 +5640,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
 // PÁGINA DE AJUDA
 // ══════════════════════════════════════════════════════════════
 function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
+  const { t } = useIdioma();
   const [nota, setNota] = useState(0);
   const [hover, setHover] = useState(0);
   const [texto, setTexto] = useState("");
@@ -5641,17 +5649,17 @@ function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
   const [enviado, setEnviado] = useState(false);
 
   // Time atual do admin (para snapshot de nome do time e preview do escudo)
-  const vinculo = (meusTimes || []).find(t => t.id_time === idTime) || (meusTimes || [])[0];
-  const nomeTime = vinculo?.time?.nome || "Meu time";
+  const vinculo = (meusTimes || []).find(vt => vt.id_time === idTime) || (meusTimes || [])[0];
+  const nomeTime = vinculo?.time?.nome || t("avaliar.meu_time");
   const escudoUrl = vinculo?.time?.escudo_url || null;
-  const meuNome = (typeof emailUsuarioLogado === "function" ? emailUsuarioLogado() : null) || "Gestor";
+  const meuNome = (typeof emailUsuarioLogado === "function" ? emailUsuarioLogado() : null) || t("aval.gestor");
   // nome de exibição: usa a parte antes do @ do email como fallback amigável
   const nomeExib = meuNome.includes("@") ? meuNome.split("@")[0] : meuNome;
 
   async function enviar() {
-    if (!nota) { show("Toque nas estrelas para dar sua nota.", "error"); return; }
-    if (!texto.trim()) { show("Escreva um comentário antes de enviar.", "error"); return; }
-    if (texto.trim().length > 500) { show("O texto passou de 500 caracteres.", "error"); return; }
+    if (!nota) { show(t("avaliar.erro_nota"), "error"); return; }
+    if (!texto.trim()) { show(t("avaliar.erro_texto"), "error"); return; }
+    if (texto.trim().length > 500) { show(t("avaliar.erro_tamanho"), "error"); return; }
     setEnviando(true);
     try {
       await api.post("avaliacao", {
@@ -5667,7 +5675,7 @@ function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
       setEnviado(true);
       onEnviado && onEnviado();
     } catch (e) {
-      show("Erro ao enviar avaliação: " + (e.message || e), "error");
+      show(t("avaliar.erro_enviar") + (e.message || e), "error");
     } finally { setEnviando(false); }
   }
 
@@ -5676,9 +5684,9 @@ function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
       <Card>
         <div style={{ textAlign:"center", padding:"30px 20px" }}>
           <div style={{ fontSize:52, marginBottom:16 }}>🎉</div>
-          <div style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:10 }}>Avaliação enviada!</div>
+          <div style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:10 }}>{t("avaliar.enviada")}</div>
           <div style={{ fontSize:14, color:C.dim, maxWidth:440, margin:"0 auto", lineHeight:1.6 }}>
-            Obrigado pelo retorno! Ela passará por uma análise rápida antes de aparecer na página inicial. 💚
+            {t("avaliar.obrigado")}
           </div>
         </div>
       </Card>
@@ -5688,80 +5696,81 @@ function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
   const estrelaAtiva = hover || nota;
   return (
     <Card>
-      <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:6 }}>Avaliar o Nerd do Campo ⭐</div>
+      <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:6 }}>{t("avaliar.titulo")}</div>
       <div style={{ fontSize:14, color:C.dim, marginBottom:26, lineHeight:1.5 }}>
-        Tá gostando do app? Conta pra gente! Sua avaliação pode aparecer na página inicial e ajudar outros times a conhecerem o sistema.
+        {t("avaliar.intro")}
       </div>
 
-      <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>Que nota você dá?</div>
+      <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>{t("avaliar.que_nota")}</div>
       <div style={{ marginBottom:6 }}>
         {[1,2,3,4,5].map(n => (
           <span key={n} onClick={() => setNota(n)} onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)}
             style={{ fontSize:44, cursor:"pointer", color: n <= estrelaAtiva ? C.gold : C.border, letterSpacing:6, transition:"color .1s" }}>★</span>
         ))}
       </div>
-      <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>{nota ? `Você deu ${nota} de 5` : "Toque nas estrelas para avaliar"}</div>
+      <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>{nota ? t("avaliar.deu_nota", { n: nota }) : t("avaliar.toque_estrelas")}</div>
 
-      <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>Conta como tem sido sua experiência</div>
+      <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>{t("avaliar.experiencia")}</div>
       <textarea value={texto} onChange={e => setTexto(e.target.value.slice(0,500))} rows={4}
-        placeholder="O que você mais gostou? O que faz diferença no dia a dia do seu time?"
+        placeholder={t("avaliar.placeholder")}
         style={{ width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"14px 16px", resize:"vertical", boxSizing:"border-box", lineHeight:1.5 }}/>
       <div style={{ fontSize:11, color:C.dim, textAlign:"right", marginTop:4, marginBottom:22 }}>{texto.length} / 500</div>
 
       <label style={{ display:"flex", alignItems:"flex-start", gap:12, background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, padding:16, marginBottom:14, cursor:"pointer" }}>
         <input type="checkbox" checked={publicar} onChange={e => setPublicar(e.target.checked)} style={{ width:20, height:20, marginTop:2, flexShrink:0, accentColor:C.gold }}/>
         <div style={{ fontSize:13, color:C.cream, lineHeight:1.5 }}>
-          <b style={{ color:C.gold }}>Publicar meu nome e time junto</b><br/>
-          Se marcado, seu depoimento aparece com seu nome, o nome e o escudo do seu time. Se desmarcar, aparece como "Gestor de time amador", sem identificação.
+          <b style={{ color:C.gold }}>{t("avaliar.publicar")}</b><br/>
+          {t("avaliar.publicar_desc")}
           <div style={{ display:"flex", alignItems:"center", gap:10, marginTop:10, paddingTop:10, borderTop:`1px solid ${C.border}` }}>
             {publicar && escudoUrl
               ? <img src={escudoUrl} alt="" style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }} onError={e => { e.currentTarget.style.display="none"; }}/>
               : <div style={{ width:32, height:32, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.dim}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:15, fontWeight:900, color:C.cream }}>{publicar ? (nomeTime[0]||"?").toUpperCase() : "?"}</div>}
             <div style={{ fontSize:12, color:C.dim }}>
-              Vai aparecer como: <b style={{ color:C.cream }}>{publicar ? `${nomeExib} · ${nomeTime}` : "Gestor de time amador"}</b>
+              {t("avaliar.aparecer_como")} <b style={{ color:C.cream }}>{publicar ? `${nomeExib} · ${nomeTime}` : t("aval.gestor_amador")}</b>
             </div>
           </div>
         </div>
       </label>
 
       <div style={{ background:`${C.gold}1F`, border:`1px solid ${C.gold}`, borderRadius:10, padding:"14px 16px", fontSize:13, color:C.cream, lineHeight:1.5, marginBottom:22 }}>
-        📋 Sua avaliação passa por uma análise rápida antes de ser publicada. Depois de enviada, não dá pra editar — então capricha! 😉
+        {t("avaliar.analise")}
       </div>
 
       <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
-        <Btn onClick={enviar} disabled={enviando || !texto.trim() || !nota}>{enviando ? "Enviando..." : "Enviar avaliação"}</Btn>
+        <Btn onClick={enviar} disabled={enviando || !texto.trim() || !nota}>{enviando ? t("login.enviando") : t("avaliar.enviar")}</Btn>
       </div>
     </Card>
   );
 }
 
 function PaginaIndique({ show }) {
+  const { t } = useIdioma();
   const recursos = [
-    ["📅", "Calendário e adversários", "Agenda da temporada e busca de adversários pelo app."],
-    ["📋", "Ficha completa da partida", "Tático, confirmação pré-jogo e estatísticas pós-jogo."],
-    ["📊", "Estatísticas e artilharia", "Gols, assistências e o histórico de cada jogo."],
-    ["💰", "Financeiro robusto", "Mensalidades, gastos e receitas num fluxo de caixa só."],
-    ["🧾", "Mensalidades", "Quem pagou, quem deve — direto no caixa."],
-    ["🎟️", "Eventos e venda de cartões", "Do churras à arrecadação, com venda por atleta e convidado."],
-    ["✅", "Presença pelo link", "A galera confirma sem precisar baixar nada."],
-    ["🎲", "Sorteio de times", "Pra turma fechada: divide os times e acaba com a treta."],
-    ["🔒", "Seus dados, suas regras", "Temporada ruim? Deixe as informações privadas."],
+    ["📅", t("home.hero.item1_tit"), t("home.hero.item1_desc")],
+    ["📋", t("home.hero.item2_tit"), t("home.hero.item2_desc")],
+    ["📊", t("indique.estatisticas_tit"), t("indique.estatisticas_desc")],
+    ["💰", t("home.hero.item3_tit"), t("home.hero.item3_desc")],
+    ["🧾", t("menu.mensalidades"), t("indique.mensalidades_desc")],
+    ["🎟️", t("home.hero.item4_tit"), t("home.hero.item4_desc")],
+    ["✅", t("indique.presenca_tit"), t("indique.presenca_desc")],
+    ["🎲", t("indique.sorteio_tit"), t("indique.sorteio_desc")],
+    ["🔒", t("home.hero.item5_tit"), t("home.hero.item5_desc")],
   ];
   function copiarLink() {
-    try { navigator.clipboard.writeText("https://nerddocampo.com.br"); show && show("Link copiado! Manda pra galera. 👊", "success"); }
+    try { navigator.clipboard.writeText("https://nerddocampo.com.br"); show && show(t("indique.link_copiado"), "success"); }
     catch { show && show("nerddocampo.com.br", "success"); }
   }
   async function compartilhar() {
-    const texto = "Conhece o Nerd do Campo? Gestão completa do time amador — estatísticas, financeiro, presença e mais. E de graça! ⚽\n\nTestou e gostou? Compartilha com a galera! Não gostou? Compartilha também!\n\nnerddocampo.com.br";
+    const texto = t("indique.texto_share");
     try { if (navigator.share) { await navigator.share({ text: texto }); return; } } catch { /* cancelou */ }
     copiarLink();
   }
   return (
     <Card>
       <div style={{ textAlign:"center", marginBottom:24 }}>
-        <div style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:8 }}>Gostou do Nerd do Campo? Indica pra geral! 🎁</div>
+        <div style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:8 }}>{t("indique.titulo")}</div>
         <div style={{ fontSize:14, color:C.dim, maxWidth:560, margin:"0 auto", lineHeight:1.6 }}>
-          Tem amigo com time que ainda anota gol no guardanapo e cobra mensalidade no grito? Mostra o que o app faz e manda ele criar o time dele. Quanto mais times, melhor pra todo mundo.
+          {t("indique.intro")}
         </div>
       </div>
 
@@ -5777,60 +5786,61 @@ function PaginaIndique({ show }) {
 
       <div style={{ textAlign:"center", marginBottom:24 }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:5, marginBottom:6, flexWrap:"wrap" }}>
-          <span style={{ fontSize:14, color:C.dim, marginRight:6 }}>E quanto custa?</span>
+          <span style={{ fontSize:14, color:C.dim, marginRight:6 }}>{t("home.preco.pergunta")}</span>
           <span style={{ fontSize:26, fontWeight:900, color:C.cream }}>R$</span>
-          <span style={{ fontSize:32, lineHeight:1 }} role="img" aria-label="zero">⚽</span>
+          <span style={{ fontSize:32, lineHeight:1 }} role="img" aria-label={t("login.zero")}>⚽</span>
           <span style={{ fontSize:26, fontWeight:900, color:C.cream }}>,00</span>
-          <span style={{ fontSize:14, color:C.gold, fontWeight:800, marginLeft:6 }}>(ZERO)</span>
+          <span style={{ fontSize:14, color:C.gold, fontWeight:800, marginLeft:6 }}>{t("home.preco.zero")}</span>
         </div>
-        <div style={{ fontSize:12, color:C.dim }}>Sim, de graça. Aquela bola ali no lugar do zero.</div>
+        <div style={{ fontSize:12, color:C.dim }}>{t("home.preco.legenda")}</div>
       </div>
 
       <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
-        <Btn onClick={compartilhar} style={{ fontSize:14 }}>📲 Compartilhar com a galera</Btn>
+        <Btn onClick={compartilhar} style={{ fontSize:14 }}>{t("indique.compartilhar")}</Btn>
         <a href="/conheca" target="_blank" rel="noopener noreferrer" style={{ background:"none", border:`1px solid ${C.gold}`, borderRadius:10, color:C.gold, fontFamily:"inherit", fontWeight:800, fontSize:14, padding:"12px 24px", cursor:"pointer", textDecoration:"none", display:"inline-block" }}>
-          Ver a página de apresentação
+          {t("indique.ver_apresentacao")}
         </a>
         <a href="/?cadastro=1" target="_blank" rel="noopener noreferrer" style={{ background:C.gold, border:"none", borderRadius:10, color:"#0B3D2E", fontFamily:"inherit", fontWeight:800, fontSize:14, padding:"12px 24px", cursor:"pointer", textDecoration:"none", display:"inline-block" }}>
-          🏆 Solicitar um time novo
+          {t("indique.solicitar_time")}
         </a>
       </div>
       <div style={{ textAlign:"center", marginTop:18, fontSize:12, color:C.dim, fontStyle:"italic" }}>
-        Testou e gostou? Compartilha com a galera! Não gostou? Compartilha também!
+        {t("indique.rodape")}
       </div>
     </Card>
   );
 }
 
 const DICAS = [
-  { ic:"📥", t:"Importe por planilha", d:"Em cada cadastro, clique em 📥 Exportar para baixar uma planilha modelo. Preencha no Excel e clique em 📤 Importar para cadastrar tudo de uma vez — muito mais rápido do que um por um.", c:"Exporte o modelo, preencha no Excel e importe tudo de uma vez." },
-  { ic:"📅", t:"Use só o que precisar", d:"Você não é obrigado a usar tudo. Dá pra controlar só o calendário, só a presença, ou ir até o controle financeiro completo. Comece simples e ative o resto quando quiser." , c:"Use só os módulos que fizerem sentido. Comece simples e ative o resto depois." },
-  { ic:"📲", t:"Compartilhe imagens prontas no grupo", d:"Em vários momentos o sistema gera uma imagem bonita para você mandar direto no grupo do WhatsApp: o resultado de uma partida (com placar, gols e resumo da temporada), a convocação para o próximo jogo, o convite para um encontro da turma, o convite para um evento e o card do craque eleito. É só tocar em 'Compartilhar' e escolher o grupo — a imagem (e o link de presença, quando faz sentido) vai junto, levando a marca do seu time." , c:"O sistema gera a imagem do resultado, da convocação e do craque prontinha pro grupo." },
-  { ic:"🏆", t:"A galera elege o craque", d:"Depois de salvar o placar, abra a votação e mande o link no grupo. Cada um toca no próprio nome e vota em quem brilhou — sem login, sem instalar nada. Você acompanha a contagem, encerra quando quiser e o craque é coroado." , c:"Com o placar salvo, abra a votação e mande o link no grupo — sem login." },
-  { ic:"👑", t:"Craque do Ano", d:"Cada craque eleito vira ponto na temporada. O pódio aparece em Estatísticas e mostra quem a galera mais escolheu no ano." , c:"Cada craque eleito vira ponto na temporada. O pódio fica em Estatísticas." },
-  { ic:"✅", t:"Confirmação de presença sem login", d:"Gere um link e mande no grupo. Cada jogador abre, toca no próprio nome e responde se vai — sem instalar nada e sem senha. Você vê quem confirmou em tempo real." , c:"Mande um link no grupo: cada um toca no próprio nome e responde se vai." },
-  { ic:"⚽", t:"Escalação inteligente", d:"Na hora de escalar, o sistema não deixa repetir o número da camisa e respeita o limite de titulares da modalidade. Menos chance de errar a escalação." , c:"Na escalação, o sistema não deixa repetir camisa nem furar o limite de titulares." },
-  { ic:"🎯", t:"Gols com assistência e minuto", d:"Ao registrar um gol, informe quem deu o passe e o minuto. A artilharia e o ranking de assistências se montam sozinhos, sem você fazer conta." , c:"Informe quem deu o passe: a artilharia e o ranking de assistências se montam sozinhos." },
-  { ic:"💰", t:"Mensalidade sem fofoca", d:"Marque quem pagou mês a mês. Quem está em dia, quem deve e quem é isento aparece numa lista só. Dá até pra marcar todos como pagos de uma vez." , c:"Quem pagou, quem deve e quem é isento numa lista só." },
-  { ic:"💵", t:"Controle de caixa completo", d:"Quer ir além da mensalidade? Registre receitas e despesas e tenha o saldo do time sempre atualizado. Use só se fizer sentido pro seu grupo." , c:"Registre receitas e despesas e tenha o saldo do time sempre atualizado." },
-  { ic:"🎉", t:"Eventos com presença", d:"Cadastre um churrasco ou confraternização e registre quem foi — sem precisar lançar nada financeiro. Serve só pra controlar presença, se quiser." , c:"Cadastre um churrasco e registre quem foi — sem precisar lançar nada financeiro." },
-  { ic:"📊", t:"Seu time numa vitrine pública", d:"As estatísticas do time ficam numa página que qualquer um acessa pelo celular, sem instalar app. Bom pra mostrar a artilharia e o histórico pra galera." , c:"As estatísticas ficam numa página que qualquer um abre pelo celular." },
-  { ic:"👥", t:"Um login, vários times", d:"Se você administra mais de um time com o mesmo e-mail, dá pra alternar entre eles no seletor lá em cima — sem precisar sair e entrar de novo." , c:"Administra mais de um time? Troque pelo seletor lá em cima, sem sair e entrar." },
-  { ic:"🎂", t:"Idade do jogador automática", d:"Cadastre a data de nascimento e o sistema calcula a idade sozinho na lista de jogadores. Dá até pra ordenar do mais novo ao mais velho." , c:"Cadastre o nascimento e o sistema calcula a idade sozinho." },
-  { ic:"📈", t:"Relatório financeiro com gráficos", d:"Em Financeiro → Relatório você vê tudo consolidado: receitas e despesas por mês, de onde veio cada real e em que saiu. Filtre por temporada ou período e exporte em PDF (pra imprimir) ou Excel. Ótimo pra prestar contas pra galera." , c:"Veja receitas e despesas por mês e exporte em PDF pra prestar contas." },
-  { ic:"📍", t:"Link do local no convite", d:"Ao criar uma partida, encontro ou evento, cole o link do Google Maps no campo de localização. Quando você compartilhar o convite, o link vai junto — a galera toca e o mapa abre direto, sem ninguém perguntar 'onde é?'." , c:"Cole o link do mapa na partida: a galera toca e abre direto o caminho." },
-  { ic:"📅", t:"Remarcou? É só editar", d:"Mudou o horário, o campo ou a data do jogo? Na ficha da partida, toque em 'Editar dados' e ajuste na hora — sem precisar apagar e cadastrar tudo de novo." , c:"Mudou data, hora ou campo? Edite na ficha da partida, sem recadastrar." },
-  { ic:"🕐", t:"O horário que você digita é o que vale", d:"A hora do jogo aparece igualzinha pra todo mundo, sem confusão de fuso. Se você marcou 19h, todo mundo vê 19h." , c:"Marcou 19h? Todo mundo vê 19h, sem confusão de fuso." },
+  { ic:"📥", id:"planilha" },
+  { ic:"📅", id:"use_o_que_precisar" },
+  { ic:"📲", id:"imagens_grupo" },
+  { ic:"🏆", id:"elege_craque" },
+  { ic:"👑", id:"craque_ano" },
+  { ic:"✅", id:"presenca_link" },
+  { ic:"⚽", id:"escalacao" },
+  { ic:"🎯", id:"gols_assistencia" },
+  { ic:"💰", id:"mensalidade" },
+  { ic:"💵", id:"caixa" },
+  { ic:"🎉", id:"eventos" },
+  { ic:"📊", id:"vitrine" },
+  { ic:"👥", id:"um_login" },
+  { ic:"🎂", id:"idade" },
+  { ic:"📈", id:"relatorio" },
+  { ic:"📍", id:"link_local" },
+  { ic:"📅", id:"remarcou" },
+  { ic:"🕐", id:"horario" },
 ];
 const DICAS_TURMA = [
-  { ic:"🎽", t:"Turma fechada: times internos", d:"No modo turma fechada, você monta times que se enfrentam entre si (Laranja x Preto) e registra cada rodada do racha." , c:"Monte os times que se enfrentam (Laranja x Preto) e registre cada rodada." },
-  { ic:"🧺", t:"Ranking da lavagem do colete", d:"Marque quem levou o fardamento pra lavar em cada encontro. O sistema mantém um ranking — ninguém mais 'esquece' que é a vez dele." , c:"O sistema anota quem levou o fardamento — ninguém mais 'esquece' a vez." },
-  { ic:"🤝", t:"Financeiro do encontro", d:"Lance as entradas e saídas de cada dia de pelada: aluguel da quadra, juiz, material e o rateio da galera. Tudo cai no caixa do time marcado como '🤝 Encontro'." , c:"Lance aluguel da quadra, juiz e o rateio da galera direto no caixa do time." },
+  { ic:"🎽", id:"times_internos" },
+  { ic:"🧺", id:"lavagem" },
+  { ic:"🤝", id:"financeiro_encontro" },
 ];
 
 // Duas dicas por dia, girando pela data: no dia seguinte entram as próximas da lista.
 // Estável dentro do mesmo dia (abrir várias vezes mostra as mesmas) e sem guardar nada.
 function DicasDoDia({ ehTurmaFechada, onNavegar, quantas = 2 }) {
+  const { t } = useIdioma();
   const lista = ehTurmaFechada ? [...DICAS, ...DICAS_TURMA] : DICAS;
   const hoje = new Date();
   const diaAno = Math.floor((hoje - new Date(hoje.getFullYear(), 0, 0)) / 86400000);
@@ -5840,25 +5850,25 @@ function DicasDoDia({ ehTurmaFechada, onNavegar, quantas = 2 }) {
   return (
     <Card style={{ padding:"14px 18px", border:`1px solid ${C.gold}55` }}>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:8 }}>
-        <span style={{ fontSize:11, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em" }}>💡 Você sabia?</span>
+        <span style={{ fontSize:11, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em" }}>{t("dicas.voce_sabia")}</span>
         {onNavegar && (
           <button onClick={() => onNavegar("dicas")}
             style={{ background:"none", border:"none", color:C.dim, fontSize:11, textDecoration:"underline", cursor:"pointer", fontFamily:"inherit", padding:0 }}>
-            ver todas
+            {t("dicas.ver_todas")}
           </button>
         )}
       </div>
       {doDia.map((dica, i) => (
-        <div key={dica.t} style={{ display:"flex", gap:11, alignItems:"flex-start", padding:"9px 0", borderTop: i === 0 ? "none" : `1px solid ${C.border}` }}>
+        <div key={dica.id} style={{ display:"flex", gap:11, alignItems:"flex-start", padding:"9px 0", borderTop: i === 0 ? "none" : `1px solid ${C.border}` }}>
           <span style={{ fontSize:20, flexShrink:0, lineHeight:1.2 }} aria-hidden="true">{dica.ic}</span>
           <div>
-            <div style={{ fontSize:13, fontWeight:700, color:C.gold, marginBottom:2 }}>{dica.t}</div>
-            <div style={{ fontSize:12, color:C.cream, lineHeight:1.45 }}>{dica.c || dica.d}</div>
+            <div style={{ fontSize:13, fontWeight:700, color:C.gold, marginBottom:2 }}>{t(`dicas.${dica.id}_tit`)}</div>
+            <div style={{ fontSize:12, color:C.cream, lineHeight:1.45 }}>{t(`dicas.${dica.id}_curta`)}</div>
           </div>
         </div>
       ))}
       <div style={{ borderTop:`1px solid ${C.border}`, marginTop:4, paddingTop:9, fontSize:11, color:C.dim, textAlign:"center", fontStyle:"italic" }}>
-        Volte amanhã que o Nerd traz outras 👋
+        {t("dicas.volte_amanha")}
       </div>
     </Card>
   );
@@ -6105,23 +6115,24 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
 }
 
 function PaginaDicas({ ehTurmaFechada }) {
+  const { t } = useIdioma();
   const lista = ehTurmaFechada ? [...DICAS, ...DICAS_TURMA] : DICAS;
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16, maxWidth:720 }}>
       <div style={{ marginBottom:4 }}>
         <div style={{ fontSize:22, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em" }}>
-          💡 Você sabia?
+          {t("dicas.voce_sabia")}
         </div>
         <div style={{ fontSize:13, color:C.dim, marginTop:6, lineHeight:1.6 }}>
-          Recursos do sistema explicados em poucas palavras. Role e descubra o que dá pra fazer.
+          {t("dicas.intro")}
         </div>
       </div>
       {lista.map((dica, i) => (
         <Card key={i} style={{ padding:20, display:"flex", gap:16, alignItems:"flex-start" }}>
           <div style={{ fontSize:30, lineHeight:1, flexShrink:0 }}>{dica.ic}</div>
           <div>
-            <div style={{ fontSize:15, fontWeight:800, color:C.gold, marginBottom:5 }}>{dica.t}</div>
-            <div style={{ fontSize:13, color:C.cream, lineHeight:1.6 }}>{dica.d}</div>
+            <div style={{ fontSize:15, fontWeight:800, color:C.gold, marginBottom:5 }}>{t(`dicas.${dica.id}_tit`)}</div>
+            <div style={{ fontSize:13, color:C.cream, lineHeight:1.6 }}>{t(`dicas.${dica.id}_desc`)}</div>
           </div>
         </Card>
       ))}
@@ -6141,7 +6152,7 @@ function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.47.1" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.48.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -8116,7 +8127,7 @@ function AdminAppConteudo() {
     // eslint-disable-next-line
   }, [temporadas, temporadaManual, idTime]);
 
-  if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>⚽ Carregando o Nerd do Campo…</div>;
+  if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</div>;
 
   // Sistema em manutenção — bloqueia tudo, exceto superadmin já logado
   if (emManutencao && !isSuperadmin) {
@@ -8125,11 +8136,10 @@ function AdminAppConteudo() {
         <div style={{ textAlign:"center", maxWidth:420 }}>
           <div style={{ fontSize:64, marginBottom:20 }}>🔧</div>
           <div style={{ fontSize:26, fontWeight:800, color:C.cream, marginBottom:14, textTransform:"uppercase", letterSpacing:"0.06em" }}>
-            Sistema em Manutenção
+            {t("manut.titulo")}
           </div>
           <div style={{ fontSize:15, color:C.dim, lineHeight:1.7 }}>
-            Estamos realizando melhorias no Nerd do Campo.
-            Volte em alguns instantes — já já estaremos de volta! ⚽
+            {t("manut.texto")}
           </div>
           <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginTop:24 }}>
             nerddocampo.com.br
@@ -8139,7 +8149,7 @@ function AdminAppConteudo() {
     );
   }
 
-  if (!session) return <Login onLogin={(r) => { setSessaoExpirou(false); setSession(r); }} aviso={sessaoExpirou ? "Sua sessão expirou. Faça login novamente." : ""} />;
+  if (!session) return <Login onLogin={(r) => { setSessaoExpirou(false); setSession(r); }} aviso={sessaoExpirou ? t("shell.sessao_expirou") : ""} />;
 
   // Bloqueio de time inativo
   if (timeInativo) {
@@ -8147,10 +8157,9 @@ function AdminAppConteudo() {
       <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
         <div style={{ background:C.surface, borderRadius:16, padding:40, maxWidth:420, textAlign:"center", border:`1px solid ${C.border}` }}>
           <div style={{ fontSize:56, marginBottom:16 }}>🔒</div>
-          <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:12, textTransform:"uppercase", letterSpacing:"0.06em" }}>Acesso Suspenso</div>
+          <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:12, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("shell.acesso_suspenso")}</div>
           <div style={{ fontSize:14, color:C.dim, lineHeight:1.7, marginBottom:24 }}>
-            O acesso do seu time está temporariamente <b style={{ color:C.loss }}>inativo</b>.
-            Entre em contato com o administrador do sistema para regularizar a situação.
+            {t("shell.acesso_inativo_antes")}<b style={{ color:C.loss }}>{t("shell.inativo")}</b>{t("shell.acesso_inativo_depois")}
           </div>
           <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:8 }}>
             nerddocampo10@gmail.com
@@ -8160,7 +8169,7 @@ function AdminAppConteudo() {
           </div>
           <button onClick={() => { SESSION_TOKEN=null; REFRESH_TOKEN=null; sessionStorage.removeItem("ndc_token"); sessionStorage.removeItem("ndc_refresh"); setSession(null); setTimeInativo(false); }}
             style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase" }}>
-            Sair
+            {t("menu.sair")}
           </button>
         </div>
       </div>
@@ -8178,9 +8187,9 @@ function AdminAppConteudo() {
         // renomeia Partidas→Encontros e adiciona Times Internos.
         const base = MENU_BASE
           .filter(m => m.id !== "adversarios")
-          .map(m => m.id === "partidas" ? { ...m, label:"Encontros", icon:"📅" } : m);
+          .map(m => m.id === "partidas" ? { ...m, label:t("menu.encontros"), icon:"📅" } : m);
         const idx = base.findIndex(m => m.id === "jogadores");
-        const item = { id:"times_internos", label:"Times Internos", icon:"🆚", grupo:"Cadastros", hint:"Os times fixos da sua pelada. Camisa laranja x camisa preta, todo domingo." };
+        const item = { id:"times_internos", label:t("menu.times_internos"), icon:"🆚", grupo:"Cadastros", hint:t("menu.hint.times_internos") };
         if (idx >= 0) base.splice(idx + 1, 0, item); else base.push(item);
         return base;
       })()
@@ -8328,10 +8337,10 @@ function AdminAppConteudo() {
               <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
                 style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
                 <option value="">{t("header.selecione_time")}</option>
-                {(todosTimesSuper||[]).map(t=>{
-                  const obs = (t.observacao_super||"").trim();
+                {(todosTimesSuper||[]).map(tm=>{
+                  const obs = (tm.observacao_super||"").trim();
                   const obsCurta = obs.length > 45 ? obs.slice(0,45)+"…" : obs;
-                  return <option key={t.id_time} value={t.id_time}>{t.nome}{obsCurta ? ` — ${obsCurta}` : ""}</option>;
+                  return <option key={tm.id_time} value={tm.id_time}>{tm.nome}{obsCurta ? ` — ${obsCurta}` : ""}</option>;
                 })}
               </select>
             </div>
@@ -8342,7 +8351,7 @@ function AdminAppConteudo() {
               <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
                 style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
                 <option value="">{t("header.selecione_time")}</option>
-                {meusTimes.map(ut=><option key={ut.id_time} value={ut.id_time}>{ut.time?.nome || `Time ${ut.id_time}`}</option>)}
+                {meusTimes.map(ut=><option key={ut.id_time} value={ut.id_time}>{ut.time?.nome || t("shell.time_n", { n: ut.id_time })}</option>)}
               </select>
             </div>
           )}
@@ -8425,19 +8434,18 @@ function AdminAppConteudo() {
           {isSuperadmin && !idTime ? (
             <div style={{ textAlign:"center", padding:"60px 20px", color:C.dim }}>
               <div style={{ fontSize:48, marginBottom:16 }}>👑</div>
-              <div style={{ fontSize:18, fontWeight:800, color:C.cream, marginBottom:8 }}>Modo Super Admin</div>
+              <div style={{ fontSize:18, fontWeight:800, color:C.cream, marginBottom:8 }}>{t("shell.modo_super")}</div>
               <div style={{ fontSize:14, maxWidth:420, margin:"0 auto", lineHeight:1.6 }}>
-                Selecione um time no menu <b style={{ color:C.gold }}>👑 Super</b> no topo da tela
-                para visualizar e gerenciar os dados dele. Para a gestão geral do sistema, use o painel <b>/super</b>.
+                {t("shell.super_antes")}<b style={{ color:C.gold }}>👑 Super</b>{t("shell.super_meio")}<b>/super</b>.
               </div>
             </div>
           ) : !isSuperadmin && meusTimes.length > 1 && !idTime ? (
             <div style={{ textAlign:"center", padding:"60px 20px", color:C.dim }}>
               <div style={{ fontSize:48, marginBottom:16 }}>⚽</div>
-              <div style={{ fontSize:18, fontWeight:800, color:C.cream, marginBottom:8 }}>Você gerencia {meusTimes.length} times</div>
+              <div style={{ fontSize:18, fontWeight:800, color:C.cream, marginBottom:8 }}>{t("shell.gerencia_times", { n: meusTimes.length })}</div>
               <div style={{ fontSize:14, maxWidth:420, margin:"0 auto", lineHeight:1.6 }}>
                 {t("header.selecione_time_menu")} <b style={{ color:C.gold }}>{t("header.meus_times")}</b> {t("header.no_topo")}
-                para começar a gerenciá-lo.
+                {t("shell.comecar_gerenciar")}
               </div>
             </div>
           ) : (<>
@@ -8446,8 +8454,8 @@ function AdminAppConteudo() {
             <div style={{ background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:8,
               padding:"8px 16px", marginBottom:16, display:"flex", alignItems:"center", gap:8, fontSize:12 }}>
               <span style={{ fontSize:16 }}>👁️</span>
-              <span style={{ color:C.gold, fontWeight:700 }}>Modo somente leitura</span>
-              <span style={{ color:C.dim }}>— Você pode visualizar mas não pode editar este módulo.</span>
+              <span style={{ color:C.gold, fontWeight:700 }}>{t("shell.somente_leitura")}</span>
+              <span style={{ color:C.dim }}>{t("shell.somente_leitura_desc")}</span>
             </div>
           )}
           {menu === "inicio" && (
@@ -8475,13 +8483,13 @@ function AdminAppConteudo() {
           {menu === "partidas" && !ehTurmaFechada && !temporadaSel && (
             <Card style={{ padding:32, textAlign:"center" }}>
               <div style={{ fontSize:40, marginBottom:12 }}>📆</div>
-              <div style={{ fontSize:18, fontWeight:800, color:C.cream, marginBottom:8 }}>Nenhuma temporada cadastrada</div>
+              <div style={{ fontSize:18, fontWeight:800, color:C.cream, marginBottom:8 }}>{t("shell.sem_temporada")}</div>
               <div style={{ fontSize:14, color:C.dim, marginBottom:20, maxWidth:420, margin:"0 auto 20px" }}>
-                As partidas pertencem a uma temporada. Crie a sua primeira temporada para começar a cadastrar jogos.
+                {t("shell.sem_temporada_desc")}
               </div>
               {canEdit("temporadas")
-                ? <Btn onClick={() => navMenu("temporadas")}>+ Criar primeira temporada</Btn>
-                : <div style={{ fontSize:12, color:C.dim }}>Peça a um administrador para cadastrar a temporada.</div>}
+                ? <Btn onClick={() => navMenu("temporadas")}>{t("shell.criar_primeira_temporada")}</Btn>
+                : <div style={{ fontSize:12, color:C.dim }}>{t("shell.pedir_admin_temporada")}</div>}
             </Card>
           )}
           {menu === "partidas" && !ehTurmaFechada && !partida && !novaPartida && temporadaSel && (<>
@@ -10748,7 +10756,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
         if (row.id_temporada) await api.patch(`temporada?id_temporada=eq.${row.id_temporada}`, body);
         else await api.post("temporada", body);
       }
-      show(`${resultadoImport._dados.length} temporada(s) importada(s)!`); setResultadoImport(null); reload(); onMudou && onMudou();
+      show(tr(resultadoImport._dados.length === 1 ? "temporada.importadas_sing" : "temporada.importadas_plur", { n: resultadoImport._dados.length })); setResultadoImport(null); reload(); onMudou && onMudou();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -10757,7 +10765,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
     const t = times?.[0];
     // Trava: time normal precisa definir o modo de registro de gols antes de criar temporada.
     if (!ehTurmaFechada && t && !t.modo_gol) {
-      show("Antes de criar uma temporada, escolha como o time vai registrar os gols (no aviso acima).", "error");
+      show(tr("temporada.erro_modo_gol"), "error");
       return;
     }
     const ultima = temporadas?.[0]; // mais recente (ordenado por data_inicio desc)
@@ -10774,15 +10782,15 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
   function abrirEditar(t) { setForm({ ...t, publico: t.publico !== false, uniforme_1_url: t.uniforme_1_url||null, uniforme_2_url: t.uniforme_2_url||null, uniforme_3_url: t.uniforme_3_url||null, escudo_url: t.escudo_url||null, id_time: t.id_time ? String(t.id_time) : "" }); setModal(t); }
 
   async function salvar() {
-    if (!form.nome || !form.data_inicio || !form.data_fim) { show("Nome e datas são obrigatórios.", "error"); return; }
-    if (String(form.data_inicio).slice(0,10) > String(form.data_fim).slice(0,10)) { show("A data de início não pode ser depois da data de fim da temporada.", "error"); return; }
+    if (!form.nome || !form.data_inicio || !form.data_fim) { show(tr("temporada.erro_obrigatorios"), "error"); return; }
+    if (String(form.data_inicio).slice(0,10) > String(form.data_fim).slice(0,10)) { show(tr("temporada.erro_datas"), "error"); return; }
     setSaving(true);
     try {
       const body = { nome: form.nome, id_time: idTime || (form.id_time ? Number(form.id_time) : null), data_inicio: form.data_inicio, data_fim: form.data_fim, publico: form.publico !== false, uniforme_1_url: form.uniforme_1_url||null, uniforme_2_url: form.uniforme_2_url||null, uniforme_3_url: form.uniforme_3_url||null, escudo_url: form.escudo_url||null, tecnico: form.tecnico||null, presidente: form.presidente||null, vice_presidente: form.vice_presidente||null, financeiro: form.financeiro||null, vice_financeiro: form.vice_financeiro||null, marca_jogos: form.marca_jogos||null, resp_redes_sociais: form.resp_redes_sociais||null, resp_eventos: form.resp_eventos||null, observacoes: form.observacoes||null };
       if (modal === "novo") await api.post("temporada", body);
       else await api.patch(`temporada?id_temporada=eq.${form.id_temporada}`, body);
-      show("Salvo!"); setModal(null); reload(); onMudou && onMudou();
-    } catch (e) { show("Não consegui salvar a temporada. Confira os dados e tente de novo.", "error"); }
+      show(tr("comum.salvo")); setModal(null); reload(); onMudou && onMudou();
+    } catch (e) { show(tr("temporada.erro_salvar"), "error"); }
     finally { setSaving(false); }
   }
 
@@ -10799,21 +10807,21 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
           onExportar={() => exportarExcel(
             temporadas||[],
             [
-              { key:"id_temporada",      label:"id",                width:8,  descricao:"NÃO altere. Vazio = nova temporada." },
-              { key:"nome",              label:"nome",              width:25, descricao:"Nome da temporada. OBRIGATÓRIO." },
-              { key:"data_inicio",       label:"data_inicio",       width:14, descricao:"Data de início (AAAA-MM-DD). OBRIGATÓRIO." },
-              { key:"data_fim",          label:"data_fim",          width:14, descricao:"Data de fim (AAAA-MM-DD). OBRIGATÓRIO." },
-              { key:"tecnico",           label:"tecnico",           width:20, descricao:"Nome do técnico." },
-              { key:"presidente",        label:"presidente",        width:20, descricao:"Nome do presidente." },
-              { key:"vice_presidente",   label:"vice_presidente",   width:20, descricao:"Nome do vice-presidente." },
-              { key:"financeiro",        label:"financeiro",        width:20, descricao:"Nome do financeiro." },
-              { key:"vice_financeiro",   label:"vice_financeiro",   width:20, descricao:"Nome do vice-financeiro." },
-              { key:"marca_jogos",       label:"marca_jogos",       width:20, descricao:"Nome de quem marca os jogos." },
-              { key:"resp_redes_sociais",label:"resp_redes_sociais",width:20, descricao:"Responsável pelas redes sociais." },
-              { key:"resp_eventos",      label:"resp_eventos",      width:20, descricao:"Responsável pelos eventos." },
+              { key:"id_temporada",      label:"id",                width:8,  descricao:tr("temporada.planilha_id") },
+              { key:"nome",              label:"nome",              width:25, descricao:tr("temporada.planilha_nome") },
+              { key:"data_inicio",       label:"data_inicio",       width:14, descricao:tr("temporada.planilha_inicio") },
+              { key:"data_fim",          label:"data_fim",          width:14, descricao:tr("temporada.planilha_fim") },
+              { key:"tecnico",           label:"tecnico",           width:20, descricao:tr("temporada.planilha_tecnico") },
+              { key:"presidente",        label:"presidente",        width:20, descricao:tr("temporada.planilha_presidente") },
+              { key:"vice_presidente",   label:"vice_presidente",   width:20, descricao:tr("temporada.planilha_vice_presidente") },
+              { key:"financeiro",        label:"financeiro",        width:20, descricao:tr("temporada.planilha_financeiro") },
+              { key:"vice_financeiro",   label:"vice_financeiro",   width:20, descricao:tr("temporada.planilha_vice_financeiro") },
+              { key:"marca_jogos",       label:"marca_jogos",       width:20, descricao:tr("temporada.planilha_marca_jogos") },
+              { key:"resp_redes_sociais",label:"resp_redes_sociais",width:20, descricao:tr("temporada.planilha_redes") },
+              { key:"resp_eventos",      label:"resp_eventos",      width:20, descricao:tr("temporada.planilha_eventos") },
             ],
             "temporadas",
-            ["- id preenchido = atualiza", "- id vazio = cria nova temporada", "- Datas no formato AAAA-MM-DD"]
+            [tr("temporada.planilha_inst1"), tr("temporada.planilha_inst2"), tr("temporada.planilha_inst3")]
           )}
           onImportar={async (file) => {
             setLoadingImport("temporadas");
@@ -10822,9 +10830,9 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
               const erros = []; const validos = [];
               rows.forEach((row, i) => {
                 const linha = i + 2;
-                if (!String(row["nome"]||"").trim()) erros.push({ linha, mensagem: "Campo 'nome' é obrigatório." });
-                if (!String(row["data_inicio"]||"").trim()) erros.push({ linha, mensagem: "Campo 'data_inicio' é obrigatório." });
-                if (!String(row["data_fim"]||"").trim()) erros.push({ linha, mensagem: "Campo 'data_fim' é obrigatório." });
+                if (!String(row["nome"]||"").trim()) erros.push({ linha, mensagem: tr("temporada.campo_obrigatorio", { campo: "nome" }) });
+                if (!String(row["data_inicio"]||"").trim()) erros.push({ linha, mensagem: tr("temporada.campo_obrigatorio", { campo: "data_inicio" }) });
+                if (!String(row["data_fim"]||"").trim()) erros.push({ linha, mensagem: tr("temporada.campo_obrigatorio", { campo: "data_fim" }) });
                 if (!erros.find(e => e.linha === linha)) validos.push(row);
               });
               setResultadoImport({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r.id_temporada).length, new: validos.filter(r=>!r.id_temporada).length }, _dados: validos });
@@ -10832,23 +10840,23 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
           }}
           loadingImport={loadingImport==="temporadas"}
         />
-        {!readOnly && <Btn onClick={abrirNovo}>+ Nova Temporada</Btn>}
+        {!readOnly && <Btn onClick={abrirNovo}>+ {tr("temporada.nova")}</Btn>}
       </div>
       {dialogo}
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImportTemporadas} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
         {(temporadas||[]).length === 0 && !loading && (
-          <EstadoVazio icone="📆" titulo="Nenhuma temporada criada"
-            texto="A temporada organiza suas partidas e estatísticas por período. Crie a primeira para começar a registrar jogos."
-            acaoLabel={!readOnly ? "+ Criar temporada" : null} onAcao={!readOnly ? abrirNovo : null}/>
+          <EstadoVazio icone="📆" titulo={tr("temporada.vazia_titulo")}
+            texto={tr("temporada.vazia_texto")}
+            acaoLabel={!readOnly ? tr("temporada.criar") : null} onAcao={!readOnly ? abrirNovo : null}/>
         )}
         {/* Ordenação compacta */}
         {(temporadas||[]).length > 1 && (
           <div style={{ display:"flex", alignItems:"center", gap:8, padding:"12px 16px", borderBottom:`1px solid ${C.border}` }}>
-            <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>Ordenar:</span>
-            <button onClick={()=>{_setSk("data_inicio"); _setAsc(false);}} style={{ background: _sk==="data_inicio"&&!_asc?C.gold:C.surf2, color: _sk==="data_inicio"&&!_asc?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:11, fontWeight:700, cursor:"pointer" }}>Mais recentes</button>
-            <button onClick={()=>{_setSk("data_inicio"); _setAsc(true);}} style={{ background: _sk==="data_inicio"&&_asc?C.gold:C.surf2, color: _sk==="data_inicio"&&_asc?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:11, fontWeight:700, cursor:"pointer" }}>Mais antigas</button>
-            <button onClick={()=>{_setSk("nome"); _setAsc(true);}} style={{ background: _sk==="nome"?C.gold:C.surf2, color: _sk==="nome"?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:11, fontWeight:700, cursor:"pointer" }}>Nome</button>
+            <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{tr("comum.ordenar")}</span>
+            <button onClick={()=>{_setSk("data_inicio"); _setAsc(false);}} style={{ background: _sk==="data_inicio"&&!_asc?C.gold:C.surf2, color: _sk==="data_inicio"&&!_asc?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:11, fontWeight:700, cursor:"pointer" }}>{tr("temporada.mais_recentes")}</button>
+            <button onClick={()=>{_setSk("data_inicio"); _setAsc(true);}} style={{ background: _sk==="data_inicio"&&_asc?C.gold:C.surf2, color: _sk==="data_inicio"&&_asc?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:11, fontWeight:700, cursor:"pointer" }}>{tr("temporada.mais_antigas")}</button>
+            <button onClick={()=>{_setSk("nome"); _setAsc(true);}} style={{ background: _sk==="nome"?C.gold:C.surf2, color: _sk==="nome"?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:11, fontWeight:700, cursor:"pointer" }}>{tr("comum.nome_label").replace(" *","")}</button>
           </div>
         )}
 
@@ -10861,32 +10869,32 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
             const atual = ini && ini <= h && (!fim || fim >= h);
             const fmt = (d) => d ? new Date(String(d).slice(0,10)+"T12:00:00Z").toLocaleDateString(localeNerd(),{timeZone:"UTC"}) : "—";
             const uniformes = [
-              { url: t.uniforme_1_url, label:"Uniforme 1" },
-              { url: t.uniforme_2_url, label:"Uniforme 2" },
-              { url: t.uniforme_3_url, label:"Uniforme 3" },
+              { url: t.uniforme_1_url, label:tr("temporada.uniforme_n", { n: 1 }), curto:tr("temporada.uniforme_curto", { n: 1 }) },
+              { url: t.uniforme_2_url, label:tr("temporada.uniforme_n", { n: 2 }), curto:tr("temporada.uniforme_curto", { n: 2 }) },
+              { url: t.uniforme_3_url, label:tr("temporada.uniforme_n", { n: 3 }), curto:tr("temporada.uniforme_curto", { n: 3 }) },
             ].filter(u => u.url);
             const comissao = [
-              ["Técnico", t.tecnico], ["Presidente", t.presidente], ["Vice-Pres.", t.vice_presidente],
-              ["Financeiro", t.financeiro], ["Vice-Fin.", t.vice_financeiro], ["Marca Jogos", t.marca_jogos],
-              ["Redes", t.resp_redes_sociais], ["Eventos", t.resp_eventos],
+              [tr("temporada.tecnico"), t.tecnico], [tr("temporada.presidente"), t.presidente], [tr("temporada.vice_pres"), t.vice_presidente],
+              [tr("temporada.financeiro"), t.financeiro], [tr("temporada.vice_fin"), t.vice_financeiro], [tr("temporada.marca_jogos"), t.marca_jogos],
+              [tr("temporada.redes"), t.resp_redes_sociais], [tr("temporada.eventos"), t.resp_eventos],
             ].filter(([,v]) => v);
             return (
               <div key={t.id_temporada} style={{ background:C.surface, border:`1px solid ${atual?C.gold:C.border}`, borderRadius:12, overflow:"hidden" }}>
                 {/* Linha 1 — identidade: escudo + nome + período + ações */}
                 <div style={{ display:"flex", alignItems:"center", gap:14, padding:14, background: atual ? C.gold+"11" : "transparent" }}>
                   {t.escudo_url
-                    ? <img src={t.escudo_url} alt={`Escudo ${t.nome}`} style={{ width:56, height:56, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>
+                    ? <img src={t.escudo_url} alt={tr("temporada.escudo_alt", { nome: t.nome })} style={{ width:56, height:56, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>
                     : <div style={{ width:56, height:56, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:26, flexShrink:0 }}>🏆</div>
                   }
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                       <span style={{ fontWeight:800, fontSize:17, color:C.gold }}>{t.nome}</span>
-                      {atual && <span style={{ fontSize:10, background:C.gold+"22", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>ATUAL</span>}
-                      <span title={t.publico !== false ? "Pública" : "Privada"} style={{ fontSize:13 }}>{t.publico !== false ? "🌐" : "🔒"}</span>
+                      {atual && <span style={{ fontSize:10, background:C.gold+"22", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>{tr("temporada.atual")}</span>}
+                      <span title={t.publico !== false ? tr("temporada.publica") : tr("temporada.privada")} style={{ fontSize:13 }}>{t.publico !== false ? "🌐" : "🔒"}</span>
                     </div>
                     <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>{fmt(t.data_inicio)} &nbsp;—&nbsp; {fmt(t.data_fim)}</div>
                   </div>
-                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0 }} onClick={() => abrirEditar(t)}>Editar</Btn>}
+                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0 }} onClick={() => abrirEditar(t)}>{tr("comum.editar")}</Btn>}
                   {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"temporada",idCol:"id_temporada",id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
                 </div>
 
@@ -10898,7 +10906,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
                         {uniformes.map((u,ui) => (
                           <div key={ui} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:4 }}>
                             <img src={u.url} alt={u.label} style={{ width:46, height:46, objectFit:"contain", background:C.surf2, borderRadius:8, border:`1px solid ${C.border}`, padding:3 }}/>
-                            <span style={{ fontSize:9, color:C.dim }}>{u.label.replace("Uniforme ","Unif. ")}</span>
+                            <span style={{ fontSize:9, color:C.dim }}>{u.curto}</span>
                           </div>
                         ))}
                       </div>
@@ -10921,77 +10929,77 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
         </div>
       </Card>
       {modal && (
-        <Modal title={modal === "novo" ? "Nova Temporada" : "Editar Temporada"} onClose={() => setModal(null)} size="lg">
+        <Modal title={modal === "novo" ? tr("temporada.nova") : tr("temporada.editar")} onClose={() => setModal(null)} size="lg">
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <Input label="Nome *" value={form.nome||""} onChange={e => set("nome", e.target.value)} placeholder="ex: Temporada 2026" />
+            <Input label={tr("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} placeholder={tr("temporada.nome_placeholder")} />
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label="Data Início *" type="date" value={form.data_inicio||""} onChange={e => set("data_inicio", e.target.value)} />
-              <Input label="Data Fim *"   type="date" value={form.data_fim||""}    onChange={e => set("data_fim",    e.target.value)} />
+              <Input label={tr("temporada.data_inicio")} type="date" value={form.data_inicio||""} onChange={e => set("data_inicio", e.target.value)} />
+              <Input label={tr("temporada.data_fim")}   type="date" value={form.data_fim||""}    onChange={e => set("data_fim",    e.target.value)} />
             </div>
-            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>Comissão</div>
+            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>{tr("temporada.comissao")}</div>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label="Técnico"          value={form.tecnico||""}          onChange={e => set("tecnico",          e.target.value)} />
-              <Input label="Presidente"       value={form.presidente||""}       onChange={e => set("presidente",       e.target.value)} />
-              <Input label="Vice-Presidente"  value={form.vice_presidente||""}  onChange={e => set("vice_presidente",  e.target.value)} />
-              <Input label="Financeiro"       value={form.financeiro||""}       onChange={e => set("financeiro",       e.target.value)} />
-              <Input label="Vice-Financeiro"  value={form.vice_financeiro||""}  onChange={e => set("vice_financeiro",  e.target.value)} />
-              <Input label="Marca Jogos"      value={form.marca_jogos||""}      onChange={e => set("marca_jogos",      e.target.value)} />
-              <Input label="Resp. Redes"      value={form.resp_redes_sociais||""} onChange={e => set("resp_redes_sociais", e.target.value)} />
-              <Input label="Resp. Eventos"    value={form.resp_eventos||""}     onChange={e => set("resp_eventos",     e.target.value)} />
+              <Input label={tr("temporada.tecnico")}          value={form.tecnico||""}          onChange={e => set("tecnico",          e.target.value)} />
+              <Input label={tr("temporada.presidente")}       value={form.presidente||""}       onChange={e => set("presidente",       e.target.value)} />
+              <Input label={tr("temporada.vice_presidente")}  value={form.vice_presidente||""}  onChange={e => set("vice_presidente",  e.target.value)} />
+              <Input label={tr("temporada.financeiro")}       value={form.financeiro||""}       onChange={e => set("financeiro",       e.target.value)} />
+              <Input label={tr("temporada.vice_financeiro")}  value={form.vice_financeiro||""}  onChange={e => set("vice_financeiro",  e.target.value)} />
+              <Input label={tr("temporada.marca_jogos")}      value={form.marca_jogos||""}      onChange={e => set("marca_jogos",      e.target.value)} />
+              <Input label={tr("temporada.resp_redes")}      value={form.resp_redes_sociais||""} onChange={e => set("resp_redes_sociais", e.target.value)} />
+              <Input label={tr("temporada.resp_eventos")}    value={form.resp_eventos||""}     onChange={e => set("resp_eventos",     e.target.value)} />
             </div>
-            <Input label="Observações" value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
+            <Input label={tr("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
 
             {/* Escudo da temporada */}
-            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>Escudo da Temporada</div>
+            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>{tr("temporada.escudo_temporada")}</div>
             <div style={{ display:"flex", alignItems:"center", gap:16 }}>
               {form.escudo_url
-                ? <img src={form.escudo_url} alt="Escudo" style={{ width:64, height:64, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
+                ? <img src={form.escudo_url} alt={tr("temporada.escudo")} style={{ width:64, height:64, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
                 : <div style={{ width:64, height:64, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:24 }}>🏆</div>
               }
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
                 <ImageUpload bucket="escudos" onUpload={url => set("escudo_url", url)} style={{ fontSize:11 }}/>
-                {form.escudo_url && <button onClick={() => !readOnly && set("escudo_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ Remover</button>}
-                <div style={{ fontSize:10, color:C.dim }}>Opcional — se diferente do escudo do time</div>
+                {form.escudo_url && <button onClick={() => !readOnly && set("escudo_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>}
+                <div style={{ fontSize:10, color:C.dim }}>{tr("temporada.escudo_opcional")}</div>
               </div>
             </div>
 
             {/* Uniformes */}
-            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>Uniformes</div>
+            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>{tr("temporada.uniformes")}</div>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(90px, 1fr))", gap:12 }}>
               {/* Uniforme 1 */}
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                <div style={{ fontSize:11, color:C.dim, fontWeight:700 }}>👕 Uniforme 1</div>
+                <div style={{ fontSize:11, color:C.dim, fontWeight:700 }}>👕 {tr("temporada.uniforme_n", { n: 1 })}</div>
                 {form.uniforme_1_url && (
-                  <img src={form.uniforme_1_url} alt="Uniforme 1"
+                  <img src={form.uniforme_1_url} alt={tr("temporada.uniforme_n", { n: 1 })}
                     style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
                 )}
                 <ImageUpload bucket="uniformes" value={form.uniforme_1_url} onUpload={url => set("uniforme_1_url", url)} nomeArquivo={`uniforme_1_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_1_url && (
-                  <button onClick={() => !readOnly && set("uniforme_1_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ Remover</button>
+                  <button onClick={() => !readOnly && set("uniforme_1_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>
                 )}
               </div>
               {/* Uniforme 2 */}
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                <div style={{ fontSize:11, color:C.dim, fontWeight:700 }}>👕 Uniforme 2</div>
+                <div style={{ fontSize:11, color:C.dim, fontWeight:700 }}>👕 {tr("temporada.uniforme_n", { n: 2 })}</div>
                 {form.uniforme_2_url && (
-                  <img src={form.uniforme_2_url} alt="Uniforme 2"
+                  <img src={form.uniforme_2_url} alt={tr("temporada.uniforme_n", { n: 2 })}
                     style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
                 )}
                 <ImageUpload bucket="uniformes" value={form.uniforme_2_url} onUpload={url => set("uniforme_2_url", url)} nomeArquivo={`uniforme_2_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_2_url && (
-                  <button onClick={() => !readOnly && set("uniforme_2_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ Remover</button>
+                  <button onClick={() => !readOnly && set("uniforme_2_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>
                 )}
               </div>
               {/* Uniforme 3 */}
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                <div style={{ fontSize:11, color:C.dim, fontWeight:700 }}>🧤 Uniforme 3</div>
+                <div style={{ fontSize:11, color:C.dim, fontWeight:700 }}>🧤 {tr("temporada.uniforme_n", { n: 3 })}</div>
                 {form.uniforme_3_url && (
-                  <img src={form.uniforme_3_url} alt="Uniforme 3"
+                  <img src={form.uniforme_3_url} alt={tr("temporada.uniforme_n", { n: 3 })}
                     style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
                 )}
                 <ImageUpload bucket="uniformes" value={form.uniforme_3_url} onUpload={url => set("uniforme_3_url", url)} nomeArquivo={`uniforme_3_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_3_url && (
-                  <button onClick={() => !readOnly && set("uniforme_3_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ Remover</button>
+                  <button onClick={() => !readOnly && set("uniforme_3_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>
                 )}
               </div>
             </div>
@@ -11000,10 +11008,10 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
             <div style={{ background: form.publico !== false ? C.win+"11" : C.loss+"11", border:`1px solid ${form.publico !== false ? C.win+"44" : C.loss+"44"}`, borderRadius:10, padding:"14px 16px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
               <div>
                 <div style={{ fontWeight:700, fontSize:13, color: form.publico !== false ? C.win : C.loss, marginBottom:2 }}>
-                  {form.publico !== false ? "🌐 Temporada Pública" : "🔒 Temporada Privada"}
+                  {form.publico !== false ? tr("temporada.publica_titulo") : tr("temporada.privada_titulo")}
                 </div>
                 <div style={{ fontSize:11, color:C.dim }}>
-                  {form.publico !== false ? "Aparece no app público." : "Não aparece no app público."}
+                  {form.publico !== false ? tr("temporada.aparece_publico") : tr("temporada.nao_aparece_publico")}
                 </div>
               </div>
               <button onClick={() => set("publico", form.publico === false ? true : false)}
@@ -11012,8 +11020,8 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
               </button>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>Cancelar</Btn>
-              <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? "Salvando..." : readOnly ? "Somente Leitura" : "Salvar"}</Btn>
+              <Btn variant="secondary" onClick={() => setModal(null)}>{tr("comum.cancelar")}</Btn>
+              <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? tr("comum.salvando") : readOnly ? tr("comum.somente_leitura") : tr("comum.salvar")}</Btn>
             </div>
           </div>
         </Modal>
@@ -11024,26 +11032,27 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
 
 // ── CONFIGURAÇÕES DO TIME ─────────────────────────────────────
 const MODULOS_ADMIN = [
-  { id:"inicio",       label:"🏠 Início" },
-  { id:"app",          label:"👁️ Visão App" },
-  { id:"partidas",     label:"📅 Partidas" },
-  { id:"jogadores",    label:"👕 Jogadores" },
-  { id:"premiacao",    label:"🏆 Premiação" },
-  { id:"adversarios",  label:"⚔️ Adversários" },
-  { id:"campos",       label:"🏟️ Campos" },
-  { id:"posicoes",     label:"🎯 Posições" },
-  { id:"temporadas",   label:"📆 Temporadas" },
-  { id:"time",         label:"⚙️ Meu Time" },
-  { id:"mensalidades", label:"💰 Mensalidades" },
-  { id:"caixa",        label:"💵 Caixa" },
-  { id:"eventos",      label:"🎉 Eventos" },
-  { id:"tiposmov",     label:"🏷️ Tipos de Movimento" },
-  { id:"times_internos", label:"🆚 Times Internos" },
+  { id:"inicio", ic:"🏠", chave:"menu.inicio" },
+  { id:"app", ic:"👁️", chave:"menu.visaoapp" },
+  { id:"partidas", ic:"📅", chave:"menu.partidas" },
+  { id:"jogadores", ic:"👕", chave:"menu.jogadores" },
+  { id:"premiacao", ic:"🏆", chave:"menu.premiacao" },
+  { id:"adversarios", ic:"⚔️", chave:"menu.adversarios" },
+  { id:"campos", ic:"🏟️", chave:"menu.campos" },
+  { id:"posicoes", ic:"🎯", chave:"menu.posicoes" },
+  { id:"temporadas", ic:"📆", chave:"menu.temporadas" },
+  { id:"time", ic:"⚙️", chave:"menu.meutime" },
+  { id:"mensalidades", ic:"💰", chave:"menu.mensalidades" },
+  { id:"caixa", ic:"💵", chave:"menu.caixa" },
+  { id:"eventos", ic:"🎉", chave:"menu.eventos" },
+  { id:"tiposmov", ic:"🏷️", chave:"menu.tiposmov" },
+  { id:"times_internos", ic:"🆚", chave:"menu.times_internos" },
 ];
 
 // Admin logado solicita um novo administrador para o time (com permissões por módulo).
 // Vira uma solicitação pendente que o Super aprova no painel dele.
 function ModalSolicitarAdmin({ idTime, onClose, show }) {
+  const { t } = useIdioma();
   const [email, setEmail] = useState("");
   const [telefone, setTelefone] = useState("");
   const [saving, setSaving] = useState(false);
@@ -11063,8 +11072,8 @@ function ModalSolicitarAdmin({ idTime, onClose, show }) {
   async function enviar() {
     const em = email.trim().toLowerCase();
     const tel = telefone.replace(/\D/g, "");
-    if (!/\S+@\S+\.\S+/.test(em)) { show("Informe um e-mail válido para o novo admin.", "error"); return; }
-    if (tel.length < 10) { show("Informe o telefone do novo admin (DDD + número, só dígitos).", "error"); return; }
+    if (!/\S+@\S+\.\S+/.test(em)) { show(t("soladmin.erro_email"), "error"); return; }
+    if (tel.length < 10) { show(t("soladmin.erro_telefone"), "error"); return; }
     setSaving(true);
     try {
       await api.post("solicitacao_admin", {
@@ -11075,9 +11084,9 @@ function ModalSolicitarAdmin({ idTime, onClose, show }) {
         status: "pendente",
         solicitado_por: emailUsuarioLogado() || null,
       });
-      show("✅ Solicitação enviada! Assim que for aprovada, o novo admin recebe o acesso.");
+      show(t("soladmin.enviada"));
       onClose();
-    } catch (e) { show("Não consegui enviar a solicitação. Confira e-mail e telefone e tente de novo.", "error"); }
+    } catch (e) { show(t("soladmin.erro_enviar"), "error"); }
     finally { setSaving(false); }
   }
   const Sw = ({ on, onClick }) => (
@@ -11087,32 +11096,32 @@ function ModalSolicitarAdmin({ idTime, onClose, show }) {
     </button>
   );
   return (
-    <Modal title="Solicitar novo administrador" onClose={onClose}>
+    <Modal title={t("soladmin.titulo")} onClose={onClose}>
       <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
         <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>
-          Por segurança, ele começa só visualizando os módulos operacionais — nada de editar, nem Financeiro/Meu Time. Marque Editar só onde você quiser. Nenhum e-mail é enviado agora: o acesso é criado após a aprovação da nossa equipe, e aí ele recebe as instruções. Escolha o que esse admin poderá <b style={{color:C.cream}}>ver</b> e <b style={{color:C.cream}}>editar</b> em cada módulo.
+          {t("soladmin.intro_antes")}<b style={{color:C.cream}}>{t("soladmin.ver")}</b>{t("soladmin.intro_meio")}<b style={{color:C.cream}}>{t("soladmin.editar")}</b>{t("soladmin.intro_depois")}
         </div>
-        <Input label="E-mail do novo admin *" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="email@exemplo.com"/>
-        <Input label="Telefone / WhatsApp *" value={telefone} onChange={e=>setTelefone(e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={13} placeholder="51999999999 (só números, com DDD)"/>
+        <Input label={t("soladmin.email_label")} type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder={t("soladmin.email_placeholder")}/>
+        <Input label={t("soladmin.telefone_label")} value={telefone} onChange={e=>setTelefone(e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={13} placeholder={t("soladmin.telefone_placeholder")}/>
         <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
-          <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>todos(true,true)}>✅ Liberar tudo</Btn>
-          <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px", color:C.loss }} onClick={()=>todos(false,false)}>🔒 Bloquear tudo</Btn>
+          <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>todos(true,true)}>{t("soladmin.liberar_tudo")}</Btn>
+          <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px", color:C.loss }} onClick={()=>todos(false,false)}>{t("soladmin.bloquear_tudo")}</Btn>
         </div>
         <div style={{ border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
           <div style={{ display:"flex", background:C.surf2, padding:"8px 12px", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>
-            <span style={{ flex:1 }}>Módulo</span><span style={{ width:60, textAlign:"center" }}>Ver</span><span style={{ width:60, textAlign:"center" }}>Editar</span>
+            <span style={{ flex:1 }}>{t("soladmin.modulo")}</span><span style={{ width:60, textAlign:"center" }}>{t("soladmin.ver")}</span><span style={{ width:60, textAlign:"center" }}>{t("comum.editar")}</span>
           </div>
           {MODULOS_ADMIN.map((m,i) => (
             <div key={m.id} style={{ display:"flex", alignItems:"center", padding:"9px 12px", background: i%2===0?C.surface:C.bg, borderTop:`1px solid ${C.border}` }}>
-              <span style={{ flex:1, fontSize:13, color:C.cream, fontWeight:600 }}>{m.label}</span>
+              <span style={{ flex:1, fontSize:13, color:C.cream, fontWeight:600 }}>{m.ic} {t(m.chave)}</span>
               <span style={{ width:60, display:"flex", justifyContent:"center" }}><Sw on={perms[m.id].pode_ver} onClick={()=>toggle(m.id,"pode_ver")}/></span>
               <span style={{ width:60, display:"flex", justifyContent:"center" }}><Sw on={perms[m.id].pode_editar} onClick={()=>toggle(m.id,"pode_editar")}/></span>
             </div>
           ))}
         </div>
         <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
-          <Btn variant="secondary" onClick={onClose}>Cancelar</Btn>
-          <Btn onClick={enviar} disabled={saving}>{saving ? "Enviando..." : "Enviar solicitação"}</Btn>
+          <Btn variant="secondary" onClick={onClose}>{t("comum.cancelar")}</Btn>
+          <Btn onClick={enviar} disabled={saving}>{saving ? t("login.enviando") : t("soladmin.enviar")}</Btn>
         </div>
       </div>
     </Modal>
@@ -11141,7 +11150,7 @@ function ConfigTime({ idTime, show, readOnly }) {
   const { data: solicitacoesPend, reload: reloadSolic } = useQuery(() => idTime ? api.get(`solicitacao_admin?id_time=eq.${idTime}&status=eq.pendente&select=id_solicitacao,email,criado_em&order=criado_em.desc`).catch(()=>[]) : Promise.resolve([]), [idTime]);
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setDirty(true); };
   // É turma fechada? (pelo tipo selecionado no form)
-  const tipoSelecionado = (tipos||[]).find(t => String(t.id_tipo_time) === String(form?.id_tipo_time));
+  const tipoSelecionado = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(form?.id_tipo_time));
   const ehTurmaFechada = !!tipoSelecionado?.eh_turma_fechada;
   const _qtdPosPorTipo = {};
   (_posPorTipo||[]).forEach(p => { if (p.id_tipo_time && !p.data_fim && !posicaoMesclada(p)) _qtdPosPorTipo[p.id_tipo_time] = (_qtdPosPorTipo[p.id_tipo_time]||0) + 1; });
@@ -11150,20 +11159,20 @@ function ConfigTime({ idTime, show, readOnly }) {
   // atual) para a troca ser decisão do usuário, não efeito colateral silencioso.
   const tiposDoSelect = [...tiposUnicos];
   [form?.id_tipo_time, form?.id_subtipo].forEach(idAtual => {
-    const atual = (tipos||[]).find(t => String(t.id_tipo_time) === String(idAtual));
-    if (atual && !tiposDoSelect.some(t => t.id_tipo_time === atual.id_tipo_time)) tiposDoSelect.push(atual);
+    const atual = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(idAtual));
+    if (atual && !tiposDoSelect.some(tp => tp.id_tipo_time === atual.id_tipo_time)) tiposDoSelect.push(atual);
   });
-  const subtiposDisponiveis = tiposDoSelect.filter(t => !t.eh_turma_fechada);
+  const subtiposDisponiveis = tiposDoSelect.filter(tp => !tp.eh_turma_fechada);
 
   useEffect(() => {
     if (times?.[0] && !form) {
-      const t = times[0];
-      setForm({ ...t, id_campo: t.id_campo ? String(t.id_campo) : "", id_cidade_sede: t.id_cidade_sede ? String(t.id_cidade_sede) : "", id_tipo_time: t.id_tipo_time ? String(t.id_tipo_time) : "", id_subtipo: t.id_subtipo ? String(t.id_subtipo) : "", data_fundacao: t.data_fundacao ? t.data_fundacao.split("T")[0] : "" });
-      setTipoOriginal(t.id_tipo_time ? String(t.id_tipo_time) : "");
-      setSubtipoOriginal(t.id_subtipo ? String(t.id_subtipo) : "");
+      const tm = times[0];
+      setForm({ ...tm, id_campo: tm.id_campo ? String(tm.id_campo) : "", id_cidade_sede: tm.id_cidade_sede ? String(tm.id_cidade_sede) : "", id_tipo_time: tm.id_tipo_time ? String(tm.id_tipo_time) : "", id_subtipo: tm.id_subtipo ? String(tm.id_subtipo) : "", data_fundacao: tm.data_fundacao ? tm.data_fundacao.split("T")[0] : "" });
+      setTipoOriginal(tm.id_tipo_time ? String(tm.id_tipo_time) : "");
+      setSubtipoOriginal(tm.id_subtipo ? String(tm.id_subtipo) : "");
       // Descobre a UF da cidade-sede atual para pré-selecionar o dropdown de estado
-      if (t.id_cidade_sede) {
-        api.get(`cidade?id_cidade=eq.${t.id_cidade_sede}&select=estado&limit=1`)
+      if (tm.id_cidade_sede) {
+        api.get(`cidade?id_cidade=eq.${tm.id_cidade_sede}&select=estado&limit=1`)
           .then(d => { if (d?.[0]?.estado) setUfSede(d[0].estado); })
           .catch(() => {});
       }
@@ -11171,7 +11180,7 @@ function ConfigTime({ idTime, show, readOnly }) {
   }, [times]);
 
   function aplicarTipo(id_tipo) {
-    const tipo = (tipos||[]).find(t => String(t.id_tipo_time) === String(id_tipo));
+    const tipo = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(id_tipo));
     if (!tipo) return;
     setDirty(true);
     setForm(f => ({ ...f,
@@ -11184,19 +11193,19 @@ function ConfigTime({ idTime, show, readOnly }) {
   }
 
   async function salvar() {
-    if (!form?.nome?.trim()) { show("Informe o nome do time.", "error"); return; }
+    if (!form?.nome?.trim()) { show(t("config.erro_nome"), "error"); return; }
     if (form.telefone && !telefoneValido(form.telefone)) { show(t("comum.telefone_invalido"), "error"); return; }
-    if (form.data_fundacao && form.data_fundacao > hojeLocalYMD()) { show("A data de fundação não pode estar no futuro.", "error"); return; }
-    if (form.valor_mensalidade !== "" && form.valor_mensalidade != null && !(Number(form.valor_mensalidade) >= 0)) { show("O valor da mensalidade não pode ser negativo.", "error"); return; }
-    if (form.saldo_inicial !== "" && form.saldo_inicial != null && !(Number(form.saldo_inicial) >= 0)) { show("O saldo inicial não pode ser negativo.", "error"); return; }
+    if (form.data_fundacao && form.data_fundacao > hojeLocalYMD()) { show(t("config.erro_fundacao"), "error"); return; }
+    if (form.valor_mensalidade !== "" && form.valor_mensalidade != null && !(Number(form.valor_mensalidade) >= 0)) { show(t("config.erro_mensalidade_neg"), "error"); return; }
+    if (form.saldo_inicial !== "" && form.saldo_inicial != null && !(Number(form.saldo_inicial) >= 0)) { show(t("config.erro_saldo_neg"), "error"); return; }
     const _tit=Number(form.numero_titulares), _per=Number(form.quantidade_periodos), _min=Number(form.minutos_padrao_periodo);
-    if (form.numero_titulares && (!Number.isInteger(_tit)||_tit<1||_tit>15)) { show("Nº de titulares deve ficar entre 1 e 15.", "error"); return; }
-    if (form.quantidade_periodos && (!Number.isInteger(_per)||_per<1||_per>4)) { show("Quantidade de períodos deve ficar entre 1 e 4.", "error"); return; }
-    if (form.minutos_padrao_periodo && (!Number.isInteger(_min)||_min<1||_min>90)) { show("Minutos por período deve ficar entre 1 e 90.", "error"); return; }
-    if (form.raio_busca_km && !(Number(form.raio_busca_km)>0&&Number(form.raio_busca_km)<=500)) { show("Raio de busca deve ficar entre 1 e 500 km.", "error"); return; }
+    if (form.numero_titulares && (!Number.isInteger(_tit)||_tit<1||_tit>15)) { show(t("config.erro_titulares"), "error"); return; }
+    if (form.quantidade_periodos && (!Number.isInteger(_per)||_per<1||_per>4)) { show(t("config.erro_periodos"), "error"); return; }
+    if (form.minutos_padrao_periodo && (!Number.isInteger(_min)||_min<1||_min>90)) { show(t("config.erro_minutos"), "error"); return; }
+    if (form.raio_busca_km && !(Number(form.raio_busca_km)>0&&Number(form.raio_busca_km)<=500)) { show(t("config.erro_raio"), "error"); return; }
     const _mensOriginal = times?.[0]?.valor_mensalidade;
     if (_mensOriginal != null && form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(_mensOriginal)) {
-      if (!(await confirmar(`Trocar a mensalidade de ${fmtMoeda(_mensOriginal)} para ${fmtMoeda(form.valor_mensalidade)}? Cobranças já registradas mantêm o valor antigo; quem ainda não foi marcado neste mês passa a dever o valor novo.`, { textoOk:"Trocar mensalidade" }))) return;
+      if (!(await confirmar(t("config.trocar_mensalidade", { de: fmtMoeda(_mensOriginal), para: fmtMoeda(form.valor_mensalidade) }), { textoOk:t("config.trocar_mensalidade_ok") }))) return;
     }
     // Detecta troca de tipo OU de subtipo — ambas zeram posições dos jogadores
     const tipoMudou = tipoOriginal && form.id_tipo_time && String(form.id_tipo_time) !== String(tipoOriginal);
@@ -11215,7 +11224,7 @@ function ConfigTime({ idTime, show, readOnly }) {
   }
 
   function aplicarSubtipo(id_sub) {
-    const sub = (tipos||[]).find(t => String(t.id_tipo_time) === String(id_sub));
+    const sub = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(id_sub));
     setForm(f => ({ ...f,
       id_subtipo: String(id_sub),
       ...(sub ? {
@@ -11262,12 +11271,12 @@ function ConfigTime({ idTime, show, readOnly }) {
       if (zerarPosicoes) {
         try {
           await api.patch(`jogador?id_time=eq.${form.id_time}&id_jogador=gt.0`, { id_posicao: null });
-          show("Tipo alterado. As posições dos jogadores foram removidas — recadastre-as.");
+          show(t("config.tipo_alterado"));
         } catch(e) {
-          show("Time salvo, mas não consegui limpar as posições. Tente salvar de novo.", "error");
+          show(t("config.erro_limpar_posicoes"), "error");
         }
       } else {
-        show("Configurações salvas!");
+        show(t("config.salvas"));
         setDirty(false);
       }
       setTipoOriginal(form.id_tipo_time ? String(form.id_tipo_time) : "");
@@ -11281,7 +11290,7 @@ function ConfigTime({ idTime, show, readOnly }) {
   if (loading) return <Spinner />;
   if (!form) return (
     <Card style={{ padding:24, textAlign:"center" }}>
-      <div style={{ fontSize:14, color:C.dim }}>Não foi possível carregar os dados do time. Tente recarregar a página.</div>
+      <div style={{ fontSize:14, color:C.dim }}>{t("config.erro_carregar")}</div>
     </Card>
   );
 
@@ -11303,99 +11312,99 @@ function ConfigTime({ idTime, show, readOnly }) {
       <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
 
         {/* Identidade do Time */}
-        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>Identidade</div>
+        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.identidade")}</div>
         <div className="identidade-row">
-          <ImageUpload label="Escudo" value={form.escudo_url||""} onUpload={url => set("escudo_url", url)} bucket="escudos" nomeArquivo={`time_${form.id_time}`}/>
+          <ImageUpload label={t("temporada.escudo")} value={form.escudo_url||""} onUpload={url => set("escudo_url", url)} bucket="escudos" nomeArquivo={`time_${form.id_time}`}/>
           <div className="cfg-grid-2">
-            <Input label="Nome do Time *" value={form.nome||""} onChange={e => set("nome", e.target.value)}/>
-            <div><Input label="Telefone" value={form.telefone||""} onChange={e => set("telefone", e.target.value)}/>{form.publico!==false&&<div style={{fontSize:11,color:C.gold,marginTop:4}}>⚠️ Com o perfil público, este telefone fica visível na vitrine para outros times entrarem em contato.</div>}</div>
-            <Input label="Data de Fundação" type="date" value={form.data_fundacao||""} onChange={e => set("data_fundacao", e.target.value)}/>
-            <Select label="Estado (UF)" value={ufSede} onChange={e => { setUfSede(e.target.value); set("id_cidade_sede", ""); }}>
+            <Input label={t("config.nome_time")} value={form.nome||""} onChange={e => set("nome", e.target.value)}/>
+            <div><Input label={t("config.telefone")} value={form.telefone||""} onChange={e => set("telefone", e.target.value)}/>{form.publico!==false&&<div style={{fontSize:11,color:C.gold,marginTop:4}}>{t("config.telefone_publico")}</div>}</div>
+            <Input label={t("config.data_fundacao")} type="date" value={form.data_fundacao||""} onChange={e => set("data_fundacao", e.target.value)}/>
+            <Select label={t("config.estado_uf")} value={ufSede} onChange={e => { setUfSede(e.target.value); set("id_cidade_sede", ""); }}>
               {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
             </Select>
-            <Select label="Cidade Sede" value={form.id_cidade_sede||""} onChange={e => set("id_cidade_sede", e.target.value)}>
-              <option value="">{cidades === null ? "Carregando..." : "Selecione..."}</option>
+            <Select label={t("config.cidade_sede")} value={form.id_cidade_sede||""} onChange={e => set("id_cidade_sede", e.target.value)}>
+              <option value="">{cidades === null ? t("comum.carregando") : t("comum.selecione")}</option>
               {(cidades||[]).map(c => <option key={c.id_cidade} value={c.id_cidade}>{c.nome}</option>)}
             </Select>
-            <Select label="Campo Principal" value={form.id_campo||""} onChange={e => set("id_campo", e.target.value)}>
-              <option value="">Selecione...</option>
+            <Select label={t("config.campo_principal")} value={form.id_campo||""} onChange={e => set("id_campo", e.target.value)}>
+              <option value="">{t("comum.selecione")}</option>
               {(campos||[]).map(c => <option key={c.id_campo} value={c.id_campo}>{c.nome}</option>)}
             </Select>
-            <Input label="Valor Mensalidade (R$)" type="number" min="0" step="0.01" value={form.valor_mensalidade||""} onChange={e => set("valor_mensalidade", e.target.value)}/>
-            <Input label="Raio de busca de adversários (km)" type="number" min="1" step="1" value={form.raio_busca_km ?? 50} onChange={e => set("raio_busca_km", e.target.value)}/>
+            <Input label={t("config.valor_mensalidade")} type="number" min="0" step="0.01" value={form.valor_mensalidade||""} onChange={e => set("valor_mensalidade", e.target.value)}/>
+            <Input label={t("config.raio_busca")} type="number" min="1" step="1" value={form.raio_busca_km ?? 50} onChange={e => set("raio_busca_km", e.target.value)}/>
             {!ehTurmaFechada && (
-              <Select label="Registro de gols" value={form.modo_gol||""} onChange={e => set("modo_gol", e.target.value)}>
-                <option value="" disabled>Selecione…</option>
-                <option value="simples">Simples — total de gols e assistências por jogador</option>
-                <option value="detalhado">Detalhado — cada gol com minuto, assistência, etc.</option>
+              <Select label={t("config.registro_gols")} value={form.modo_gol||""} onChange={e => set("modo_gol", e.target.value)}>
+                <option value="" disabled>{t("config.selecione_ellipsis")}</option>
+                <option value="simples">{t("config.modo_simples")}</option>
+                <option value="detalhado">{t("config.modo_detalhado")}</option>
               </Select>
             )}
-            <Input label="Saldo Inicial do Caixa (R$)" type="number" step="0.01" value={form.saldo_inicial||""} onChange={e => set("saldo_inicial", e.target.value)}/>
+            <Input label={t("config.saldo_inicial")} type="number" step="0.01" value={form.saldo_inicial||""} onChange={e => set("saldo_inicial", e.target.value)}/>
           </div>
         </div>
 
         {/* Tipo de Time */}
-        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>Tipo de Time</div>
+        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.tipo_time")}</div>
         <div className="cfg-grid-2" style={{ alignItems:"end" }}>
-          <Select label="Tipo de Time" value={form.id_tipo_time||""} onChange={e => aplicarTipo(e.target.value)}>
-            <option value="">Selecione...</option>
-            {tiposDoSelect.map(t => <option key={t.id_tipo_time} value={t.id_tipo_time}>{t.descricao}</option>)}
+          <Select label={t("config.tipo_time")} value={form.id_tipo_time||""} onChange={e => aplicarTipo(e.target.value)}>
+            <option value="">{t("comum.selecione")}</option>
+            {tiposDoSelect.map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
           </Select>
           <div style={{ fontSize:11, color:C.dim, fontStyle:"italic", paddingBottom:4 }}>
-            Ao mudar o tipo, as regras abaixo são atualizadas automaticamente
+            {t("config.tipo_dica")}
           </div>
         </div>
 
         {ehTurmaFechada && (
           <div className="cfg-grid-2" style={{ alignItems:"end" }}>
-            <Select label="Modalidade (subtipo)" value={form.id_subtipo||""} onChange={e => aplicarSubtipo(e.target.value)}>
-              <option value="">Selecione a modalidade...</option>
-              {subtiposDisponiveis.map(t => <option key={t.id_tipo_time} value={t.id_tipo_time}>{t.descricao}</option>)}
+            <Select label={t("config.modalidade")} value={form.id_subtipo||""} onChange={e => aplicarSubtipo(e.target.value)}>
+              <option value="">{t("config.selecione_modalidade")}</option>
+              {subtiposDisponiveis.map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
             </Select>
             <div style={{ fontSize:11, color:C.dim, fontStyle:"italic", paddingBottom:4 }}>
-              A turma usa as posições e regras da modalidade. Trocar a modalidade remove as posições dos jogadores.
+              {t("config.modalidade_dica")}
             </div>
           </div>
         )}
 
         {/* Regras do Jogo */}
-        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>Regras do Jogo</div>
+        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.regras_jogo")}</div>
         <div className="cfg-grid-auto">
-          <Input label="Nº Titulares"    type="number" min="1" value={form.numero_titulares||""} onChange={e => set("numero_titulares", e.target.value)} />
-          <Input label="Qtd. Períodos"   type="number" min="1" value={form.quantidade_periodos||""} onChange={e => set("quantidade_periodos", e.target.value)} />
-          <Input label="Min. por Período" type="number" min="1" value={form.minutos_padrao_periodo||""} onChange={e => set("minutos_padrao_periodo", e.target.value)} />
-          <Select label="Permite Acrés." value={form.permite_acrescimos||"N"} onChange={e => set("permite_acrescimos", e.target.value)}>
-            <option value="N">Não</option>
-            <option value="S">Sim</option>
+          <Input label={t("config.num_titulares")}    type="number" min="1" value={form.numero_titulares||""} onChange={e => set("numero_titulares", e.target.value)} />
+          <Input label={t("config.qtd_periodos")}   type="number" min="1" value={form.quantidade_periodos||""} onChange={e => set("quantidade_periodos", e.target.value)} />
+          <Input label={t("config.min_periodo")} type="number" min="1" value={form.minutos_padrao_periodo||""} onChange={e => set("minutos_padrao_periodo", e.target.value)} />
+          <Select label={t("config.permite_acrescimos")} value={form.permite_acrescimos||"N"} onChange={e => set("permite_acrescimos", e.target.value)}>
+            <option value="N">{t("comum.nao")}</option>
+            <option value="S">{t("comum.sim")}</option>
           </Select>
         </div>
 
         <details open={!!(form.tecnico||form.presidente||form.vice_presidente||form.financeiro||form.vice_financeiro||form.marca_jogos||form.resp_redes_sociais||form.resp_eventos)}>
           <summary style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4, borderLeft:`3px solid ${C.gold}`, paddingLeft:10, cursor:"pointer", listStyle:"none" }}>
-            Comissão Atual <span style={{ color:C.dim, fontWeight:400, textTransform:"none" }}>(toque para expandir)</span>
+            {t("config.comissao_atual")} <span style={{ color:C.dim, fontWeight:400, textTransform:"none" }}>{t("config.toque_expandir")}</span>
           </summary>
           <div className="cfg-grid-2" style={{ marginTop:14 }}>
-            <Input label="Técnico"         value={form.tecnico||""}         onChange={e => set("tecnico",          e.target.value)} />
-            <Input label="Presidente"      value={form.presidente||""}      onChange={e => set("presidente",       e.target.value)} />
-            <Input label="Vice-Presidente" value={form.vice_presidente||""} onChange={e => set("vice_presidente",  e.target.value)} />
-            <Input label="Financeiro"      value={form.financeiro||""}      onChange={e => set("financeiro",       e.target.value)} />
-            <Input label="Vice-Financeiro" value={form.vice_financeiro||""} onChange={e => set("vice_financeiro",  e.target.value)} />
-            <Input label="Marca Jogos"     value={form.marca_jogos||""}     onChange={e => set("marca_jogos",      e.target.value)} />
-            <Input label="Resp. Redes"     value={form.resp_redes_sociais||""} onChange={e => set("resp_redes_sociais", e.target.value)} />
-            <Input label="Resp. Eventos"   value={form.resp_eventos||""}    onChange={e => set("resp_eventos",     e.target.value)} />
+            <Input label={t("temporada.tecnico")}         value={form.tecnico||""}         onChange={e => set("tecnico",          e.target.value)} />
+            <Input label={t("temporada.presidente")}      value={form.presidente||""}      onChange={e => set("presidente",       e.target.value)} />
+            <Input label={t("temporada.vice_presidente")} value={form.vice_presidente||""} onChange={e => set("vice_presidente",  e.target.value)} />
+            <Input label={t("temporada.financeiro")}      value={form.financeiro||""}      onChange={e => set("financeiro",       e.target.value)} />
+            <Input label={t("temporada.vice_financeiro")} value={form.vice_financeiro||""} onChange={e => set("vice_financeiro",  e.target.value)} />
+            <Input label={t("temporada.marca_jogos")}     value={form.marca_jogos||""}     onChange={e => set("marca_jogos",      e.target.value)} />
+            <Input label={t("temporada.resp_redes")}     value={form.resp_redes_sociais||""} onChange={e => set("resp_redes_sociais", e.target.value)} />
+            <Input label={t("temporada.resp_eventos")}   value={form.resp_eventos||""}    onChange={e => set("resp_eventos",     e.target.value)} />
           </div>
         </details>
-        <Input label="Observações" value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
+        <Input label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
         {/* Toggle público/privado */}
         <div style={{ background: form.publico !== false ? C.win+"11" : C.loss+"11", border:`1px solid ${form.publico !== false ? C.win+"44" : C.loss+"44"}`, borderRadius:10, padding:"16px 20px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:16 }}>
           <div>
             <div style={{ fontWeight:700, fontSize:14, color: form.publico !== false ? C.win : C.loss, marginBottom:4 }}>
-              {form.publico !== false ? "🌐 Perfil Público" : "🔒 Perfil Privado"}
+              {form.publico !== false ? t("config.perfil_publico") : t("config.perfil_privado")}
             </div>
             <div style={{ fontSize:12, color:C.dim, lineHeight:1.5 }}>
               {form.publico !== false
-                ? "Seu time aparece no app público e qualquer pessoa pode ver as estatísticas."
-                : "Seu time não aparece no app público. Apenas admins têm acesso às informações."}
+                ? t("config.perfil_publico_desc")
+                : t("config.perfil_privado_desc")}
             </div>
           </div>
           <button
@@ -11411,38 +11420,38 @@ function ConfigTime({ idTime, show, readOnly }) {
             borderTop:`1px solid ${C.gold}`, borderRadius:"0 0 12px 12px", padding:"12px 16px",
             display:"flex", alignItems:"center", justifyContent:"flex-end", gap:10, zIndex:50,
             margin:"8px -24px -24px -24px" }}>
-            <span style={{ marginRight:"auto", fontSize:12, color:C.gold, fontWeight:700 }}>● Alterações não salvas</span>
-            <Btn onClick={salvar} disabled={saving}>{saving ? "Salvando..." : "Salvar Configurações"}</Btn>
+            <span style={{ marginRight:"auto", fontSize:12, color:C.gold, fontWeight:700 }}>{t("config.alteracoes_nao_salvas")}</span>
+            <Btn onClick={salvar} disabled={saving}>{saving ? t("comum.salvando") : t("config.salvar_config")}</Btn>
           </div>
         ) : (
           <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8 }}>
-            <Btn onClick={salvar} disabled={saving || readOnly}>{readOnly ? "Somente Leitura" : "Salvar Configurações"}</Btn>
+            <Btn onClick={salvar} disabled={saving || readOnly}>{readOnly ? t("comum.somente_leitura") : t("config.salvar_config")}</Btn>
           </div>
         )}
       </div>
 
       {confirmaTroca && (
-        <Modal title={confirmaTroca.motivo === "subtipo" ? "⚠️ Trocar a modalidade da turma" : "⚠️ Trocar o tipo de time"} onClose={() => { setConfirmaTroca(null); setTextoConfirma(""); }}>
+        <Modal title={confirmaTroca.motivo === "subtipo" ? t("config.trocar_modalidade_titulo") : t("config.trocar_tipo_titulo")} onClose={() => { setConfirmaTroca(null); setTextoConfirma(""); }}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <div style={{ background:`${C.loss}1A`, border:`1px solid ${C.loss}55`, borderRadius:8, padding:"12px 14px", fontSize:14, color:C.cream, lineHeight:1.5 }}>
               {confirmaTroca.motivo === "subtipo"
-                ? <>Cada modalidade tem suas próprias posições. Ao trocar a modalidade, <b>a posição de todos os jogadores será removida</b></>
-                : <>Cada tipo de time tem suas próprias posições. Ao trocar o tipo, <b>a posição de todos os jogadores será removida</b></>}
-              {confirmaTroca.qtd > 0 ? <> — isso afeta <b>{confirmaTroca.qtd} jogador(es)</b> que têm posição definida.</> : "."}
+                ? <>{t("config.troca_modalidade_antes")}<b>{t("config.posicoes_removidas")}</b></>
+                : <>{t("config.troca_tipo_antes")}<b>{t("config.posicoes_removidas")}</b></>}
+              {confirmaTroca.qtd > 0 ? <>{t("config.afeta_sing")}<b>{t("config.afeta_jogadores", { n: confirmaTroca.qtd })}</b>{t("config.afeta_depois")}</> : "."}
               <br/><br/>
-              Você precisará <b>recadastrar a posição de cada jogador</b> com as posições da {confirmaTroca.motivo === "subtipo" ? "nova modalidade" : "novo tipo"}. O histórico das partidas já jogadas é preservado.
+              {t("config.recadastrar_antes")}<b>{t("config.recadastrar_negrito")}</b>{t("config.recadastrar_meio")}{confirmaTroca.motivo === "subtipo" ? t("config.nova_modalidade") : t("config.novo_tipo")}{t("config.historico_preservado")}
               <br/><br/>
-              <b>Esta ação não pode ser desfeita.</b>
+              <b>{t("config.nao_desfeita")}</b>
             </div>
             <div>
-              <div style={{ fontSize:13, color:C.dim, marginBottom:6 }}>Para confirmar, digite <b style={{color:C.gold}}>TROCAR</b> abaixo:</div>
-              <Input value={textoConfirma} onChange={e => setTextoConfirma(e.target.value)} placeholder="Digite TROCAR"/>
+              <div style={{ fontSize:13, color:C.dim, marginBottom:6 }}>{t("config.digite_antes")}<b style={{color:C.gold}}>TROCAR</b>{t("config.digite_depois")}</div>
+              <Input value={textoConfirma} onChange={e => setTextoConfirma(e.target.value)} placeholder={t("config.digite_placeholder")}/>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-              <Btn variant="secondary" onClick={() => { setConfirmaTroca(null); setTextoConfirma(""); }}>Cancelar</Btn>
+              <Btn variant="secondary" onClick={() => { setConfirmaTroca(null); setTextoConfirma(""); }}>{t("comum.cancelar")}</Btn>
               <Btn variant="danger" disabled={textoConfirma.trim().toUpperCase() !== "TROCAR" || saving}
                 onClick={() => salvarDefinitivo(true)}>
-                {saving ? "Salvando..." : "Confirmar troca e remover posições"}
+                {saving ? t("comum.salvando") : t("config.confirmar_troca")}
               </Btn>
             </div>
           </div>
@@ -11450,15 +11459,15 @@ function ConfigTime({ idTime, show, readOnly }) {
       )}
       {!readOnly && (
         <div style={{ marginTop:24, paddingTop:20, borderTop:`1px solid ${C.border}` }}>
-          <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>Administradores do time</div>
+          <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.admins_time")}</div>
           <div style={{ fontSize:13, color:C.dim, lineHeight:1.5, marginBottom:12 }}>
-            Precisa de mais alguém ajudando a gerir o time? Solicite um novo administrador e escolha o que ele poderá ver e editar em cada módulo. O acesso é liberado após aprovação da nossa equipe.
+            {t("config.admins_desc")}
           </div>
-          <Btn onClick={() => setPedirAdmin(true)}>➕ Solicitar novo administrador</Btn>
+          <Btn onClick={() => setPedirAdmin(true)}>{t("config.solicitar_admin")}</Btn>
           {(solicitacoesPend||[]).map(sol=>(
             <div key={sol.id_solicitacao} style={{display:"flex",gap:10,alignItems:"center",marginTop:10,fontSize:13,color:C.dim}}>
-              <span>⏳ Solicitação pendente: <b style={{color:C.cream}}>{sol.email}</b></span>
-              <Btn variant="secondary" style={{fontSize:11,padding:"4px 10px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(`Cancelar a solicitação de ${sol.email}?`, { perigoso:true, textoOk:"Cancelar solicitação" })))return; try{ await api.patch(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`,{status:"cancelada"}); show("Solicitação cancelada."); reloadSolic(); }catch(e){ try{ await api.delete(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`); show("Solicitação cancelada."); reloadSolic(); }catch(e2){ show("Não consegui cancelar a solicitação. Tente de novo.","error"); } } }}>Cancelar solicitação</Btn>
+              <span>{t("config.solicitacao_pendente")} <b style={{color:C.cream}}>{sol.email}</b></span>
+              <Btn variant="secondary" style={{fontSize:11,padding:"4px 10px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(t("config.cancelar_solicitacao_q", { email: sol.email }), { perigoso:true, textoOk:t("config.cancelar_solicitacao") })))return; try{ await api.patch(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`,{status:"cancelada"}); show(t("config.solicitacao_cancelada")); reloadSolic(); }catch(e){ try{ await api.delete(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`); show(t("config.solicitacao_cancelada")); reloadSolic(); }catch(e2){ show(t("config.erro_cancelar_solicitacao"),"error"); } } }}>{t("config.cancelar_solicitacao")}</Btn>
             </div>
           ))}
         </div>
