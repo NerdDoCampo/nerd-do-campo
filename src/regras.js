@@ -128,7 +128,7 @@ export function urlSegura(href) {
 
 // ── Financeiro v1.59 fase 1: base histórica (cálculo paralelo) ──
 // Vigência de valor + marco explícito + saldo consolidado do jogador.
-// Ainda NÃO alimenta a tela: roda em paralelo para comparar antes/depois.
+// v1.60 fase 2: alimenta Mensalidades/Inadimplentes (saldo do jogador).
 export function mesNumero(ano, mes){ return Number(ano)*12 + Number(mes); }
 export function anoMesDeNumero(n){ const ano=Math.floor((n-1)/12); return { ano, mes:n-ano*12 }; }
 
@@ -164,6 +164,11 @@ export function saldoJogadorMensalidade({ marco, ate, vigencias, valorAtual, reg
     meses.push({ ano, mes, status, devido:dev, pago:pg, saldoAcumulado:pago-devido });
   }
   const saldo=Math.round((pago-devido)*100)/100;
+  // Composição FIFO: pagamentos quitam os meses mais antigos primeiro.
+  let restantePago=pago; const mesesAbertos=[];
+  meses.forEach(m=>{ const coberto=Math.min(m.devido,Math.max(0,restantePago)); restantePago-=coberto;
+    const restante=Math.round((m.devido-coberto)*100)/100;
+    if(restante>0.005) mesesAbertos.push({ ...m, restante }); });
   return { devido:Math.round(devido*100)/100, pago:Math.round(pago*100)/100, saldo,
-           deve:Math.max(0,-saldo), credito:Math.max(0,saldo), meses };
+           deve:Math.max(0,-saldo), credito:Math.max(0,saldo), meses, mesesAbertos };
 }
