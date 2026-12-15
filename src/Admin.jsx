@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
+import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.44.1";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.45.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1545,12 +1545,14 @@ function Btn({ children, variant = "primary", onClick, disabled, style: s = {}, 
   );
 }
 function Input({ label, error, style: s = {}, ...p }) {
+  const { t: trInput, idioma: idiomaInput } = useIdioma();
   const id = React.useId();
   const errId = `${id}-err`;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0, ...s }}>
       {label && <label htmlFor={id} style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{label}</label>}
       <input id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined}
+        {...(p.type === "date" ? { lang: localeAtual(idiomaInput), title: p.title || trInput("comum.mostrar_seletor_datas"), "aria-label": p["aria-label"] || (label ? `${label} (${trInput("comum.data_dia_mes_ano")})` : trInput("comum.data_dia_mes_ano")) } : {})}
         {...p} style={{ background: C.surf2, border: `1px solid ${error ? C.loss : C.border}`, borderRadius: 8, padding: "9px 12px", color: C.cream, fontFamily: "inherit", fontSize: 14, width: "100%", minWidth: 0, boxSizing: "border-box" }} />
       {error && <span id={errId} role="alert" style={{ color: C.loss, fontSize: 12 }}>{error}</span>}
     </div>
@@ -1571,14 +1573,16 @@ function Select({ label, children, error, style: s = {}, ...p }) {
   );
 }
 function Spinner() {
+  const { t } = useIdioma();
   return (
-    <div role="status" aria-label="Carregando" style={{ display: "flex", justifyContent: "center", alignItems: "center", padding: 60 }}>
+    <div role="status" aria-label={t("geral.carregando")} style={{ display: "flex", justifyContent: "center", alignItems: "center", padding: 60 }}>
       <div style={{ width: 36, height: 36, border: `3px solid ${C.border}`, borderTop: `3px solid ${C.gold}`, borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
     </div>
   );
 }
 function Toast({ msg, type, onClose }) {
+  const { t } = useIdioma();
   if (!msg) return null;
   const cor = type === "error" ? C.loss : C.win;
   return (
@@ -1589,7 +1593,7 @@ function Toast({ msg, type, onClose }) {
         display: "flex", alignItems: "center", gap: 12 }}>
       <span>{type === "error" ? "❌" : "✅"} {msg}</span>
       {onClose && (
-        <button onClick={onClose} aria-label="Fechar aviso"
+        <button onClick={onClose} aria-label={t("comum.fechar_aviso")}
           style={{ background: "none", border: "none", color: C.dim, fontSize: 16, cursor: "pointer", padding: 4, lineHeight: 1, flexShrink: 0 }}>
           ✕
         </button>
@@ -1600,6 +1604,7 @@ function Toast({ msg, type, onClose }) {
 // pilha de modais abertos — garante que o Escape feche só o modal de cima (ex: confirmação dentro de outro modal)
 const _modalStack = [];
 function Modal({ title, children, onClose, size = "md" }) {
+  const { t } = useIdioma();
   const ref = React.useRef(null);
   const titleId = React.useId();
   const larguras = { sm: 420, md: 560, lg: 760 };
@@ -1636,7 +1641,7 @@ function Modal({ title, children, onClose, size = "md" }) {
         <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline: "none" }} className="ndc-modal-card-inner">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: `1px solid ${C.border}` }}>
             <span id={titleId} style={{ fontWeight: 700, fontSize: 16, textTransform: "uppercase", letterSpacing: "0.06em" }}>{title}</span>
-            <button onClick={onClose} aria-label="Fechar" style={{ background: "none", border: "none", color: C.dim, fontSize: 20, cursor: "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
+            <button onClick={onClose} aria-label={t("comum.fechar")} style={{ background: "none", border: "none", color: C.dim, fontSize: 20, cursor: "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
           </div>
           <div style={{ padding: 20 }}>{children}</div>
         </div>
@@ -1665,19 +1670,20 @@ function useToast() {
 // Uso: const { confirmar, dialogo } = useConfirm();  →  renderize {dialogo} no JSX
 //      if (!(await confirmar("Remover?", { perigoso:true, textoOk:"Remover" }))) return;
 function useConfirm() {
+  const { t } = useIdioma();
   const [estado, setEstado] = useState(null); // { msg, resolve, titulo?, perigoso?, textoOk? }
   const confirmar = (msg, opts = {}) => new Promise((resolve) => setEstado({ msg, resolve, ...opts }));
   const responder = (ok) => { const e = estado; setEstado(null); e?.resolve(ok); };
 
   const dialogo = estado ? (
-    <Modal title={estado.titulo || "Confirmar"} onClose={() => responder(false)} size="sm">
+    <Modal title={estado.titulo || t("comum.confirmar")}> onClose={() => responder(false)} size="sm">
       <div style={{ fontSize: 14, color: C.cream, whiteSpace: "pre-line", marginBottom: 20, lineHeight: 1.5 }}>
         {estado.msg}
       </div>
       <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-        <Btn variant="secondary" onClick={() => responder(false)}>Cancelar</Btn>
+        <Btn variant="secondary" onClick={() => responder(false)}>{t("comum.cancelar")}</Btn>
         <Btn variant={estado.perigoso ? "danger" : "primary"} onClick={() => responder(true)}>
-          {estado.textoOk || "Confirmar"}
+          {estado.textoOk || t("comum.confirmar")}
         </Btn>
       </div>
     </Modal>
@@ -1687,6 +1693,7 @@ function useConfirm() {
 
 // ── Menu "⋯" para ações secundárias (evita fileiras com 8 botões) ──
 function MenuAcoes({ acoes }) {
+  const { t } = useIdioma();
   const [aberto, setAberto] = useState(false);
   const ref = React.useRef(null);
   React.useEffect(() => {
@@ -1701,7 +1708,7 @@ function MenuAcoes({ acoes }) {
   if (!itens.length) return null;
   return (
     <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
-      <button onClick={() => setAberto(v => !v)} aria-label="Mais ações" aria-expanded={aberto} aria-haspopup="menu"
+      <button onClick={() => setAberto(v => !v)} aria-label={t("comum.mais_acoes")} aria-expanded={aberto} aria-haspopup="menu"
         style={{ background: aberto ? C.surf2 : "none", border: `1px solid ${C.border}`, borderRadius: 8, color: C.cream,
           fontFamily: "inherit", fontSize: 16, fontWeight: 800, padding: "5px 12px", cursor: "pointer", lineHeight: 1 }}>
         ⋯
@@ -1789,6 +1796,65 @@ function nomePosicaoExibicao(t, nome) {
   const chave = POSICAO_NOME_KEY[nomeNormalizado(limpo)];
   return chave ? t(chave) : limpo;
 }
+// Descrição do grupo (linha do gol/defensiva/meio/ofensiva) e sigla padrão
+// conhecida (GOL, ZAG, VOL...) -> exibição traduzida, dado do banco intacto.
+const POSICAO_DESCRICAO_KEY = {
+  "linha do gol":"posicao.grupo_gol", "linha defensiva":"posicao.grupo_defensiva",
+  "linha de meio":"posicao.grupo_meio", "linha do meio":"posicao.grupo_meio",
+  "linha de meio-campo":"posicao.grupo_meio", "linha ofensiva":"posicao.grupo_ofensiva",
+  "gol":"posicao.sigla_goleiro", "ld":"posicao.sigla_lateral_direito",
+  "le":"posicao.sigla_lateral_esquerdo", "zag":"posicao.sigla_zagueiro",
+  "vol":"posicao.sigla_volante", "mc":"posicao.sigla_meia_central",
+  "md":"posicao.sigla_meia_direito", "me":"posicao.sigla_meia_esquerdo",
+  "mei":"posicao.sigla_meia_atacante", "pd":"posicao.sigla_ponta_direita",
+  "pe":"posicao.sigla_ponta_esquerda", "ca":"posicao.sigla_centroavante",
+  "ata":"posicao.sigla_atacante", "fix":"posicao.sigla_fixo",
+  "ala":"posicao.sigla_ala", "ald":"posicao.sigla_ala_direita",
+  "ale":"posicao.sigla_ala_esquerda", "piv":"posicao.sigla_pivo",
+  "def":"posicao.sigla_defesa", "ataque":"posicao.sigla_ataque",
+};
+function descricaoPosicaoExibicao(t, descricao) {
+  const limpa = String(descricao || "").trim();
+  const chave = POSICAO_DESCRICAO_KEY[nomeNormalizado(limpa)];
+  return chave ? t(chave) : limpa;
+}
+// Tipo de movimento padrão conhecido (criado pelo sistema) -> exibição
+// traduzida; nome customizado do time continua como está no banco.
+const TIPO_MOV_NOME_KEY = {
+  "mensalidade":"fin.tipo_mensalidade", "venda de cartoes":"fin.tipo_venda_cartoes",
+  "doacao":"fin.tipo_doacao", "patrocinio":"fin.tipo_patrocinio", "rifa":"fin.tipo_rifa",
+  "venda alimentos/bebidas":"fin.tipo_venda_alimentos_bebidas",
+  "venda de alimentos/bebidas":"fin.tipo_venda_alimentos_bebidas",
+  "venda alimentos e bebidas":"fin.tipo_venda_alimentos_bebidas",
+  "venda de alimentos e bebidas":"fin.tipo_venda_alimentos_bebidas",
+  "aluguel campo":"fin.tipo_aluguel_campo", "aluguel do campo":"fin.tipo_aluguel_campo",
+  "aluguel de campo":"fin.tipo_aluguel_campo", "aluguel quadra":"fin.tipo_aluguel_campo",
+  "aluguel onibus":"fin.tipo_aluguel_onibus", "aluguel de onibus":"fin.tipo_aluguel_onibus",
+  "aluguel do onibus":"fin.tipo_aluguel_onibus",
+  "gasolina/transporte":"fin.tipo_gasolina_transporte", "gasolina":"fin.tipo_gasolina_transporte",
+  "transporte":"fin.tipo_gasolina_transporte",
+  "lavagem uniforme":"fin.tipo_lavagem_uniforme", "lavagem de uniforme":"fin.tipo_lavagem_uniforme",
+  "lavagem dos uniformes":"fin.tipo_lavagem_uniforme", "lavagem coletes":"fin.tipo_lavagem_uniforme",
+  "lavagem de coletes":"fin.tipo_lavagem_uniforme",
+  "material esportivo":"fin.tipo_material_esportivo",
+  "pagamento juiz":"fin.tipo_pagamento_juiz", "pagamento do juiz":"fin.tipo_pagamento_juiz",
+  "pagamento de juiz":"fin.tipo_pagamento_juiz", "pagamento arbitro":"fin.tipo_pagamento_juiz",
+  "pagamento do arbitro":"fin.tipo_pagamento_juiz", "arbitragem":"fin.tipo_pagamento_juiz",
+  "premiacao":"fin.tipo_premiacao",
+};
+function nomeTipoMovExibicao(t, nome) {
+  if (!nome) return nome;
+  const chave = TIPO_MOV_NOME_KEY[nomeNormalizado(nome)];
+  return chave ? t(chave) : nome;
+}
+// Nome do mês no idioma atual (longo ou curto), sem mudar a data.
+function nomeMes(idioma, mes, formato) {
+  try {
+    const txt = new Intl.DateTimeFormat(localeAtual(idioma), { month: formato || "long", timeZone: "UTC" })
+      .format(new Date(Date.UTC(2024, mes - 1, 1)));
+    return (txt.charAt(0).toUpperCase() + txt.slice(1)).replace(/\.$/, "");
+  } catch (e) { return String(mes); }
+}
 function posicoesSelecionaveis(lista) {
   const todas = (lista || []).filter(pos => pos && nomePosicaoLimpo(pos.nome));
   const idsPai = new Set(todas.filter(pos => pos.id_posicao_pai).map(pos => pos.id_posicao_pai));
@@ -1827,12 +1893,12 @@ function posicoesSelecionaveis(lista) {
 // Tela de consulta: só ativas de verdade (mesclada/inativa nem como representante).
 function posicoesSomenteAtivas(lista) { return posicoesSelecionaveis(lista).filter(pos => !pos.data_fim); }
 // Erro do caixa em português claro, sem código/constraint crus para o gestor.
-function erroCaixaAmigavel(e) {
+function erroCaixaAmigavel(e, t) {
   const m = String(e?.message || e || "");
-  if (/23514|movimento_caixa_origem_check/.test(m)) return "O banco ainda não aceita lançamento manual: falta rodar a atualização do caixa (SQL da v1.42.2) no Supabase. Nada foi salvo — rode a atualização e tente de novo.";
-  if (/23503|foreign key/i.test(m)) return "Não consegui salvar: o tipo de movimento escolhido não existe mais. Recarregue a página e tente de novo.";
-  if (/row-level security|42501|permission denied/i.test(m)) return "Sem permissão para lançar no caixa deste time. Fale com o administrador do time.";
-  return "Não consegui salvar o lançamento. Confira tipo, valor e data e tente de novo.";
+  if (/23514|movimento_caixa_origem_check/.test(m)) return t("fin.erro_caixa_sql");
+  if (/23503|foreign key/i.test(m)) return t("fin.erro_caixa_tipo");
+  if (/row-level security|42501|permission denied/i.test(m)) return t("fin.erro_caixa_permissao");
+  return t("fin.erro_caixa_generico");
 }
 function fmtData(ts) { return fmtDataParede(ts); }
 function fmtHora(ts) { return fmtHoraParede(ts); }
@@ -2481,6 +2547,7 @@ function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
 // ── FICHA DA PARTIDA ──────────────────────────────────────────
 // ── Compartilhar resultado: desenha um card no canvas e compartilha a imagem ──
 function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTime, show }) {
+  const { t: tr } = useIdioma();
   const [gerando, setGerando] = useState(false);
 
   // dados extras para o resumo da temporada
@@ -2701,7 +2768,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
     try {
       await compartilharCanvas(desenharCard,"resultado-nerd-do-campo.png",null,show);
     } catch (e) {
-      if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
+      if (e.name !== "AbortError") show && show(tr("link.erro_imagem"), "error");
     } finally { setGerando(false); }
   }
 
@@ -2717,6 +2784,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
 
 // ── Convocar para a próxima partida: card de convocação + link de presença ──
 function ConvocarPartida({ partida, time, idTime, show }) {
+  const { t: tr } = useIdioma();
   const [gerando, setGerando] = useState(false);
   const [pronto, setPronto] = useState(null); // { arquivo, texto, url, copiou } quando pronto p/ compartilhar
 
@@ -2767,7 +2835,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     // header
     desenharLogoCard(ctx, _logoCache, PAD+58, y+58, 58, "⚽");
     ctx.textAlign = "left"; ctx.fillStyle = CREAM; ctx.font = "800 44px Arial";
-    ctx.fillText((time?.nome||"MEU TIME").toUpperCase().slice(0,22), PAD+140, y+50);
+    ctx.fillText((time?.nome||tr("link.card_meu_time")).toUpperCase().slice(0,22), PAD+140, y+50);
     ctx.fillStyle = DIM; ctx.font = "22px Arial";
     const cidade = time?.cidade?.nome ? `${time.cidade.nome} — ${time.cidade.estado||""}` : "";
     ctx.fillText(cidade.slice(0,46), PAD+140, y+92);
@@ -2808,8 +2876,9 @@ function ConvocarPartida({ partida, time, idTime, show }) {
 
     // infos: data, horário, local
     const dt = dataParede(partida.data); // hora da parede (ver convenção no topo)
-    const dias = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
-    const dataTxt = dt ? `${dias[dt.getUTCDay()]}, ${dt.toLocaleDateString(localeNerd(),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : "A definir";
+    const diaSemana = dt ? new Intl.DateTimeFormat(localeAtual(idioma), { weekday:"long", timeZone:"UTC" }).format(dt) : "";
+    const dias = [diaSemana];
+    const dataTxt = dt ? `${dias[0].charAt(0).toUpperCase()+dias[0].slice(1)}, ${dt.toLocaleDateString(localeAtual(idioma),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : tr("link.card_a_definir");
     const horaTxt = dt ? dt.toLocaleTimeString(localeNerd(),{hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).replace(":","h") : "A definir";
     const localTxt = partida.campo?.nome || (emCasa ? (cidade||"A definir") : "Fora");
     const infos = [["📅","DATA",dataTxt],["⏰","HORÁRIO",horaTxt],["📍","LOCAL",localTxt]];
@@ -2844,7 +2913,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
       const token = await garantirLink();
       const url = urlBase + token;
       const blob = await gerarBlobCard(desenharCard);
-      if (!blob) throw new Error("Falha ao gerar imagem");
+      if (!blob) throw new Error(tr("link.erro_imagem"));
       let arquivo = null;
       try { arquivo = new File([blob], "convocacao-nerd-do-campo.png", { type: "image/png" }); } catch (e) { arquivo = null; }
       const texto = `📣 Confirme sua presença no próximo jogo:\n${url}` + (partida.link_local && partida.link_local.trim() ? `\n\n📍 Local: ${partida.link_local.trim()}` : "");
@@ -2860,10 +2929,10 @@ function ConvocarPartida({ partida, time, idTime, show }) {
         // fallback: baixa a imagem e copia o link
         baixarBlob(blob, "convocacao-nerd-do-campo.png");
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
-        show && show("Imagem baixada e link copiado! Cole no grupo junto da imagem.", "success");
+        show && show(tr("link.imagem_baixada"), "success");
       }
     } catch (e) {
-      if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
+      if (e.name !== "AbortError") show && show(tr("link.erro_imagem"), "error");
     } finally { setGerando(false); }
   }
 
@@ -2884,14 +2953,12 @@ function ConvocarPartida({ partida, time, idTime, show }) {
       // share falhou de verdade: baixa a imagem em vez de sumir em silêncio
       try { if (pronto.blob) baixarBlob(pronto.blob, "convite-nerd-do-campo.png"); } catch (e2) { /* segue p/ aviso */ }
       setPronto(null);
-      show && show("Não consegui abrir o compartilhamento, então baixei a imagem. Anexe no grupo e cole o link de confirmação.", "success");
+      show && show(tr("link.sem_compartilhar"), "success");
       return;
     }
     setPronto(null);
     if (compartilhou && pronto.url) {
-      show && show(linkCopiado
-        ? "✅ Imagem enviada! O link de confirmação está copiado — cole no grupo agora (toque e segure → Colar)."
-        : "✅ Imagem enviada! Agora mande também o link de confirmação no grupo.", "success");
+      show && show(linkCopiado ? tr("link.imagem_enviada_copiado") : tr("link.imagem_enviada"), "success");
     }
   }
 
@@ -2905,28 +2972,28 @@ function ConvocarPartida({ partida, time, idTime, show }) {
         {gerando ? "Gerando..." : "📣 Convocar para o jogo"}
       </Btn>
       {pronto && (
-        <Modal title="Convite pronto!" onClose={() => setPronto(null)}>
+        <Modal title={tr("link.convite_pronto")} onClose={() => setPronto(null)}>
           <div style={{ fontSize:14, color:C.cream, lineHeight:1.6, marginBottom:8 }}>
-            A imagem do convite está pronta para compartilhar.
+            {tr("link.convite_pronto_desc")}
           </div>
           <div style={{ background:C.surf2, border:`1px solid ${C.gold}55`, borderRadius:10, padding:"14px 16px", marginBottom:18 }}>
-            <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:6 }}>📌 Importante</div>
+            <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:6 }}>{tr("link.importante")}</div>
             <div style={{ fontSize:13, color:C.cream, lineHeight:1.6 }}>
-              Depois de enviar a imagem no grupo, <b>cole o link de confirmação</b> numa mensagem logo abaixo (toque e segure → Colar). Ele será copiado quando você tocar em Compartilhar — ou copie agora:
+              {tr("link.importante_desc_antes")}<b>{tr("link.importante_desc_negrito")}</b>{tr("link.importante_desc_depois")}
             </div>
             {pronto.url && (
               <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:10 }}>
                 <div style={{ flex:1, fontSize:11, color:C.dim, background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 10px", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{pronto.url}</div>
                 <Btn variant="secondary" style={{ fontSize:11, padding:"7px 12px", whiteSpace:"nowrap" }}
-                  onClick={async () => { try { await navigator.clipboard.writeText(pronto.url); show && show("Link copiado!", "success"); } catch { show && show("Não consegui copiar — selecione o link manualmente.", "error"); } }}>
-                  📋 Copiar link
+                  onClick={async () => { try { await navigator.clipboard.writeText(pronto.url); show && show(tr("link.copiado"), "success"); } catch { show && show(tr("link.erro_copiar_manual"), "error"); } }}>
+                  {tr("link.copiar_link")}
                 </Btn>
               </div>
             )}
           </div>
           <div style={{ display:"flex", gap:10 }}>
-            <Btn variant="secondary" onClick={() => setPronto(null)} style={{ flex:1 }}>Cancelar</Btn>
-            <Btn onClick={compartilharAgora} style={{ flex:2 }}>📲 Compartilhar agora</Btn>
+            <Btn variant="secondary" onClick={() => setPronto(null)} style={{ flex:1 }}>{tr("comum.cancelar")}</Btn>
+            <Btn onClick={compartilharAgora} style={{ flex:2 }}>{tr("link.compartilhar_agora")}</Btn>
           </div>
         </Modal>
       )}
@@ -2936,6 +3003,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
 
 // ── Card de presença genérico (evento ou encontro): imagem + link ──
 function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLocal, time, show }) {
+  const { t: tr, idioma } = useIdioma();
   const [gerando, setGerando] = useState(false);
   const [pronto, setPronto] = useState(null);
   const { data: links, reload } = useQuery(
@@ -2990,11 +3058,11 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     ctx.textAlign = "center";
     ctx.fillStyle = GOLD; rr(W/2-200, y, 400, 56, 28); ctx.fill();
     ctx.fillStyle = "#0B3D2E"; ctx.font = "800 24px Arial";
-    ctx.fillText(ehEvento ? "🎉 NOSSO EVENTO" : "⚽ NOSSO ENCONTRO", W/2, y+37);
+    ctx.fillText(ehEvento ? tr("link.card_evento") : tr("link.card_encontro"), W/2, y+37);
     y += 110;
     // título (nome do evento, ou "Bora jogar!" para encontro)
     ctx.fillStyle = CREAM; ctx.font = "800 58px Arial";
-    const tituloShow = (titulo && titulo.trim()) ? titulo.trim() : (ehEvento ? "Nosso evento" : "Bora jogar!");
+    const tituloShow = (titulo && titulo.trim()) ? titulo.trim() : (ehEvento ? tr("link.card_titulo_evento") : tr("link.card_titulo_encontro"));
     // quebra título em até 2 linhas se longo
     const palavras = tituloShow.split(" "); let linha = "", linhas = [];
     palavras.forEach(p => { const teste = linha ? linha+" "+p : p; if (teste.length > 18 && linha) { linhas.push(linha); linha = p; } else linha = teste; });
@@ -3007,9 +3075,9 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     const dias = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
     const temHora = data && String(data).length > 10; // TIMESTAMPTZ tem hora; DATE não
     const dataTxt = dt ? `${dias[dt.getUTCDay()]}, ${dt.toLocaleDateString(localeNerd(),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : "A definir";
-    const infos = [["📅","DATA",dataTxt]];
-    if (temHora && dt) infos.push(["⏰","HORÁRIO", dt.toLocaleTimeString(localeNerd(),{hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).replace(":","h")]);
-    if (local && local.trim()) infos.push(["📍","LOCAL", local.trim()]);
+    const infos = [["📅",tr("link.card_data"),dataTxt]];
+    if (temHora && dt) infos.push(["⏰",tr("link.card_horario"), dt.toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).replace(":","h")]);
+    if (local && local.trim()) infos.push(["📍",tr("link.card_local"), local.trim()]);
 
     const caber = (txt, base, maxW, weight="") => {
       let s = base; ctx.font = `${weight}${s}px Arial`;
@@ -3033,8 +3101,8 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     ctx.fillStyle = SURF; rr(PAD, y, W-PAD*2, 140, 18); ctx.fill();
     ctx.strokeStyle = GOLD; ctx.lineWidth = 2; rr(PAD, y, W-PAD*2, 140, 18); ctx.stroke();
     ctx.textAlign = "center";
-    ctx.fillStyle = GOLD; ctx.font = "800 40px Arial"; ctx.fillText("✅ Você vai?", W/2, y+62);
-    ctx.fillStyle = CREAM; ctx.font = "24px Arial"; ctx.fillText("Confirme sua presença no link da mensagem 👇", W/2, y+104);
+    ctx.fillStyle = GOLD; ctx.font = "800 40px Arial"; ctx.fillText(tr("link.card_voce_vai"), W/2, y+62);
+    ctx.fillStyle = CREAM; ctx.font = "24px Arial"; ctx.fillText(tr("link.card_confirme"), W/2, y+104);
 
     // rodapé
     ctx.fillStyle = CREAM; ctx.font = "800 30px Arial"; ctx.fillText("⚽ NERD DO CAMPO", W/2, H-72);
@@ -3051,7 +3119,7 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
       if (!blob) throw new Error("Falha ao gerar imagem");
       let arquivo = null;
       try { arquivo = new File([blob], "convite-nerd-do-campo.png", { type: "image/png" }); } catch (e) { arquivo = null; }
-      const texto = `📣 Confirme sua presença:\n${url}` + (linkLocal && linkLocal.trim() ? `\n\n📍 Local: ${linkLocal.trim()}` : "");
+      const texto = `${tr("link.texto_compartilhar")}\n${url}` + (linkLocal && linkLocal.trim() ? `\n\n${tr("link.texto_local", { local: linkLocal.trim() })}` : "");
       const podeShare = podeCompartilharArquivo(arquivo);
       if (podeShare) {
         let copiou = false;
@@ -3060,10 +3128,10 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
       } else {
         baixarBlob(blob, "convite-nerd-do-campo.png");
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
-        show && show("Imagem baixada e link copiado! Cole no grupo junto da imagem.", "success");
+        show && show(tr("link.imagem_baixada"), "success");
       }
     } catch (e) {
-      if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
+      if (e.name !== "AbortError") show && show(tr("link.erro_imagem"), "error");
     } finally { setGerando(false); }
   }
 
@@ -3083,45 +3151,43 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
       // share falhou de verdade: baixa a imagem em vez de sumir em silêncio
       try { if (pronto.blob) baixarBlob(pronto.blob, "convite-nerd-do-campo.png"); } catch (e2) { /* segue p/ aviso */ }
       setPronto(null);
-      show && show("Não consegui abrir o compartilhamento, então baixei a imagem. Anexe no grupo e cole o link de confirmação.", "success");
+      show && show(tr("link.sem_compartilhar"), "success");
       return;
     }
     setPronto(null);
     if (compartilhou && pronto.url) {
-      show && show(linkCopiado
-        ? "✅ Imagem enviada! O link de confirmação está copiado — cole no grupo agora (toque e segure → Colar)."
-        : "✅ Imagem enviada! Agora mande também o link de confirmação no grupo.", "success");
+      show && show(linkCopiado ? tr("link.imagem_enviada_copiado") : tr("link.imagem_enviada"), "success");
     }
   }
 
   return (
     <>
       <Btn onClick={compartilhar} disabled={gerando} style={{ fontSize:13, padding:"8px 16px" }}>
-        {gerando ? "Gerando..." : "📣 Compartilhar convite"}
+        {gerando ? tr("link.gerando") : tr("link.compartilhar_convite")}
       </Btn>
       {pronto && (
-        <Modal title="Convite pronto!" onClose={() => setPronto(null)}>
+        <Modal title={tr("link.convite_pronto")} onClose={() => setPronto(null)}>
           <div style={{ fontSize:14, color:C.cream, lineHeight:1.6, marginBottom:8 }}>
-            A imagem do convite está pronta para compartilhar.
+            {tr("link.convite_pronto_desc")}
           </div>
           <div style={{ background:C.surf2, border:`1px solid ${C.gold}55`, borderRadius:10, padding:"14px 16px", marginBottom:18 }}>
-            <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:6 }}>📌 Importante</div>
+            <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:6 }}>{tr("link.importante")}</div>
             <div style={{ fontSize:13, color:C.cream, lineHeight:1.6 }}>
-              Depois de enviar a imagem no grupo, <b>cole o link de confirmação</b> numa mensagem logo abaixo (toque e segure → Colar). Ele será copiado quando você tocar em Compartilhar — ou copie agora:
+              {tr("link.importante_desc_antes")}<b>{tr("link.importante_desc_negrito")}</b>{tr("link.importante_desc_depois")}
             </div>
             {pronto.url && (
               <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:10 }}>
                 <div style={{ flex:1, fontSize:11, color:C.dim, background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 10px", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{pronto.url}</div>
                 <Btn variant="secondary" style={{ fontSize:11, padding:"7px 12px", whiteSpace:"nowrap" }}
-                  onClick={async () => { try { await navigator.clipboard.writeText(pronto.url); show && show("Link copiado!", "success"); } catch { show && show("Não consegui copiar — selecione o link manualmente.", "error"); } }}>
-                  📋 Copiar link
+                  onClick={async () => { try { await navigator.clipboard.writeText(pronto.url); show && show(tr("link.copiado"), "success"); } catch { show && show(tr("link.erro_copiar_manual"), "error"); } }}>
+                  {tr("link.copiar_link")}
                 </Btn>
               </div>
             )}
           </div>
           <div style={{ display:"flex", gap:10 }}>
-            <Btn variant="secondary" onClick={() => setPronto(null)} style={{ flex:1 }}>Cancelar</Btn>
-            <Btn onClick={compartilharAgora} style={{ flex:2 }}>📲 Compartilhar agora</Btn>
+            <Btn variant="secondary" onClick={() => setPronto(null)} style={{ flex:1 }}>{tr("comum.cancelar")}</Btn>
+            <Btn onClick={compartilharAgora} style={{ flex:2 }}>{tr("link.compartilhar_agora")}</Btn>
           </div>
         </Modal>
       )}
@@ -3262,6 +3328,7 @@ function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudo
 
 
 function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
+  const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const [partida, setPartida] = useState(p0);
   const [editDados, setEditDados] = useState(null); // {data, hora, id_campo, link_local} quando editando
@@ -3771,7 +3838,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
                 <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:14 }}>
                   {(movsPartida||[]).map(m => (
                     <div key={m.id_movimento} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"6px 0", borderBottom:`1px solid ${C.border}`, fontSize:13 }}>
-                      <span style={{ color:C.cream }}>{m.tipo_movimento?.descricao}{m.observacao?<span style={{ color:C.dim }}> — {m.observacao}</span>:""}</span>
+                      <span style={{ color:C.cream }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao)}{m.observacao?<span style={{ color:C.dim }}> — {m.observacao}</span>:""}</span>
                       <span style={{ display:"flex", gap:12, alignItems:"center" }}>
                         <span style={{ color: m.natureza==="receita"?C.win:C.loss, fontWeight:700 }}>{m.natureza==="receita"?"+":"−"} {fmtMoeda(m.valor)}</span>
                         {!readOnly && <button onClick={()=>removerMovP(m)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:14 }}>✕</button>}
@@ -3906,10 +3973,10 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
             <Select label="Tipo (receita/despesa)" value={formMovP.id_tipo_movimento} onChange={e=>setFormMovP(f=>({...f,id_tipo_movimento:e.target.value}))}>
               <option value="">Selecione...</option>
               <optgroup label="Receitas">
-                {(tiposMovP||[]).filter(t=>t.natureza==="receita").map(t=><option key={t.id_tipo_movimento} value={t.id_tipo_movimento}>{t.descricao}</option>)}
+                {(tiposMovP||[]).filter(tp=>tp.natureza==="receita").map(tp=><option key={tp.id_tipo_movimento} value={tp.id_tipo_movimento}>{nomeTipoMovExibicao(tr, tp.descricao)}</option>)}
               </optgroup>
               <optgroup label="Despesas">
-                {(tiposMovP||[]).filter(t=>t.natureza==="despesa").map(t=><option key={t.id_tipo_movimento} value={t.id_tipo_movimento}>{t.descricao}</option>)}
+                {(tiposMovP||[]).filter(tp=>tp.natureza==="despesa").map(tp=><option key={tp.id_tipo_movimento} value={tp.id_tipo_movimento}>{nomeTipoMovExibicao(tr, tp.descricao)}</option>)}
               </optgroup>
             </Select>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
@@ -5010,21 +5077,29 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido 
 // CONTROLE DE MENSALIDADES
 // ══════════════════════════════════════════════════════════════
 
-const MESES_LABEL = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
-  'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-
 const STATUS_CFG = {
-  pago:      { label:"Pago",       cor: C.win,  icon:"✅" },
-  parcial:   { label:"Parcial",    cor: C.gold, icon:"⚠️" },
-  nao_pago:  { label:"Não Pago",   cor: C.loss, icon:"❌" },
-  isento:    { label:"Isento",     cor: C.dim,  icon:"🔵" },
+  pago:      { chave:"mensal.status_pago",     cor: C.win,  icon:"✅" },
+  parcial:   { chave:"mensal.status_parcial",  cor: C.gold, icon:"⚠️" },
+  nao_pago:  { chave:"mensal.status_nao_pago", cor: C.loss, icon:"❌" },
+  isento:    { chave:"mensal.status_isento",   cor: C.dim,  icon:"🔵" },
 };
 
-function fmtMoeda(v) {
-  return v != null ? `R$ ${Number(v).toFixed(2).replace(".",",")}` : "—";
+// Moeda sempre em BRL (valor não muda); só a formatação segue o idioma.
+function fmtMoeda(v, idioma) {
+  if (v == null) return "—";
+  const loc = idioma ? localeAtual(idioma) : localeNerd();
+  return new Intl.NumberFormat(loc, { style: "currency", currency: "BRL" }).format(Number(v));
+}
+// Número decimal para CSV/exportação, separador conforme o idioma.
+function fmtNumeroExport(v, idioma) {
+  const txt = Number(v || 0).toFixed(2);
+  const loc = idioma ? localeAtual(idioma) : localeNerd();
+  return loc.startsWith("en") ? txt : txt.replace(".", ",");
 }
 
 function CrudMensalidades({ idTime, show, readOnly }) {
+  const { t: tr, idioma } = useIdioma();
+  const fm = (v) => fmtMoeda(v, idioma);
   const hoje = new Date();
   const [mesSel, setMesSel]   = useState(hoje.getMonth() + 1);
   const [anoSel, setAnoSel]   = useState(hoje.getFullYear());
@@ -5148,14 +5223,14 @@ function CrudMensalidades({ idTime, show, readOnly }) {
       // Não bloqueia o fluxo principal da mensalidade (que já foi salva),
       // mas avisa que o lançamento no caixa não foi sincronizado.
       console.warn("Falha ao sincronizar movimento da mensalidade:", e?.message);
-      show("Mensalidade salva, mas o lançamento no caixa não pôde ser atualizado. Verifique o financeiro.", "error");
+      show(tr("mensal.erro_caixa_sync"), "error");
     }
   }
 
   async function salvarPagamento() {
     const esp=Number(formPag.valor_esperado)||0, pgBruto=Number(formPag.valor_pago)||0;
-    if(esp<0||pgBruto<0){show("Valores não podem ser negativos.","error");return;}
-    if(formPag.status==="parcial"&&pgBruto<=0){show("Pagamento parcial precisa de valor maior que zero. Se não pagou nada, use Não pago.","error");return;}
+    if(esp<0||pgBruto<0){show(tr("mensal.valores_negativos"),"error");return;}
+    if(formPag.status==="parcial"&&pgBruto<=0){show(tr("mensal.parcial_sem_valor"),"error");return;}
     // REGRA 13 (salvar): status final sai dos valores, não só do botão —
     // pago menor que o esperado vira parcial (zero vira não pago) e
     // parcial que cobre o esperado vira pago.
@@ -5187,12 +5262,12 @@ function CrudMensalidades({ idTime, show, readOnly }) {
       }
       await sincronizarMovimentoMensalidade(idMens, body, modalJog.apelido || modalJog.nome);
       show(statusFinal!==formPag.status
-        ? (statusFinal==="parcial" ? `Salvo como PARCIAL: pagou ${fmtMoeda(pg)} de ${fmtMoeda(esp)} — faltam ${fmtMoeda(Math.max(0,esp-pg))}, que seguem pendentes/inadimplentes.`
-          : statusFinal==="nao_pago" ? "Salvo como NÃO PAGO (valor pago zero não fecha mensalidade)."
-          : "Pagamento salvo como PAGO (o valor cobre o esperado)!")
-        : "Pagamento salvo!");
+        ? (statusFinal==="parcial" ? tr("mensal.salvo_parcial", { pago: fm(pg), esperado: fm(esp), falta: fm(Math.max(0,esp-pg)) })
+          : statusFinal==="nao_pago" ? tr("mensal.salvo_nao_pago")
+          : tr("mensal.salvo_pago"))
+        : tr("mensal.pagamento_salvo"));
       setModalJog(null); reloadPag(); reloadTodasMens && reloadTodasMens();
-    } catch(e) { show("Não consegui salvar o pagamento. Confira os dados e tente de novo.", "error"); }
+    } catch(e) { show(tr("mensal.erro_salvar_pagamento"), "error"); }
     finally { setSaving(false); }
   }
 
@@ -5211,29 +5286,29 @@ function CrudMensalidades({ idTime, show, readOnly }) {
     try {
       let idMens = jog.pag?.id_mensalidade;
       if (idMens) {
-        exigirLinhas(await api.patch(`mensalidade?id_mensalidade=eq.${idMens}`, body), `Não consegui marcar ${jog.apelido||jog.nome} como pago (sem permissão ou registro removido).`);
+        exigirLinhas(await api.patch(`mensalidade?id_mensalidade=eq.${idMens}`, body), tr("mensal.erro_marcar_pago_nome", { nome: jog.apelido||jog.nome }));
       } else {
         const criado = exigirLinhas(await api.post(`mensalidade`, body));
         idMens = criado?.[0]?.id_mensalidade;
       }
       await sincronizarMovimentoMensalidade(idMens, body, jog.apelido || jog.nome);
-      if (!opts.silencioso) { show(`${jog.apelido||jog.nome}: Pago ✅`); reloadPag(); reloadTodasMens && reloadTodasMens(); }
+      if (!opts.silencioso) { show(tr("mensal.marcado_pago_nome", { nome: jog.apelido||jog.nome })); reloadPag(); reloadTodasMens && reloadTodasMens(); }
     } catch(e) {
       // Em lote, quem chama precisa saber da falha — engolir aqui fazia o
       // "marcar todos" contar falha como sucesso.
       if (opts.silencioso) throw e;
-      show("Não consegui marcar como pago: " + e.message, "error");
+      show(tr("mensal.erro_marcar_pago", { msg: e.message }), "error");
     }
   }
 
   async function marcarTodosPagos(){
     const alvo=jogadoresComStatus.filter(j=>j.status==="nao_pago"||j.status==="parcial");
-    if(!alvo.length){show("Ninguém pendente neste mês.","success");return;}
-    if(!(await confirmar(`Marcar ${alvo.length} jogador(es) como pagos neste mês?`, { textoOk:"Marcar todos" }))) return;
+    if(!alvo.length){show(tr("mensal.ninguem_pendente"),"success");return;}
+    if(!(await confirmar(tr(alvo.length===1 ? "mensal.marcar_todos_confirma_sing" : "mensal.marcar_todos_confirma_plur", { n: alvo.length }), { textoOk: tr("mensal.marcar_todos_ok") }))) return;
     setSaving(true); let ok=0; const falhas=[];
     for(const j of alvo){ try{ await marcarPago(j, { silencioso:true }); ok++; }catch(e){ falhas.push(j.apelido||j.nome); } }
     setSaving(false); reloadPag(); reloadTodasMens && reloadTodasMens();
-    show(falhas.length?`${ok} marcado(s). Falhou: ${falhas.join(", ")}`:`${ok} jogador(es) marcado(s) como pagos!`,falhas.length?"error":"success");
+    show(falhas.length ? tr(ok===1 ? "mensal.marcados_falhas_sing" : "mensal.marcados_falhas_plur", { n: ok, nomes: falhas.join(", ") }) : tr(ok===1 ? "mensal.marcados_sing" : "mensal.marcados_plur", { n: ok }), falhas.length?"error":"success");
   }
   if (!time) return <Spinner/>;
 
@@ -5243,7 +5318,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
 
       {/* Abas */}
       <div style={{ display:"flex", gap:8 }}>
-        {[{ id:"mensal", label:"📋 Controle Mensal" }, { id:"inadimplentes", label:"🚨 Inadimplentes" }, { id:"relatorio", label:"📊 Relatório" }].map(a => (
+        {[{ id:"mensal", label:tr("mensal.aba_mensal") }, { id:"inadimplentes", label:tr("mensal.aba_inadimplentes") }, { id:"relatorio", label:tr("mensal.aba_relatorio") }].map(a => (
           <button key={a.id} onClick={() => setAbaRel(a.id)}
             style={{ background: abaRel===a.id ? C.gold : C.surface, color: abaRel===a.id ? "#0B3D2E" : C.dim,
               border:`1px solid ${abaRel===a.id ? C.gold : C.border}`, borderRadius:8, padding:"8px 18px",
@@ -5259,24 +5334,24 @@ function CrudMensalidades({ idTime, show, readOnly }) {
         <Card style={{ padding:"16px 20px" }}>
           <div style={{ display:"flex", alignItems:"center", gap:16, flexWrap:"wrap", justifyContent:"space-between" }}>
             <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-              <button onClick={() => { let m=mesSel-1, a=anoSel; if(m<1){m=12;a--;} setMesSel(m); setAnoSel(a); }} aria-label="Mês anterior"
+              <button onClick={() => { let m=mesSel-1, a=anoSel; if(m<1){m=12;a--;} setMesSel(m); setAnoSel(a); }} aria-label={tr("mensal.mes_anterior")}
                 style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.dim, cursor:"pointer", padding:"10px 16px", fontFamily:"inherit", fontSize:16 }}>‹</button>
               <div style={{ textAlign:"center", minWidth:160 }}>
-                <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>{MESES_LABEL[mesSel-1]} {anoSel}</div>
-                <div style={{ fontSize:11, color:C.dim }}>Mensalidade padrão: {fmtMoeda(time?.valor_mensalidade)}</div>
+                <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>{nomeMes(idioma, mesSel)} {anoSel}</div>
+                <div style={{ fontSize:11, color:C.dim }}>{tr("mensal.padrao", { valor: fm(time?.valor_mensalidade) })}</div>
               </div>
-              <button onClick={() => { let m=mesSel+1, a=anoSel; if(m>12){m=1;a++;} setMesSel(m); setAnoSel(a); }} aria-label="Próximo mês"
+              <button onClick={() => { let m=mesSel+1, a=anoSel; if(m>12){m=1;a++;} setMesSel(m); setAnoSel(a); }} aria-label={tr("mensal.proximo_mes")}
                 style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.dim, cursor:"pointer", padding:"10px 16px", fontFamily:"inherit", fontSize:16 }}>›</button>
               {(mesSel !== hoje.getMonth()+1 || anoSel !== hoje.getFullYear()) && (
                 <button onClick={() => { setMesSel(hoje.getMonth()+1); setAnoSel(hoje.getFullYear()); }}
-                  style={{ background:C.gold+"22", border:`1px solid ${C.gold}`, borderRadius:8, color:C.gold, cursor:"pointer", padding:"10px 14px", fontFamily:"inherit", fontSize:12, fontWeight:700, textTransform:"uppercase" }}>Hoje</button>
+                  style={{ background:C.gold+"22", border:`1px solid ${C.gold}`, borderRadius:8, color:C.gold, cursor:"pointer", padding:"10px 14px", fontFamily:"inherit", fontSize:12, fontWeight:700, textTransform:"uppercase" }}>{tr("comum.hoje")}</button>
               )}
             </div>
             <div style={{ display:"flex", gap:12, flex:"1 1 280px" }}>
               {[
-                { label:"Esperado", valor: fmtMoeda(totalEsperado), cor: C.cream },
-                { label:"Recebido", valor: fmtMoeda(totalRecebido), cor: C.win },
-                { label:"Pendente", valor: fmtMoeda(totalPendente), cor: totalPendente>0 ? C.loss : C.win },
+                { label:tr("mensal.esperado"), valor: fm(totalEsperado), cor: C.cream },
+                { label:tr("mensal.recebido"), valor: fm(totalRecebido), cor: C.win },
+                { label:tr("mensal.pendente"), valor: fm(totalPendente), cor: totalPendente>0 ? C.loss : C.win },
               ].map(s => (
                 <div key={s.label} style={{ textAlign:"center", background:C.surf2, borderRadius:8, padding:"10px 16px", flex:1 }}>
                   <div style={{ fontSize:16, fontWeight:800, color:s.cor }}>{s.valor}</div>
@@ -5289,8 +5364,8 @@ function CrudMensalidades({ idTime, show, readOnly }) {
 
         {/* Filtros de status */}
         <div style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center" }}>
-          {!readOnly && <Btn onClick={marcarTodosPagos} disabled={saving} style={{fontSize:11,padding:"6px 14px"}}>✅ Marcar todos como pagos</Btn>}
-          {[["todos","Todos",C.cream], ...Object.entries(STATUS_CFG).map(([k,v])=>[k,v.label,v.cor])].map(([k,l,c]) => (
+          {!readOnly && <Btn onClick={marcarTodosPagos} disabled={saving} style={{fontSize:11,padding:"6px 14px"}}>{tr("mensal.marcar_todos_pagos")}</Btn>}
+          {[["todos",tr("comum.todos"),C.cream], ...Object.entries(STATUS_CFG).map(([k,v])=>[k,tr(v.chave),v.cor])].map(([k,l,c]) => (
             <button key={k} onClick={() => setFiltroStatus(k)}
               style={{ background: filtroStatus===k ? c+"33" : C.surface, color: filtroStatus===k ? c : C.dim,
                 border:`1px solid ${filtroStatus===k ? c : C.border}`, borderRadius:8, padding:"5px 14px",
@@ -5315,23 +5390,23 @@ function CrudMensalidades({ idTime, show, readOnly }) {
                 </td>
                 <td style={{ padding:"11px 14px" }}>
                   <span style={{ background:cfg.cor+"22", color:cfg.cor, border:`1px solid ${cfg.cor}44`, borderRadius:6, padding:"2px 10px", fontSize:11, fontWeight:700, whiteSpace:"nowrap", display:"inline-block" }}>
-                    {cfg.icon} {cfg.label}
+                    {cfg.icon} {tr(cfg.chave)}
                   </span>
                 </td>
-                <td style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" ? "—" : fmtMoeda(esperado)}</td>
-                <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fmtMoeda(pago) : "—"}</td>
+                <td style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" ? "—" : fm(esperado)}</td>
+                <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fm(pago) : "—"}</td>
                 <td style={{ padding:"11px 14px", color: saldo>0 ? C.loss : C.win, fontWeight:700 }}>
-                  {j.status==="isento" ? "—" : saldo>0 ? `-${fmtMoeda(saldo)}` : saldo<0 ? `crédito ${fmtMoeda(-saldo)}` : "✓"}
+                  {j.status==="isento" ? "—" : saldo>0 ? `-${fm(saldo)}` : saldo<0 ? tr("mensal.credito", { valor: fm(-saldo) }) : "✓"}
                 </td>
                 <td style={{ padding:"11px 14px", display:"flex", gap:6 }}>
                   {!readOnly && j.status !== "pago" && j.status !== "isento" && (
                     <Btn style={{ fontSize:11, padding:"4px 10px", background:C.winBg, color:"white" }}
-                      onClick={() => marcarPago(j)}>✅ Pago</Btn>
+                      onClick={() => marcarPago(j)}>{tr("mensal.pago_btn")}</Btn>
                   )}
                   <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }}
                     onClick={() => !readOnly && abrirModal(j)}
                     disabled={readOnly}>
-                    {readOnly ? "👁️ Ver" : "Detalhes"}
+                    {readOnly ? tr("comum.ver") : tr("comum.detalhes")}
                   </Btn>
                 </td>
               </tr>
@@ -5343,13 +5418,13 @@ function CrudMensalidades({ idTime, show, readOnly }) {
               <Card style={{ padding:0, overflow:"hidden" }}>
                 <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
                   <thead><tr style={{ background:C.surf2 }}>
-                    {["#","Jogador","Status","Esperado","Pago","Saldo","Ações"].map(h => (
+                    {["#",tr("comum.jogador"),tr("comum.status"),tr("mensal.esperado"),tr("mensal.status_pago"),tr("comum.saldo"),tr("comum.acoes")].map(h => (
                       <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
                     ))}
                   </tr></thead>
                   <tbody>
                     {dados.length === 0
-                      ? <tr><td colSpan={7} style={{ padding:"18px 14px", textAlign:"center", color:C.dim, fontSize:13 }}>Nenhum jogador nesta situação.</td></tr>
+                      ? <tr><td colSpan={7} style={{ padding:"18px 14px", textAlign:"center", color:C.dim, fontSize:13 }}>{tr("mensal.nenhum_nesta_situacao")}</td></tr>
                       : dados.map((j, i) => <Linha key={j.id_jogador} j={j} i={i} />)}
                   </tbody>
                 </table></div>
@@ -5361,12 +5436,12 @@ function CrudMensalidades({ idTime, show, readOnly }) {
           const quitados  = filtrados.filter(j => j.status === "pago" || j.status === "isento");
           // Se o usuário filtrou por um status específico, mostra uma tabela só (respeita o filtro)
           if (filtroStatus !== "todos") {
-            return <Tabela titulo="Jogadores" cor={C.gold} dados={filtrados} />;
+            return <Tabela titulo={tr("mensal.jogadores")} cor={C.gold} dados={filtrados} />;
           }
           return (
             <div style={{ display:"flex", flexDirection:"column", gap:24 }}>
-              <Tabela titulo="🔴 Pendentes (não pagos e parciais)" cor={C.loss} dados={pendentes} />
-              <Tabela titulo="🟢 Pagos e isentos" cor={C.win} dados={quitados} />
+              <Tabela titulo={tr("mensal.pendentes_titulo")} cor={C.loss} dados={pendentes} />
+              <Tabela titulo={tr("mensal.pagos_isentos_titulo")} cor={C.win} dados={quitados} />
             </div>
           );
         })()}
@@ -5376,19 +5451,19 @@ function CrudMensalidades({ idTime, show, readOnly }) {
       {abaRel === "inadimplentes" && (
         <Card style={{ padding:0, overflow:"hidden" }}>
           <div style={{ padding:"16px 20px", borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-            <div style={{ fontSize:15, fontWeight:700, color:C.cream }}>🚨 Inadimplentes — saldo de mês passado ou pagamento parcial</div>
+            <div style={{ fontSize:15, fontWeight:700, color:C.cream }}>{tr("mensal.inadimplentes_titulo")}</div>
             <span style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:8, padding:"4px 14px", fontSize:13, fontWeight:800 }}>
-              {inadimplentes.length} jogador(es)
+              {tr(inadimplentes.length===1 ? "mensal.jogadores_n_sing" : "mensal.jogadores_n_plur", { n: inadimplentes.length })}
             </span>
           </div>
           {inadimplentes.length === 0 ? (
             <div style={{ padding:32, textAlign:"center", color:C.win, fontSize:15, fontWeight:700 }}>
-              🎉 Nenhum inadimplente! Todos em dia.
+              {tr("mensal.nenhum_inadimplente")}
             </div>
           ) : (
             <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
               <thead><tr style={{ background:C.surf2 }}>
-                {["Jogador","Meses em Aberto","Débito Total","Detalhes"].map(h => (
+                {[tr("comum.jogador"),tr("mensal.meses_aberto"),tr("mensal.debito_total"),tr("comum.detalhes")].map(h => (
                   <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
                 ))}
               </tr></thead>
@@ -5402,16 +5477,16 @@ function CrudMensalidades({ idTime, show, readOnly }) {
                       <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
                         {j.debitos.map(d => (
                           <span key={`${d.ano}-${d.mes}`} style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700 }}>
-                            {MESES_LABEL[d.mes-1].slice(0,3)}/{d.ano}
+                            {nomeMes(idioma, d.mes, "short")}/{d.ano}
                           </span>
                         ))}
                       </div>
                     </td>
                     <td style={{ padding:"12px 14px", color:C.loss, fontWeight:800, fontSize:15 }}>
-                      {fmtMoeda(j.totalDev)}
+                      {fm(j.totalDev)}
                     </td>
                     <td style={{ padding:"12px 14px" }}>
-                      <span style={{ fontSize:11, color:C.dim }}>{j.debitos.length} mês(es)</span>
+                      <span style={{ fontSize:11, color:C.dim }}>{tr(j.debitos.length===1 ? "mensal.meses_n_sing" : "mensal.meses_n_plur", { n: j.debitos.length })}</span>
                     </td>
                   </tr>
                 ))}
@@ -5424,22 +5499,22 @@ function CrudMensalidades({ idTime, show, readOnly }) {
       {/* ── ABA RELATÓRIO ── */}
       {abaRel === "relatorio" && (
         <Card style={{ padding:20 }}>
-          <div style={{ fontSize:15, fontWeight:700, color:C.cream, marginBottom:16 }}>📊 Relatório por Mês — {anoSel}</div>
+          <div style={{ fontSize:15, fontWeight:700, color:C.cream, marginBottom:16 }}>{tr("mensal.relatorio_mes_ano", { ano: anoSel })}</div>
           <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:16 }}>
-            <button onClick={() => setAnoSel(a=>a-1)}
+            <button onClick={() => setAnoSel(a=>a-1)} aria-label={tr("mensal.ano_anterior")}
               style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:6, color:C.dim, cursor:"pointer", padding:"4px 12px", fontFamily:"inherit", fontSize:16 }}>‹</button>
             <div style={{ fontSize:16, fontWeight:800, color:C.cream, minWidth:80, textAlign:"center" }}>{anoSel}</div>
-            <button onClick={() => setAnoSel(a=>a+1)}
+            <button onClick={() => setAnoSel(a=>a+1)} aria-label={tr("mensal.proximo_ano")}
               style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:6, color:C.dim, cursor:"pointer", padding:"4px 12px", fontFamily:"inherit", fontSize:16 }}>›</button>
           </div>
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {["Mês","Pagos","Parciais","Não Pagos","Isentos","Arrecadado","Pendente"].map(h => (
+              {[tr("mensal.mes"),tr("mensal.pagos"),tr("mensal.parciais"),tr("mensal.nao_pagos"),tr("mensal.isentos"),tr("mensal.arrecadado"),tr("mensal.pendente")].map(h => (
                 <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
               ))}
             </tr></thead>
             <tbody>
-              {MESES_LABEL.map((mes, idx) => {
+              {[1,2,3,4,5,6,7,8,9,10,11,12].map((mesNum, idx) => { const mes = nomeMes(idioma, mesNum);
                 const m = idx + 1;
                 const mens = cobrancasMes(m,anoSel);
                 const pagos    = mens.filter(p=>p.status==="pago").length;
@@ -5453,33 +5528,33 @@ function CrudMensalidades({ idTime, show, readOnly }) {
                   <tr key={m} style={{ background: ehAtual ? C.gold+"11" : idx%2===0?C.surface:C.bg,
                     cursor:"pointer" }} onClick={() => { setMesSel(m); setAbaRel("mensal"); }}>
                     <td style={{ padding:"11px 14px", fontWeight: ehAtual ? 800 : 400, color: ehAtual ? C.gold : C.cream }}>
-                      {mes} {ehAtual && "← atual"}
+                      {mes} {ehAtual && tr("mensal.atual")}
                     </td>
                     <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pagos}</td>
                     <td style={{ padding:"11px 14px", color:C.gold }}>{parciais}</td>
                     <td style={{ padding:"11px 14px", color:C.loss }}>{nao_pagos}</td>
                     <td style={{ padding:"11px 14px", color:C.dim }}>{isentos}</td>
-                    <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{arrec>0?fmtMoeda(arrec):"—"}</td>
-                    <td style={{ padding:"11px 14px", color:pend>0?C.loss:C.dim }}>{pend>0?fmtMoeda(pend):"—"}</td>
+                    <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{arrec>0?fm(arrec):"—"}</td>
+                    <td style={{ padding:"11px 14px", color:pend>0?C.loss:C.dim }}>{pend>0?fm(pend):"—"}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table></div>
           <div style={{ fontSize:11, color:C.dim, marginTop:8, fontStyle:"italic" }}>
-            Clique em um mês para abrir o controle detalhado daquele mês.
+            {tr("mensal.clique_mes")}
           </div>
         </Card>
       )}
 
       {/* Modal de detalhes/edição */}
       {modalJog && (
-        <Modal title={`Mensalidade — ${modalJog.apelido||modalJog.nome} — ${MESES_LABEL[mesSel-1]} ${anoSel}`}
+        <Modal title={tr("mensal.modal_titulo", { nome: modalJog.apelido||modalJog.nome, mes: nomeMes(idioma, mesSel), ano: anoSel })}
           onClose={() => setModalJog(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             {/* Status */}
             <div>
-              <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:8 }}>Status</div>
+              <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:8 }}>{tr("comum.status")}</div>
               <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
                 {Object.entries(STATUS_CFG).map(([k,v]) => (
                   <button key={k} onClick={() => {
@@ -5493,7 +5568,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
                       border:`2px solid ${formPag.status===k ? v.cor : C.border}`,
                       borderRadius:8, padding:"8px 16px", fontFamily:"inherit", fontWeight:700,
                       fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
-                    {v.icon} {v.label}
+                    {v.icon} {tr(v.chave)}
                   </button>
                 ))}
               </div>
@@ -5501,32 +5576,32 @@ function CrudMensalidades({ idTime, show, readOnly }) {
             {/* Valores */}
             {formPag.status !== "isento" && (
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-                <Input label="Valor Esperado (R$)" type="number" min="0" step="0.01"
+                <Input label={tr("mensal.valor_esperado_rs")} type="number" min="0" step="0.01"
                   value={formPag.valor_esperado||""} onChange={e => setFP("valor_esperado", e.target.value)}/>
-                <Input label={formPag.status==="parcial" ? "Valor Pago (R$) — parcial" : "Valor Pago (R$)"}
+                <Input label={formPag.status==="parcial" ? tr("mensal.valor_pago_parcial_rs") : tr("mensal.valor_pago_rs")}
                   type="number" min="0" step="0.01"
                   value={formPag.valor_pago||""} onChange={e => setFP("valor_pago", e.target.value)}/>
               </div>
             )}
             {formPag.status !== "isento" && formPag.status !== "nao_pago" && (
-              <Input label="Data do Pagamento" type="date"
+              <Input label={tr("mensal.data_pagamento")} type="date"
                 value={formPag.data_pagamento||""} onChange={e => setFP("data_pagamento", e.target.value)}/>
             )}
-            <Input label="Observações" value={formPag.observacoes||""}
+            <Input label={tr("comum.observacoes")} value={formPag.observacoes||""}
               onChange={e => setFP("observacoes", e.target.value)}/>
             {/* Saldo */}
             {formPag.status !== "isento" && (
               <div style={{ background: C.surf2, borderRadius:8, padding:"12px 16px", display:"flex", justifyContent:"space-between" }}>
-                <span style={{ color:C.dim }}>Saldo devedor:</span>
+                <span style={{ color:C.dim }}>{tr("mensal.saldo_devedor")}</span>
                 <span style={{ fontWeight:800, fontSize:15, color:
                   (formPag.valor_esperado||0)-(formPag.valor_pago||0) > 0 ? C.loss : C.win }}>
-                  {fmtMoeda((formPag.valor_esperado||0)-(formPag.valor_pago||0))}
+                  {fm((formPag.valor_esperado||0)-(formPag.valor_pago||0))}
                 </span>
               </div>
             )}
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop:4 }}>
-              <Btn variant="secondary" onClick={() => setModalJog(null)}>Fechar</Btn>
-              {!readOnly && <Btn onClick={salvarPagamento} disabled={saving}>{saving?"Salvando...":"Salvar"}</Btn>}
+              <Btn variant="secondary" onClick={() => setModalJog(null)}>{tr("comum.fechar")}</Btn>
+              {!readOnly && <Btn onClick={salvarPagamento} disabled={saving}>{saving?tr("comum.salvando"):tr("comum.salvar")}</Btn>}
             </div>
           </div>
         </Modal>
@@ -6048,7 +6123,7 @@ function PaginaAjuda() {
           O manual contém o guia completo do sistema — desde o cadastro inicial
           até o controle de mensalidades. Atualizado para a versão atual.
         </div>
-        <a href="/manual.pdf?v=1.44.1" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.45.1" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -6096,6 +6171,7 @@ function PaginaAjuda() {
 // MÓDULO FINANCEIRO — Tipos de Movimento
 // ══════════════════════════════════════════════════════════════
 function CrudTiposMov({ idTime, show, readOnly }) {
+  const { t: tr } = useIdioma();
   // idTime recebido por prop (filtrado pelo usuário logado no componente pai)
   const { data: tipos, loading, reload } = useQuery(
     () => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&select=*&order=natureza.asc,descricao.asc`) : Promise.resolve([]),
@@ -6106,50 +6182,50 @@ function CrudTiposMov({ idTime, show, readOnly }) {
   const [saving, setSaving] = useState(false);
 
   function abrirNovo() { setForm({ descricao:"", natureza:"despesa", status:"Ativo" }); setModal("novo"); }
-  function abrirEditar(t) { setForm({ ...t }); setModal("editar"); }
+  function abrirEditar(item) { setForm({ ...item }); setModal("editar"); }
   function set(k,v){ setForm(f=>({ ...f, [k]:v })); }
 
   async function salvar() {
-    if (!form.descricao?.trim()) { show("Informe a descrição.", "error"); return; }
+    if (!form.descricao?.trim()) { show(tr("tiposmov.informe_descricao"), "error"); return; }
     const dup=(tipos||[]).find(x=>x.descricao.trim().toLowerCase()===form.descricao.trim().toLowerCase()&&x.natureza===form.natureza&&x.id_tipo_movimento!==form.id_tipo_movimento);
-    if(dup){ show(`Já existe um tipo "${dup.descricao}" (${form.natureza}). Use outro nome.`,"error"); return; }
+    if(dup){ show(tr("tiposmov.ja_existe", { nome: nomeTipoMovExibicao(tr, dup.descricao), natureza: tr(form.natureza==="receita" ? "comum.receita" : "comum.despesa") }),"error"); return; }
     setSaving(true);
     try {
       const body = { descricao: form.descricao.trim(), natureza: form.natureza, status: form.status||"Ativo", id_time: idTime };
       if (modal === "editar") await api.patch(`tipo_movimento?id_tipo_movimento=eq.${form.id_tipo_movimento}`, body);
       else await api.post(`tipo_movimento`, body);
-      show("Tipo salvo!"); setModal(null); reload();
-    } catch(e){ show("Não consegui salvar o tipo. Ele pode já existir com esse nome.", "error"); }
+      show(tr("tiposmov.salvo")); setModal(null); reload();
+    } catch(e){ show(tr("tiposmov.erro_salvar"), "error"); }
     finally { setSaving(false); }
   }
 
-  async function alternarStatus(t) {
-    const novo = t.status === "Ativo" ? "Inativo" : "Ativo";
-    try { await api.patch(`tipo_movimento?id_tipo_movimento=eq.${t.id_tipo_movimento}`, { status: novo }); show(`${t.descricao}: ${novo}`); reload(); }
-    catch(e){ show("Erro: "+e.message, "error"); }
+  async function alternarStatus(item) {
+    const novo = item.status === "Ativo" ? "Inativo" : "Ativo";
+    try { await api.patch(`tipo_movimento?id_tipo_movimento=eq.${item.id_tipo_movimento}`, { status: novo }); show(tr("tiposmov.status_nome", { nome: nomeTipoMovExibicao(tr, item.descricao), status: tr(novo==="Ativo" ? "comum.ativo" : "comum.inativo") })); reload(); }
+    catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
   }
 
   if (loading) return <Spinner/>;
-  const receitas = (tipos||[]).filter(t => t.natureza === "receita");
-  const despesas = (tipos||[]).filter(t => t.natureza === "despesa");
+  const receitas = (tipos||[]).filter(item => item.natureza === "receita");
+  const despesas = (tipos||[]).filter(item => item.natureza === "despesa");
 
   const Tabela = ({ titulo, lista, cor }) => (
     <Card style={{ padding:0, overflow:"hidden" }}>
       <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, fontSize:14, fontWeight:700, color:cor }}>{titulo} ({lista.length})</div>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
         <tbody>
-          {lista.map((t,i) => (
-            <tr key={t.id_tipo_movimento} style={{ background:i%2===0?C.surface:C.bg, opacity: t.status==="Inativo"?0.5:1 }}>
+          {lista.map((item,i) => (
+            <tr key={item.id_tipo_movimento} style={{ background:i%2===0?C.surface:C.bg, opacity: item.status==="Inativo"?0.5:1 }}>
               <td style={{ padding:"10px 16px", fontWeight:600, color:C.cream }}>
-                {t.descricao} {t.status==="Inativo" && <span style={{ fontSize:10, color:C.dim }}>(inativo)</span>}
+                {nomeTipoMovExibicao(tr, item.descricao)} {item.status==="Inativo" && <span style={{ fontSize:10, color:C.dim }}>{tr("tiposmov.inativo_tag")}</span>}
               </td>
               <td style={{ padding:"10px 16px", textAlign:"right", display:"flex", gap:6, justifyContent:"flex-end" }}>
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }} onClick={()=>abrirEditar(t)}>Editar</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px", color: t.status==="Ativo"?C.loss:C.win }} onClick={()=>alternarStatus(t)}>{t.status==="Ativo"?"Inativar":"Ativar"}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }} onClick={()=>abrirEditar(item)}>{tr("comum.editar")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px", color: item.status==="Ativo"?C.loss:C.win }} onClick={()=>alternarStatus(item)}>{item.status==="Ativo"?tr("comum.inativar"):tr("comum.ativar")}</Btn>}
               </td>
             </tr>
           ))}
-          {lista.length===0 && <tr><td style={{ padding:16, color:C.dim, fontSize:12 }}>Nenhum tipo cadastrado.</td></tr>}
+          {lista.length===0 && <tr><td style={{ padding:16, color:C.dim, fontSize:12 }}>{tr("tiposmov.nenhum")}</td></tr>}
         </tbody>
       </table></div>
     </Card>
@@ -6157,26 +6233,26 @@ function CrudTiposMov({ idTime, show, readOnly }) {
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
-      {!readOnly && <div><Btn onClick={abrirNovo}>+ Novo Tipo</Btn></div>}
-      <Tabela titulo="🟢 Receitas" lista={receitas} cor={C.win}/>
-      <Tabela titulo="🔴 Despesas" lista={despesas} cor={C.loss}/>
+      {!readOnly && <div><Btn onClick={abrirNovo}>{tr("tiposmov.novo_btn")}</Btn></div>}
+      <Tabela titulo={tr("tiposmov.receitas_titulo")} lista={receitas} cor={C.win}/>
+      <Tabela titulo={tr("tiposmov.despesas_titulo")} lista={despesas} cor={C.loss}/>
       {modal && (
-        <Modal title={modal==="novo"?"Novo Tipo de Movimento":"Editar Tipo"} onClose={()=>setModal(null)}>
+        <Modal title={modal==="novo"?tr("tiposmov.modal_novo"):tr("tiposmov.modal_editar")} onClose={()=>setModal(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <Input label="Descrição" value={form.descricao||""} onChange={e=>set("descricao",e.target.value)} placeholder="Ex: Pagamento de juiz"/>
-            <Select label="Natureza" value={form.natureza} onChange={e=>set("natureza",e.target.value)}>
-              <option value="despesa">Despesa</option>
-              <option value="receita">Receita</option>
+            <Input label={tr("comum.descricao")} value={form.descricao||""} onChange={e=>set("descricao",e.target.value)} placeholder={tr("tiposmov.descricao_ph")}/>
+            <Select label={tr("tiposmov.natureza")} value={form.natureza} onChange={e=>set("natureza",e.target.value)}>
+              <option value="despesa">{tr("comum.despesa")}</option>
+              <option value="receita">{tr("comum.receita")}</option>
             </Select>
             {modal==="editar" && (
-              <Select label="Status" value={form.status} onChange={e=>set("status",e.target.value)}>
-                <option value="Ativo">Ativo</option>
-                <option value="Inativo">Inativo</option>
+              <Select label={tr("comum.status")} value={form.status} onChange={e=>set("status",e.target.value)}>
+                <option value="Ativo">{tr("comum.ativo")}</option>
+                <option value="Inativo">{tr("comum.inativo")}</option>
               </Select>
             )}
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-              <Btn variant="secondary" onClick={()=>setModal(null)}>Cancelar</Btn>
-              <Btn onClick={salvar} disabled={saving||readOnly}>{saving?"Salvando...":"Salvar"}</Btn>
+              <Btn variant="secondary" onClick={()=>setModal(null)}>{tr("comum.cancelar")}</Btn>
+              <Btn onClick={salvar} disabled={saving||readOnly}>{saving?tr("comum.salvando"):tr("comum.salvar")}</Btn>
             </div>
           </div>
         </Modal>
@@ -6189,7 +6265,8 @@ function CrudTiposMov({ idTime, show, readOnly }) {
 // MÓDULO FINANCEIRO — Caixa (saldo + extrato cronológico)
 // ══════════════════════════════════════════════════════════════
 function CrudCaixa({ idTime, show, readOnly }) {
-  const { t: tr } = useIdioma();
+  const { t: tr, idioma } = useIdioma();
+  const fm = (v) => fmtMoeda(v, idioma);
   // idTime recebido por prop (filtrado pelo usuário logado no componente pai)
   const { data: timeData } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=saldo_inicial,nome`) : Promise.resolve([]), [idTime]);
   const saldoInicial = Number(timeData?.[0]?.saldo_inicial || 0);
@@ -6235,7 +6312,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
       const termos = buscaObs.trim().toLowerCase().split(/\s+/).filter(Boolean);
       const alvo = ((m.observacao || "") + " " + (m.tipo_movimento?.descricao || "")).toLowerCase();
       // precisa conter TODAS as palavras (em qualquer ordem)
-      if (!termos.every(t => alvo.includes(t))) return false;
+      if (!termos.every(termo => alvo.includes(termo))) return false;
     }
     return true;
   });
@@ -6260,21 +6337,21 @@ function CrudCaixa({ idTime, show, readOnly }) {
   });
 
   function origemLabel(m) {
-    if (m.origem==="mensalidade") return "💰 Mensalidade";
-    if (m.origem==="evento") return `🎉 ${m.evento?.nome || "Evento"}`;
-    if (m.origem==="venda_evento") return `🎟️ ${m.evento?.nome || "Venda de cartões"}`;
-    if (m.origem==="partida") return `📅 vs ${m.partida?.adversario?.nome || "Adversário"}`;
-    if (m.origem==="encontro") return `🤝 Encontro${m.encontro?.data ? " " + fmtDataParede(m.encontro.data) : ""}`;
-    return m.origem==="manual" ? "✏️ Manual" : m.origem;
+    if (m.origem==="mensalidade") return tr("caixa.origem_mensalidade");
+    if (m.origem==="evento") return `🎉 ${m.evento?.nome || tr("menu.eventos")}`;
+    if (m.origem==="venda_evento") return `🎟️ ${m.evento?.nome || tr("fin.tipo_venda_cartoes")}`;
+    if (m.origem==="partida") return `📅 vs ${m.partida?.adversario?.nome || tr("caixa.origem_adversario")}`;
+    if (m.origem==="encontro") return `${tr("caixa.origem_encontro")}${m.encontro?.data ? " " + fmtDataParede(m.encontro.data) : ""}`;
+    return m.origem==="manual" ? tr("caixa.origem_manual") : m.origem;
   }
 
   function origemTexto(m) {
-    if (m.origem==="mensalidade") return "Mensalidade";
-    if (m.origem==="evento") return `Evento: ${m.evento?.nome || ""}`;
-    if (m.origem==="venda_evento") return `Venda de cartões: ${m.evento?.nome || ""}`;
-    if (m.origem==="partida") return `Partida vs ${m.partida?.adversario?.nome || ""}`;
-    if (m.origem==="encontro") return `Encontro${m.encontro?.data ? " de " + fmtDataParede(m.encontro.data) : ""}`;
-    return m.origem==="manual" ? "Manual" : m.origem;
+    if (m.origem==="mensalidade") return tr("fin.tipo_mensalidade");
+    if (m.origem==="evento") return tr("caixa.origem_texto_evento", { nome: m.evento?.nome || "" });
+    if (m.origem==="venda_evento") return tr("caixa.origem_texto_venda", { nome: m.evento?.nome || "" });
+    if (m.origem==="partida") return tr("caixa.origem_texto_partida", { nome: m.partida?.adversario?.nome || "" });
+    if (m.origem==="encontro") return m.encontro?.data ? tr("caixa.origem_texto_encontro_data", { data: fmtDataParede(m.encontro.data) }) : tr("caixa.origem_texto_encontro");
+    return m.origem==="manual" ? tr("caixa.origem_texto_manual") : m.origem;
   }
 
   // Monta as linhas do extrato (recalcula saldo acumulado sobre o filtrado)
@@ -6283,46 +6360,46 @@ function CrudCaixa({ idTime, show, readOnly }) {
     return filtrados.map(m => {
       a += m.natureza==="receita" ? Number(m.valor||0) : -Number(m.valor||0);
       return {
-        Data: new Date(m.data_movimento+"T12:00:00").toLocaleDateString(localeNerd()),
-        Descrição: m.tipo_movimento?.descricao || "",
-        Origem: origemTexto(m),
-        Tipo: m.natureza==="receita" ? "Receita" : "Despesa",
-        Valor: Number(m.valor||0),
-        Saldo: a,
-        Observação: m.observacao || "",
-        "Lançado por": m.registrado_por || "",
+        [tr("comum.data")]: new Date(m.data_movimento+"T12:00:00").toLocaleDateString(localeAtual(idioma)),
+        [tr("comum.descricao")]: nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao) || "",
+        [tr("comum.origem")]: origemTexto(m),
+        [tr("comum.tipo")]: m.natureza==="receita" ? tr("comum.receita") : tr("comum.despesa"),
+        [tr("comum.valor")]: Number(m.valor||0),
+        [tr("comum.saldo")]: a,
+        [tr("comum.observacao")]: m.observacao || "",
+        [tr("comum.lancado_por")]: m.registrado_por || "",
       };
     });
   }
 
-  const nomeArq = `extrato_caixa_${timeData?.[0]?.nome?.replace(/\s+/g,"_") || "time"}`;
+  const nomeArq = `${tr("caixa.arquivo_extrato")}_${timeData?.[0]?.nome?.replace(/\s+/g,"_") || tr("relfin.time")}`;
 
   function exportarExcel() {
     const XLSX = window.XLSX;
-    if (!XLSX) { show("Recarregue a página para usar esta função.", "error"); return; }
+    if (!XLSX) { show(tr("fin.recarregue_funcao"), "error"); return; }
     const linhas = linhasRelatorio();
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(linhas);
-    XLSX.utils.book_append_sheet(wb, ws, "Extrato");
+    XLSX.utils.book_append_sheet(wb, ws, tr("caixa.aba_extrato"));
     // Resumo
     const resumo = [
-      { Campo:"Saldo Inicial", Valor: saldoInicial },
-      { Campo:"Total Receitas", Valor: filtrados.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0) },
-      { Campo:"Total Despesas", Valor: filtrados.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0) },
-      { Campo:"Saldo Final", Valor: linhas.length ? linhas[linhas.length-1].Saldo : saldoInicial },
+      { [tr("caixa.campo")]: tr("caixa.saldo_inicial"), [tr("comum.valor")]: saldoInicial },
+      { [tr("caixa.campo")]: tr("caixa.total_receitas"), [tr("comum.valor")]: filtrados.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0) },
+      { [tr("caixa.campo")]: tr("caixa.total_despesas"), [tr("comum.valor")]: filtrados.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0) },
+      { [tr("caixa.campo")]: tr("caixa.saldo_final"), [tr("comum.valor")]: linhas.length ? linhas[linhas.length-1][tr("comum.saldo")] : saldoInicial },
     ];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumo), "Resumo");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumo), tr("caixa.aba_resumo"));
     XLSX.writeFile(wb, `${nomeArq}.xlsx`);
   }
 
   function exportarCSV() {
     const linhas = linhasRelatorio();
-    if (!linhas.length) { show("Nenhum movimento para exportar.", "error"); return; }
+    if (!linhas.length) { show(tr("caixa.nenhum_exportar"), "error"); return; }
     const cab = Object.keys(linhas[0]);
     const csv = [cab.join(";")].concat(
       linhas.map(l => cab.map(k => {
         let v = l[k];
-        if (typeof v === "number") v = v.toFixed(2).replace(".",",");
+        if (typeof v === "number") v = fmtNumeroExport(v, idioma);
         return `"${String(v).replace(/"/g,'""')}"`;
       }).join(";"))
     ).join("\n");
@@ -6337,17 +6414,17 @@ function CrudCaixa({ idTime, show, readOnly }) {
     const linhas = linhasRelatorio();
     const totR = filtrados.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0);
     const totD = filtrados.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0);
-    const saldoFim = linhas.length ? linhas[linhas.length-1].Saldo : saldoInicial;
-    const brl = v => "R$ " + Number(v).toFixed(2).replace(".",",");
+    const saldoFim = linhas.length ? linhas[linhas.length-1][tr("comum.saldo")] : saldoInicial;
+    const brl = v => fm(v);
     const escHtml = v => String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
     const linhasHtml = linhas.map(l => `<tr>
-      <td>${escHtml(l.Data)}</td><td>${escHtml(l.Descrição)}</td><td>${escHtml(l.Origem)}</td>
-      <td style="color:${l.Tipo==="Receita"?"#2e7d32":"#c62828"}">${l.Tipo}</td>
-      <td style="text-align:right">${brl(l.Valor)}</td>
-      <td style="text-align:right">${brl(l.Saldo)}</td>
-      <td>${escHtml(l.Observação)}</td><td>${escHtml(l["Lançado por"]||"")}</td></tr>`).join("");
-    const periodo = (dataDe||dataAte) ? `Período: ${dataDe?new Date(dataDe+"T12:00:00").toLocaleDateString(localeNerd()):"início"} a ${dataAte?new Date(dataAte+"T12:00:00").toLocaleDateString(localeNerd()):"hoje"}` : "Período: completo";
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Extrato de Caixa</title>
+      <td>${escHtml(l[tr("comum.data")])}</td><td>${escHtml(l[tr("comum.descricao")])}</td><td>${escHtml(l[tr("comum.origem")])}</td>
+      <td style="color:${l[tr("comum.tipo")]===tr("comum.receita")?"#2e7d32":"#c62828"}">${l[tr("comum.tipo")]}</td>
+      <td style="text-align:right">${brl(l[tr("comum.valor")])}</td>
+      <td style="text-align:right">${brl(l[tr("comum.saldo")])}</td>
+      <td>${escHtml(l[tr("comum.observacao")])}</td><td>${escHtml(l[tr("comum.lancado_por")]||"")}</td></tr>`).join("");
+    const periodo = (dataDe||dataAte) ? tr("caixa.periodo_intervalo", { de: dataDe?new Date(dataDe+"T12:00:00").toLocaleDateString(localeAtual(idioma)):tr("caixa.inicio"), ate: dataAte?new Date(dataAte+"T12:00:00").toLocaleDateString(localeAtual(idioma)):tr("comum.hoje") }) : tr("caixa.periodo_completo");
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${tr("caixa.extrato_titulo")}</title>
       <style>
         body{font-family:Arial,sans-serif;color:#222;padding:24px;}
         h1{color:#0B3D2E;font-size:20px;margin:0;}
@@ -6362,22 +6439,22 @@ function CrudCaixa({ idTime, show, readOnly }) {
         tr:nth-child(even) td{background:#f7f7f5;}
         .assinatura{margin-top:24px;text-align:center;color:#E8A020;font-size:11px;}
       </style></head><body>
-      <h1>⚽ Extrato de Caixa — ${timeData?.[0]?.nome || ""}</h1>
-      <div class="sub">${periodo} · Gerado em ${new Date().toLocaleDateString(localeNerd())}</div>
+      <h1>⚽ ${tr("caixa.extrato_titulo")} — ${timeData?.[0]?.nome || ""}</h1>
+      <div class="sub">${periodo} · ${tr("caixa.gerado_em", { data: new Date().toLocaleDateString(localeAtual(idioma)) })}</div>
       <div class="resumo">
-        <div class="box"><span>Saldo Inicial</span><b>${brl(saldoInicial)}</b></div>
-        <div class="box"><span>Receitas</span><b style="color:#2e7d32">${brl(totR)}</b></div>
-        <div class="box"><span>Despesas</span><b style="color:#c62828">${brl(totD)}</b></div>
-        <div class="box"><span>Saldo Final</span><b style="color:#0B3D2E">${brl(saldoFim)}</b></div>
+        <div class="box"><span>${tr("caixa.saldo_inicial")}</span><b>${brl(saldoInicial)}</b></div>
+        <div class="box"><span>${tr("comum.receitas")}</span><b style="color:#2e7d32">${brl(totR)}</b></div>
+        <div class="box"><span>${tr("comum.despesas")}</span><b style="color:#c62828">${brl(totD)}</b></div>
+        <div class="box"><span>${tr("caixa.saldo_final")}</span><b style="color:#0B3D2E">${brl(saldoFim)}</b></div>
       </div>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table><thead><tr>
-        <th>Data</th><th>Descrição</th><th>Origem</th><th>Tipo</th>
-        <th style="text-align:right">Valor</th><th style="text-align:right">Saldo</th><th>Obs.</th><th>Lançado por</th>
-      </tr></thead><tbody>${linhasHtml || '<tr><td colspan="8" style="text-align:center;padding:16px">Nenhum movimento.</td></tr>'}</tbody></table></div>
+        <th>${tr("comum.data")}</th><th>${tr("comum.descricao")}</th><th>${tr("comum.origem")}</th><th>${tr("comum.tipo")}</th>
+        <th style="text-align:right">${tr("comum.valor")}</th><th style="text-align:right">${tr("comum.saldo")}</th><th>${tr("comum.obs_curta")}</th><th>${tr("comum.lancado_por")}</th>
+      </tr></thead><tbody>${linhasHtml || `<tr><td colspan="8" style="text-align:center;padding:16px">${tr("caixa.nenhum_movimento")}</td></tr>`}</tbody></table></div>
       <div class="assinatura">⚽ Designed by Caxpa Augsten — Nerd do Campo</div>
       </body></html>`;
     const w = window.open("", "_blank");
-    if (!w) { show("Permita pop-ups para gerar o PDF.", "error"); return; }
+    if (!w) { show(tr("fin.permita_popups"), "error"); return; }
     w.document.write(html); w.document.close();
     setTimeout(() => w.print(), 400);
   }
@@ -6388,20 +6465,20 @@ function CrudCaixa({ idTime, show, readOnly }) {
     // Aceita "50,00" e "1.234,56" (teclado brasileiro), não só "50.00".
     const bruto = String(formManual.valor ?? "").trim();
     const v = Number(bruto.includes(",") ? bruto.replace(/\./g, "").replace(",", ".") : bruto);
-    if (!formManual.id_tipo_movimento) { falhar((tiposManual||[]).length ? "Escolha o tipo do lançamento." : "Nenhum tipo de movimento ativo — cadastre um em Financeiro → Tipos de Movimento e tente de novo."); return; }
-    if (!(v > 0)) { falhar("Informe um valor maior que zero (ex: 50,00)."); return; }
-    if (!formManual.data_movimento) { falhar("Informe a data do lançamento."); return; }
+    if (!formManual.id_tipo_movimento) { falhar((tiposManual||[]).length ? tr("caixa.escolha_tipo") : tr("caixa.sem_tipo_cadastre")); return; }
+    if (!(v > 0)) { falhar(tr("caixa.valor_maior_zero")); return; }
+    if (!formManual.data_movimento) { falhar(tr("caixa.informe_data")); return; }
     const tp = (tiposManual||[]).find(x => String(x.id_tipo_movimento) === String(formManual.id_tipo_movimento));
     const body = { id_time:idTime, id_tipo_movimento:Number(formManual.id_tipo_movimento), natureza:tp?.natureza||formManual.natureza, valor:Math.round(v*100)/100, data_movimento:formManual.data_movimento, observacao:formManual.observacao||null, origem:"manual", registrado_por:emailUsuarioLogado() };
     setSalvandoManual(true);
     try {
-      if (modalManual === "editar") exigirLinhas(await api.patch(`movimento_caixa?id_movimento=eq.${formManual.id_movimento}`, body), "O lançamento não foi alterado (sem permissão ou já removido).");
-      else exigirLinhas(await api.post("movimento_caixa", body), "O lançamento não foi criado. Tente de novo.");
+      if (modalManual === "editar") exigirLinhas(await api.patch(`movimento_caixa?id_movimento=eq.${formManual.id_movimento}`, body), tr("caixa.nao_alterado"));
+      else exigirLinhas(await api.post("movimento_caixa", body), tr("caixa.nao_criado"));
       // Limpa filtros: senão o lançamento salva mas some da lista filtrada
       // e parece que o botão não fez nada.
       setFiltroOrigem("todos"); setFiltroNatureza("todas"); setFiltroTipo("todos"); setFiltroTemporada("todas"); setDataDe(""); setDataAte(""); setBuscaObs("");
-      show("Lançamento salvo!"); setModalManual(null); reload();
-    } catch(e) { falhar(erroCaixaAmigavel(e)); }
+      show(tr("caixa.salvo")); setModalManual(null); reload();
+    } catch(e) { falhar(erroCaixaAmigavel(e, tr)); }
     finally { setSalvandoManual(false); }
   }
 
@@ -6411,22 +6488,22 @@ function CrudCaixa({ idTime, show, readOnly }) {
       {/* Cards de saldo */}
       <div style={{ display:"flex", gap:12, flexWrap:"wrap" }}>
         {[
-          { label:"Saldo Inicial", valor:saldoInicial, cor:C.dim },
-          { label:"Receitas", valor:totalReceitas, cor:C.win },
-          { label:"Despesas", valor:totalDespesas, cor:C.loss },
-          { label:"Saldo Atual", valor:saldoAtual, cor: saldoAtual>=0?C.gold:C.loss, destaque:true },
+          { label:tr("caixa.saldo_inicial"), valor:saldoInicial, cor:C.dim },
+          { label:tr("comum.receitas"), valor:totalReceitas, cor:C.win },
+          { label:tr("comum.despesas"), valor:totalDespesas, cor:C.loss },
+          { label:tr("caixa.saldo_atual"), valor:saldoAtual, cor: saldoAtual>=0?C.gold:C.loss, destaque:true },
         ].map(c => (
           <div key={c.label} style={{ flex:1, minWidth:140, background: c.destaque?C.gold+"11":C.surface,
             border:`1px solid ${c.destaque?C.gold:C.border}`, borderRadius:12, padding:"16px 20px" }}>
             <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:4 }}>{c.label}</div>
-            <div style={{ fontSize:20, fontWeight:800, color:c.cor }}>{fmtMoeda(c.valor)}</div>
+            <div style={{ fontSize:20, fontWeight:800, color:c.cor }}>{fm(c.valor)}</div>
           </div>
         ))}
       </div>
 
       {/* Filtro de origem */}
       <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
-        {[["todos","Todos"],["partida","📅 Partidas"],["evento","🎉 Eventos"],["mensalidade","💰 Mensalidades"],["encontro","🤝 Encontros"],["manual","✏️ Manuais"]].map(([k,l]) => (
+        {[["todos",tr("comum.todos")],["partida",tr("caixa.filtro_partidas")],["evento",tr("caixa.filtro_eventos")],["mensalidade",tr("caixa.filtro_mensalidades")],["encontro",tr("caixa.filtro_encontros")],["manual",tr("caixa.filtro_manuais")]].map(([k,l]) => (
           <button key={k} onClick={()=>setFiltroOrigem(k)}
             style={{ background: filtroOrigem===k?C.gold:C.surface, color: filtroOrigem===k?"#0B3D2E":C.dim,
               border:`1px solid ${filtroOrigem===k?C.gold:C.border}`, borderRadius:8, padding:"6px 14px",
@@ -6438,62 +6515,62 @@ function CrudCaixa({ idTime, show, readOnly }) {
       <Card style={{ padding:"14px 16px" }}>
         <details open={typeof window !== "undefined" && window.innerWidth > 768}>
         <summary style={{ cursor:"pointer", fontSize:12, color:C.gold, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", listStyle:"none", display:"flex", alignItems:"center", gap:8 }}>
-          🔍 Filtros e exportação
+          {tr("caixa.filtros_exportacao")}
           {(() => { const n = [filtroTemporada!=="todas", filtroNatureza!=="todas", filtroTipo!=="todos", !!dataDe, !!dataAte, !!buscaObs.trim()].filter(Boolean).length;
-            return n > 0 ? <span style={{ background:C.gold, color:"#0B3D2E", borderRadius:10, padding:"1px 8px", fontSize:11 }}>{n} ativo(s)</span> : null; })()}
-          <span style={{ marginLeft:"auto", color:C.dim, fontSize:11, textTransform:"none", fontWeight:400 }}>toque para abrir/fechar</span>
+            return n > 0 ? <span style={{ background:C.gold, color:"#0B3D2E", borderRadius:10, padding:"1px 8px", fontSize:11 }}>{tr(n===1 ? "caixa.filtros_ativos_sing" : "caixa.filtros_ativos_plur", { n })}</span> : null; })()}
+          <span style={{ marginLeft:"auto", color:C.dim, fontSize:11, textTransform:"none", fontWeight:400 }}>{tr("caixa.toque_abrir_fechar")}</span>
         </summary>
         <div style={{ marginBottom:12, marginTop:12 }}>
-          <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>🔍 Buscar na observação/descrição</div>
+          <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.buscar_obs")}</div>
           <input type="text" value={buscaObs} onChange={e=>setBuscaObs(e.target.value)}
-            placeholder="Ex: nerd campo (traz o que tiver as duas palavras)"
+            placeholder={tr("caixa.buscar_obs_ph")} aria-label={tr("caixa.buscar_obs")}
             style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"9px 12px" }}/>
         </div>
         <div style={{ display:"flex", gap:12, flexWrap:"wrap", alignItems:"flex-end" }}>
           <div style={{ minWidth:130 }}>
-            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>Receita/Despesa</div>
+            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.receita_despesa")}</div>
             <select value={filtroNatureza} onChange={e=>{ setFiltroNatureza(e.target.value); setFiltroTipo("todos"); }}
               style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}>
-              <option value="todas">Ambos</option>
-              <option value="receita">Só Receitas</option>
-              <option value="despesa">Só Despesas</option>
+              <option value="todas">{tr("caixa.ambos")}</option>
+              <option value="receita">{tr("caixa.so_receitas")}</option>
+              <option value="despesa">{tr("caixa.so_despesas")}</option>
             </select>
           </div>
           <div style={{ minWidth:170 }}>
-            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>Tipo de movimento</div>
+            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.tipo_movimento")}</div>
             <select value={filtroTipo} onChange={e=>setFiltroTipo(e.target.value)}
               style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}>
-              <option value="todos">Todos os tipos</option>
-              {tiposDisponiveis.map(([id,desc])=><option key={id} value={id}>{desc}</option>)}
+              <option value="todos">{tr("caixa.todos_tipos")}</option>
+              {tiposDisponiveis.map(([id,desc])=><option key={id} value={id}>{nomeTipoMovExibicao(tr, desc)}</option>)}
             </select>
           </div>
           <div style={{ minWidth:160 }}>
-            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>Temporada (eventos)</div>
+            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.temporada_eventos")}</div>
             <select value={filtroTemporada} onChange={e=>setFiltroTemporada(e.target.value)}
               style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}>
-              <option value="todas">Todas</option>
-              {(temporadas||[]).map(t=><option key={t.id_temporada} value={t.id_temporada}>{t.nome}</option>)}
+              <option value="todas">{tr("comum.todas")}</option>
+              {(temporadas||[]).map(temp=><option key={temp.id_temporada} value={temp.id_temporada}>{temp.nome}</option>)}
             </select>
           </div>
           <div>
-            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>De</div>
-            <input type="date" value={dataDe} onChange={e=>setDataDe(e.target.value)}
+            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.de")}</div>
+            <input type="date" lang={localeAtual(idioma)} title={tr("comum.mostrar_seletor_datas")} aria-label={`${tr("caixa.de")} (${tr("comum.data_dia_mes_ano")})`} value={dataDe} onChange={e=>setDataDe(e.target.value)}
               style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}/>
           </div>
           <div>
-            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>Até</div>
-            <input type="date" value={dataAte} onChange={e=>setDataAte(e.target.value)}
+            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.ate")}</div>
+            <input type="date" lang={localeAtual(idioma)} title={tr("comum.mostrar_seletor_datas")} aria-label={`${tr("caixa.ate")} (${tr("comum.data_dia_mes_ano")})`} value={dataAte} onChange={e=>setDataAte(e.target.value)}
               style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}/>
           </div>
           {(filtroTemporada!=="todas"||dataDe||dataAte||filtroNatureza!=="todas"||filtroTipo!=="todos"||buscaObs) && (
             <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }}
-              onClick={()=>{ setFiltroTemporada("todas"); setDataDe(""); setDataAte(""); setFiltroNatureza("todas"); setFiltroTipo("todos"); setBuscaObs(""); }}>Limpar</Btn>
+              onClick={()=>{ setFiltroTemporada("todas"); setDataDe(""); setDataAte(""); setFiltroNatureza("todas"); setFiltroTipo("todos"); setBuscaObs(""); }}>{tr("comum.limpar")}</Btn>
           )}
           <div style={{ flex:1 }}/>
           <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
             <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarExcel}>📊 Excel</Btn>
             <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarCSV}>📄 CSV</Btn>
-            <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarPDF}>🖨️ Imprimir / PDF</Btn>
+            <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarPDF}>{tr("comum.imprimir_pdf")}</Btn>
           </div>
         </div>
         </details>
@@ -6502,73 +6579,73 @@ function CrudCaixa({ idTime, show, readOnly }) {
       {/* Extrato cronológico */}
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
-          <span style={{ fontSize:14, fontWeight:700, color:C.cream }}>📋 Extrato de Movimentos</span>
-          {!readOnly && <Btn style={{fontSize:11,padding:"6px 12px"}} onClick={()=>{setFormManual({natureza:"despesa",valor:"",data_movimento:hojeLocalYMD(),observacao:"",id_tipo_movimento:""});setErroManual("");setModalManual("novo");}}>+ Lançamento manual</Btn>}
+          <span style={{ fontSize:14, fontWeight:700, color:C.cream }}>{tr("caixa.extrato_movimentos")}</span>
+          {!readOnly && <Btn style={{fontSize:11,padding:"6px 12px"}} onClick={()=>{setFormManual({natureza:"despesa",valor:"",data_movimento:hojeLocalYMD(),observacao:"",id_tipo_movimento:""});setErroManual("");setModalManual("novo");}}>{tr("caixa.lancamento_manual_btn")}</Btn>}
           <span style={{ fontSize:12, color:C.dim }}>
-            {filtrados.length} mov. ·
-            <span style={{ color:C.win }}> +{fmtMoeda(filtrados.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0))}</span> ·
-            <span style={{ color:C.loss }}> −{fmtMoeda(filtrados.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0))}</span>
+            {filtrados.length} {tr("caixa.mov_abrev")} ·
+            <span style={{ color:C.win }}> +{fm(filtrados.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0))}</span> ·
+            <span style={{ color:C.loss }}> −{fm(filtrados.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0))}</span>
           </span>
         </div>
         <div style={{ overflowX:"auto" }}>
           <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {["Data","Descrição","Origem","Valor", temFiltro?"Acum. (seleção)":"Saldo","Obs.","Lançado por",""].map(h=>(
-                <th key={h} className={(h==="Obs."||h==="Lançado por")?"col-ocultar-mobile":undefined} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>
+              {[tr("comum.data"),tr("comum.descricao"),tr("comum.origem"),tr("comum.valor"), temFiltro?tr("caixa.acum_selecao"):tr("comum.saldo"),tr("comum.obs_curta"),tr("comum.lancado_por"),""].map(h=>(
+                <th key={h} className={(h===tr("comum.obs_curta")||h===tr("comum.lancado_por"))?"col-ocultar-mobile":undefined} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>
               ))}
             </tr></thead>
             <tbody>
               {extrato.map((m,i) => (
                 <tr key={m.id_movimento} style={{ background:i%2===0?C.surface:C.bg }}>
-                  <td style={{ padding:"10px 14px", color:C.dim, fontSize:12, whiteSpace:"nowrap" }}>{new Date(m.data_movimento+"T12:00:00").toLocaleDateString(localeNerd())}</td>
-                  <td style={{ padding:"10px 14px", color:C.cream }}>{m.tipo_movimento?.descricao || "—"}</td>
+                  <td style={{ padding:"10px 14px", color:C.dim, fontSize:12, whiteSpace:"nowrap" }}>{new Date(m.data_movimento+"T12:00:00").toLocaleDateString(localeAtual(idioma))}</td>
+                  <td style={{ padding:"10px 14px", color:C.cream }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao) || "—"}</td>
                   <td style={{ padding:"10px 14px", color:C.dim, fontSize:12 }}>{origemLabel(m)}</td>
                   <td style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.natureza==="receita"?C.win:C.loss }}>
-                    {m.natureza==="receita"?"+":"−"} {fmtMoeda(m.valor)}
+                    {m.natureza==="receita"?"+":"−"} {fm(m.valor)}
                   </td>
-                  <td style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.saldoAcc>=0?C.cream:C.loss }}>{fmtMoeda(m.saldoAcc)}</td>
+                  <td style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.saldoAcc>=0?C.cream:C.loss }}>{fm(m.saldoAcc)}</td>
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, maxWidth:160 }}>{m.observacao || "—"}</td>
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, whiteSpace:"nowrap" }}>{m.registrado_por || "—"}</td>
                   <td style={{ padding:"10px 14px", whiteSpace:"nowrap" }}>{!readOnly && m.origem==="manual" && (<>
-                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setErroManual("");setModalManual("editar");}}>Editar</Btn>{" "}
-                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar("Excluir este lançamento manual?", { perigoso:true, textoOk:"Excluir" })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), "O lançamento não foi excluído (sem permissão ou já removido)."); show("Lançamento excluído."); reload(); }catch(e){ show(erroCaixaAmigavel(e),"error"); } }}>{tr("comum.excluir")}</Btn>
+                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setErroManual("");setModalManual("editar");}}>{tr("comum.editar")}</Btn>{" "}
+                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(tr("caixa.excluir_manual_confirma"), { perigoso:true, textoOk:tr("comum.excluir") })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), tr("caixa.nao_excluido")); show(tr("caixa.excluido")); reload(); }catch(e){ show(erroCaixaAmigavel(e, tr),"error"); } }}>{tr("comum.excluir")}</Btn>
                   </>)}</td>
                 </tr>
               ))}
-              {extrato.length===0 && <tr><td colSpan={7} style={{ padding:24, textAlign:"center", color:C.dim }}>Nenhum movimento registrado.</td></tr>}
+              {extrato.length===0 && <tr><td colSpan={7} style={{ padding:24, textAlign:"center", color:C.dim }}>{tr("caixa.nenhum_registrado")}</td></tr>}
             </tbody>
           </table>
         </div>
       </Card>
       {modalManual && (
-        <Modal title={modalManual==="novo"?"Novo lançamento manual":"Editar lançamento manual"} onClose={()=>setModalManual(null)}>
+        <Modal title={modalManual==="novo"?tr("caixa.modal_novo_manual"):tr("caixa.modal_editar_manual")} onClose={()=>setModalManual(null)}>
           <div style={{display:"flex",flexDirection:"column",gap:12}}>
-            <Select label="Tipo" value={formManual.id_tipo_movimento||""} onChange={e=>{const tp=(tiposManual||[]).find(x=>String(x.id_tipo_movimento)===e.target.value); setFormManual(f=>({...f,id_tipo_movimento:e.target.value,natureza:tp?.natureza||f.natureza}));}}>
-              <option value="">Selecione...</option>
-              <optgroup label="Receitas">{(tiposManual||[]).filter(x=>x.natureza==="receita").map(x=><option key={x.id_tipo_movimento} value={x.id_tipo_movimento}>{x.descricao}</option>)}</optgroup>
-              <optgroup label="Despesas">{(tiposManual||[]).filter(x=>x.natureza==="despesa").map(x=><option key={x.id_tipo_movimento} value={x.id_tipo_movimento}>{x.descricao}</option>)}</optgroup>
+            <Select label={tr("comum.tipo")} value={formManual.id_tipo_movimento||""} onChange={e=>{const tp=(tiposManual||[]).find(x=>String(x.id_tipo_movimento)===e.target.value); setFormManual(f=>({...f,id_tipo_movimento:e.target.value,natureza:tp?.natureza||f.natureza}));}}>
+              <option value="">{tr("comum.selecione")}</option>
+              <optgroup label={tr("comum.receitas")}>{(tiposManual||[]).filter(x=>x.natureza==="receita").map(x=><option key={x.id_tipo_movimento} value={x.id_tipo_movimento}>{nomeTipoMovExibicao(tr, x.descricao)}</option>)}</optgroup>
+              <optgroup label={tr("comum.despesas")}>{(tiposManual||[]).filter(x=>x.natureza==="despesa").map(x=><option key={x.id_tipo_movimento} value={x.id_tipo_movimento}>{nomeTipoMovExibicao(tr, x.descricao)}</option>)}</optgroup>
             </Select>
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-              <Input label="Valor (R$)" type="text" inputMode="decimal" placeholder="Ex: 50,00" value={formManual.valor||""} onChange={e=>setFormManual(f=>({...f,valor:e.target.value}))}/>
-              <Input label="Data" type="date" value={formManual.data_movimento||""} onChange={e=>setFormManual(f=>({...f,data_movimento:e.target.value}))}/>
+              <Input label={tr("comum.valor_rs")} type="text" inputMode="decimal" placeholder={tr("caixa.valor_ph")} value={formManual.valor||""} onChange={e=>setFormManual(f=>({...f,valor:e.target.value}))}/>
+              <Input label={tr("comum.data")} type="date" value={formManual.data_movimento||""} onChange={e=>setFormManual(f=>({...f,data_movimento:e.target.value}))}/>
             </div>
-            <Input label="Observação" value={formManual.observacao||""} onChange={e=>setFormManual(f=>({...f,observacao:e.target.value}))}/>
-            {(tiposManual||[]).length === 0 && <div role="alert" style={{fontSize:12,color:C.gold,background:C.gold+"18",border:`1px solid ${C.gold}55`,borderRadius:8,padding:"8px 10px"}}>⚠️ Nenhum tipo de movimento ativo neste time. Cadastre um em Financeiro → Tipos de Movimento para poder lançar.</div>}
+            <Input label={tr("comum.observacao")} value={formManual.observacao||""} onChange={e=>setFormManual(f=>({...f,observacao:e.target.value}))}/>
+            {(tiposManual||[]).length === 0 && <div role="alert" style={{fontSize:12,color:C.gold,background:C.gold+"18",border:`1px solid ${C.gold}55`,borderRadius:8,padding:"8px 10px"}}>{tr("caixa.sem_tipo_ativo")}</div>}
             {erroManual && <div role="alert" style={{fontSize:13,color:C.loss,background:C.loss+"18",border:`1px solid ${C.loss}55`,borderRadius:8,padding:"8px 10px"}}>❌ {erroManual}</div>}
             <div style={{display:"flex",justifyContent:"flex-end",gap:8}}>
-              <Btn variant="secondary" onClick={()=>setModalManual(null)}>Cancelar</Btn>
-              <Btn onClick={salvarManual} disabled={salvandoManual}>{salvandoManual ? "Salvando..." : "Salvar"}</Btn>
+              <Btn variant="secondary" onClick={()=>setModalManual(null)}>{tr("comum.cancelar")}</Btn>
+              <Btn onClick={salvarManual} disabled={salvandoManual}>{salvandoManual ? tr("comum.salvando") : tr("comum.salvar")}</Btn>
             </div>
           </div>
         </Modal>
       )}
       {temFiltro && (
         <div style={{ fontSize:11, color:C.gold, fontStyle:"italic" }}>
-          ℹ️ Com filtros ativos, a coluna "Acum. (seleção)" soma apenas os movimentos exibidos — não representa o saldo real do caixa.
+          {tr("caixa.filtro_acum_aviso")}
         </div>
       )}
       <div style={{ fontSize:11, color:C.dim, fontStyle:"italic" }}>
-        💡 Movimentos vêm das Partidas, Eventos e Mensalidades pagas — ou lance um avulso em "+ Lançamento manual". Só lançamento manual pode ser editado/excluído aqui; os outros se corrigem na origem.
+        {tr("caixa.dica_origens")}
       </div>
     </div>
   );
@@ -6580,6 +6657,8 @@ function CrudCaixa({ idTime, show, readOnly }) {
 // ══════════════════════════════════════════════════════════════
 // ── Relatório Financeiro do time (para o admin) ──
 function RelatorioFinanceiro({ idTime, show }) {
+  const { t: tr, idioma } = useIdioma();
+  const fm = (v) => fmtMoeda(v, idioma);
   const hoje = new Date();
   const { data: timeData } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=saldo_inicial,nome`) : Promise.resolve([]), [idTime]);
   const { data: temporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]), [idTime]);
@@ -6589,7 +6668,7 @@ function RelatorioFinanceiro({ idTime, show }) {
   );
 
   const saldoInicial = Number(timeData?.[0]?.saldo_inicial || 0);
-  const nomeTime = timeData?.[0]?.nome || "Time";
+  const nomeTime = timeData?.[0]?.nome || tr("relfin.time");
 
   // filtros de período
   const [modoPeriodo, setModoPeriodo] = useState("tudo"); // tudo | temporada | intervalo
@@ -6608,10 +6687,10 @@ function RelatorioFinanceiro({ idTime, show }) {
         if (dataFim && d > dataFim) return false;
       }
       if (modoPeriodo === "temporada" && tempSel) {
-        const t = (temporadas||[]).find(x => String(x.id_temporada) === String(tempSel));
-        if (t) {
-          if (t.data_inicio && d < t.data_inicio.slice(0,10)) return false;
-          if (t.data_fim && d > t.data_fim.slice(0,10)) return false;
+        const temp = (temporadas||[]).find(x => String(x.id_temporada) === String(tempSel));
+        if (temp) {
+          if (temp.data_inicio && d < temp.data_inicio.slice(0,10)) return false;
+          if (temp.data_fim && d > temp.data_fim.slice(0,10)) return false;
         }
       }
       return true;
@@ -6631,7 +6710,7 @@ function RelatorioFinanceiro({ idTime, show }) {
   function agrupaPorCategoria(lista) {
     const mapa = {};
     lista.forEach(m => {
-      const cat = m.tipo_movimento?.descricao || "Sem categoria";
+      const cat = nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao) || tr("relfin.sem_categoria");
       mapa[cat] = (mapa[cat] || 0) + Number(m.valor||0);
     });
     return Object.entries(mapa).sort((a,b) => b[1] - a[1]);
@@ -6653,23 +6732,22 @@ function RelatorioFinanceiro({ idTime, show }) {
   }, [movsFiltrados]);
 
   const maxMes = Math.max(1, ...porMes.map(([,v]) => Math.max(v.rec, v.desp)));
-  const nomesMes = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
-  const fmtMesAno = (ma) => { const [a,m] = ma.split("-"); return `${nomesMes[Number(m)-1]}/${a.slice(2)}`; };
+  const fmtMesAno = (ma) => { const [a,m] = ma.split("-"); return `${nomeMes(idioma, Number(m), "short").toLowerCase()}/${a.slice(2)}`; };
 
-  const labelPeriodo = modoPeriodo === "tudo" ? "Todo o histórico"
-    : modoPeriodo === "temporada" ? (temporadas||[]).find(t=>String(t.id_temporada)===String(tempSel))?.nome || "Temporada"
-    : `${dataIni||"início"} até ${dataFim||"hoje"}`;
+  const labelPeriodo = modoPeriodo === "tudo" ? tr("relfin.todo_historico")
+    : modoPeriodo === "temporada" ? (temporadas||[]).find(temp=>String(temp.id_temporada)===String(tempSel))?.nome || tr("comum.temporada")
+    : tr("relfin.periodo_intervalo", { de: dataIni ? new Date(dataIni+"T12:00:00").toLocaleDateString(localeAtual(idioma)) : tr("relfin.inicio"), ate: dataFim ? new Date(dataFim+"T12:00:00").toLocaleDateString(localeAtual(idioma)) : tr("comum.hoje") });
 
   // ── exportações ──
   function exportarCSV() {
-    if (!movsFiltrados.length) { show("Nada para exportar no período."); return; }
+    if (!movsFiltrados.length) { show(tr("relfin.nada_exportar")); return; }
     const linhas = movsFiltrados.map(m => ({
-      Data: (m.data_movimento||"").slice(0,10),
-      Natureza: m.natureza,
-      Categoria: m.tipo_movimento?.descricao || "",
-      Valor: Number(m.valor||0).toFixed(2).replace(".",","),
-      Origem: m.evento?.nome || (m.partida ? `Partida ${m.partida?.adversario?.nome||""}` : ""),
-      Observacao: m.observacao || "",
+      [tr("comum.data")]: m.data_movimento ? new Date(String(m.data_movimento).slice(0,10)+"T12:00:00").toLocaleDateString(localeAtual(idioma)) : "",
+      [tr("relfin.csv_natureza")]: tr(m.natureza==="receita" ? "comum.receita" : "comum.despesa"),
+      [tr("relfin.csv_categoria")]: nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao) || "",
+      [tr("comum.valor")]: fmtNumeroExport(m.valor, idioma),
+      [tr("comum.origem")]: m.evento?.nome || (m.partida ? tr("relfin.csv_partida", { nome: m.partida?.adversario?.nome||"" }) : ""),
+      [tr("comum.observacao")]: m.observacao || "",
     }));
     const cols = Object.keys(linhas[0]);
     const esc = (v) => `"${String(v).replace(/"/g,'""')}"`;
@@ -6677,13 +6755,13 @@ function RelatorioFinanceiro({ idTime, show }) {
     const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8;" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = `relatorio-${nomeTime.replace(/\s+/g,"-")}-${hojeLocalYMD()}.csv`;
+    a.href = url; a.download = `${tr("relfin.arquivo")}-${nomeTime.replace(/\s+/g,"-")}-${hojeLocalYMD()}.csv`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => window.URL.revokeObjectURL(url), 4000);
-    show(`${linhas.length} lançamentos exportados.`);
+    show(tr(linhas.length===1 ? "relfin.exportados_sing" : "relfin.exportados_plur", { n: linhas.length }));
   }
   function exportarPDF() { window.print(); }
 
-  if (loading) return <div style={{ color:C.dim, padding:20 }}>Carregando relatório…</div>;
+  if (loading) return <div style={{ color:C.dim, padding:20 }}>{tr("relfin.carregando")}</div>;
 
   return (
     <div className="relatorio-print">
@@ -6703,12 +6781,12 @@ function RelatorioFinanceiro({ idTime, show }) {
       {/* cabeçalho + ações */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", flexWrap:"wrap", gap:12, marginBottom:18 }}>
         <div>
-          <div style={{ fontSize:20, fontWeight:800, color:C.cream }} className="txt-claro">Relatório Financeiro</div>
+          <div style={{ fontSize:20, fontWeight:800, color:C.cream }} className="txt-claro">{tr("relfin.titulo")}</div>
           <div style={{ fontSize:13, color:C.dim }} className="txt-dim">{nomeTime} · {labelPeriodo}</div>
         </div>
         <div style={{ display:"flex", gap:8 }} className="no-print">
           <Btn variant="secondary" onClick={exportarCSV}>⬇ CSV</Btn>
-          <Btn onClick={exportarPDF}>🖨️ Imprimir / PDF</Btn>
+          <Btn onClick={exportarPDF}>{tr("comum.imprimir_pdf")}</Btn>
         </div>
       </div>
 
@@ -6717,23 +6795,23 @@ function RelatorioFinanceiro({ idTime, show }) {
         <div className="no-print" style={{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"center" }}>
           <select value={modoPeriodo} onChange={e=>setModoPeriodo(e.target.value)}
             style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"9px 12px", cursor:"pointer" }}>
-            <option value="tudo">Todo o histórico</option>
-            <option value="temporada">Por temporada</option>
-            <option value="intervalo">Intervalo de datas</option>
+            <option value="tudo">{tr("relfin.todo_historico")}</option>
+            <option value="temporada">{tr("relfin.por_temporada")}</option>
+            <option value="intervalo">{tr("relfin.intervalo_datas")}</option>
           </select>
           {modoPeriodo === "temporada" && (
             <select value={tempSel} onChange={e=>setTempSel(e.target.value)}
               style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"9px 12px", cursor:"pointer" }}>
-              <option value="">Selecione a temporada</option>
-              {(temporadas||[]).map(t => <option key={t.id_temporada} value={t.id_temporada}>{t.nome}</option>)}
+              <option value="">{tr("relfin.selecione_temporada")}</option>
+              {(temporadas||[]).map(temp => <option key={temp.id_temporada} value={temp.id_temporada}>{temp.nome}</option>)}
             </select>
           )}
           {modoPeriodo === "intervalo" && (
             <>
-              <input type="date" value={dataIni} onChange={e=>setDataIni(e.target.value)}
+              <input type="date" lang={localeAtual(idioma)} title={tr("comum.mostrar_seletor_datas")} aria-label={`${tr("caixa.de")} (${tr("comum.data_dia_mes_ano")})`} value={dataIni} onChange={e=>setDataIni(e.target.value)}
                 style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"9px 12px" }}/>
-              <span style={{ color:C.dim }}>até</span>
-              <input type="date" value={dataFim} onChange={e=>setDataFim(e.target.value)}
+              <span style={{ color:C.dim }}>{tr("relfin.ate")}</span>
+              <input type="date" lang={localeAtual(idioma)} title={tr("comum.mostrar_seletor_datas")} aria-label={`${tr("caixa.ate")} (${tr("comum.data_dia_mes_ano")})`} value={dataFim} onChange={e=>setDataFim(e.target.value)}
                 style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"9px 12px" }}/>
             </>
           )}
@@ -6743,35 +6821,35 @@ function RelatorioFinanceiro({ idTime, show }) {
       {/* 1) RESUMO */}
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))", gap:12, marginBottom:16 }}>
         <Card style={{ padding:18 }} className="card-rel">
-          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">Receitas</div>
-          <div style={{ fontSize:22, fontWeight:800, color:C.win }}>{fmtMoeda(totalRec)}</div>
+          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("comum.receitas")}</div>
+          <div style={{ fontSize:22, fontWeight:800, color:C.win }}>{fm(totalRec)}</div>
         </Card>
         <Card style={{ padding:18 }} className="card-rel">
-          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">Despesas</div>
-          <div style={{ fontSize:22, fontWeight:800, color:C.loss }}>{fmtMoeda(totalDesp)}</div>
+          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("comum.despesas")}</div>
+          <div style={{ fontSize:22, fontWeight:800, color:C.loss }}>{fm(totalDesp)}</div>
         </Card>
         <Card style={{ padding:18 }} className="card-rel">
-          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">Saldo do período</div>
-          <div style={{ fontSize:22, fontWeight:800, color: saldoPeriodo>=0?C.win:C.loss }}>{fmtMoeda(saldoPeriodo)}</div>
+          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.saldo_periodo")}</div>
+          <div style={{ fontSize:22, fontWeight:800, color: saldoPeriodo>=0?C.win:C.loss }}>{fm(saldoPeriodo)}</div>
         </Card>
         {modoPeriodo === "tudo" && (
           <Card style={{ padding:18 }} className="card-rel">
-            <div style={{ fontSize:12, color:C.dim }} className="txt-dim">Saldo atual (c/ inicial)</div>
-            <div style={{ fontSize:22, fontWeight:800, color: saldoComInicial>=0?C.win:C.loss }}>{fmtMoeda(saldoComInicial)}</div>
+            <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.saldo_atual_inicial")}</div>
+            <div style={{ fontSize:22, fontWeight:800, color: saldoComInicial>=0?C.win:C.loss }}>{fm(saldoComInicial)}</div>
           </Card>
         )}
       </div>
 
       {/* 2) MENSAL com gráfico */}
       <Card style={{ padding:20, marginBottom:16 }} className="card-rel">
-        <div style={{ fontSize:14, fontWeight:700, color:C.cream, marginBottom:16 }} className="txt-claro">📅 Movimentação mês a mês</div>
-        {porMes.length === 0 ? <div style={{ color:C.dim, fontSize:13 }}>Sem lançamentos no período.</div> : (
+        <div style={{ fontSize:14, fontWeight:700, color:C.cream, marginBottom:16 }} className="txt-claro">{tr("relfin.mes_a_mes")}</div>
+        {porMes.length === 0 ? <div style={{ color:C.dim, fontSize:13 }}>{tr("relfin.sem_lancamentos")}</div> : (
           <div style={{ display:"flex", alignItems:"flex-end", gap:12, height:180, overflowX:"auto", paddingBottom:8 }}>
             {porMes.map(([ma,v]) => (
               <div key={ma} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:4, minWidth:48 }}>
                 <div style={{ display:"flex", alignItems:"flex-end", gap:3, height:140 }}>
-                  <div title={`Receita: ${fmtMoeda(v.rec)}`} style={{ width:14, height:`${Math.max(2,(v.rec/maxMes)*140)}px`, background:C.win, borderRadius:"3px 3px 0 0" }}/>
-                  <div title={`Despesa: ${fmtMoeda(v.desp)}`} style={{ width:14, height:`${Math.max(2,(v.desp/maxMes)*140)}px`, background:C.loss, borderRadius:"3px 3px 0 0" }}/>
+                  <div title={tr("relfin.receita_tooltip", { valor: fm(v.rec) })} style={{ width:14, height:`${Math.max(2,(v.rec/maxMes)*140)}px`, background:C.win, borderRadius:"3px 3px 0 0" }}/>
+                  <div title={tr("relfin.despesa_tooltip", { valor: fm(v.desp) })} style={{ width:14, height:`${Math.max(2,(v.desp/maxMes)*140)}px`, background:C.loss, borderRadius:"3px 3px 0 0" }}/>
                 </div>
                 <div style={{ fontSize:10, color:C.dim }} className="txt-dim">{fmtMesAno(ma)}</div>
               </div>
@@ -6779,21 +6857,21 @@ function RelatorioFinanceiro({ idTime, show }) {
           </div>
         )}
         <div style={{ display:"flex", gap:16, marginTop:10, fontSize:11, color:C.dim }} className="txt-dim">
-          <span><span style={{ display:"inline-block", width:10, height:10, background:C.win, borderRadius:2, marginRight:5 }}/>Receitas</span>
-          <span><span style={{ display:"inline-block", width:10, height:10, background:C.loss, borderRadius:2, marginRight:5 }}/>Despesas</span>
+          <span><span style={{ display:"inline-block", width:10, height:10, background:C.win, borderRadius:2, marginRight:5 }}/>{tr("comum.receitas")}</span>
+          <span><span style={{ display:"inline-block", width:10, height:10, background:C.loss, borderRadius:2, marginRight:5 }}/>{tr("comum.despesas")}</span>
         </div>
       </Card>
 
       {/* 3) POR CATEGORIA */}
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))", gap:16 }}>
         <Card style={{ padding:20 }} className="card-rel">
-          <div style={{ fontSize:14, fontWeight:700, color:C.win, marginBottom:14 }}>↗ Receitas por categoria</div>
-          {recPorCat.length === 0 ? <div style={{ color:C.dim, fontSize:13 }}>Nenhuma receita.</div> :
+          <div style={{ fontSize:14, fontWeight:700, color:C.win, marginBottom:14 }}>{tr("relfin.receitas_categoria")}</div>
+          {recPorCat.length === 0 ? <div style={{ color:C.dim, fontSize:13 }}>{tr("relfin.nenhuma_receita")}</div> :
             recPorCat.map(([cat,val]) => (
               <div key={cat} style={{ marginBottom:10 }}>
                 <div style={{ display:"flex", justifyContent:"space-between", fontSize:13, marginBottom:4 }}>
                   <span style={{ color:C.cream }} className="txt-claro">{cat}</span>
-                  <span style={{ color:C.win, fontWeight:700 }}>{fmtMoeda(val)}</span>
+                  <span style={{ color:C.win, fontWeight:700 }}>{fm(val)}</span>
                 </div>
                 <div style={{ height:6, background:C.bg, borderRadius:3, overflow:"hidden" }}>
                   <div style={{ width:`${(val/totalRec)*100}%`, height:"100%", background:C.win }}/>
@@ -6802,13 +6880,13 @@ function RelatorioFinanceiro({ idTime, show }) {
             ))}
         </Card>
         <Card style={{ padding:20 }} className="card-rel">
-          <div style={{ fontSize:14, fontWeight:700, color:C.loss, marginBottom:14 }}>↘ Despesas por categoria</div>
-          {despPorCat.length === 0 ? <div style={{ color:C.dim, fontSize:13 }}>Nenhuma despesa.</div> :
+          <div style={{ fontSize:14, fontWeight:700, color:C.loss, marginBottom:14 }}>{tr("relfin.despesas_categoria")}</div>
+          {despPorCat.length === 0 ? <div style={{ color:C.dim, fontSize:13 }}>{tr("relfin.nenhuma_despesa")}</div> :
             despPorCat.map(([cat,val]) => (
               <div key={cat} style={{ marginBottom:10 }}>
                 <div style={{ display:"flex", justifyContent:"space-between", fontSize:13, marginBottom:4 }}>
                   <span style={{ color:C.cream }} className="txt-claro">{cat}</span>
-                  <span style={{ color:C.loss, fontWeight:700 }}>{fmtMoeda(val)}</span>
+                  <span style={{ color:C.loss, fontWeight:700 }}>{fm(val)}</span>
                 </div>
                 <div style={{ height:6, background:C.bg, borderRadius:3, overflow:"hidden" }}>
                   <div style={{ width:`${(val/totalDesp)*100}%`, height:"100%", background:C.loss }}/>
@@ -6825,6 +6903,8 @@ function RelatorioFinanceiro({ idTime, show }) {
 // Fases 2 e 3: controle de quem vendeu quanto, meta, complemento e status.
 // NÃO mexe no caixa (isso é a Fase 4).
 function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
+  const { t: tr, idioma } = useIdioma();
+  const fm = (v) => fmtMoeda(v, idioma);
   const { confirmar, dialogo } = useConfirm();
   const valorUnit = Number(evento.valor_unitario || 0);
   const metaPadrao = Number(evento.meta_padrao || 0);
@@ -6854,8 +6934,8 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
     if (v.nome_convidado) return v.nome_convidado;
     const j = mapaJog[v.id_jogador];
     if (j) return j.apelido || j.nome;
-    if (v.id_jogador) return "Atleta"; // ainda carregando o nome
-    return "(vendedor removido)"; // atleta apagado do banco: linha órfã, admin ajusta
+    if (v.id_jogador) return tr("eventos.atleta"); // ainda carregando o nome
+    return tr("eventos.vendedor_removido"); // atleta apagado do banco: linha órfã, admin ajusta
   }
   // valores derivados de um vendedor
   function calc(v) {
@@ -6879,12 +6959,12 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
 
   async function adicionar() {
     if (novoTipo === "atleta") {
-      if (!novoJogador) { show("Escolha um atleta.", "error"); return; }
-      if (lista.some(v => String(v.id_jogador) === String(novoJogador))) { show("Esse atleta já está na lista.", "error"); return; }
+      if (!novoJogador) { show(tr("eventos.escolha_atleta"), "error"); return; }
+      if (lista.some(v => String(v.id_jogador) === String(novoJogador))) { show(tr("eventos.atleta_ja_lista"), "error"); return; }
     } else {
       const nome = novoNome.trim();
-      if (!nome) { show("Informe o nome do convidado.", "error"); return; }
-      if (lista.some(v => (v.nome_convidado || "").toLowerCase() === nome.toLowerCase())) { show("Já existe um convidado com esse nome neste evento.", "error"); return; }
+      if (!nome) { show(tr("eventos.informe_convidado"), "error"); return; }
+      if (lista.some(v => (v.nome_convidado || "").toLowerCase() === nome.toLowerCase())) { show(tr("eventos.convidado_ja_existe"), "error"); return; }
     }
     setSalvando(true);
     try {
@@ -6897,15 +6977,15 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
       await api.post("evento_vendedor", body);
       setNovoJogador(""); setNovoNome("");
       reload();
-    } catch (e) { show("Erro ao adicionar: " + e.message, "error"); }
+    } catch (e) { show(tr("eventos.erro_adicionar", { msg: e.message }), "error"); }
     finally { setSalvando(false); }
   }
 
   // adiciona de uma vez todos os atletas ativos que ainda não estão na lista
   async function adicionarTodos() {
     const faltantes = (jogadores || []).filter(j => !lista.some(v => String(v.id_jogador) === String(j.id_jogador)));
-    if (faltantes.length === 0) { show("Todos os atletas ativos já estão na lista."); return; }
-    if (!(await confirmar(`Adicionar ${faltantes.length} atleta(s) ativo(s) à lista de vendedores, cada um com meta ${metaPadrao} un.?`, { textoOk:"Adicionar todos" }))) return;
+    if (faltantes.length === 0) { show(tr("eventos.todos_atletas_lista")); return; }
+    if (!(await confirmar(tr(faltantes.length===1 ? "eventos.adicionar_todos_confirma_sing" : "eventos.adicionar_todos_confirma_plur", { n: faltantes.length, meta: metaPadrao }), { textoOk: tr("eventos.adicionar_todos_ok") }))) return;
     setSalvando(true);
     try {
       const corpo = faltantes.map(j => ({
@@ -6915,8 +6995,8 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
       }));
       await api.post("evento_vendedor", corpo); // PostgREST aceita array = insert em lote
       reload();
-      show(`${faltantes.length} atleta(s) adicionado(s).`);
-    } catch (e) { show("Erro ao adicionar em massa: " + e.message, "error"); }
+      show(tr(faltantes.length===1 ? "eventos.atletas_adicionados_sing" : "eventos.atletas_adicionados_plur", { n: faltantes.length }));
+    } catch (e) { show(tr("eventos.erro_adicionar_massa", { msg: e.message }), "error"); }
     finally { setSalvando(false); }
   }
 
@@ -6924,7 +7004,7 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
     try {
       await api.patch(`evento_vendedor?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { [campo]: valor, atualizado_em: new Date().toISOString() });
       reload();
-    } catch (e) { show("Erro ao atualizar: " + e.message, "error"); }
+    } catch (e) { show(tr("eventos.erro_atualizar", { msg: e.message }), "error"); }
   }
 
   // ── Fase 4: integração com o caixa ──
@@ -6933,9 +7013,9 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
   function montarObservacaoVenda(v) {
     const c = calc(v);
     const partes = [`${Number(v.vendidos||0)} cartões`];
-    if (c.complemento > 0) partes.push(`+ ${fmtMoeda(c.complemento)} complemento`);
+    if (c.complemento > 0) partes.push(`+ ${fm(c.complemento)} complemento`);
     let obs = `Venda de cartões — ${evento.nome} — ${nomeVend(v)} (${partes.join(" ")})`;
-    if (c.faltante > 0) obs += ` — faltaram ${fmtMoeda(c.faltante)}`;
+    if (c.faltante > 0) obs += ` — faltaram ${fm(c.faltante)}`;
     return obs;
   }
   async function lancarReceitaVendedor(v) {
@@ -6970,90 +7050,90 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
 
   async function acertar(v) {
     const c = calc(v);
-    let msg = `Acertar ${nomeVend(v)}?\n\nEntra ${fmtMoeda(c.entregue)} no caixa do time.`;
-    if (c.faltante > 0) msg += `\n\n(Meta de ${fmtMoeda(c.metaValor)} — faltaram ${fmtMoeda(c.faltante)}. Você pode acertar mesmo assim.)`;
-    if (!(await confirmar(msg, { perigoso:true, textoOk:"Confirmar" }))) return;
+    let msg = tr("eventos.acertar_confirma", { nome: nomeVend(v), valor: fm(c.entregue) });
+    if (c.faltante > 0) msg += tr("eventos.acertar_faltante", { meta: fm(c.metaValor), falta: fm(c.faltante) });
+    if (!(await confirmar(msg, { perigoso:true, textoOk: tr("comum.confirmar") }))) return;
     try {
       // 1º lança no caixa; só marca acertado se o lançamento der certo (transacional)
       await lancarReceitaVendedor(v);
       await api.patch(`evento_vendedor?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { status:"acertado", atualizado_em: new Date().toISOString() });
       reload();
-      show(`${nomeVend(v)}: acertado e lançado no caixa ✅`);
+      show(tr("eventos.acertado_caixa", { nome: nomeVend(v) }));
     } catch (e) {
       // o caixa falhou: o status permanece "aberto", sem inconsistência.
       // tenta desfazer um eventual lançamento parcial, por garantia.
       try { await removerReceitaVendedor(v); } catch(_) {}
       reload();
-      show("Não foi possível lançar no caixa — o vendedor continua em aberto. Tente de novo.", "error");
+      show(tr("eventos.erro_acertar"), "error");
     }
   }
   async function reabrir(v) {
-    if (!(await confirmar(`Reabrir ${nomeVend(v)}?\n\nO lançamento de ${fmtMoeda(calc(v).entregue)} será removido do caixa.`, { perigoso:true, textoOk:"Reabrir" }))) return;
+    if (!(await confirmar(tr("eventos.reabrir_confirma", { nome: nomeVend(v), valor: fm(calc(v).entregue) }), { perigoso:true, textoOk: tr("comum.reabrir") }))) return;
     try {
       await removerReceitaVendedor(v);
       await api.patch(`evento_vendedor?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { status:"aberto", atualizado_em: new Date().toISOString() });
       reload();
-      show(`${nomeVend(v)}: reaberto`);
+      show(tr("eventos.reaberto_nome", { nome: nomeVend(v) }));
     } catch (e) {
       reload();
-      show("Não foi possível reabrir/remover do caixa. Verifique o financeiro.", "error");
+      show(tr("eventos.erro_reabrir"), "error");
     }
   }
   async function remover(v) {
-    if (v.status === "acertado") { show("Reabra o vendedor antes de remover.", "error"); return; }
-    if (!(await confirmar(`Remover ${nomeVend(v)} deste evento?`, { perigoso:true, textoOk:"Remover" }))) return;
+    if (v.status === "acertado") { show(tr("eventos.reabra_antes_remover"), "error"); return; }
+    if (!(await confirmar(tr("eventos.remover_confirma", { nome: nomeVend(v) }), { perigoso:true, textoOk: tr("comum.remover") }))) return;
     try {
       await api.delete(`evento_vendedor?id_evento_vendedor=eq.${v.id_evento_vendedor}`);
       reload();
-    } catch (e) { show("Erro ao remover: " + e.message, "error"); }
+    } catch (e) { show(tr("eventos.erro_remover", { msg: e.message }), "error"); }
   }
 
   return (
-    <Modal title={`Vendedores — ${evento.nome}`} onClose={onClose}>
+    <Modal title={tr("eventos.vendedores_titulo", { nome: evento.nome })} onClose={onClose}>
       {dialogo}
       <div style={{ display:"flex", flexDirection:"column", gap:14, minWidth:0 }}>
         {/* Totais */}
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))", gap:10 }}>
           <div style={{ background:C.surf2, borderRadius:8, padding:"10px 12px" }}>
-            <div style={{ fontSize:11, color:C.dim }}>Unidades vendidas</div>
+            <div style={{ fontSize:11, color:C.dim }}>{tr("eventos.unidades_vendidas")}</div>
             <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>{tot.cartoes}</div>
           </div>
           <div style={{ background:C.surf2, borderRadius:8, padding:"10px 12px" }}>
-            <div style={{ fontSize:11, color:C.dim }}>Arrecadado</div>
-            <div style={{ fontSize:18, fontWeight:800, color:C.win }}>{fmtMoeda(tot.arrecadado)}</div>
+            <div style={{ fontSize:11, color:C.dim }}>{tr("eventos.arrecadado")}</div>
+            <div style={{ fontSize:18, fontWeight:800, color:C.win }}>{fm(tot.arrecadado)}</div>
           </div>
           <div style={{ background:C.surf2, borderRadius:8, padding:"10px 12px" }}>
-            <div style={{ fontSize:11, color:C.dim }}>Bateram a meta</div>
+            <div style={{ fontSize:11, color:C.dim }}>{tr("eventos.bateram_meta")}</div>
             <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>{tot.bateram}</div>
           </div>
           <div style={{ background:C.surf2, borderRadius:8, padding:"10px 12px" }}>
-            <div style={{ fontSize:11, color:C.dim }}>Em aberto</div>
+            <div style={{ fontSize:11, color:C.dim }}>{tr("eventos.em_aberto")}</div>
             <div style={{ fontSize:18, fontWeight:800, color: tot.abertos>0?C.gold:C.cream }}>{tot.abertos}</div>
           </div>
         </div>
-        <div style={{ fontSize:12, color:C.dim }}>Valor por unidade: <b style={{ color:C.cream }}>{fmtMoeda(valorUnit)}</b>{metaPadrao>0 && <> · Meta padrão: <b style={{ color:C.cream }}>{metaPadrao} un.</b></>}</div>
+        <div style={{ fontSize:12, color:C.dim }}>{tr("eventos.valor_unidade")} <b style={{ color:C.cream }}>{fm(valorUnit)}</b>{metaPadrao>0 && <> · {tr("eventos.meta_padrao")} <b style={{ color:C.cream }}>{metaPadrao} {tr("eventos.un_abrev")}</b></>}</div>
 
         {/* Adicionar vendedor */}
         {!readOnly && !eventoEncerrado && (
           <div style={{ background:C.surf2, borderRadius:8, padding:12, display:"flex", flexDirection:"column", gap:10 }}>
             <div style={{ display:"flex", gap:8 }}>
-              <button onClick={()=>setNovoTipo("atleta")} style={{ flex:1, padding:"7px", borderRadius:6, border:`1px solid ${novoTipo==="atleta"?C.gold:C.border}`, background: novoTipo==="atleta"?C.gold+"22":"transparent", color:C.cream, fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>Atleta</button>
-              <button onClick={()=>setNovoTipo("convidado")} style={{ flex:1, padding:"7px", borderRadius:6, border:`1px solid ${novoTipo==="convidado"?C.gold:C.border}`, background: novoTipo==="convidado"?C.gold+"22":"transparent", color:C.cream, fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>Convidado</button>
+              <button onClick={()=>setNovoTipo("atleta")} style={{ flex:1, padding:"7px", borderRadius:6, border:`1px solid ${novoTipo==="atleta"?C.gold:C.border}`, background: novoTipo==="atleta"?C.gold+"22":"transparent", color:C.cream, fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>{tr("eventos.atleta")}</button>
+              <button onClick={()=>setNovoTipo("convidado")} style={{ flex:1, padding:"7px", borderRadius:6, border:`1px solid ${novoTipo==="convidado"?C.gold:C.border}`, background: novoTipo==="convidado"?C.gold+"22":"transparent", color:C.cream, fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>{tr("eventos.convidado")}</button>
             </div>
             {novoTipo === "atleta" ? (
               <Select label="" value={novoJogador} onChange={e=>setNovoJogador(e.target.value)}>
-                <option value="">Selecione o atleta…</option>
+                <option value="">{tr("eventos.selecione_atleta")}</option>
                 {(jogadores||[]).filter(j => !lista.some(v => String(v.id_jogador)===String(j.id_jogador))).map(j => (
                   <option key={j.id_jogador} value={j.id_jogador}>{j.apelido || j.nome}{j.camisa?` (#${j.camisa})`:""}</option>
                 ))}
               </Select>
             ) : (
-              <Input label="" placeholder="Nome do convidado" value={novoNome} onChange={e=>setNovoNome(e.target.value)}/>
+              <Input label="" placeholder={tr("eventos.nome_convidado")} aria-label={tr("eventos.nome_convidado")} value={novoNome} onChange={e=>setNovoNome(e.target.value)}/>
             )}
-            <Btn onClick={adicionar} disabled={salvando}>{salvando?"Adicionando…":"+ Adicionar vendedor"}</Btn>
+            <Btn onClick={adicionar} disabled={salvando}>{salvando?tr("eventos.adicionando"):tr("eventos.adicionar_vendedor")}</Btn>
             {novoTipo === "atleta" && (
               <Btn variant="secondary" onClick={adicionarTodos} disabled={salvando} style={{ fontSize:13 }}>
-                ⊕ Adicionar todos os atletas ativos
+                {tr("eventos.adicionar_todos_atletas")}
               </Btn>
             )}
           </div>
@@ -7061,7 +7141,7 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
 
         {/* Lista de vendedores */}
         {lista.length === 0 ? (
-          <div style={{ textAlign:"center", color:C.dim, fontSize:13, padding:"20px 0" }}>Nenhum vendedor ainda. Adicione atletas ou convidados acima.</div>
+          <div style={{ textAlign:"center", color:C.dim, fontSize:13, padding:"20px 0" }}>{tr("eventos.nenhum_vendedor")}</div>
         ) : lista.map(v => {
           const c = calc(v);
           const acertado = v.status === "acertado";
@@ -7071,26 +7151,26 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, marginBottom:8 }}>
                 <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>
                   {nomeVend(v)}
-                  {v.nome_convidado && <span style={{ fontSize:11, color:C.gold, marginLeft:6 }}>convidado</span>}
-                  {acertado && <span style={{ fontSize:11, color:C.win, marginLeft:6 }}>✅ acertado</span>}
+                  {v.nome_convidado && <span style={{ fontSize:11, color:C.gold, marginLeft:6 }}>{tr("eventos.convidado_tag")}</span>}
+                  {acertado && <span style={{ fontSize:11, color:C.win, marginLeft:6 }}>{tr("eventos.acertado_tag")}</span>}
                 </div>
-                <div style={{ fontSize:15, fontWeight:800, color:C.win }}>{fmtMoeda(c.entregue)}</div>
+                <div style={{ fontSize:15, fontWeight:800, color:C.win }}>{fm(c.entregue)}</div>
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, marginBottom:8 }}>
                 <div>
-                  <div style={{ fontSize:10, color:C.dim, marginBottom:2 }}>Vendidos</div>
+                  <div style={{ fontSize:10, color:C.dim, marginBottom:2 }}>{tr("eventos.vendidos")}</div>
                   <input key={`vend-${v.id_evento_vendedor}-${v.vendidos}-${v.status}`} type="number" min="0" step="1" disabled={travado} defaultValue={v.vendidos||0}
                     onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.vendidos||0)) atualizarCampo(v,"vendidos",n); }}
                     style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
                 </div>
                 <div>
-                  <div style={{ fontSize:10, color:C.dim, marginBottom:2 }}>Meta (un.)</div>
+                  <div style={{ fontSize:10, color:C.dim, marginBottom:2 }}>{tr("eventos.meta_un")}</div>
                   <input key={`meta-${v.id_evento_vendedor}-${v.meta_unidades}-${v.status}`} type="number" min="0" step="1" disabled={travado} defaultValue={v.meta_unidades||0}
                     onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.meta_unidades||0)) atualizarCampo(v,"meta_unidades",n); }}
                     style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
                 </div>
                 <div>
-                  <div style={{ fontSize:10, color:C.dim, marginBottom:2 }}>Complemento (R$)</div>
+                  <div style={{ fontSize:10, color:C.dim, marginBottom:2 }}>{tr("eventos.complemento_rs")}</div>
                   <input key={`comp-${v.id_evento_vendedor}-${v.complemento}-${v.status}`} type="number" min="0" step="0.01" disabled={travado} defaultValue={v.complemento||0}
                     onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.complemento||0)) atualizarCampo(v,"complemento",n); }}
                     style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
@@ -7099,16 +7179,16 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
               {/* linha informativa de meta/faltante */}
               <div style={{ fontSize:11, color:C.dim, marginBottom: travado&&!acertado?0:8 }}>
                 {c.metaValor>0
-                  ? <>Venda {fmtMoeda(c.arrecadadoVenda)} + complemento {fmtMoeda(c.complemento)} · meta {fmtMoeda(c.metaValor)}{c.faltante>0 ? <span style={{ color:C.loss }}> · faltam {fmtMoeda(c.faltante)}</span> : <span style={{ color:C.win }}> · meta ok</span>}</>
-                  : <>Venda {fmtMoeda(c.arrecadadoVenda)} + complemento {fmtMoeda(c.complemento)} · sem meta</>}
+                  ? <>{tr("eventos.venda_complemento_meta", { venda: fm(c.arrecadadoVenda), complemento: fm(c.complemento), meta: fm(c.metaValor) })}{c.faltante>0 ? <span style={{ color:C.loss }}> {tr("eventos.faltam", { valor: fm(c.faltante) })}</span> : <span style={{ color:C.win }}> {tr("eventos.meta_ok")}</span>}</>
+                  : <>{tr("eventos.venda_complemento_sem_meta", { venda: fm(c.arrecadadoVenda), complemento: fm(c.complemento) })}</>}
               </div>
               {/* ações */}
               {!readOnly && !eventoEncerrado && (
                 <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
-                  {!acertado && <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>remover(v)}>Remover</Btn>}
+                  {!acertado && <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>remover(v)}>{tr("comum.remover")}</Btn>}
                   {acertado
-                    ? <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>reabrir(v)}>🔓 Reabrir</Btn>
-                    : <Btn style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>acertar(v)}>Acertar</Btn>}
+                    ? <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>reabrir(v)}>{tr("eventos.reabrir_btn")}</Btn>
+                    : <Btn style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>acertar(v)}>{tr("eventos.acertar")}</Btn>}
                 </div>
               )}
             </div>
@@ -7116,7 +7196,7 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
         })}
 
         <div style={{ display:"flex", justifyContent:"flex-end" }}>
-          <Btn variant="secondary" onClick={onClose}>Fechar</Btn>
+          <Btn variant="secondary" onClick={onClose}>{tr("comum.fechar")}</Btn>
         </div>
       </div>
     </Modal>
@@ -7127,6 +7207,8 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
 // ── Relatório de vendas do evento (fase 5, só-leitura) ──
 // Retrato das vendas por vendedor. Lê evento_vendedor; NÃO olha o caixa.
 function RelatorioVendas({ evento, idTime, onClose }) {
+  const { t: tr, idioma } = useIdioma();
+  const fm = (v) => fmtMoeda(v, idioma);
   const valorUnit = Number(evento.valor_unitario || 0);
   const { data: vendedores } = useQuery(
     () => api.get(`evento_vendedor?id_evento=eq.${evento.id_evento}&select=*&order=id_evento_vendedor.asc`),
@@ -7144,8 +7226,8 @@ function RelatorioVendas({ evento, idTime, onClose }) {
     if (v.nome_convidado) return v.nome_convidado;
     const j = mapaJog[v.id_jogador];
     if (j) return j.apelido || j.nome;
-    if (v.id_jogador) return "Atleta";
-    return "(removido)";
+    if (v.id_jogador) return tr("eventos.atleta");
+    return tr("eventos.removido");
   }
   function calc(v) {
     const venda = Number(v.vendidos || 0) * valorUnit;
@@ -7175,24 +7257,24 @@ function RelatorioVendas({ evento, idTime, onClose }) {
     return acc;
   }, { cartoes:0, venda:0, complemento:0, entregue:0, comMeta:0, bateram:0, acertados:0, abertos:0 });
 
-  const dataStr = evento.data_evento ? new Date(evento.data_evento+"T12:00:00").toLocaleDateString(localeNerd()) : "sem data";
+  const dataStr = evento.data_evento ? new Date(evento.data_evento+"T12:00:00").toLocaleDateString(localeAtual(idioma)) : tr("eventos.sem_data");
 
   function exportarCSV() {
     if (!linhas.length) return;
-    const cols = ["Vendedor","Tipo","Vendidos","Venda(R$)","Complemento(R$)","Meta(un)","Meta(R$)","Entregue(R$)","Falta(R$)","Status"];
+    const cols = [tr("eventos.vendedor"),tr("comum.tipo"),tr("eventos.vendidos"),tr("eventos.csv_venda_rs"),tr("eventos.csv_complemento_rs"),tr("eventos.csv_meta_un"),tr("eventos.csv_meta_rs"),tr("eventos.csv_entregue_rs"),tr("eventos.csv_falta_rs"),tr("comum.status")];
     const esc = (x) => `"${String(x).replace(/"/g,'""')}"`;
-    const fmt = (n) => Number(n).toFixed(2).replace(".",",");
+    const fmt = (n) => fmtNumeroExport(n, idioma);
     const rows = ordenadas.map(l => [
-      l.nome, l.v.nome_convidado ? "convidado" : "atleta",
+      l.nome, l.v.nome_convidado ? tr("eventos.convidado_tag") : tr("eventos.atleta_tag"),
       l.v.vendidos||0, fmt(l.venda), fmt(l.complemento),
       l.v.meta_unidades||0, fmt(l.metaValor), fmt(l.entregue),
-      fmt(l.faltante), l.v.status,
+      fmt(l.faltante), tr(l.v.status==="acertado" ? "eventos.acertado" : "eventos.aberto"),
     ]);
     const csv = [cols.join(";"), ...rows.map(r => r.map(esc).join(";"))].join("\n");
     const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8;" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = `vendas-${(evento.nome||"evento").replace(/\s+/g,"-")}.csv`;
+    a.href = url; a.download = `${tr("eventos.arquivo_vendas")}-${(evento.nome||tr("eventos.arquivo_evento")).replace(/\s+/g,"-")}.csv`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => window.URL.revokeObjectURL(url), 4000);
   }
   function exportarPDF() { window.print(); }
@@ -7220,24 +7302,24 @@ function RelatorioVendas({ evento, idTime, onClose }) {
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", flexWrap:"wrap", gap:10, marginBottom:16 }}>
           <div>
-            <div style={{ fontSize:18, fontWeight:800, color:C.cream }} className="clr">Relatório de vendas</div>
-            <div style={{ fontSize:13, color:C.dim }} className="clr">{evento.nome} · {dataStr} · {fmtMoeda(valorUnit)}/unidade</div>
+            <div style={{ fontSize:18, fontWeight:800, color:C.cream }} className="clr">{tr("eventos.rel_vendas_titulo")}</div>
+            <div style={{ fontSize:13, color:C.dim }} className="clr">{evento.nome} · {dataStr} · {fm(valorUnit)}{tr("eventos.por_unidade")}</div>
           </div>
           <div style={{ display:"flex", gap:8 }} className="no-print">
             <Btn variant="secondary" onClick={exportarCSV}>⬇ CSV</Btn>
-            <Btn onClick={exportarPDF}>🖨️ Imprimir / PDF</Btn>
+            <Btn onClick={exportarPDF}>{tr("comum.imprimir_pdf")}</Btn>
           </div>
         </div>
 
         {/* Totais */}
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(110px,1fr))", gap:10, marginBottom:16 }}>
           {[
-            { l:"Unidades", v:tot.cartoes, c:C.cream },
-            { l:"Arrecadado", v:fmtMoeda(tot.entregue), c:C.win },
-            { l:"Sendo venda", v:fmtMoeda(tot.venda), c:C.cream },
-            { l:"Complementos", v:fmtMoeda(tot.complemento), c:C.cream },
-            { l:"Bateram meta", v:`${tot.bateram}/${tot.comMeta}`, c:C.cream },
-            { l:"Em aberto", v:tot.abertos, c: tot.abertos>0?C.gold:C.cream },
+            { l:tr("eventos.unidades"), v:tot.cartoes, c:C.cream },
+            { l:tr("eventos.arrecadado"), v:fm(tot.entregue), c:C.win },
+            { l:tr("eventos.sendo_venda"), v:fm(tot.venda), c:C.cream },
+            { l:tr("eventos.complementos"), v:fm(tot.complemento), c:C.cream },
+            { l:tr("eventos.bateram_meta_curto"), v:`${tot.bateram}/${tot.comMeta}`, c:C.cream },
+            { l:tr("eventos.em_aberto"), v:tot.abertos, c: tot.abertos>0?C.gold:C.cream },
           ].map((x,i)=>(
             <div key={i} style={{ background:C.surf2, borderRadius:8, padding:"10px 12px" }} className="clr">
               <div style={{ fontSize:11, color:C.dim }} className="clr">{x.l}</div>
@@ -7248,36 +7330,36 @@ function RelatorioVendas({ evento, idTime, onClose }) {
 
         {/* Tabela */}
         {linhas.length === 0 ? (
-          <div style={{ textAlign:"center", color:C.dim, fontSize:13, padding:"20px 0" }}>Nenhum vendedor neste evento.</div>
+          <div style={{ textAlign:"center", color:C.dim, fontSize:13, padding:"20px 0" }}>{tr("eventos.nenhum_vendedor_evento")}</div>
         ) : (
           <div style={{ overflowX:"auto" }}>
             <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
               <thead><tr style={{ background:C.surf2 }}>
-                <Th k="nome">Vendedor</Th>
-                <Th k="vendidos" alin="right">Vendidos</Th>
-                <Th alin="right">Venda</Th>
-                <Th alin="right">Compl.</Th>
-                <Th alin="right">Meta</Th>
-                <Th k="arrecadado" alin="right">Entregue</Th>
-                <Th alin="right">Falta</Th>
-                <Th k="status">Status</Th>
+                <Th k="nome">{tr("eventos.vendedor")}</Th>
+                <Th k="vendidos" alin="right">{tr("eventos.vendidos")}</Th>
+                <Th alin="right">{tr("eventos.venda")}</Th>
+                <Th alin="right">{tr("eventos.compl_curto")}</Th>
+                <Th alin="right">{tr("eventos.meta")}</Th>
+                <Th k="arrecadado" alin="right">{tr("eventos.entregue")}</Th>
+                <Th alin="right">{tr("eventos.falta")}</Th>
+                <Th k="status">{tr("comum.status")}</Th>
               </tr></thead>
               <tbody>
                 {ordenadas.map((l,i) => (
                   <tr key={l.v.id_evento_vendedor} style={{ background: i%2===0?C.surface:C.bg }} className="clr">
                     <td style={{ padding:"8px 10px", color:C.cream, fontWeight:600 }} className="clr">
-                      {l.nome}{l.v.nome_convidado && <span style={{ fontSize:10, color:C.gold, marginLeft:5 }}>convidado</span>}
+                      {l.nome}{l.v.nome_convidado && <span style={{ fontSize:10, color:C.gold, marginLeft:5 }}>{tr("eventos.convidado_tag")}</span>}
                     </td>
                     <td style={{ padding:"8px 10px", textAlign:"right", color:C.cream }} className="clr">{l.v.vendidos||0}</td>
-                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.dim }} className="clr">{fmtMoeda(l.venda)}</td>
-                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.dim }} className="clr">{l.complemento>0?fmtMoeda(l.complemento):"—"}</td>
-                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.dim }} className="clr">{l.metaValor>0?fmtMoeda(l.metaValor):"—"}</td>
-                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.win, fontWeight:700 }} className="clr">{fmtMoeda(l.entregue)}</td>
-                    <td style={{ padding:"8px 10px", textAlign:"right", color: l.faltante>0?C.loss:C.dim }} className="clr">{l.faltante>0?fmtMoeda(l.faltante):"—"}</td>
+                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.dim }} className="clr">{fm(l.venda)}</td>
+                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.dim }} className="clr">{l.complemento>0?fm(l.complemento):"—"}</td>
+                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.dim }} className="clr">{l.metaValor>0?fm(l.metaValor):"—"}</td>
+                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.win, fontWeight:700 }} className="clr">{fm(l.entregue)}</td>
+                    <td style={{ padding:"8px 10px", textAlign:"right", color: l.faltante>0?C.loss:C.dim }} className="clr">{l.faltante>0?fm(l.faltante):"—"}</td>
                     <td style={{ padding:"8px 10px" }} className="clr">
                       {l.v.status==="acertado"
-                        ? <span style={{ color:C.win, fontSize:12, fontWeight:700 }}>✅ acertado</span>
-                        : <span style={{ color:C.gold, fontSize:12 }}>aberto</span>}
+                        ? <span style={{ color:C.win, fontSize:12, fontWeight:700 }}>{tr("eventos.acertado_tag")}</span>
+                        : <span style={{ color:C.gold, fontSize:12 }}>{tr("eventos.aberto")}</span>}
                     </td>
                   </tr>
                 ))}
@@ -7287,7 +7369,7 @@ function RelatorioVendas({ evento, idTime, onClose }) {
         )}
 
         <div style={{ display:"flex", justifyContent:"flex-end", marginTop:16 }} className="no-print">
-          <Btn variant="secondary" onClick={onClose}>Fechar</Btn>
+          <Btn variant="secondary" onClick={onClose}>{tr("comum.fechar")}</Btn>
         </div>
       </div>
     </Modal>
@@ -7296,6 +7378,8 @@ function RelatorioVendas({ evento, idTime, onClose }) {
 
 
 function CrudEventos({ idTime, show, readOnly }) {
+  const { t: tr, idioma } = useIdioma();
+  const fm = (v) => fmtMoeda(v, idioma);
   const { confirmar, dialogo } = useConfirm();
   // idTime recebido por prop (filtrado pelo usuário logado no componente pai)
   const { data: _timeEvento } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,cidade:id_cidade_sede(nome,estado)&limit=1`) : Promise.resolve([]), [idTime]);
@@ -7354,8 +7438,8 @@ function CrudEventos({ idTime, show, readOnly }) {
   }
 
   async function salvar() {
-    if (!form.nome?.trim()) { show("Informe o nome do evento.", "error"); return; }
-    if (!linkLocalValido(form.link_local)) { show(`Link inválido. Recebido: "${String(form.link_local).slice(0,60)}". Cole um link do mapa.`, "error"); return; }
+    if (!form.nome?.trim()) { show(tr("eventos.informe_nome"), "error"); return; }
+    if (!linkLocalValido(form.link_local)) { show(tr("eventos.link_invalido", { trecho: String(form.link_local).slice(0,60) }), "error"); return; }
     setSaving(true);
     try {
       const ehFin = form.eh_financeiro !== false; // default true
@@ -7375,13 +7459,13 @@ function CrudEventos({ idTime, show, readOnly }) {
       };
       if (modal==="editar") await api.patch(`evento?id_evento=eq.${form.id_evento}`, body);
       else await api.post(`evento`, body);
-      show("Evento salvo!"); setModal(null); reload();
-    } catch(e){ show("Erro: "+e.message, "error"); }
+      show(tr("eventos.salvo")); setModal(null); reload();
+    } catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
     finally { setSaving(false); }
   }
 
   function abrirEditar(ev) {
-    if (ev.status==="encerrado") { show("Evento encerrado não pode ser editado.", "error"); return; }
+    if (ev.status==="encerrado") { show(tr("eventos.encerrado_nao_edita"), "error"); return; }
     setForm({ ...ev, meta:ev.meta||"", resultado_direto:ev.resultado_direto||"", eh_financeiro: ev.eh_financeiro !== false, controla_venda: !!ev.controla_venda, valor_unitario: ev.valor_unitario||"", meta_padrao: ev.meta_padrao||"" }); setModal("editar");
   }
 
@@ -7400,12 +7484,12 @@ function CrudEventos({ idTime, show, readOnly }) {
     const entregueDe = (v) => Number(v.vendidos||0)*valorUnit + Number(v.complemento||0);
     const totalAbertos = vendAbertos.reduce((s,v)=>s+entregueDe(v),0);
 
-    let msg = `Encerrar "${ev.nome}"?\nResultado: ${fmtMoeda(resultado)}\nMeta: ${fmtMoeda(ev.meta)}\n${atingiu?"✅ Meta atingida":"❌ Abaixo da meta"}`;
+    let msg = tr("eventos.encerrar_confirma", { nome: ev.nome, resultado: fm(resultado), meta: fm(ev.meta), status: atingiu ? tr("eventos.meta_atingida") : tr("eventos.abaixo_meta") });
     if (vendAbertos.length > 0) {
-      msg += `\n\n⚠️ ${vendAbertos.length} vendedor(es) ainda em aberto, somando ${fmtMoeda(totalAbertos)}.\nAo encerrar, eles serão ACERTADOS e lançados no caixa automaticamente.`;
+      msg += tr(vendAbertos.length===1 ? "eventos.vendedores_abertos_aviso_sing" : "eventos.vendedores_abertos_aviso_plur", { n: vendAbertos.length, valor: fm(totalAbertos) });
     }
-    if (!(await confirmar(msg, { perigoso:true, textoOk:"Confirmar" }))) return;
-    if (vendAbertos.length > 0) setProcessando(`Acertando ${vendAbertos.length} vendedor(es) e lançando no caixa…`);
+    if (!(await confirmar(msg, { perigoso:true, textoOk: tr("comum.confirmar") }))) return;
+    if (vendAbertos.length > 0) setProcessando(tr(vendAbertos.length===1 ? "eventos.processando_sing" : "eventos.processando_plur", { n: vendAbertos.length }));
     try {
       // acerta cada vendedor em aberto: lança no caixa + marca acertado
       // processa cada vendedor de forma resiliente; conta sucessos e falhas
@@ -7420,9 +7504,9 @@ function CrudEventos({ idTime, show, readOnly }) {
             try { const j = await api.get(`jogador?id_jogador=eq.${v.id_jogador}&select=nome,apelido&limit=1`); nome = j?.[0]?.apelido || j?.[0]?.nome || "Atleta"; } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
           }
           const partes = [`${Number(v.vendidos||0)} cartões`];
-          if (Number(v.complemento||0) > 0) partes.push(`+ ${fmtMoeda(v.complemento)} complemento`);
+          if (Number(v.complemento||0) > 0) partes.push(`+ ${fm(v.complemento)} complemento`);
           let obs = `Venda de cartões — ${ev.nome} — ${nome} (${partes.join(" ")})`;
-          if (faltante > 0) obs += ` — faltaram ${fmtMoeda(faltante)}`;
+          if (faltante > 0) obs += ` — faltaram ${fm(faltante)}`;
           let idTipo = null;
           try {
             const t = await api.get(`tipo_movimento?id_time=eq.${idTime}&natureza=eq.receita&descricao=eq.${encodeURIComponent("Venda de cartões")}&select=id_tipo_movimento&limit=1`);
@@ -7449,29 +7533,29 @@ function CrudEventos({ idTime, show, readOnly }) {
       if (falhas.length > 0) {
         setProcessando(null);
         reload();
-        show(`${okCount} vendedor(es) acertado(s), mas ${falhas.length} falhou(aram). O evento NÃO foi encerrado — resolva os pendentes e tente de novo.`, "error");
+        show(tr("eventos.encerrar_falhas", { ok: okCount, falhas: falhas.length }), "error");
         return;
       }
       await api.patch(`evento?id_evento=eq.${ev.id_evento}`, { status:"encerrado", resultado_final:resultado, meta_atingida:atingiu });
       setProcessando(null);
-      show(vendAbertos.length>0 ? `Evento encerrado! ${vendAbertos.length} vendedor(es) acertado(s).` : "Evento encerrado!"); reload();
-    } catch(e){ setProcessando(null); show("Erro ao encerrar: "+e.message, "error"); reload(); }
+      show(vendAbertos.length>0 ? tr(vendAbertos.length===1 ? "eventos.encerrado_vendedores_sing" : "eventos.encerrado_vendedores_plur", { n: vendAbertos.length }) : tr("eventos.encerrado_ok")); reload();
+    } catch(e){ setProcessando(null); show(tr("eventos.erro_encerrar", { msg: e.message }), "error"); reload(); }
   }
 
   async function reabrir(ev) {
-    if (!(await confirmar(`Reabrir "${ev.nome}"?\nO resultado deixará de ficar congelado e voltará a ser ${ev.modo==="direto"?"o valor digitado":"calculado pelos lançamentos"}.`, { textoOk:"Reabrir" }))) return;
+    if (!(await confirmar(tr("eventos.reabrir_confirma_evento", { nome: ev.nome, modo: tr(ev.modo==="direto" ? "eventos.modo_digitado" : "eventos.modo_calculado") }), { textoOk: tr("comum.reabrir") }))) return;
     try {
       await api.patch(`evento?id_evento=eq.${ev.id_evento}`, { status:"aberto", resultado_final:null, meta_atingida:null });
-      show("Evento reaberto!"); reload();
-    } catch(e){ show("Erro: "+e.message, "error"); }
+      show(tr("eventos.reaberto_ok")); reload();
+    } catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
   }
 
   async function excluir(ev) {
     const temMov = (movsEvento||[]).some(m=>m.id_evento===ev.id_evento);
-    if (temMov) { show("Este evento tem lançamentos vinculados e não pode ser excluído.", "error"); return; }
-    if (!(await confirmar(`Excluir o evento "${ev.nome}"?`, { perigoso:true, textoOk:"Excluir" }))) return;
-    try { await api.delete(`evento?id_evento=eq.${ev.id_evento}`); show("Evento excluído."); reload(); }
-    catch(e){ show("Erro: "+e.message, "error"); }
+    if (temMov) { show(tr("eventos.tem_lancamentos"), "error"); return; }
+    if (!(await confirmar(tr("eventos.excluir_confirma", { nome: ev.nome }), { perigoso:true, textoOk: tr("comum.excluir") }))) return;
+    try { await api.delete(`evento?id_evento=eq.${ev.id_evento}`); show(tr("eventos.excluido")); reload(); }
+    catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
   }
 
   // Lançar movimento dentro de um evento detalhado
@@ -7482,9 +7566,9 @@ function CrudEventos({ idTime, show, readOnly }) {
   function setM(k,v){ setFormMov(f=>({ ...f, [k]:v })); }
 
   async function salvarMov() {
-    const tipo = (tiposMov||[]).find(t=>String(t.id_tipo_movimento)===String(formMov.id_tipo_movimento));
-    if (!tipo) { show("Selecione o tipo.", "error"); return; }
-    if (!formMov.valor || Number(formMov.valor)<=0) { show("Informe um valor válido.", "error"); return; }
+    const tipo = (tiposMov||[]).find(item=>String(item.id_tipo_movimento)===String(formMov.id_tipo_movimento));
+    if (!tipo) { show(tr("eventos.selecione_tipo"), "error"); return; }
+    if (!formMov.valor || Number(formMov.valor)<=0) { show(tr("eventos.valor_valido"), "error"); return; }
     setSaving(true);
     try {
       await api.post(`movimento_caixa`, {
@@ -7493,15 +7577,15 @@ function CrudEventos({ idTime, show, readOnly }) {
         observacao: formMov.observacao||null, origem:"evento", id_evento: formMov.id_evento,
         registrado_por: emailUsuarioLogado(),
       });
-      show("Lançamento adicionado!"); setFormMov(f=>({ ...f, valor:"", observacao:"" })); reloadMovs();
-    } catch(e){ show("Erro: "+e.message, "error"); }
+      show(tr("eventos.lancamento_adicionado")); setFormMov(f=>({ ...f, valor:"", observacao:"" })); reloadMovs();
+    } catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
     finally { setSaving(false); }
   }
 
   async function removerMov(m) {
-    if (!(await confirmar("Remover este lançamento?", { perigoso:true, textoOk:"Remover" }))) return;
-    try { await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`); show("Removido."); reloadMovs(); }
-    catch(e){ show("Erro: "+e.message, "error"); }
+    if (!(await confirmar(tr("eventos.remover_lancamento_confirma"), { perigoso:true, textoOk: tr("comum.remover") }))) return;
+    try { await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`); show(tr("eventos.removido_ok")); reloadMovs(); }
+    catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
   }
 
   if (loading) return <Spinner/>;
@@ -7509,12 +7593,12 @@ function CrudEventos({ idTime, show, readOnly }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       {dialogo}
-      {!readOnly && <div><Btn onClick={abrirNovo}>+ Novo Evento</Btn></div>}
+      {!readOnly && <div><Btn onClick={abrirNovo}>{tr("eventos.novo_btn")}</Btn></div>}
 
       {(eventos||[]).length === 0 && !loading && (
-        <EstadoVazio icone="🎉" titulo="Nenhum evento ainda"
-          texto="Crie eventos de arrecadação (churrasco, rifa, festa) com meta e controle financeiro, ou eventos só de presença (como uma janta) para organizar quem vai — sem mexer em dinheiro."
-          acaoLabel={!readOnly ? "+ Criar primeiro evento" : null} onAcao={!readOnly ? abrirNovo : null}/>
+        <EstadoVazio icone="🎉" titulo={tr("eventos.vazio_titulo")}
+          texto={tr("eventos.vazio_texto")}
+          acaoLabel={!readOnly ? tr("eventos.criar_primeiro") : null} onAcao={!readOnly ? abrirNovo : null}/>
       )}
 
       {/* ── Filtros inteligentes ── */}
@@ -7531,18 +7615,18 @@ function CrudEventos({ idTime, show, readOnly }) {
         );
         return (
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-            <Input placeholder="🔍 Buscar evento pelo nome..." value={buscaEv} onChange={e=>setBuscaEv(e.target.value)} aria-label="Buscar evento" style={{ maxWidth:320 }} />
+            <Input placeholder={tr("eventos.buscar_ph")} value={buscaEv} onChange={e=>setBuscaEv(e.target.value)} aria-label={tr("eventos.buscar_aria")} style={{ maxWidth:320 }} />
             <div style={{ display:"flex", gap:8, flexWrap:"wrap", alignItems:"center" }}>
-              <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>Tipo:</span>
-              {chip(filtroTipo==="todos", `Todos (${cnt.todos})`, ()=>setFiltroTipo("todos"), "t-todos")}
-              {chip(filtroTipo==="financeiro", `💰 Arrecadação (${cnt.financeiro})`, ()=>setFiltroTipo("financeiro"), "t-fin")}
-              {chip(filtroTipo==="presenca", `📋 Presença (${cnt.presenca})`, ()=>setFiltroTipo("presenca"), "t-pres")}
+              <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>{tr("eventos.filtro_tipo")}</span>
+              {chip(filtroTipo==="todos", tr("eventos.todos_n", { n: cnt.todos }), ()=>setFiltroTipo("todos"), "t-todos")}
+              {chip(filtroTipo==="financeiro", tr("eventos.arrecadacao_n", { n: cnt.financeiro }), ()=>setFiltroTipo("financeiro"), "t-fin")}
+              {chip(filtroTipo==="presenca", tr("eventos.presenca_n", { n: cnt.presenca }), ()=>setFiltroTipo("presenca"), "t-pres")}
             </div>
             <div style={{ display:"flex", gap:8, flexWrap:"wrap", alignItems:"center" }}>
-              <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>Situação:</span>
-              {chip(filtroStatus==="todos", "Todas", ()=>setFiltroStatus("todos"), "s-todos")}
-              {chip(filtroStatus==="andamento", `Em andamento (${cnt.andamento})`, ()=>setFiltroStatus("andamento"), "s-and")}
-              {chip(filtroStatus==="encerrado", `Encerrados (${cnt.encerrado})`, ()=>setFiltroStatus("encerrado"), "s-enc")}
+              <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>{tr("eventos.filtro_situacao")}</span>
+              {chip(filtroStatus==="todos", tr("comum.todas"), ()=>setFiltroStatus("todos"), "s-todos")}
+              {chip(filtroStatus==="andamento", tr("eventos.em_andamento_n", { n: cnt.andamento }), ()=>setFiltroStatus("andamento"), "s-and")}
+              {chip(filtroStatus==="encerrado", tr("eventos.encerrados_n", { n: cnt.encerrado }), ()=>setFiltroStatus("encerrado"), "s-enc")}
             </div>
           </div>
         );
@@ -7562,11 +7646,11 @@ function CrudEventos({ idTime, show, readOnly }) {
           return true;
         });
         if (filtrados.length === 0) {
-          return <div style={{ textAlign:"center", color:C.dim, fontSize:14, padding:"30px 16px", background:C.surface, border:`1px solid ${C.border}`, borderRadius:12 }}>Nenhum evento com esse filtro.</div>;
+          return <div style={{ textAlign:"center", color:C.dim, fontSize:14, padding:"30px 16px", background:C.surface, border:`1px solid ${C.border}`, borderRadius:12 }}>{tr("eventos.nenhum_filtro")}</div>;
         }
         const emAndamento = filtrados.filter(ev => ev.status!=="encerrado");
         const encerrados  = filtrados.filter(ev => ev.status==="encerrado");
-        const MESES = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+        
 
         const renderEventoCard = (ev) => {
           const ehFin = ev.eh_financeiro !== false; // eventos antigos (sem o campo) = financeiros
@@ -7581,15 +7665,15 @@ function CrudEventos({ idTime, show, readOnly }) {
           const d = ev.data_evento ? new Date(ev.data_evento+"T12:00:00") : null;
 
           // badge de tipo/situação
-          const badge = encerrado ? { txt:"🏁 Encerrado", bg:C.surf2, cor:C.dim, bd:C.border }
-                       : ehFin    ? { txt:"💰 Arrecadação", bg:C.gold+"22", cor:C.gold, bd:C.gold }
-                                  : { txt:"📋 Presença", bg:C.surf2, cor:C.dim, bd:C.border };
+          const badge = encerrado ? { txt:tr("eventos.badge_encerrado"), bg:C.surf2, cor:C.dim, bd:C.border }
+                       : ehFin    ? { txt:tr("eventos.badge_arrecadacao"), bg:C.gold+"22", cor:C.gold, bd:C.gold }
+                                  : { txt:tr("eventos.badge_presenca"), bg:C.surf2, cor:C.dim, bd:C.border };
 
           return (
             <Card key={ev.id_evento} style={{ padding:14, display:"flex", gap:13, opacity: encerrado ? 0.72 : 1 }}>
               {/* Tile de data */}
               <div style={{ width:52, flexShrink:0, borderRadius:10, overflow:"hidden", border:`1px solid ${C.border}`, textAlign:"center", alignSelf:"flex-start" }}>
-                <div style={{ background:C.gold, color:"#0B3D2E", fontSize:10, fontWeight:800, textTransform:"uppercase", padding:"2px 0", letterSpacing:"0.05em" }}>{d ? MESES[d.getMonth()] : "—"}</div>
+                <div style={{ background:C.gold, color:"#0B3D2E", fontSize:10, fontWeight:800, textTransform:"uppercase", padding:"2px 0", letterSpacing:"0.05em" }}>{d ? nomeMes(idioma, d.getMonth()+1, "short") : "—"}</div>
                 <div style={{ background:C.surf2, color:C.cream, fontSize:22, fontWeight:800, padding:"5px 0 6px" }}>{d ? String(d.getDate()).padStart(2,"0") : "—"}</div>
               </div>
 
@@ -7600,39 +7684,39 @@ function CrudEventos({ idTime, show, readOnly }) {
                   <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:badge.bg, color:badge.cor, border:`1px solid ${badge.bd}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{badge.txt}</span>
                 </div>
                 <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>
-                  {ev.temporada?.nome || "Sem temporada"}
-                  {ehFin && ` · ${ev.modo==="direto"?"resultado direto":"detalhado"}`}
+                  {ev.temporada?.nome || tr("comum.sem_temporada")}
+                  {ehFin && ` · ${tr(ev.modo==="direto" ? "eventos.resultado_direto_curto" : "eventos.detalhado_curto")}`}
                 </div>
 
                 {/* Financeiro: barra de progresso da meta */}
                 {ehFin && meta>0 && (
                   <div style={{ marginTop:11 }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:5 }}>
-                      <span style={{ fontSize:17, fontWeight:800, color:C.cream }}>{fmtMoeda(resultado)} <span style={{ fontSize:12, fontWeight:600, color:C.dim }}>/ {fmtMoeda(meta)}</span></span>
+                      <span style={{ fontSize:17, fontWeight:800, color:C.cream }}>{fm(resultado)} <span style={{ fontSize:12, fontWeight:600, color:C.dim }}>/ {fm(meta)}</span></span>
                       <span style={{ fontSize:12, fontWeight:800, color: atingiu?C.win:C.gold }}>{pct}%</span>
                     </div>
                     <div style={{ height:9, background:C.surf2, borderRadius:6, overflow:"hidden" }}>
                       <div style={{ height:"100%", width:`${Math.min(Math.max(pct,0),100)}%`, borderRadius:6, background: atingiu ? "linear-gradient(90deg,#4CAF50,#6FCF73)" : "linear-gradient(90deg,#E8A020,#f0b84a)" }}/>
                     </div>
                     <div style={{ fontSize:11, fontWeight:700, marginTop:6, color: atingiu?C.win:C.dim }}>
-                      {atingiu ? (resultado>meta ? `✅ Meta superada em ${fmtMoeda(resultado-meta)}` : "✅ Meta atingida") : `Faltam ${fmtMoeda(meta-resultado)} pra bater a meta`}
+                      {atingiu ? (resultado>meta ? tr("eventos.meta_superada", { valor: fm(resultado-meta) }) : tr("eventos.meta_atingida")) : tr("eventos.faltam_meta", { valor: fm(meta-resultado) })}
                     </div>
                   </div>
                 )}
                 {/* Financeiro sem meta definida: mostra só o resultado */}
                 {ehFin && meta<=0 && (
-                  <div style={{ fontSize:18, fontWeight:800, color: resultado>=0?C.win:C.loss, marginTop:8 }}>{fmtMoeda(resultado)} <span style={{ fontSize:11, color:C.dim, fontWeight:600 }}>· sem meta</span></div>
+                  <div style={{ fontSize:18, fontWeight:800, color: resultado>=0?C.win:C.loss, marginTop:8 }}>{fm(resultado)} <span style={{ fontSize:11, color:C.dim, fontWeight:600 }}>{tr("eventos.sem_meta")}</span></div>
                 )}
 
                 {/* Presença: contador de confirmados */}
                 {!ehFin && (
                   <div style={{ marginTop:10, fontSize:14, color:C.cream, fontWeight:700, display:"flex", gap:12, flexWrap:"wrap", alignItems:"center" }}>
                     {(conf.vou+conf.talvez+conf.nao) === 0
-                      ? <span style={{ color:C.dim, fontWeight:400, fontSize:13 }}>Sem confirmações ainda</span>
+                      ? <span style={{ color:C.dim, fontWeight:400, fontSize:13 }}>{tr("eventos.sem_confirmacoes")}</span>
                       : <>
-                          <span>✅ <b style={{ color:C.win }}>{conf.vou}</b> confirmados</span>
-                          {conf.talvez>0 && <span style={{ color:C.dim, fontWeight:400, fontSize:13 }}>🤔 {conf.talvez} talvez</span>}
-                          {conf.nao>0 && <span style={{ color:C.dim, fontWeight:400, fontSize:13 }}>❌ {conf.nao} não</span>}
+                          <span>✅ <b style={{ color:C.win }}>{conf.vou}</b> {tr("eventos.confirmados_n")}</span>
+                          {conf.talvez>0 && <span style={{ color:C.dim, fontWeight:400, fontSize:13 }}>🤔 {conf.talvez} {tr("eventos.talvez_n")}</span>}
+                          {conf.nao>0 && <span style={{ color:C.dim, fontWeight:400, fontSize:13 }}>❌ {conf.nao} {tr("eventos.nao_n")}</span>}
                         </>}
                   </div>
                 )}
@@ -7642,10 +7726,10 @@ function CrudEventos({ idTime, show, readOnly }) {
                   <div style={{ marginTop:12, background:C.surf2, borderRadius:8, padding:"10px 14px" }}>
                     {movs.map(m => (
                       <div key={m.id_movimento} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"4px 0", fontSize:12 }}>
-                        <span style={{ color:C.dim }}>{m.tipo_movimento?.descricao}{m.observacao?` — ${m.observacao}`:""}</span>
+                        <span style={{ color:C.dim }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao)}{m.observacao?` — ${m.observacao}`:""}</span>
                         <span style={{ display:"flex", gap:10, alignItems:"center" }}>
-                          <span style={{ color: m.natureza==="receita"?C.win:C.loss, fontWeight:700 }}>{m.natureza==="receita"?"+":"−"} {fmtMoeda(m.valor)}</span>
-                          {!readOnly && !encerrado && <button onClick={()=>removerMov(m)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:14 }}>✕</button>}
+                          <span style={{ color: m.natureza==="receita"?C.win:C.loss, fontWeight:700 }}>{m.natureza==="receita"?"+":"−"} {fm(m.valor)}</span>
+                          {!readOnly && !encerrado && <button onClick={()=>removerMov(m)} aria-label={tr("eventos.remover_lancamento_aria")} title={tr("eventos.remover_lancamento_aria")} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:14 }}>✕</button>}
                         </span>
                       </div>
                     ))}
@@ -7655,18 +7739,18 @@ function CrudEventos({ idTime, show, readOnly }) {
                 {/* Ações */}
                 {!readOnly && (
                   <div style={{ display:"flex", gap:8, marginTop:13, flexWrap:"wrap", alignItems:"center" }}>
-                    {ehFin && !encerrado && ev.modo==="detalhado" && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>abrirLancar(ev)}>+ Lançar</Btn>}
-                    {ehFin && !encerrado && ev.controla_venda && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setVendedoresDe(ev)}>🎟️ Vendedores</Btn>}
-                    {ehFin && encerrado && ev.controla_venda && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setRelatorioDe(ev)}>📊 Relatório</Btn>}
-                    {!ehFin && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setLinkEvento(ev)}>📲 Link de confirmação</Btn>}
+                    {ehFin && !encerrado && ev.modo==="detalhado" && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>abrirLancar(ev)}>{tr("eventos.lancar_btn")}</Btn>}
+                    {ehFin && !encerrado && ev.controla_venda && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setVendedoresDe(ev)}>{tr("eventos.vendedores_btn")}</Btn>}
+                    {ehFin && encerrado && ev.controla_venda && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setRelatorioDe(ev)}>{tr("eventos.relatorio_btn")}</Btn>}
+                    {!ehFin && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setLinkEvento(ev)}>{tr("eventos.link_confirmacao_btn")}</Btn>}
                     <span style={{ marginLeft:"auto" }}>
                       <MenuAcoes acoes={[
-                        !encerrado && { label:"✏️ Editar evento", onClick:()=>abrirEditar(ev) },
-                        ehFin && { label:"📲 Link de confirmação", onClick:()=>setLinkEvento(ev) },
-                        ehFin && !encerrado && ev.controla_venda && { label:"📊 Relatório de vendas", onClick:()=>setRelatorioDe(ev) },
-                        ehFin && !encerrado && { label:"🏁 Encerrar evento", onClick:()=>encerrar(ev) },
-                        ehFin && encerrado && { label:"🔓 Reabrir evento", onClick:()=>reabrir(ev) },
-                        (!movs.length && !(movsEvento||[]).some(m=>m.id_evento===ev.id_evento)) && { label:"🗑️ Excluir evento", perigoso:true, onClick:()=>excluir(ev) },
+                        !encerrado && { label:tr("eventos.editar_evento"), onClick:()=>abrirEditar(ev) },
+                        ehFin && { label:tr("eventos.link_confirmacao_btn"), onClick:()=>setLinkEvento(ev) },
+                        ehFin && !encerrado && ev.controla_venda && { label:tr("eventos.relatorio_vendas_menu"), onClick:()=>setRelatorioDe(ev) },
+                        ehFin && !encerrado && { label:tr("eventos.encerrar_evento"), onClick:()=>encerrar(ev) },
+                        ehFin && encerrado && { label:tr("eventos.reabrir_evento"), onClick:()=>reabrir(ev) },
+                        (!movs.length && !(movsEvento||[]).some(m=>m.id_evento===ev.id_evento)) && { label:tr("eventos.excluir_evento_menu"), perigoso:true, onClick:()=>excluir(ev) },
                       ]}/>
                     </span>
                   </div>
@@ -7680,13 +7764,13 @@ function CrudEventos({ idTime, show, readOnly }) {
           <>
             {emAndamento.length > 0 && (
               <div>
-                <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>Em andamento ({emAndamento.length})</div>
+                <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{tr("eventos.em_andamento", { n: emAndamento.length })}</div>
                 <div style={{ display:"flex", flexDirection:"column", gap:12 }}>{emAndamento.map(renderEventoCard)}</div>
               </div>
             )}
             {encerrados.length > 0 && (
               <div>
-                <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>Encerrados ({encerrados.length})</div>
+                <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{tr("eventos.encerrados", { n: encerrados.length })}</div>
                 <div style={{ display:"flex", flexDirection:"column", gap:12 }}>{encerrados.map(renderEventoCard)}</div>
               </div>
             )}
@@ -7696,54 +7780,54 @@ function CrudEventos({ idTime, show, readOnly }) {
 
       {/* Modal criar/editar evento */}
       {modal && (
-        <Modal title={modal==="novo"?"Novo Evento":"Editar Evento"} onClose={()=>setModal(null)}>
+        <Modal title={modal==="novo"?tr("eventos.modal_novo"):tr("eventos.modal_editar")} onClose={()=>setModal(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <Input label="Nome do Evento" value={form.nome||""} onChange={e=>set("nome",e.target.value)} placeholder="Ex: Buffet de cachorro-quente"/>
-            <Input label="Data" type="date" value={form.data_evento||""} onChange={e=>set("data_evento",e.target.value)}/>
-            <Input label="Link de localização (opcional)" placeholder="https://maps.google.com/..." value={form.link_local||""} onChange={e=>set("link_local",e.target.value)}/>
-            <Select label="Temporada" value={form.id_temporada} onChange={e=>set("id_temporada",e.target.value)}>
-              <option value="">Sem vínculo</option>
-              {(temporadas||[]).map(t=><option key={t.id_temporada} value={t.id_temporada}>{t.nome}</option>)}
+            <Input label={tr("eventos.nome_evento")} value={form.nome||""} onChange={e=>set("nome",e.target.value)} placeholder={tr("eventos.nome_evento_ph")}/>
+            <Input label={tr("comum.data")} type="date" value={form.data_evento||""} onChange={e=>set("data_evento",e.target.value)}/>
+            <Input label={tr("eventos.link_local_opcional")} placeholder="https://maps.google.com/..." value={form.link_local||""} onChange={e=>set("link_local",e.target.value)}/>
+            <Select label={tr("comum.temporada")} value={form.id_temporada} onChange={e=>set("id_temporada",e.target.value)}>
+              <option value="">{tr("eventos.sem_vinculo")}</option>
+              {(temporadas||[]).map(temp=><option key={temp.id_temporada} value={temp.id_temporada}>{temp.nome}</option>)}
             </Select>
 
             {/* tipo do evento: financeiro (arrecadação) ou só presença */}
             <label style={{ display:"flex", alignItems:"flex-start", gap:10, padding:"12px 14px", background:C.surf2, border:`1px solid ${form.eh_financeiro!==false?C.gold+"55":C.border}`, borderRadius:8, cursor:"pointer" }}>
               <input type="checkbox" checked={form.eh_financeiro!==false} onChange={e=>set("eh_financeiro", e.target.checked)} style={{ width:18, height:18, marginTop:1, cursor:"pointer", flexShrink:0 }}/>
               <div>
-                <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>Este evento controla dinheiro</div>
-                <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>Marcado: evento de arrecadação, com meta e apuração de receitas/despesas. Desmarcado: serve só como lista de presença (ex: uma janta), sem controle financeiro.</div>
+                <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>{tr("eventos.controla_dinheiro")}</div>
+                <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{tr("eventos.controla_dinheiro_desc")}</div>
               </div>
             </label>
 
             {form.eh_financeiro!==false && (<>
-              <Input label="Meta (R$)" type="number" min="0" step="0.01" value={form.meta||""} onChange={e=>set("meta",e.target.value)}/>
-              <Select label="Modo de apuração" value={form.modo} onChange={e=>set("modo",e.target.value)}>
-                <option value="detalhado">Detalhado (vincular receitas/despesas)</option>
-                <option value="direto">Resultado direto (digitar valor final)</option>
+              <Input label={tr("eventos.meta_rs")} type="number" min="0" step="0.01" value={form.meta||""} onChange={e=>set("meta",e.target.value)}/>
+              <Select label={tr("eventos.modo_apuracao")} value={form.modo} onChange={e=>set("modo",e.target.value)}>
+                <option value="detalhado">{tr("eventos.modo_detalhado")}</option>
+                <option value="direto">{tr("eventos.modo_direto")}</option>
               </Select>
               {form.modo==="direto" && (
-                <Input label="Resultado Final (R$)" type="number" step="0.01" value={form.resultado_direto||""} onChange={e=>set("resultado_direto",e.target.value)}/>
+                <Input label={tr("eventos.resultado_final_rs")} type="number" step="0.01" value={form.resultado_direto||""} onChange={e=>set("resultado_direto",e.target.value)}/>
               )}
 
               {/* controle de venda por quantidade (rifa/cartões) */}
               <label style={{ display:"flex", alignItems:"flex-start", gap:10, padding:"12px 14px", background:C.surf2, border:`1px solid ${form.controla_venda?C.gold+"55":C.border}`, borderRadius:8, cursor:"pointer" }}>
                 <input type="checkbox" checked={!!form.controla_venda} onChange={e=>set("controla_venda", e.target.checked)} style={{ width:18, height:18, marginTop:1, cursor:"pointer", flexShrink:0 }}/>
                 <div>
-                  <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>Controlar venda por pessoa (rifa/cartões)</div>
-                  <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>Acompanhe quanto cada atleta ou convidado vendeu, com meta opcional. Funciona junto com os lançamentos de receita/despesa do evento.</div>
+                  <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>{tr("eventos.controlar_venda")}</div>
+                  <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{tr("eventos.controlar_venda_desc")}</div>
                 </div>
               </label>
               {form.controla_venda && (
                 <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-                  <Input label="Valor por unidade (R$)" type="number" min="0" step="0.01" value={form.valor_unitario||""} onChange={e=>set("valor_unitario",e.target.value)} placeholder="Ex: 10,00"/>
-                  <Input label="Meta padrão (unidades)" type="number" min="0" step="1" value={form.meta_padrao||""} onChange={e=>set("meta_padrao",e.target.value)} placeholder="0 = sem mínimo"/>
+                  <Input label={tr("eventos.valor_unidade_rs")} type="number" min="0" step="0.01" value={form.valor_unitario||""} onChange={e=>set("valor_unitario",e.target.value)} placeholder={tr("eventos.valor_unidade_ph")}/>
+                  <Input label={tr("eventos.meta_padrao_unidades")} type="number" min="0" step="1" value={form.meta_padrao||""} onChange={e=>set("meta_padrao",e.target.value)} placeholder={tr("eventos.meta_padrao_ph")}/>
                 </div>
               )}
             </>)}
-            <Input label="Observações" value={form.observacoes||""} onChange={e=>set("observacoes",e.target.value)}/>
+            <Input label={tr("comum.observacoes")} value={form.observacoes||""} onChange={e=>set("observacoes",e.target.value)}/>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-              <Btn variant="secondary" onClick={()=>setModal(null)}>Cancelar</Btn>
-              <Btn onClick={salvar} disabled={saving||readOnly}>{saving?"Salvando...":"Salvar"}</Btn>
+              <Btn variant="secondary" onClick={()=>setModal(null)}>{tr("comum.cancelar")}</Btn>
+              <Btn onClick={salvar} disabled={saving||readOnly}>{saving?tr("comum.salvando"):tr("comum.salvar")}</Btn>
             </div>
           </div>
         </Modal>
@@ -7751,7 +7835,7 @@ function CrudEventos({ idTime, show, readOnly }) {
 
       {/* Modal lançar movimento no evento */}
       {linkEvento && (
-        <Modal title={`Confirmação de presença — ${linkEvento.nome}`} onClose={()=>setLinkEvento(null)}>
+        <Modal title={tr("eventos.confirmacao_presenca_titulo", { nome: linkEvento.nome })} onClose={()=>setLinkEvento(null)}>
           <LinkConfirmacao tipo="evento" idRef={linkEvento.id_evento} idTime={idTime} dataRef={linkEvento.data_evento} show={show} />
           <div style={{ marginTop:14, display:"flex", justifyContent:"flex-end" }}>
             <CompartilharPresenca tipo="evento" idRef={linkEvento.id_evento} idTime={idTime} titulo={linkEvento.nome} data={linkEvento.data_evento} linkLocal={linkEvento.link_local} time={_timeEvento?.[0]} show={show} />
@@ -7762,7 +7846,7 @@ function CrudEventos({ idTime, show, readOnly }) {
         <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.6)", zIndex:9999, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:16 }}>
           <div style={{ width:48, height:48, border:`4px solid ${C.surf2}`, borderTopColor:C.gold, borderRadius:"50%", animation:"ndcspin 0.8s linear infinite" }}/>
           <div style={{ color:C.cream, fontSize:15, fontWeight:700, textAlign:"center", maxWidth:300, padding:"0 20px" }}>{processando}</div>
-          <div style={{ color:C.dim, fontSize:12 }}>Aguarde, não feche a página…</div>
+          <div style={{ color:C.dim, fontSize:12 }}>{tr("fin.aguardando")}</div>
           <style>{`@keyframes ndcspin { to { transform: rotate(360deg); } }`}</style>
         </div>
       )}
@@ -7773,25 +7857,25 @@ function CrudEventos({ idTime, show, readOnly }) {
         <RelatorioVendas evento={relatorioDe} idTime={idTime} onClose={()=>setRelatorioDe(null)} />
       )}
       {detalhe && (
-        <Modal title={`Lançar em — ${detalhe.nome}`} onClose={()=>setDetalhe(null)}>
+        <Modal title={tr("eventos.lancar_em_titulo", { nome: detalhe.nome })} onClose={()=>setDetalhe(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <Select label="Tipo (receita/despesa)" value={formMov.id_tipo_movimento} onChange={e=>setM("id_tipo_movimento",e.target.value)}>
-              <option value="">Selecione...</option>
-              <optgroup label="Receitas">
-                {(tiposMov||[]).filter(t=>t.natureza==="receita").map(t=><option key={t.id_tipo_movimento} value={t.id_tipo_movimento}>{t.descricao}</option>)}
+            <Select label={tr("eventos.tipo_receita_despesa")} value={formMov.id_tipo_movimento} onChange={e=>setM("id_tipo_movimento",e.target.value)}>
+              <option value="">{tr("comum.selecione")}</option>
+              <optgroup label={tr("comum.receitas")}>
+                {(tiposMov||[]).filter(item=>item.natureza==="receita").map(item=><option key={item.id_tipo_movimento} value={item.id_tipo_movimento}>{nomeTipoMovExibicao(tr, item.descricao)}</option>)}
               </optgroup>
-              <optgroup label="Despesas">
-                {(tiposMov||[]).filter(t=>t.natureza==="despesa").map(t=><option key={t.id_tipo_movimento} value={t.id_tipo_movimento}>{t.descricao}</option>)}
+              <optgroup label={tr("comum.despesas")}>
+                {(tiposMov||[]).filter(item=>item.natureza==="despesa").map(item=><option key={item.id_tipo_movimento} value={item.id_tipo_movimento}>{nomeTipoMovExibicao(tr, item.descricao)}</option>)}
               </optgroup>
             </Select>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label="Valor (R$)" type="number" min="0" step="0.01" value={formMov.valor||""} onChange={e=>setM("valor",e.target.value)}/>
-              <Input label="Data" type="date" value={formMov.data_movimento||""} onChange={e=>setM("data_movimento",e.target.value)}/>
+              <Input label={tr("comum.valor_rs")} type="number" min="0" step="0.01" value={formMov.valor||""} onChange={e=>setM("valor",e.target.value)}/>
+              <Input label={tr("comum.data")} type="date" value={formMov.data_movimento||""} onChange={e=>setM("data_movimento",e.target.value)}/>
             </div>
-            <Input label="Observação" value={formMov.observacao||""} onChange={e=>setM("observacao",e.target.value)}/>
+            <Input label={tr("comum.observacao")} value={formMov.observacao||""} onChange={e=>setM("observacao",e.target.value)}/>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-              <Btn variant="secondary" onClick={()=>setDetalhe(null)}>Fechar</Btn>
-              <Btn onClick={salvarMov} disabled={saving}>{saving?"Salvando...":"Adicionar"}</Btn>
+              <Btn variant="secondary" onClick={()=>setDetalhe(null)}>{tr("comum.fechar")}</Btn>
+              <Btn onClick={salvarMov} disabled={saving}>{saving?tr("comum.salvando"):tr("comum.adicionar")}</Btn>
             </div>
           </div>
         </Modal>
@@ -8372,7 +8456,7 @@ function AdminAppConteudo() {
           {menu === "premiacao"   && (<PaginaPremiacao idTime={idTime} temporada={temporadaSel} ehTurmaFechada={ehTurmaFechada} show={show} readOnly={!canEdit("premiacao")} />)}
           {menu === "mensalidades" && (<CrudMensalidades idTime={idTime} show={show} readOnly={!canEdit("mensalidades")}/>)}
           {menu === "caixa"         && (<CrudCaixa idTime={idTime} show={show} readOnly={!canEdit("caixa")}/>)}
-          {menu === "relatorio"     && (canVer("caixa") ? <RelatorioFinanceiro idTime={idTime} show={show}/> : <EstadoVazio icone="🔒" titulo="Sem acesso" texto="Você não tem permissão para ver o relatório financeiro. Fale com o responsável pelo time."/>)}
+          {menu === "relatorio"     && (canVer("caixa") ? <RelatorioFinanceiro idTime={idTime} show={show}/> : <EstadoVazio icone="🔒" titulo={t("fin.sem_acesso_titulo")} texto={t("fin.sem_acesso_texto")}/>)}
           {menu === "eventos"       && (<CrudEventos idTime={idTime} show={show} readOnly={!canEdit("eventos")}/>)}
           {menu === "tiposmov"      && (<CrudTiposMov idTime={idTime} show={show} readOnly={!canEdit("tiposmov")}/>)}
           {menu === "dicas"         && (<PaginaDicas ehTurmaFechada={ehTurmaFechada}/>)}
@@ -8757,20 +8841,20 @@ function CrudJogadores({ idTime, show, readOnly }) {
 }
 
 
-async function excluirCadastro({tabela,idCol,id,nome,show,reload,onMudou,confirmar}) {
+async function excluirCadastro({tabela,idCol,id,nome,show,reload,onMudou,confirmar,tr}) {
   // Confirmação estilizada (useConfirm), NÃO window.confirm: diálogo nativo é
   // dispensado em silêncio em webview/navegador automatizado e o botão parecia morto.
-  if (!confirmar) { show("Não consegui abrir a confirmação de exclusão. Recarregue a página e tente de novo.", "error"); return; }
-  const ok = await confirmar(`Excluir "${nome}"? Se houver histórico vinculado, a exclusão é barrada para não apagar o passado.`, { perigoso:true, textoOk:"Excluir" });
+  if (!confirmar) { show(tr("comum.excluir_sem_confirmacao"), "error"); return; }
+  const ok = await confirmar(tr("comum.excluir_confirma", { nome }), { perigoso:true, textoOk: tr("comum.excluir") });
   if (!ok) return;
   try {
     exigirLinhas(await api.delete(`${tabela}?${idCol}=eq.${id}`, { prefer:"return=representation" }),
-      `"${nome}" não foi excluído (sem permissão ou já removido).`);
-    show(`"${nome}" excluído.`); reload&&reload(); onMudou&&onMudou();
+      tr("comum.excluir_nao_excluido", { nome }));
+    show(tr("comum.excluido_nome", { nome })); reload&&reload(); onMudou&&onMudou();
   } catch(e){
     const fk = /23503|foreign key|violates/i.test(e.message||"");
-    show(fk ? `Não dá para excluir "${nome}": ele tem histórico vinculado (jogos/encontros). Mantenha o cadastro para preservar o histórico.`
-            : `Não consegui excluir "${nome}": ${e.message}`, "error");
+    show(fk ? tr("comum.excluir_com_historico", { nome })
+            : tr("comum.excluir_erro", { nome, msg: e.message }), "error");
     reload&&reload();
   }
 }
@@ -8901,7 +8985,7 @@ function CrudAdversarios({ idTime, show, readOnly }) {
                   {a.observacoes && <div style={{ fontSize:12, color:C.dim, marginTop:3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={a.observacoes}>{a.observacoes}</div>}
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(a)}>{t("comum.editar")}</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"adversario",idCol:"id_adversario",id:a.id_adversario,nome:a.nome,show,reload,confirmar})}>{t("comum.excluir")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"adversario",idCol:"id_adversario",id:a.id_adversario,nome:a.nome,show,reload,confirmar,tr:t})}>{t("comum.excluir")}</Btn>}
               </Card>
             );
           })}
@@ -9063,7 +9147,7 @@ function CrudCampos({ idTime, show, readOnly }) {
                   {c.link_local && <a href={c.link_local} target="_blank" rel="noopener noreferrer" style={{ fontSize:12, color:C.gold, marginTop:4, display:"inline-block", textDecoration:"none" }}>🔗 {t("comum.abrir_mapa")}</a>}
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(c)}>{t("comum.editar")}</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"campo",idCol:"id_campo",id:c.id_campo,nome:c.nome,show,reload,confirmar})}>{t("comum.excluir")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"campo",idCol:"id_campo",id:c.id_campo,nome:c.nome,show,reload,confirmar,tr:t})}>{t("comum.excluir")}</Btn>}
               </Card>
             );
           })}
@@ -9230,7 +9314,7 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(t)}>Editar</Btn>}
                 {!readOnly && !t.data_fim && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={async()=>{ if(!(await confirmar(`Encerrar o time interno "${t.nome}"? Ele sai dos sorteios, mas o histórico fica.`, { perigoso:true, textoOk:"Encerrar" })))return; try{ exigirLinhas(await api.patch(`time_interno?id_time_interno=eq.${t.id_time_interno}`,{data_fim:hojeLocalYMD()}), "O time interno não foi encerrado (sem permissão ou já removido)."); show("Time interno encerrado."); reload(); }catch(e){ show("Não consegui encerrar: " + e.message,"error"); } }}>Encerrar</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"time_interno",idCol:"id_time_interno",id:t.id_time_interno,nome:t.nome,show,reload,confirmar})}>{tr("comum.excluir")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"time_interno",idCol:"id_time_interno",id:t.id_time_interno,nome:t.nome,show,reload,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
               </Card>
             );
           })}
@@ -9355,6 +9439,7 @@ function ListaEncontros({ idTime, temporada, show, readOnly }) {
 // Gera/exibe o link público de confirmação de presença (encontro/evento/partida).
 // Reutilizável: recebe tipo, idRef, idTime e a data (para definir expiração).
 function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, readOnly }) {
+  const { t: tr, idioma } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   // Busca TODOS os links deste item (pode haver duplicado antigo): o vigente é
   // o mais recente, mas as respostas de qualquer um deles contam na lista.
@@ -9373,25 +9458,25 @@ function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, readOnl
     try {
       const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)+Math.random().toString(36).slice(2)));
       const expira = dataRef && dataParede(dataRef) ? new Date(dataParede(dataRef).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
-      exigirLinhas(await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), "O link não foi criado. Tente de novo.");
-      show("Link de confirmação gerado!"); reload();
-    } catch (e) { show("Não consegui gerar o link: " + e.message, "error"); } finally { setGerando(false); }
+      exigirLinhas(await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), tr("link.erro_criar"));
+      show(tr("link.gerado")); reload();
+    } catch (e) { show(tr("link.erro_gerar", { erro: e.message }), "error"); } finally { setGerando(false); }
   }
   function copiar() {
     const url = urlBase + link.token;
-    if (navigator?.clipboard) navigator.clipboard.writeText(url).then(() => show("Link copiado!")).catch(() => show("Não consegui copiar — selecione o link e copie manualmente.","error"));
-    else show("Selecione o link e copie manualmente.","error");
+    if (navigator?.clipboard) navigator.clipboard.writeText(url).then(() => show(tr("link.copiado"))).catch(() => show(tr("link.erro_copiar"),"error"));
+    else show(tr("link.copie_manual"),"error");
   }
   async function revogar() {
-    if (!(await confirmar("Revogar este link? Quem tiver o link antigo não consegue mais responder. Um link novo é gerado na hora e as respostas já dadas são mantidas.", { perigoso:true, textoOk:"Revogar link" }))) return;
+    if (!(await confirmar(tr("link.revogar_confirmar"), { perigoso:true, textoOk:tr("link.revogar_btn") }))) return;
     setRevogando(true);
     try {
       const novo = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
       exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`, { token:novo }),
-        "O link NÃO foi revogado (sem permissão ou link já removido). O link antigo continua valendo.");
-      show("Link antigo revogado — um novo foi gerado (respostas já dadas foram mantidas).");
+        tr("link.erro_revogar_sem_permissao"));
+      show(tr("link.revogado"));
       reload(); reloadConfs();
-    } catch(e) { show("Não consegui revogar o link: " + e.message, "error"); }
+    } catch(e) { show(tr("link.erro_revogar", { erro: e.message }), "error"); }
     finally { setRevogando(false); }
   }
   // Respostas do link: select=* sem embed/ordenação por coluna incerta e SEM
@@ -9416,26 +9501,26 @@ function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, readOnl
     return Object.values(porPessoa);
   })();
   const rotulo = (c) => c.id_jogador
-    ? (nomeJogador(c.id_jogador) || "Jogador")
-    : `${c.nome_convidado || c.nome || "Convidado"} (convidado)`;
+    ? (nomeJogador(c.id_jogador) || tr("link.jogador"))
+    : `${c.nome_convidado || c.nome || tr("link.convidado")} ${tr("link.convidado_tag")}`;
   const grupos = [
-    { status:"vou",     titulo:"✅ Vão",     cor:C.win },
-    { status:"talvez",  titulo:"🤔 Talvez",  cor:C.gold },
-    { status:"nao_vou", titulo:"❌ Não vão", cor:C.loss },
+    { status:"vou",     titulo:tr("link.vao"),     cor:C.win },
+    { status:"talvez",  titulo:tr("link.talvez"),  cor:C.gold },
+    { status:"nao_vou", titulo:tr("link.nao_vao"), cor:C.loss },
   ].map(g => ({ ...g, lista: respostas.filter(c => c.status === g.status) }));
 
   const Wrap = embutido ? "div" : Card;
   return (
     <Wrap style={embutido ? {} : { background:C.surf2 }}>
       {dialogo}
-      <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:10 }}>📲 Link de confirmação de presença</div>
+      <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:10 }}>{tr("link.titulo")}</div>
       {!link ? (
         readOnly
-          ? <div style={{ fontSize:13, color:C.dim }}>Nenhum link de confirmação gerado para este item.</div>
+          ? <div style={{ fontSize:13, color:C.dim }}>{tr("link.nenhum")}</div>
           : (
             <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
-              <div style={{ fontSize:13, color:C.dim, flex:1, minWidth:180 }}>Gere um link para os jogadores confirmarem presença sem precisar de login. Compartilhe no WhatsApp.</div>
-              <Btn onClick={gerar} disabled={gerando}>{gerando ? "Gerando..." : "Gerar link"}</Btn>
+              <div style={{ fontSize:13, color:C.dim, flex:1, minWidth:180 }}>{tr("link.gerar_desc")}</div>
+              <Btn onClick={gerar} disabled={gerando}>{gerando ? tr("link.gerando") : tr("link.gerar_btn")}</Btn>
             </div>
           )
       ) : (
@@ -9444,23 +9529,23 @@ function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, readOnl
             <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
               <input readOnly value={urlBase + link.token} onFocus={e => e.target.select()}
                 style={{ flex:1, minWidth:200, background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontSize:12, padding:"8px 10px", fontFamily:"monospace" }} />
-              <Btn onClick={copiar}>Copiar</Btn>
-              <Btn variant="secondary" style={{color:C.loss}} onClick={revogar} disabled={revogando}>{revogando ? "Revogando..." : "Revogar link"}</Btn>
+              <Btn onClick={copiar}>{tr("link.copiar")}</Btn>
+              <Btn variant="secondary" style={{color:C.loss}} onClick={revogar} disabled={revogando}>{revogando ? tr("link.revogando") : tr("link.revogar_btn")}</Btn>
             </div>
           )}
           {/* Presença confirmada pelo link — sempre visível na ficha */}
           <div style={{ fontSize:12, color:C.dim, lineHeight:1.7 }}>
-            <b style={{ color:C.cream }}>Presença pelo link ({respostas.length} resposta{respostas.length === 1 ? "" : "s"}):</b><br/>
+            <b style={{ color:C.cream }}>{tr(respostas.length === 1 ? "link.presenca_sing" : "link.presenca_plur", { n: respostas.length })}</b><br/>
             {erroConfs ? (
-              <span role="alert" style={{ color:C.loss }}>❌ Não consegui carregar as respostas ({erroConfs}). <button onClick={reloadConfs} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:12, fontWeight:700, padding:0 }}>Tentar de novo</button></span>
-            ) : carregandoConfs && !confsLink ? "Carregando respostas..."
-            : respostas.length === 0 ? "Nenhuma resposta ainda — compartilhe o link no grupo."
+              <span role="alert" style={{ color:C.loss }}>{tr("link.erro_respostas", { erro: erroConfs })} <button onClick={reloadConfs} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:12, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></span>
+            ) : carregandoConfs && !confsLink ? tr("link.carregando_respostas")
+            : respostas.length === 0 ? tr("link.nenhuma_resposta")
             : grupos.filter(g => g.lista.length > 0).map(g => (
                 <span key={g.status}><b style={{color:g.cor}}>{g.titulo} ({g.lista.length}):</b> {g.lista.map(rotulo).join(", ")}<br/></span>
               ))}
           </div>
           <div style={{ fontSize:11, color:C.dim }}>
-            {link.expira_em ? `Expira em ${new Date(link.expira_em).toLocaleDateString(localeNerd())} ${new Date(link.expira_em).toLocaleTimeString(localeNerd(),{hour:"2-digit",minute:"2-digit"})}.` : "Sem data de expiração."} Qualquer pessoa com o link pode responder pelos nomes da lista.
+            {link.expira_em ? tr("link.expira", { data: `${new Date(link.expira_em).toLocaleDateString(localeAtual(idioma))} ${new Date(link.expira_em).toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit"})}` }) : tr("link.sem_expiracao")} {tr("link.qualquer_pessoa")}
           </div>
         </div>
       )}
@@ -9868,6 +9953,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
 }
 
 function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }) {
+  const { t: tr } = useIdioma();
   const ehNovo = !encontro;
   const [idEncontro, setIdEncontro] = useState(encontro?.id_encontro || null);
   const [craqueEnc, setCraqueEnc] = useState({ votacao_craque: encontro?.votacao_craque ?? null, id_craque: encontro?.id_craque ?? null });
@@ -10025,7 +10111,7 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
                     <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:14 }}>
                       {(movsEnc||[]).map(m => (
                         <div key={m.id_movimento} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"6px 0", borderBottom:`1px solid ${C.border}`, fontSize:13 }}>
-                          <span style={{ color:C.cream }}>{m.tipo_movimento?.descricao}{m.observacao?<span style={{ color:C.dim }}> — {m.observacao}</span>:""}</span>
+                          <span style={{ color:C.cream }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao)}{m.observacao?<span style={{ color:C.dim }}> — {m.observacao}</span>:""}</span>
                           <span style={{ display:"flex", gap:12, alignItems:"center" }}>
                             <span style={{ color: m.natureza==="receita"?C.win:C.loss, fontWeight:700 }}>{m.natureza==="receita"?"+":"−"} {fmtMoeda(m.valor)}</span>
                             {!readOnly && <button onClick={()=>removerMovEnc(m)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:14 }}>✕</button>}
@@ -10049,7 +10135,7 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
               <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
                 <Select label="Tipo *" value={formMovEnc.id_tipo_movimento} onChange={e => setFormMovEnc(f => ({ ...f, id_tipo_movimento: e.target.value }))}>
                   <option value="">Selecione...</option>
-                  {(tiposMovEnc||[]).map(t => <option key={t.id_tipo_movimento} value={t.id_tipo_movimento}>{t.descricao} ({t.natureza === "receita" ? "entrada" : "saída"})</option>)}
+                  {(tiposMovEnc||[]).map(tp => <option key={tp.id_tipo_movimento} value={tp.id_tipo_movimento}>{nomeTipoMovExibicao(tr, tp.descricao)} ({tp.natureza === "receita" ? tr("comum.receita") : tr("comum.despesa")})</option>)}
                 </Select>
                 <Input label="Valor (R$) *" type="number" inputMode="decimal" value={formMovEnc.valor} onChange={e => setFormMovEnc(f => ({ ...f, valor: e.target.value }))} placeholder="0,00" />
                 <Input label="Data" type="date" value={formMovEnc.data_movimento} onChange={e => setFormMovEnc(f => ({ ...f, data_movimento: e.target.value }))} />
@@ -10520,7 +10606,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
                           {mapaPosicoes[p.id_posicao_pai] && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{nomePosicaoExibicao(t, mapaPosicoes[p.id_posicao_pai])}</span>}
                           {inativo && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativa")}</span>}
                         </div>
-                        {p.descricao && <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{p.descricao}</div>}
+                        {p.descricao && <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{descricaoPosicaoExibicao(t, p.descricao)}</div>}
                       </div>
                     </div>
                   );
@@ -10722,7 +10808,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
                     <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>{fmt(t.data_inicio)} &nbsp;—&nbsp; {fmt(t.data_fim)}</div>
                   </div>
                   {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0 }} onClick={() => abrirEditar(t)}>Editar</Btn>}
-                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"temporada",idCol:"id_temporada",id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar})}>{tr("comum.excluir")}</Btn>}
+                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"temporada",idCol:"id_temporada",id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
                 </div>
 
                 {/* Linha 2 — uniformes em destaque + comissão */}
