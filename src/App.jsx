@@ -6,6 +6,22 @@ const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); re
 const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
 const SUPABASE_KEY = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54enRmZnVsbXZvaGR1dnVkYmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODY5ODMsImV4cCI6MjA5NTA2Mjk4M30.CwEmjukApMTJhkbKh1jlp4Q-IYrM26u-5SYx9p20nsg";
 
+// Nome comparável: sem acento/caixa/espaço repetido.
+const nomeNormalizado = (s) => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+// Tipos sem duplicar por nome normalizado; entre duplicados fica o que TEM
+// posições (o órfão sem posições deixava o time novo sem posição nenhuma).
+function tiposSemDuplicar(tipos, qtdPosicoes) {
+  const porChave = new Map();
+  (tipos||[]).forEach(tp => {
+    const chave = nomeNormalizado(tp.descricao) + "|" + (tp.eh_turma_fechada ? "turma" : "normal");
+    const atual = porChave.get(chave);
+    const qtd = (qtdPosicoes||{})[tp.id_tipo_time] || 0;
+    const qtdAtual = atual ? ((qtdPosicoes||{})[atual.id_tipo_time] || 0) : -1;
+    if (!atual || qtd > qtdAtual || (qtd === qtdAtual && tp.id_tipo_time < atual.id_tipo_time)) porChave.set(chave, tp);
+  });
+  return [...porChave.values()].sort((a,b) => String(a.descricao).localeCompare(String(b.descricao), "pt-BR"));
+}
+
 async function sb(path) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
@@ -94,8 +110,13 @@ function resultado(p) {
   return { label:"Empate", cor:C.draw };
 }
 function hojeLocalYMD(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
-function temporadaPadrao(lista){const l=(lista||[]).filter(Boolean);if(!l.length)return null;const hoje=hojeLocalYMD();return l.find(t=>t.atual===true||t.atual==="S")||l.find(t=>{const i=String(t.data_inicio||"").slice(0,10),f=String(t.data_fim||"").slice(0,10);return i&&i<=hoje&&(!f||f>=hoje);})||[...l].sort((a,b)=>String(b.data_inicio||"").localeCompare(String(a.data_inicio||"")))[0];}
-function fmtData(ts) { return ts ? new Date(ts).toLocaleDateString(localeNerd(), { timeZone:"UTC" }) : "—"; }
+function temporadaPadrao(lista){const l=(lista||[]).filter(Boolean);if(!l.length)return null;const hoje=hojeLocalYMD();const ini=t=>String(t.data_inicio||"").slice(0,10),fim=t=>String(t.data_fim||"").slice(0,10);const atual=l.find(t=>t.atual===true||t.atual==="S"||t.eh_atual===true);if(atual)return atual;const contem=l.filter(t=>ini(t)&&ini(t)<=hoje&&(!fim(t)||fim(t)>=hoje)).sort((a,b)=>ini(b).localeCompare(ini(a)));if(contem.length)return contem[0];const futuras=l.filter(t=>ini(t)>hoje).sort((a,b)=>ini(a).localeCompare(ini(b)));if(futuras.length)return futuras[0];return [...l].sort((a,b)=>ini(b).localeCompare(ini(a)))[0];}
+// Hora da parede: componentes literais da string, ignorando sufixo de fuso.
+// O banco pode devolver sem fuso ("2026-12-20T14:00:00"); new Date() nisso
+// interpreta como hora local e formatar em UTC somava +3h (P0-4).
+function partesParede(ts){const m=String(ts||"").match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);return m?{ano:+m[1],mes:+m[2],dia:+m[3],hora:+(m[4]||0),minuto:+(m[5]||0)}:null;}
+function dataParede(ts){const p=partesParede(ts);return p?new Date(Date.UTC(p.ano,p.mes-1,p.dia,p.hora,p.minuto)):null;}
+function fmtData(ts) { const d=dataParede(ts); return d ? d.toLocaleDateString(localeNerd(), { timeZone:"UTC" }) : "—"; }
 // distância em km entre duas coordenadas (haversine)
 function distanciaKm(lat1, lon1, lat2, lon2) {
   if ([lat1, lon1, lat2, lon2].some(v => v == null || isNaN(Number(v)))) return null;
@@ -105,7 +126,7 @@ function distanciaKm(lat1, lon1, lat2, lon2) {
   const a = Math.sin(dLat/2)**2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon/2)**2;
   return Math.round(2 * R * Math.asin(Math.sqrt(a)));
 }
-function fmtHora(ts) { return ts ? new Date(ts).toLocaleTimeString(localeNerd(), { hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) : "—"; }
+function fmtHora(ts) { const p=partesParede(ts); return p ? `${String(p.hora).padStart(2,"0")}:${String(p.minuto).padStart(2,"0")}` : "—"; }
 
 // ── SELETOR DE TIMES ──────────────────────────────────────────
 function CardTime({ t: time, onSelect, destaque = false }) {
@@ -186,7 +207,7 @@ function SeletorTimes({ onSelect }) {
   // Tipos únicos POR NOME (evita botões duplicados, ex: dois "Futebol de Campo")
   const tiposUnicos = useMemo(() => {
     const vistos = new Set(); const out = [];
-    (tiposAtivos||[]).forEach(t => { if (!vistos.has(t.descricao)) { vistos.add(t.descricao); out.push(t); } });
+    (tiposAtivos||[]).forEach(t => { const k = nomeNormalizado(t.descricao); if (!vistos.has(k)) { vistos.add(k); out.push(t); } });
     return out;
   }, [tiposAtivos]);
   useEffect(() => { if (tipoFiltro === null) setTipoFiltro("todos"); }, [tipoFiltro]);
@@ -643,7 +664,7 @@ function VisaoGeralTurma({ temporada }) {
               <span style={{ fontWeight:800, color:C.gold }}>{g.placar_a} × {g.placar_b}</span>
               <span>{g.nome_b}</span>
               <span style={{ display:"inline-block", width:11, height:11, borderRadius:"50%", background:g.cor_b||C.dim }} />
-              <span style={{ marginLeft:"auto", fontSize:11, color:C.dim }}>{g.data ? new Date(g.data).toLocaleDateString(localeNerd(),{timeZone:"UTC"}) : ""}</span>
+              <span style={{ marginLeft:"auto", fontSize:11, color:C.dim }}>{g.data ? dataParede(g.data).toLocaleDateString(localeNerd(),{timeZone:"UTC"}) : ""}</span>
             </div>
           ))}
         </Card>
@@ -1221,7 +1242,15 @@ function TimeApp({ time, onVoltar }) {
     [time.id_time]
   );
   const [temporadaSel, setTemporadaSel] = useState(null);
-  useEffect(() => { if (temporadas?.length && !temporadaSel) setTemporadaSel(temporadaPadrao(temporadas)); }, [temporadas, temporadaSel]);
+  const [manual, setManual] = useState(null); // {idTime,idTemporada} escolhido à mão
+  useEffect(() => {
+    const lista = temporadas || [];
+    if (!lista.length) { if (temporadaSel) setTemporadaSel(null); return; }
+    const escolhida = manual && manual.idTime === time.id_time
+      ? lista.find(t => t.id_temporada === manual.idTemporada) : null;
+    setTemporadaSel(escolhida || temporadaPadrao(lista)); // sem manual: ATUAL
+    // eslint-disable-next-line
+  }, [temporadas, manual, time.id_time]);
 
   const screens = temporadaSel ? [
     <VisaoGeral   key="vg"    temporada={temporadaSel}/>,
@@ -1247,7 +1276,7 @@ function TimeApp({ time, onVoltar }) {
         {(temporadas||[]).length > 0 && (
           <select
             value={temporadaSel?.id_temporada || ""}
-            onChange={e => { const t = (temporadas||[]).find(x => String(x.id_temporada) === e.target.value); if (t) setTemporadaSel(t); }}
+            onChange={e => { const t = (temporadas||[]).find(x => String(x.id_temporada) === e.target.value); if (t) { setManual({ idTime: time.id_time, idTemporada: t.id_temporada }); setTemporadaSel(t); } }}
             style={{ flexShrink:0, maxWidth:170, background:C.gold, color:"#0B3D2E", border:`1px solid ${C.gold}`,
               borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontWeight:800, fontSize:12,
               cursor:"pointer", textTransform:"uppercase", outline:"none" }}>
@@ -1383,10 +1412,14 @@ function ModalSolicitacao({ onClose }) {
   const tsAbertura = useState(() => Date.now())[0];      // anti-bot: tempo mínimo de preenchimento
   const [erro, setErro]     = useState("");
   const { data: tipos } = useQuery(() => sb(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
+  const { data: _posPorTipo } = useQuery(() => sb(`posicao?select=id_tipo_time`).catch(() => []));
+  const _qtdPosPorTipo = {};
+  (_posPorTipo||[]).forEach(p => { if (p.id_tipo_time) _qtdPosPorTipo[p.id_tipo_time] = (_qtdPosPorTipo[p.id_tipo_time]||0) + 1; });
+  const tiposUnicos = tiposSemDuplicar(tipos, _qtdPosPorTipo);
   // Cidades da UF selecionada (dropdown encadeado)
   const { data: cidadesUf } = useQuery(() => uf ? sb(`cidade?estado=eq.${uf}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [uf]);
 
-  function set(k, v) { setForm(f => ({ ...f, [k]: v })); }
+  function set(k, v) { setForm(f => ({ ...f, [k]: v })); if (erro) setErro(""); } // corrigiu o campo: erro de validação some na hora
 
   function validar() {
     if (!form.nome_time.trim())          return t("cadastro.erro.nome_time");
@@ -1541,6 +1574,7 @@ function ModalSolicitacao({ onClose }) {
                     return (
                       <button key={op.id} type="button" disabled={desabilitado}
                         onClick={() => {
+                          setErro("");
                           setModoJogo(op.id);
                           if (op.id === "entre_si") { set("id_tipo_time", String(tipoTurma.id_tipo_time)); set("id_subtipo", ""); }
                           else { set("id_tipo_time", ""); set("id_subtipo", ""); }
@@ -1568,7 +1602,7 @@ function ModalSolicitacao({ onClose }) {
                 <select value={form.id_tipo_time} onChange={e => { set("id_tipo_time", e.target.value); set("id_subtipo", ""); }}
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}>
                   <option value="">{t("cadastro.selecione")}</option>
-                  {(tipos||[]).filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
+                  {tiposUnicos.filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
                 </select>
               </div>
             )}
@@ -1580,7 +1614,7 @@ function ModalSolicitacao({ onClose }) {
                 <select value={form.id_subtipo||""} onChange={e => set("id_subtipo", e.target.value)}
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}>
                   <option value="">{t("cadastro.selecione_modalidade")}</option>
-                  {(tipos||[]).filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
+                  {tiposUnicos.filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
                 </select>
                 <div style={{ fontSize:11, color:C.dim, marginTop:4 }}>{t("cadastro.modalidade_turma_ex")}</div>
               </div>
@@ -1589,7 +1623,7 @@ function ModalSolicitacao({ onClose }) {
             <div style={{ display:"grid", gridTemplateColumns:"110px 1fr", gap:12 }}>
               <div>
                 <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.estado")}</div>
-                <select value={uf} onChange={e => { setUf(e.target.value); set("id_cidade", ""); }}
+                <select value={uf} onChange={e => { setErro(""); setUf(e.target.value); set("id_cidade", ""); }}
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}>
                   {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
                 </select>
@@ -1691,7 +1725,7 @@ function ModalSolicitacao({ onClose }) {
             {erro && <div style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:12, color:C.loss }}>{erro}</div>}
 
             <div style={{ display:"flex", gap:10 }}>
-              <button onClick={() => setStep(1)}
+              <button onClick={() => { setErro(""); setStep(1); }}
                 style={{ flex:1, background:C.surf2, color:C.dim, border:`1px solid ${C.border}`,
                   borderRadius:10, padding:"13px", fontFamily:"inherit", fontWeight:700,
                   fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -25,15 +25,46 @@ const C = {
 const NIVEIS_FORCA = { 1:{nome:"Iniciante", estrelas:"⭐"}, 2:{nome:"Mediano", estrelas:"⭐⭐"}, 3:{nome:"Bom", estrelas:"⭐⭐⭐"}, 4:{nome:"Craque", estrelas:"⭐⭐⭐⭐"} };
 
 // Carrega a logo do sistema uma única vez (cache em memória) para uso nos cards.
-let _logoCache = undefined; // undefined = não tentou; null = falhou; Image = ok
+let _logoCache = undefined; // undefined = não tentou; null = falhou/sem logo; Image = ok
+let _logoPromise = null;
+let _cardSemFoto = false; // retry de card sem foto externa (se ela contaminar o canvas)
 function carregarLogo() {
   if (_logoCache !== undefined) return Promise.resolve(_logoCache);
-  return new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => { _logoCache = img; resolve(img); };
-    img.onerror = () => { _logoCache = null; resolve(null); };
-    img.src = "/logo.png";
-  });
+  if (_logoPromise) return _logoPromise;
+  _logoPromise = (async () => {
+    // Via fetch+blob: a imagem vira blob: da mesma origem e NUNCA contamina
+    // (taint) o canvas — mesmo se /logo.png redirecionar p/ outro domínio.
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+      const res = await fetch("/logo.png", ctrl ? { signal: ctrl.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (res.ok) {
+        const blob = await res.blob();
+        if (blob && blob.size > 0 && String(blob.type || "").startsWith("image/")) {
+          const img = await new Promise(resolve => {
+            const i = new Image();
+            const u = window.URL.createObjectURL(blob);
+            i.onload = () => resolve(i);
+            i.onerror = () => { window.URL.revokeObjectURL(u); resolve(null); };
+            i.src = u;
+          });
+          if (img) { _logoCache = img; return img; }
+        }
+      }
+    } catch (e) { /* cai para o fallback abaixo */ }
+    const img = await new Promise(resolve => {
+      const i = new Image();
+      i.crossOrigin = "anonymous"; // sem CORS válido, onerror -> sem logo (não contamina)
+      const timer = setTimeout(() => resolve(null), 4000);
+      i.onload = () => { clearTimeout(timer); resolve(i); };
+      i.onerror = () => { clearTimeout(timer); resolve(null); };
+      i.src = "/logo.png";
+    });
+    _logoCache = img;
+    return img;
+  })();
+  return _logoPromise;
 }
 
 // Desenha a logo redonda com borda dourada e sombra no centro (cx,cy), raio r.
@@ -102,7 +133,7 @@ function distanciaKm(lat1, lon1, lat2, lon2) {
 }
 
 // ── Supabase ──────────────────────────────────────────────────
-const URL  = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
+const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
 const ANON = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54enRmZnVsbXZvaGR1dnVkYmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODY5ODMsImV4cCI6MjA5NTA2Mjk4M30.CwEmjukApMTJhkbKh1jlp4Q-IYrM26u-5SYx9p20nsg";
 
 let SESSION_TOKEN = sessionStorage.getItem("ndc_token") || null;
@@ -121,7 +152,7 @@ function emailUsuarioLogado() {
 }
 
 async function sbAuth(path, body) {
-  const res = await fetch(`${URL}/auth/v1/${path}`, {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
     method: "POST",
     headers: { apikey: ANON, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -133,7 +164,7 @@ async function sbAuth(path, body) {
 async function buscarUsuarioAtual() {
   if (!SESSION_TOKEN) return null;
   try {
-    const res = await fetch(`${URL}/auth/v1/user`, {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
       headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}` },
     });
     if (!res.ok) return null;
@@ -173,7 +204,7 @@ async function sb(path, opts = {}, _jaTentou = false) {
     Prefer: opts.prefer || "return=representation",
     ...opts.headers,
   };
-  const res = await fetch(`${URL}/rest/v1/${path}`, { headers, ...opts });
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers, ...opts });
   if (res.status === 401 && !_jaTentou && SESSION_TOKEN) {
     const renovou = await renovarToken();
     if (renovou) return sb(path, opts, true);
@@ -200,15 +231,21 @@ const api = {
   get:    (path)         => sb(path),
   post:   (path, body)   => { const r = sb(path, { method: "POST",   body: JSON.stringify(body) }); if (!String(path).startsWith("rpc/marcar_atividade")) _carimbarAtividade(); return r; },
   patch:  (path, body)   => { const r = sb(path, { method: "PATCH",  body: JSON.stringify(body) }); _carimbarAtividade(); return r; },
-  delete: (path)         => { const r = sb(path, { method: "DELETE",  prefer: "return=minimal" }); _carimbarAtividade(); return r; },
+  delete: (path, opts)   => { const r = sb(path, { method: "DELETE",  prefer: opts?.prefer || "return=minimal" }); _carimbarAtividade(); return r; },
 };
+// PostgREST: PATCH/DELETE que não atinge nenhuma linha (RLS, id errado) volta
+// 200/204 com [] — sem isto o app mostra "sucesso" e nada muda (botão silencioso).
+function exigirLinhas(res, msg) {
+  if (!Array.isArray(res) || res.length === 0) throw new Error(msg || "Nada foi alterado — você pode não ter permissão para esta ação neste time.");
+  return res;
+}
 
 // ── Upload de imagem para Supabase Storage ────────────────────
 async function uploadImagem(bucket, file, nomeArquivo) {
   const ext  = file.name.split(".").pop();
   const nome = nomeArquivo || `${Date.now()}_${Math.random().toString(36).slice(2)}`;
   const path = `${nome}.${ext}`;
-  const res = await fetch(`${URL}/storage/v1/object/${bucket}/${path}`, {
+  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
     method: "POST",
     headers: {
       apikey: ANON,
@@ -220,7 +257,7 @@ async function uploadImagem(bucket, file, nomeArquivo) {
   });
   if (!res.ok) throw new Error("Erro ao fazer upload da imagem");
   // Cache-bust na URL para garantir que o browser carregue a imagem nova
-  return `${URL}/storage/v1/object/public/${bucket}/${path}?t=${Date.now()}`;
+  return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${path}?t=${Date.now()}`;
 }
 
 // ── Componente de upload de imagem ────────────────────────────
@@ -287,38 +324,145 @@ function hojeLocalYMD() {
 function temporadaPadrao(lista) {
   const l=(lista||[]).filter(Boolean); if(!l.length) return null;
   const hoje=hojeLocalYMD();
+  const ini=t=>String(t.data_inicio||"").slice(0,10), fim=t=>String(t.data_fim||"").slice(0,10);
   const atual=l.find(t=>t.atual===true||t.atual==="S"||t.eh_atual===true);
   if(atual) return atual;
-  const contem=l.find(t=>{const i=String(t.data_inicio||"").slice(0,10),f=String(t.data_fim||"").slice(0,10);return i&&i<=hoje&&(!f||f>=hoje);});
-  if(contem) return contem;
-  return [...l].sort((a,b)=>String(b.data_inicio||"").localeCompare(String(a.data_inicio||"")))[0];
+  // ATUAL = período que contém hoje (mesma regra do selo ATUAL em Temporadas).
+  // Se houver sobreposição, vence a de início mais recente — sem depender da
+  // ordem em que a query devolveu a lista.
+  const contem=l.filter(t=>ini(t)&&ini(t)<=hoje&&(!fim(t)||fim(t)>=hoje))
+    .sort((a,b)=>ini(b).localeCompare(ini(a)));
+  if(contem.length) return contem[0];
+  // Nenhuma contém hoje: a próxima a começar; se todas já acabaram, a mais recente.
+  const futuras=l.filter(t=>ini(t)>hoje).sort((a,b)=>ini(a).localeCompare(ini(b)));
+  if(futuras.length) return futuras[0];
+  return [...l].sort((a,b)=>ini(b).localeCompare(ini(a)))[0];
 }
 function telefoneValido(v){ if(!v||!String(v).trim()) return true; const d=String(v).replace(/\D/g,""); return d.length>=10&&d.length<=13; }
 function emailValido(v){ if(!v||!String(v).trim()) return true; return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v).trim()); }
-async function canvasParaBlob(canvas){ return await new Promise(res=>{ try{canvas.toBlob(b=>res(b&&b.size?b:null),"image/png");}catch(e){res(null);} }); }
-async function compartilharCanvas(canvas,nomeArquivo,texto,show){
-  const blob=await canvasParaBlob(canvas);
-  if(!blob){ show&&show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.","error"); return false; }
-  const arquivo=new File([blob],nomeArquivo,{type:"image/png"});
+async function canvasParaBlob(canvas){
+  if(!canvas) return null;
+  const blob = await new Promise(res=>{ try{ canvas.toBlob(b=>res(b&&b.size?b:null),"image/png"); }catch(e){ res(null); } });
+  if(blob) return blob;
+  // Fallback: toDataURL -> Blob (navegadores onde toBlob devolve null).
+  // Se o canvas estiver contaminado (tainted), toDataURL lança -> null.
   try{
-    if(navigator.canShare&&navigator.canShare({files:[arquivo]})){ await navigator.share(texto?{files:[arquivo],text:texto}:{files:[arquivo]}); return true; }
-    throw new Error("sem-share");
-  }catch(e){
-    if(e&&e.name==="AbortError") return false;
-    try{
-      const url=URL.createObjectURL(blob); const a=document.createElement("a");
-      a.href=url; a.download=nomeArquivo; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),4000);
-      show&&show("Imagem baixada! É só anexar no grupo.","success"); return true;
-    }catch(e2){ show&&show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.","error"); return false; }
+    const dataUrl = canvas.toDataURL("image/png");
+    const b64 = dataUrl.split(",")[1];
+    if(!b64) return null;
+    const bin = atob(b64); const bytes = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    const b = new Blob([bytes], { type: "image/png" });
+    return b.size ? b : null;
+  }catch(e){ return null; }
+}
+// Gera o blob do card. `desenhar` pode ser o canvas pronto ou uma função que
+// desenha. Se a 1ª tentativa falhar (ex.: imagem externa contaminou o canvas),
+// redesenha SEM logo e SEM foto externa — a imagem sai mesmo assim.
+async function gerarBlobCard(desenhar){
+  const canvas = typeof desenhar === "function" ? await desenhar() : desenhar;
+  let blob = await canvasParaBlob(canvas);
+  if(!blob && typeof desenhar === "function"){
+    const logoSalva = _logoCache;
+    _logoCache = null; _cardSemFoto = true;
+    try{ blob = await canvasParaBlob(await desenhar()); }
+    catch(e){ blob = null; }
+    finally{ _logoCache = logoSalva; _cardSemFoto = false; }
   }
+  return blob;
+}
+function baixarBlob(blob, nomeArquivo){
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = nomeArquivo;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>window.URL.revokeObjectURL(url), 4000); // revogar na hora cancela o download em alguns navegadores
+  return true;
+}
+function podeCompartilharArquivo(arquivo){
+  try{ return !!(arquivo && navigator.share && navigator.canShare && navigator.canShare({ files:[arquivo] })); }
+  catch(e){ return false; }
+}
+// Compartilha o arquivo se der; senão baixa. Retorna "share" | "download" | "cancelado" | false.
+async function compartilharArquivo(blob, nomeArquivo, texto){
+  let arquivo = null;
+  try{ arquivo = new File([blob], nomeArquivo, { type:"image/png" }); }catch(e){ arquivo = null; }
+  if(podeCompartilharArquivo(arquivo)){
+    try{ await navigator.share(texto ? { files:[arquivo], text:texto } : { files:[arquivo] }); return "share"; }
+    catch(e){ if(e && e.name === "AbortError") return "cancelado"; /* outro erro: cai p/ download */ }
+  }
+  try{ baixarBlob(blob, nomeArquivo); return "download"; }catch(e){ return false; }
+}
+async function compartilharCanvas(canvasOuDesenhar, nomeArquivo, texto, show){
+  let blob = null;
+  try{ blob = await gerarBlobCard(canvasOuDesenhar); }catch(e){ blob = null; }
+  if(!blob){ show&&show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.","error"); return false; }
+  const r = await compartilharArquivo(blob, nomeArquivo, texto);
+  if(r === "download") show&&show("Imagem baixada! É só anexar no grupo.","success");
+  if(!r) show&&show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.","error");
+  return r === "share" || r === "download";
 }
 
-// Funções auxiliares compartilhadas
-function fmtDataP(ts) { return ts ? new Date(ts).toLocaleDateString(localeNerd(), { timeZone:"UTC" }) : "—"; }
-// ── Tratamento de HORA — "hora da parede" (Caminho A) ──
-// Convenção: a hora é gravada e lida literalmente em UTC, sem conversão
-// de fuso. Assim "14h" digitado é "14h" em qualquer lugar do mundo.
+// ── Limite de titulares (P0-9): vale em TODOS os caminhos ──
+function limiteTitularesValido(v){ const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; }
+// Se o limite não veio pronto (time ainda carregando ou numero_titulares vazio),
+// busca do time e, se vazio, da modalidade (tipo_time do subtipo/tipo).
+async function resolverLimiteTitulares(idTime, limiteAtual){
+  const pronto = limiteTitularesValido(limiteAtual);
+  if(pronto || !idTime) return pronto;
+  try{
+    const t = (await api.get(`time?id_time=eq.${idTime}&select=numero_titulares,id_tipo_time,id_subtipo&limit=1`))?.[0];
+    const doTime = limiteTitularesValido(t?.numero_titulares);
+    if(doTime) return doTime;
+    const idTipo = t?.id_subtipo || t?.id_tipo_time;
+    if(idTipo){
+      const tipo = (await api.get(`tipo_time?id_tipo_time=eq.${idTipo}&select=numero_titulares&limit=1`))?.[0];
+      return limiteTitularesValido(tipo?.numero_titulares);
+    }
+  }catch(e){ /* sem limite resolvido: não trava por erro de rede */ }
+  return null;
+}
+// Conta titulares direto no banco (a lista da tela pode estar desatualizada:
+// toggle não recarregava e dava para ligar o 12º, 13º... em sequência).
+async function contarTitularesBanco(idPartida, excluirIdParticipacao){
+  const rows = await api.get(`participacao?id_partida=eq.${idPartida}&titular=eq.S&id_jogador=gt.0&select=id_participacao`);
+  return (rows||[]).filter(r => String(r.id_participacao) !== String(excluirIdParticipacao)).length;
+}
+
+// ── Tratamento de DATA/HORA — "hora da parede" (convenção única) ──
+// A hora digitada (ex.: 14:00) é a hora exibida em TODO lugar: lista, ficha,
+// imagem e link público. Não é um instante com fuso; é texto de relógio.
+// Gravação: montarDataHoraUTC monta "YYYY-MM-DDTHH:MM:00.000Z".
+// Leitura: NUNCA passar o valor do banco direto para `new Date(...)`.
+//   O banco pode devolver sem fuso ("2026-12-20T14:00:00", coluna timestamp)
+//   ou com Z/offset ("...T14:00:00+00:00", timestamptz). Sem fuso, o JS
+//   interpreta como hora LOCAL do navegador e formatar em UTC somava +3h
+//   no Brasil (bug P0-4: admin 17:00, link público 14:00). Por isso a
+//   leitura extrai os componentes literais da string (ano/mês/dia/hora/
+//   minuto) e ignora o sufixo de fuso: nos dois formatos, os componentes
+//   são exatamente a hora da parede gravada. Dado antigo gravado como
+//   instante convertido (14h digitado -> 17:00Z) não tem como ser
+//   distinguido de um 17h digitado; ele continua exibindo o que está
+//   gravado, sem deslocamento novo.
+function partesParede(ts) {
+  const m = String(ts || "").match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+  if (!m) return null;
+  return { ano:+m[1], mes:+m[2], dia:+m[3], hora:+(m[4]||0), minuto:+(m[5]||0), temHora: m[4] !== undefined };
+}
+// Date "de mentira" em UTC com os componentes da parede — só para formatar
+// (toLocale* com timeZone:"UTC") e comparar; nunca é instante real.
+function dataParede(ts) {
+  const p = partesParede(ts);
+  return p ? new Date(Date.UTC(p.ano, p.mes-1, p.dia, p.hora, p.minuto)) : null;
+}
+// "Agora" na parede de São Paulo, no mesmo relógio de dataParede (comparações).
+function agoraParede() {
+  try {
+    const partes = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());
+    const v = {}; partes.forEach(x => { v[x.type] = x.value; });
+    return new Date(Date.UTC(+v.year, +v.month-1, +v.day, (+v.hour)%24, +v.minute));
+  } catch(e) { return new Date(); }
+}
 // Monta o timestamp para salvar: data (YYYY-MM-DD) + hora (HH:MM) -> ISO com Z
 function montarDataHoraUTC(dataYMD, horaHM) {
   if (!dataYMD) return null;
@@ -326,18 +470,26 @@ function montarDataHoraUTC(dataYMD, horaHM) {
   const [hh, mm] = h.split(":");
   return `${dataYMD}T${hh.padStart(2,"0")}:${mm}:00.000Z`;
 }
-// Lê a hora (HH:MM) de um timestamp, sem conversão de fuso
+// Lê a hora (HH:MM) literal, sem conversão de fuso
 function horaDeTS(ts) {
-  if (!ts) return "";
-  const d = new Date(ts);
-  return `${String(d.getUTCHours()).padStart(2,"0")}:${String(d.getUTCMinutes()).padStart(2,"0")}`;
+  const p = partesParede(ts);
+  return p ? `${String(p.hora).padStart(2,"0")}:${String(p.minuto).padStart(2,"0")}` : "";
 }
-// Lê a data (YYYY-MM-DD) de um timestamp, sem conversão de fuso
+// Lê a data (YYYY-MM-DD) literal, sem conversão de fuso
 function dataDeTS(ts) {
-  if (!ts) return "";
-  return String(ts).slice(0,10);
+  return ts ? String(ts).slice(0,10) : "";
 }
-function fmtHoraP(ts) { return ts ? new Date(ts).toLocaleTimeString(localeNerd(), { hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) : "—"; }
+function fmtDataParede(ts, opcoes) {
+  const d = dataParede(ts);
+  return d ? d.toLocaleDateString(localeNerd(), { ...(opcoes||{}), timeZone:"UTC" }) : "—";
+}
+function fmtHoraParede(ts) {
+  const p = partesParede(ts);
+  return p ? `${String(p.hora).padStart(2,"0")}:${String(p.minuto).padStart(2,"0")}` : "—";
+}
+// Funções auxiliares compartilhadas
+function fmtDataP(ts) { return fmtDataParede(ts); }
+function fmtHoraP(ts) { return fmtHoraParede(ts); }
 function resultadoP(p) {
   if (p.cancelada === "S") return { label:"Cancelado", cor:C.dim };
   if (p.gols_marcados === null) return { label:"Aguardando", cor:C.gold };
@@ -356,7 +508,7 @@ function BadgeP({ label, cor }) {
 // VISÃO DO APP PÚBLICO — espelhada no admin
 // ══════════════════════════════════════════════════════════════
 
-function fmtDataA(ts) { return ts ? new Date(ts).toLocaleDateString(localeNerd(), { timeZone:"UTC" }) : "—"; }
+function fmtDataA(ts) { return fmtDataParede(ts); }
 // valida link de localização: aceita vazio, ou texto que CONTENHA uma URL
 function extrairURL(v) {
   if (!v) return null;
@@ -378,7 +530,7 @@ function linkLocalValido(v) {
 function normalizarLink(v) {
   return extrairURL(v); // retorna a URL pronta, ou null se não achar
 }
-function fmtHoraA(ts) { return ts ? new Date(ts).toLocaleTimeString(localeNerd(), { hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) : "—"; }
+function fmtHoraA(ts) { return fmtHoraParede(ts); }
 function resultadoA(p) {
   if (p.cancelada === "S") return { label:"Cancelado", cor:C.dim };
   if (p.gols_marcados === null) return { label:"Aguardando", cor:C.gold };
@@ -978,7 +1130,17 @@ function Gols({ temporada }) {
 function VisaoAppPublico({ time, temporadas, onNavegar }) {
   const [aba, setAba] = useState(0);
   const [temporadaSel, setTemporadaSel] = useState(null);
-  useEffect(() => { if (temporadas?.length && !temporadaSel) setTemporadaSel(temporadaPadrao(temporadas)); }, [temporadas, temporadaSel]);
+  const [manual, setManual] = useState(null); // {idTime,idTemporada} escolhido à mão
+  useEffect(() => {
+    const lista = temporadas || [];
+    if (!lista.length) { if (temporadaSel) setTemporadaSel(null); return; }
+    const escolhida = manual && manual.idTime === time?.id_time
+      ? lista.find(t => t.id_temporada === manual.idTemporada) : null;
+    // Sem escolha manual deste time: sempre a ATUAL (reavalia quando a lista
+    // muda — ex.: temporada nova criada — e ao trocar de time).
+    setTemporadaSel(escolhida || temporadaPadrao(lista));
+    // eslint-disable-next-line
+  }, [temporadas, manual, time?.id_time]);
 
   const TABS_P = [
     { label:"Visão Geral", icon:"📊" },
@@ -1026,7 +1188,7 @@ function VisaoAppPublico({ time, temporadas, onNavegar }) {
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
             {(temporadas||[]).map(t => (
               <button key={t.id_temporada}
-                onClick={() => setTemporadaSel(t)}
+                onClick={() => { setManual({ idTime: time?.id_time, idTemporada: t.id_temporada }); setTemporadaSel(t); }}
                 style={{ background: temporadaSel?.id_temporada === t.id_temporada ? C.gold : C.surface,
                   color: temporadaSel?.id_temporada === t.id_temporada ? "#0B3D2E" : C.cream,
                   border:`1px solid ${temporadaSel?.id_temporada === t.id_temporada ? C.gold : C.border}`,
@@ -1488,8 +1650,25 @@ function useQuery(fetcher, deps = []) {
 }
 
 const _semAcento = (s) => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-function fmtData(ts) { return ts ? new Date(String(ts).length===10?ts+"T12:00:00Z":ts).toLocaleDateString(localeNerd(), { timeZone:"UTC" }) : "—"; }
-function fmtHora(ts) { return ts ? new Date(ts).toLocaleTimeString(localeNerd(), { hour: "2-digit", minute: "2-digit", timeZone:"UTC" }) : "—"; }
+// Nome comparável: sem acento/caixa/espaço repetido ("Futebol  de Campo" = "futebol de campo").
+const nomeNormalizado = (s) => _semAcento(s).trim().replace(/\s+/g, " ");
+// Tipos sem duplicar por nome normalizado (+ turma fechada é outro tipo).
+// Entre duplicados, fica o que TEM posições (o órfão sem posições era o que
+// aparecia primeiro no cadastro e deixava o time sem posição nenhuma);
+// empate: mais posições, depois menor id. qtdPosicoes: {id_tipo_time: n}.
+function tiposSemDuplicar(tipos, qtdPosicoes) {
+  const porChave = new Map();
+  (tipos||[]).forEach(tp => {
+    const chave = nomeNormalizado(tp.descricao) + "|" + (tp.eh_turma_fechada ? "turma" : "normal");
+    const atual = porChave.get(chave);
+    const qtd = (qtdPosicoes||{})[tp.id_tipo_time] || 0;
+    const qtdAtual = atual ? ((qtdPosicoes||{})[atual.id_tipo_time] || 0) : -1;
+    if (!atual || qtd > qtdAtual || (qtd === qtdAtual && tp.id_tipo_time < atual.id_tipo_time)) porChave.set(chave, tp);
+  });
+  return [...porChave.values()].sort((a,b) => String(a.descricao).localeCompare(String(b.descricao), "pt-BR"));
+}
+function fmtData(ts) { return fmtDataParede(ts); }
+function fmtHora(ts) { return fmtHoraParede(ts); }
 function resultado(p) {
   if (p.cancelada === "S")      return { label: "Cancelado", cor: C.dim };
   if (p.gols_marcados === null) return { label: "Pendente",  cor: C.dim };
@@ -1819,7 +1998,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
         const mes = partes[1]?.padStart(2,"0") || "01";
         const ano = partes[2] || new Date().getFullYear();
         const hora = String(row.hora||"00:00");
-        const dataISO = `${ano}-${mes}-${dia}T${hora}:00`;
+        const dataISO = montarDataHoraUTC(`${ano}-${mes}-${dia}`, hora); // mesma convenção da tela (hora da parede com Z)
         const gm = row["gols_marcados"] !== "" ? Number(row["gols_marcados"]) : null;
         const gs = row["gols_sofridos"] !== "" ? Number(row["gols_sofridos"]) : null;
         const body = {
@@ -1857,7 +2036,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
               (partidas||[]).map(p => ({
                 id_partida: p.id_partida,
                 adversario: p.adversario?.nome||"",
-                data: p.data ? new Date(p.data).toLocaleDateString("pt-BR") : "", // planilha sempre DD/MM/AAAA (o import espera esse formato)
+                data: p.data ? fmtDataParede(p.data) : "", // planilha sempre DD/MM/AAAA literal (o import espera esse formato)
                 hora: horaDeTS(p.data),
                 em_casa: p.em_casa==="S"?"SIM":"NAO",
                 cancelada: p.cancelada==="S"?"SIM":"NAO",
@@ -2202,7 +2381,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
     ctx.fillStyle = DIM; ctx.font = "18px Arial";
     ctx.fillText("mandante", W*0.23, cy+22);
     ctx.fillText("visitante", W*0.77, cy+22);
-    const dataFmt = partida.data ? new Date(partida.data).toLocaleDateString(localeNerd(),{day:"2-digit",month:"2-digit"}) : "";
+    const dataFmt = partida.data ? fmtDataParede(partida.data,{day:"2-digit",month:"2-digit"}) : "";
     ctx.fillText(`${dataFmt}${partida.campo?.nome ? " · "+partida.campo.nome : ""}`.slice(0,40), W/2, cy+62);
 
     // gols e assistências — encolhe a fonte pra caber na largura do card (nunca vaza a borda)
@@ -2299,7 +2478,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
   async function compartilhar() {
     setGerando(true);
     try {
-      const canvas = await desenharCard(); await compartilharCanvas(canvas,"resultado-nerd-do-campo.png",null,show);
+      await compartilharCanvas(desenharCard,"resultado-nerd-do-campo.png",null,show);
     } catch (e) {
       if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
     } finally { setGerando(false); }
@@ -2337,7 +2516,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
       if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
-    const expira = partida.data ? new Date(new Date(partida.data).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (regra original de 1 dia + 15 dias para ajustes pós-jogo)
+    const expira = partida.data ? new Date(dataParede(partida.data).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (regra original de 1 dia + 15 dias para ajustes pós-jogo)
     try {
       await api.post("link_confirmacao", { token, tipo:"partida", id_ref: partida.id_partida, id_time: idTime, expira_em: expira });
     } catch(e) {
@@ -2407,7 +2586,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     y += blocoH + 34;
 
     // infos: data, horário, local
-    const dt = partida.data ? new Date(partida.data) : null;
+    const dt = dataParede(partida.data); // hora da parede (ver convenção no topo)
     const dias = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
     const dataTxt = dt ? `${dias[dt.getUTCDay()]}, ${dt.toLocaleDateString(localeNerd(),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : "A definir";
     const horaTxt = dt ? dt.toLocaleTimeString(localeNerd(),{hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).replace(":","h") : "A definir";
@@ -2443,26 +2622,22 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     try {
       const token = await garantirLink();
       const url = urlBase + token;
-      const canvas = await desenharCard();
-      const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+      const blob = await gerarBlobCard(desenharCard);
       if (!blob) throw new Error("Falha ao gerar imagem");
-      const arquivo = new File([blob], "convocacao-nerd-do-campo.png", { type: "image/png" });
+      let arquivo = null;
+      try { arquivo = new File([blob], "convocacao-nerd-do-campo.png", { type: "image/png" }); } catch (e) { arquivo = null; }
       const texto = `📣 Confirme sua presença no próximo jogo:\n${url}` + (partida.link_local && partida.link_local.trim() ? `\n\n📍 Local: ${partida.link_local.trim()}` : "");
 
-      const podeShare = navigator.canShare && navigator.canShare({ files: [arquivo] });
+      const podeShare = podeCompartilharArquivo(arquivo);
       if (podeShare) {
         // Copia o link agora (o WhatsApp descarta o texto quando há imagem junto).
         let copiou = false;
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); copiou = true; } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
         // Abre o modal de confirmação: o usuário lê com calma e dispara o share quando quiser.
-        setPronto({ arquivo, texto, url, copiou });
+        setPronto({ arquivo, blob, texto, url, copiou });
       } else {
         // fallback: baixa a imagem e copia o link
-        const u = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = u; a.download = "convocacao-nerd-do-campo.png";
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        URL.revokeObjectURL(u);
+        baixarBlob(blob, "convocacao-nerd-do-campo.png");
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
         show && show("Imagem baixada e link copiado! Cole no grupo junto da imagem.", "success");
       }
@@ -2483,7 +2658,14 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     try {
       await navigator.share({ files: [pronto.arquivo], text: pronto.texto });
       compartilhou = true;
-    } catch (e) { /* usuário cancelou: tudo bem */ }
+    } catch (e) {
+      if (e && e.name === "AbortError") return; // cancelou: mantém o modal p/ tentar de novo
+      // share falhou de verdade: baixa a imagem em vez de sumir em silêncio
+      try { if (pronto.blob) baixarBlob(pronto.blob, "convite-nerd-do-campo.png"); } catch (e2) { /* segue p/ aviso */ }
+      setPronto(null);
+      show && show("Não consegui abrir o compartilhamento, então baixei a imagem. Anexe no grupo e cole o link de confirmação.", "success");
+      return;
+    }
     setPronto(null);
     if (compartilhou && pronto.url) {
       show && show(linkCopiado
@@ -2548,7 +2730,7 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
       if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
-    const expira = data ? new Date(new Date(data).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
+    const expira = data ? new Date(dataParede(data).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
     try {
       await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
     } catch(e) {
@@ -2600,7 +2782,7 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     y += linhas.slice(0,2).length*64 + 30;
 
     // infos: data, (hora), (local)
-    const dt = data ? new Date(data) : null;
+    const dt = dataParede(data); // hora da parede (ver convenção no topo)
     const dias = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
     const temHora = data && String(data).length > 10; // TIMESTAMPTZ tem hora; DATE não
     const dataTxt = dt ? `${dias[dt.getUTCDay()]}, ${dt.toLocaleDateString(localeNerd(),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : "A definir";
@@ -2644,22 +2826,18 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     try {
       const token = await garantirLink();
       const url = urlBase + token;
-      const canvas = await desenharCard();
-      const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+      const blob = await gerarBlobCard(desenharCard);
       if (!blob) throw new Error("Falha ao gerar imagem");
-      const arquivo = new File([blob], "convite-nerd-do-campo.png", { type: "image/png" });
+      let arquivo = null;
+      try { arquivo = new File([blob], "convite-nerd-do-campo.png", { type: "image/png" }); } catch (e) { arquivo = null; }
       const texto = `📣 Confirme sua presença:\n${url}` + (linkLocal && linkLocal.trim() ? `\n\n📍 Local: ${linkLocal.trim()}` : "");
-      const podeShare = navigator.canShare && navigator.canShare({ files: [arquivo] });
+      const podeShare = podeCompartilharArquivo(arquivo);
       if (podeShare) {
         let copiou = false;
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); copiou = true; } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
-        setPronto({ arquivo, texto, url, copiou });
+        setPronto({ arquivo, blob, texto, url, copiou });
       } else {
-        const u = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = u; a.download = "convite-nerd-do-campo.png";
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        URL.revokeObjectURL(u);
+        baixarBlob(blob, "convite-nerd-do-campo.png");
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
         show && show("Imagem baixada e link copiado! Cole no grupo junto da imagem.", "success");
       }
@@ -2679,7 +2857,14 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     try {
       await navigator.share({ files: [pronto.arquivo], text: pronto.texto });
       compartilhou = true;
-    } catch (e) { /* usuário cancelou: tudo bem */ }
+    } catch (e) {
+      if (e && e.name === "AbortError") return; // cancelou: mantém o modal p/ tentar de novo
+      // share falhou de verdade: baixa a imagem em vez de sumir em silêncio
+      try { if (pronto.blob) baixarBlob(pronto.blob, "convite-nerd-do-campo.png"); } catch (e2) { /* segue p/ aviso */ }
+      setPronto(null);
+      show && show("Não consegui abrir o compartilhamento, então baixei a imagem. Anexe no grupo e cole o link de confirmação.", "success");
+      return;
+    }
     setPronto(null);
     if (compartilhou && pronto.url) {
       show && show(linkCopiado
@@ -2881,6 +3066,9 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   const meuTipoPosicoes = meuTime?.id_subtipo || meuTime?.id_tipo_time; // posições vêm do subtipo na turma
   const minhaCidade = meuTime?.cidade; // {nome, estado, latitude, longitude}
   const { data: posicoes }      = useQuery(() => meuTipoPosicoes ? api.get(`posicao?id_tipo_time=eq.${meuTipoPosicoes}&select=*&order=ordem.asc`) : Promise.resolve([]), [meuTipoPosicoes]);
+  // Limite de titulares: o do time; se vazio, o da modalidade (subtipo/tipo).
+  const { data: _tipoTitData } = useQuery(() => meuTipoPosicoes ? api.get(`tipo_time?id_tipo_time=eq.${meuTipoPosicoes}&select=numero_titulares&limit=1`) : Promise.resolve([]), [meuTipoPosicoes]);
+  const limiteTitularesFicha = limiteTitularesValido(meuTime?.numero_titulares) ?? limiteTitularesValido(_tipoTitData?.[0]?.numero_titulares);
   const { data: advsFicha } = useQuery(() => idTime ? api.get(`adversario?id_time=eq.${idTime}&select=id_adversario,nome&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const { data: camposFicha } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo,nome,link_local&order=nome.asc`) : Promise.resolve([]), [idTime]);
   // Raio ajustável na tela (inicia com o padrão do time; ajuste é temporário, não salva)
@@ -2890,7 +3078,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   const dataPartida = partida.data ? partida.data.split("T")[0] : null;
   const semAdversario = !(partida.id_adversario); // partida "procurando" se não tem adversário
   // A ordem dos blocos acompanha o estado: antes do jogo, convocar; depois, lançar placar/escalação/gols
-  const jaAconteceu = partida.data ? new Date(partida.data) < new Date() : false;
+  const jaAconteceu = partida.data ? dataParede(partida.data) < agoraParede() : false;
   const [verProcurando, setVerProcurando] = useState(false); // botão: ver times procurando jogo mesmo com adversário definido
   const mostrarDisponiveis = (semAdversario || verProcurando) && !!dataPartida;
   const { data: disponiveis, loading: loadingDisp } = useQuery(
@@ -2927,14 +3115,18 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   const [savingPlacar, setSavingPlacar] = useState(false);
   const [placar, setPlacar] = useState({ gols_marcados: p0.gols_marcados ?? "", gols_sofridos: p0.gols_sofridos ?? "" });
   const [modalEscalacao, setModalEscalacao] = useState(false);
+  const [modalSubst, setModalSubst] = useState(null); // {sai, entra, minuto, erro, salvando}
   const [modalGol, setModalGol] = useState(false);
   const [editGol, setEditGol] = useState(null);
 
   async function salvarPlacar() {
     // REGRA 9 (parte 2): se a escalação tem MENOS titulares que o parametrizado, confirmar
-    const numeroTitulares = meuTime?.numero_titulares || null;
+    const numeroTitulares = limiteTitularesFicha;
     if (numeroTitulares) {
       const titularesEscalados = (participacoes || []).filter(p => p.titular === "S" && p.id_jogador > 0).length;
+      if (titularesEscalados > numeroTitulares) {
+        if (!(await confirmar(`A escalação tem ${titularesEscalados} titulares, mas este time joga com ${numeroTitulares}. Salvar o placar mesmo assim? (Ajuste a escalação para corrigir.)`, { textoOk:"Salvar assim mesmo" }))) return;
+      }
       if (titularesEscalados > 0 && titularesEscalados < numeroTitulares) {
         if (!(await confirmar(`A escalação tem ${titularesEscalados} titulares, mas o time joga com ${numeroTitulares}. Confirmar mesmo assim? (Ex: faltaram jogadores no dia.)`, { textoOk:"Salvar assim mesmo" }))) return;
       }
@@ -3100,10 +3292,10 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       )}
 
       {/* Link de confirmação de presença + convite para o WhatsApp (antes do jogo: primeira ação da tela) */}
-      {!readOnly && !cancelada && !jaAconteceu && (
+      {!cancelada && !jaAconteceu && (
         <Card style={{ background:C.surf2, display:"flex", flexDirection:"column", gap:14 }}>
-          <LinkConfirmacao tipo="partida" idRef={partida.id_partida} idTime={idTime} dataRef={partida.data} show={show} embutido />
-          <ConvocarPartida partida={partida} time={meuTimeData?.[0]} idTime={idTime} show={show}/>
+          <LinkConfirmacao tipo="partida" idRef={partida.id_partida} idTime={idTime} dataRef={partida.data} show={show} embutido readOnly={readOnly} />
+          {!readOnly && <ConvocarPartida partida={partida} time={meuTimeData?.[0]} idTime={idTime} show={show}/>}
         </Card>
       )}
 
@@ -3151,7 +3343,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
                         <td style={{ padding: "10px 12px" }}><CamisaCell pa={pa} reload={reloadPart} show={show} readOnly={readOnly} /></td>
                         <td style={{ padding: "10px 12px", fontWeight: 700 }}>{pa.jogador?.apelido || pa.jogador?.nome}</td>
                         <td style={{ padding: "10px 12px" }}><PosicaoCell pa={pa} posicoes={posicoes} reload={reloadPart} show={show} readOnly={readOnly} /></td>
-                        <td style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="titular" reload={reloadPart} show={show} limiteTitulares={meuTime?.numero_titulares||null} titularesAtuais={(participacoes||[]).filter(x=>x.titular==="S"&&x.id_jogador>0).length} /></td>
+                        <td style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="titular" reload={reloadPart} show={show} idTime={idTime} limiteTitulares={limiteTitularesFicha} titularesAtuais={(participacoes||[]).filter(x=>x.titular==="S"&&x.id_jogador>0).length} /></td>
                         <td style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="capitao" reload={reloadPart} show={show} exclusivo /></td>
                         <td style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_amarelo" reload={reloadPart} show={show} /></td>
                         <td style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_vermelho" reload={reloadPart} show={show} /></td>
@@ -3349,10 +3541,10 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       })()}
 
       {/* Link de confirmação + convite (depois do jogo: desce para o fim, sem atrapalhar o lançamento) */}
-      {!readOnly && !cancelada && jaAconteceu && (
+      {!cancelada && jaAconteceu && (
         <Card style={{ background:C.surf2, display:"flex", flexDirection:"column", gap:14 }}>
-          <LinkConfirmacao tipo="partida" idRef={partida.id_partida} idTime={idTime} dataRef={partida.data} show={show} embutido />
-          <ConvocarPartida partida={partida} time={meuTimeData?.[0]} idTime={idTime} show={show}/>
+          <LinkConfirmacao tipo="partida" idRef={partida.id_partida} idTime={idTime} dataRef={partida.data} show={show} embutido readOnly={readOnly} />
+          {!readOnly && <ConvocarPartida partida={partida} time={meuTimeData?.[0]} idTime={idTime} show={show}/>}
         </Card>
       )}
 
@@ -3377,14 +3569,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
             ) : (<>
               <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ if(!(await confirmar("Registrar WO a favor? Placar fica 3 x 0 e a observação marca WO.",{textoOk:"Registrar WO"})))return; const obs=`[WO] ${partida.observacoes||""}`.trim(); try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{gols_marcados:3,gols_sofridos:0,observacoes:obs}); setPartida(u=>({...u,gols_marcados:3,gols_sofridos:0,observacoes:obs})); setPlacar({gols_marcados:3,gols_sofridos:0}); show("WO registrado (3 x 0)."); }catch(e){ show("Não consegui registrar o WO.","error"); } }}>🏳️ WO a favor (3x0)</Btn>
               <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ const obs=`[ADIADA] ${partida.observacoes||""}`.trim(); try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}); setPartida(u=>({...u,observacoes:obs})); show("Partida marcada como adiada. Edite a data em Editar dados quando remarcar."); }catch(e){ show("Não consegui marcar como adiada.","error"); } }}>📅 Marcar adiada</Btn>
-              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{
-                const sai=window.prompt("Substituição — quem SAIU?"); if(!sai) return;
-                const entra=window.prompt("Quem ENTROU?"); if(!entra) return;
-                const min=window.prompt("Minuto (opcional):")||"";
-                const linha=`Substituição${min?` ${min}'`:""}: saiu ${sai}, entrou ${entra}.`;
-                const obs=[partida.observacoes,linha].filter(Boolean).join(" ");
-                try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}); setPartida(u=>({...u,observacoes:obs})); show("Substituição registrada nas observações."); }catch(e){ show("Não consegui registrar a substituição.","error"); }
-              }}>🔄 Registrar substituição</Btn>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={()=>setModalSubst({ sai:"", entra:"", minuto:"", erro:"", salvando:false })}>🔄 Registrar substituição</Btn>
             </>)}
           </div>
           {partida.observacoes && <div style={{fontSize:12,color:C.dim}}>📝 {partida.observacoes}</div>}
@@ -3398,6 +3583,39 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       )}
 
       {/* Modais */}
+      {modalSubst && (
+        <Modal title="Registrar substituição" onClose={() => setModalSubst(null)} size="sm">
+          <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
+            <Select label="Quem saiu" value={modalSubst.sai} onChange={e=>setModalSubst(m=>({...m, sai:e.target.value, erro:""}))}>
+              <option value="">Selecione...</option>
+              {(participacoes||[]).map(pt => <option key={pt.id_participacao} value={pt.jogador?.apelido || pt.jogador?.nome || ""}>{pt.jogador?.apelido || pt.jogador?.nome}</option>)}
+            </Select>
+            <Input label="Quem saiu (se não estiver na lista)" value={modalSubst.sai} onChange={e=>setModalSubst(m=>({...m, sai:e.target.value, erro:""}))} placeholder="Nome de quem saiu"/>
+            <Select label="Quem entrou" value={modalSubst.entra} onChange={e=>setModalSubst(m=>({...m, entra:e.target.value, erro:""}))}>
+              <option value="">Selecione...</option>
+              {(jogadores||[]).map(j => <option key={j.id_jogador} value={j.apelido || j.nome}>{j.apelido || j.nome}</option>)}
+            </Select>
+            <Input label="Quem entrou (se não estiver na lista)" value={modalSubst.entra} onChange={e=>setModalSubst(m=>({...m, entra:e.target.value, erro:""}))} placeholder="Nome de quem entrou"/>
+            <Input label="Minuto (opcional)" type="number" min="0" value={modalSubst.minuto} onChange={e=>setModalSubst(m=>({...m, minuto:e.target.value}))}/>
+            {modalSubst.erro && <div role="alert" style={{fontSize:13,color:C.loss,background:C.loss+"18",border:`1px solid ${C.loss}55`,borderRadius:8,padding:"8px 10px"}}>❌ {modalSubst.erro}</div>}
+            <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
+              <Btn variant="secondary" onClick={()=>setModalSubst(null)}>Cancelar</Btn>
+              <Btn disabled={modalSubst.salvando} onClick={async()=>{
+                const sai=modalSubst.sai.trim(), entra=modalSubst.entra.trim(), min=modalSubst.minuto.trim();
+                if(!sai || !entra){ setModalSubst(m=>({...m, erro:"Informe quem saiu e quem entrou."})); return; }
+                if(sai.toLowerCase()===entra.toLowerCase()){ setModalSubst(m=>({...m, erro:"Quem saiu e quem entrou não podem ser a mesma pessoa."})); return; }
+                const linha=`Substituição${min?` ${min}'`:""}: saiu ${sai}, entrou ${entra}.`;
+                const obs=[partida.observacoes,linha].filter(Boolean).join(" ");
+                setModalSubst(m=>({...m, salvando:true, erro:""}));
+                try{
+                  exigirLinhas(await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}), "A substituição não foi registrada (sem permissão ou partida removida).");
+                  setPartida(u=>({...u,observacoes:obs})); setModalSubst(null); show("Substituição registrada nas observações.");
+                }catch(e){ setModalSubst(m=>({...m, salvando:false, erro:"Não consegui registrar: " + e.message})); show("Não consegui registrar a substituição.","error"); }
+              }}>{modalSubst.salvando ? "Registrando..." : "Registrar"}</Btn>
+            </div>
+          </div>
+        </Modal>
+      )}
       {editDados && (
         <Modal title="Editar dados do jogo" onClose={() => setEditDados(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
@@ -3463,7 +3681,8 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
             jogadores={jogadores || []}
             posicoes={posicoes || []}
             participacoes={participacoes || []}
-            meuTime={meuTime}
+            meuTime={meuTime ? { ...meuTime, numero_titulares: limiteTitularesFicha } : meuTime}
+            idTime={idTime}
             onSalvo={() => { setModalEscalacao(false); reloadPart(); show("Jogador adicionado!"); }}
             show={show}
             readOnly={readOnly}
@@ -3487,7 +3706,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
 }
 
 // ── Células editáveis da escalação ────────────────────────────
-function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteTitulares=null, titularesAtuais=0 }) {
+function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteTitulares=null, titularesAtuais=0, idTime=null }) {
   const [val, setVal]     = useState(pa[field]);
   const [saving, setSaving] = useState(false);
   // sem isso, um toggle "exclusivo" (capitão) não refletiria nas OUTRAS linhas
@@ -3495,17 +3714,30 @@ function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteTitulare
   // próprio estado local e não resincroniza sozinha com a prop.
   useEffect(() => { setVal(pa[field]); }, [pa[field]]);
   async function toggle() {
+    if (saving) return;
     setSaving(true);
     const novo = val === "S" ? "N" : "S";
-    if(field==="titular"&&novo==="S"&&limiteTitulares&&titularesAtuais>=limiteTitulares){ show(`Este time joga com ${limiteTitulares} titulares e a escalação já está completa.`,"error"); setSaving(false); return; }
     try {
+      if (field === "titular" && novo === "S") {
+        // Limite do time/modalidade + contagem FRESCA no banco: a lista da
+        // tela não recarregava entre toggles e o 12º titular passava.
+        const limite = await resolverLimiteTitulares(idTime, limiteTitulares);
+        if (limite) {
+          let atuais = titularesAtuais;
+          try { atuais = await contarTitularesBanco(pa.id_partida, pa.id_participacao); } catch (e) { /* usa a contagem da tela */ }
+          if (atuais >= limite) {
+            show(`Este time joga com ${limite} titulares e a escalação já está completa (${atuais} de ${limite}). Tire um titular antes de promover outro.`, "error");
+            setSaving(false); reload && reload(); return;
+          }
+        }
+      }
       // campo exclusivo (ex: capitão): só um por partida — desmarca os outros antes
       if (exclusivo && novo === "S" && pa.id_partida) {
         await api.patch(`participacao?id_partida=eq.${pa.id_partida}&id_participacao=neq.${pa.id_participacao}`, { [field]: "N" });
       }
       await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { [field]: novo });
       setVal(novo);
-      if (exclusivo && novo === "S") reload && reload(); // outros toggles na tela precisam refletir o "N"
+      reload && reload(); // contagem de titulares/capitão da tela precisa refletir já
     } catch (e) { show(e.message, "error"); }
     finally { setSaving(false); }
   }
@@ -3518,6 +3750,10 @@ function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteTitulare
 function NumCell({ pa, field, reload, show }) {
   const [val, setVal]     = useState(pa[field] || 0);
   const [saving, setSaving] = useState(false);
+  // Sem isto, o vermelho gravado pelo 2º amarelo só aparecia ao reabrir a
+  // ficha: o reload traz pa.cartao_vermelho novo, mas a célula guardava o
+  // estado local inicial (mesmo motivo do useEffect no ToggleCell).
+  useEffect(() => { setVal(pa[field] || 0); }, [pa[field]]);
   async function change(novo) {
     if (novo < 0) return;
     setSaving(true);
@@ -3574,16 +3810,17 @@ function PosicaoCell({ pa, posicoes, reload, show, readOnly }) {
     : <span onClick={() => setEditando(true)} style={{ color:C.dim, fontSize:13, cursor:"pointer", borderBottom:`1px dotted ${C.dim}66` }}>{pa.posicao?.nome || "—"}</span>;
 }
 
-function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, onSalvo, show, readOnly = false }) {
+function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, onSalvo, show, readOnly = false, idTime = null }) {
   const jaEscalados = new Set((participacoes).map(p => p.id_jogador));
   const disponiveis = jogadores.filter(j => !jaEscalados.has(j.id_jogador));
 
-  const [form, setForm] = useState({ id_jogador: "", camisa: "", id_posicao: "", titular: "S", capitao: "N" });
+  const numeroTitulares = limiteTitularesValido(meuTime?.numero_titulares);
+  const titularesAtuais = (participacoes || []).filter(p => p.titular === "S" && p.id_jogador > 0).length;
+  const escalacaoCompleta = !!(numeroTitulares && titularesAtuais >= numeroTitulares);
+
+  const [form, setForm] = useState({ id_jogador: "", camisa: "", id_posicao: "", titular: escalacaoCompleta ? "N" : "S", capitao: "N" });
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
-
-  const numeroTitulares = meuTime?.numero_titulares || null;
-  const titularesAtuais = (participacoes || []).filter(p => p.titular === "S" && p.id_jogador > 0).length;
 
   // Traz confirmados "Vou" (jogadores cadastrados) como reservas. Convidados ignorados.
   // Entram como reserva (titular "N") para não estourar o limite de titulares; o admin promove.
@@ -3593,7 +3830,12 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
       const links = await api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=id_link&limit=1`);
       if (!links?.[0]) { show("Nenhum link de confirmação foi gerado para esta partida.", "error"); setSaving(false); return; }
       const confs = await api.get(`confirmacao_presenca?id_link=eq.${links[0].id_link}&status=eq.vou&id_jogador=not.is.null&select=id_jogador`);
-      const aAdicionar = (confs||[]).filter(c => !jaEscalados.has(c.id_jogador));
+      let escaladosAgora = jaEscalados;
+      try {
+        const atuais = await api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=gt.0&select=id_jogador`);
+        escaladosAgora = new Set((atuais||[]).map(x => x.id_jogador));
+      } catch (e) { /* usa a lista da tela */ }
+      const aAdicionar = (confs||[]).filter(c => !escaladosAgora.has(c.id_jogador));
       const convidados = await api.get(`confirmacao_presenca?id_link=eq.${links[0].id_link}&status=eq.vou&id_jogador=is.null&select=id_confirmacao`);
       if (aAdicionar.length === 0) {
         show((convidados||[]).length > 0 ? `Todos os jogadores confirmados já estão escalados. ${convidados.length} convidado(s) ignorados.` : "Nenhum jogador novo confirmado para trazer.");
@@ -3634,15 +3876,20 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
       }
     }
 
-    // REGRA 9: número de titulares parametrizado
-    if (form.titular === "S" && numeroTitulares) {
-      if (titularesAtuais >= numeroTitulares) {
-        show(`Este time joga com ${numeroTitulares} titulares e a escalação já está completa. Adicione como reserva ou ajuste a escalação.`, "error"); return;
-      }
-    }
-
     setSaving(true);
     try {
+      // REGRA 9: número de titulares do time/modalidade, contagem fresca no banco
+      if (form.titular === "S") {
+        const limite = await resolverLimiteTitulares(idTime, numeroTitulares);
+        if (limite) {
+          let atuais = titularesAtuais;
+          try { atuais = await contarTitularesBanco(partida.id_partida, null); } catch (e) { /* usa a contagem da tela */ }
+          if (atuais >= limite) {
+            show(`Este time joga com ${limite} titulares e a escalação já está completa (${atuais} de ${limite}). Adicione como reserva ou tire um titular antes.`, "error");
+            setSaving(false); return;
+          }
+        }
+      }
       await api.post("participacao", {
         id_partida: partida.id_partida,
         id_jogador: Number(form.id_jogador),
@@ -3660,8 +3907,8 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {numeroTitulares && (
-        <div style={{ fontSize: 12, color: titularesAtuais >= numeroTitulares ? C.gold : C.dim, background: C.surf2, borderRadius: 8, padding: "8px 12px" }}>
-          Titulares: {titularesAtuais} de {numeroTitulares}
+        <div style={{ fontSize: 12, color: escalacaoCompleta ? C.gold : C.dim, background: C.surf2, borderRadius: 8, padding: "8px 12px" }}>
+          Titulares: {titularesAtuais} de {numeroTitulares}{escalacaoCompleta ? " — escalação completa, novos jogadores entram como reserva." : ""}
         </div>
       )}
       <Select label="Jogador *" value={form.id_jogador} onChange={e => set("id_jogador", e.target.value)}>
@@ -3684,7 +3931,7 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Select label="Titular" value={form.titular} onChange={e => set("titular", e.target.value)}>
-          <option value="S">Sim</option><option value="N">Não</option>
+          <option value="S" disabled={escalacaoCompleta}>Sim{escalacaoCompleta ? " (completo)" : ""}</option><option value="N">Não</option>
         </Select>
         <Select label="Capitão" value={form.capitao} onChange={e => set("capitao", e.target.value)}>
           <option value="N">Não</option><option value="S">Sim</option>
@@ -3920,10 +4167,15 @@ function TourBoasVindas({ ehTurmaFechada, onFechar, onIr }) {
 // Neutro entre as opções; avisa que pode ser alterado depois.
 function EscolherModoGol({ idTime, time, show, onDefinido, compacto }) {
   const [salvando, setSalvando] = useState(false);
+  const [definido, setDefinido] = useState(null);
+  // Some na hora ao escolher: quem renderiza decide por time.modo_gol, que é
+  // dado velho até o pai recarregar — sem este estado o card permanecia.
+  if (definido || time?.modo_gol) return null;
   async function definir(modo) {
     setSalvando(true);
     try {
       await api.patch(`time?id_time=eq.${idTime}`, { modo_gol: modo });
+      setDefinido(modo);
       show(`Modo de registro definido: ${modo === "simples" ? "Simples" : "Detalhado"}.`);
       if (onDefinido) onDefinido(modo);
     } catch (e) {
@@ -4083,8 +4335,12 @@ function AniversariantesDoMes({ idTime }) {
   );
 }
 
-function PaginaInicio({ dados, onNavegar, idTime, time, show }) {
+function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido }) {
   const { cidades, campos, posicoes, adversarios, jogadores, temporadas, partidas, ehTurmaFechada, timesInternos, encontros } = dados;
+  // Ao trocar de time as queries voltam a null (useQuery limpa o dado velho).
+  // Sem esta trava o checklist "regredia" para 0% e a Home virava onboarding
+  // até as respostas chegarem. Dado null = ainda carregando, não "não tem".
+  if (dados.carregando) return <Spinner />;
 
   const etapas = ehTurmaFechada ? [
     {
@@ -4197,11 +4453,11 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show }) {
   const configurado = pct === 100;
 
   // ── Dados operacionais (para a Home pós-configuração) ──
-  const agora = new Date();
-  const hojeYMD = agora.toISOString().split("T")[0];
+  const agora = agoraParede(); // relógio da parede (SP), comparável com dataParede()
+  const hojeYMD = hojeLocalYMD();
   const partidasValidas = (partidas || []).filter(p => p.cancelada !== "S");
-  const proximaPartida = !ehTurmaFechada ? partidasValidas.find(p => p.data && new Date(p.data) >= agora) : null;
-  const pendentesPlacar = !ehTurmaFechada ? partidasValidas.filter(p => p.data && new Date(p.data) < agora && p.gols_marcados === null) : [];
+  const proximaPartida = !ehTurmaFechada ? partidasValidas.find(p => p.data && dataParede(p.data) >= agora) : null;
+  const pendentesPlacar = !ehTurmaFechada ? partidasValidas.filter(p => p.data && dataParede(p.data) < agora && p.gols_marcados === null) : [];
   const ultimoResultado = !ehTurmaFechada ? [...partidasValidas].reverse().find(p => p.gols_marcados !== null) : null;
   const encontrosLista = (encontros || []);
   const proximoEncontro = ehTurmaFechada ? encontrosLista.find(e => e.data && String(e.data).split("T")[0] >= hojeYMD) : null;
@@ -4218,7 +4474,7 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show }) {
 
       {/* Escolha do modo de registro de gols (só para times normais que ainda não definiram) */}
       {!ehTurmaFechada && time && !time.modo_gol && (
-        <EscolherModoGol idTime={idTime} time={time} show={show} />
+        <EscolherModoGol idTime={idTime} time={time} show={show} onDefinido={onModoGolDefinido} />
       )}
 
       {/* ── Card herói: o próximo compromisso do time ── */}
@@ -4337,7 +4593,7 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show }) {
 
       {/* Escolha do modo de registro de gols (só para times normais que ainda não definiram) */}
       {!ehTurmaFechada && time && !time.modo_gol && (
-        <EscolherModoGol idTime={idTime} time={time} show={show} />
+        <EscolherModoGol idTime={idTime} time={time} show={show} onDefinido={onModoGolDefinido} />
       )}
 
       {/* Header de boas-vindas */}
@@ -4501,6 +4757,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
   const [formPag, setFormPag]   = useState({});
   const [saving, setSaving]     = useState(false);
   const [abaRel, setAbaRel]     = useState("mensal"); // mensal | inadimplentes
+  const { confirmar, dialogo } = useConfirm();
 
   const { data: times }     = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,valor_mensalidade&limit=1`) : Promise.resolve([]), [idTime]);
   const time = times?.[0];
@@ -4647,7 +4904,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
     finally { setSaving(false); }
   }
 
-  async function marcarPago(jog) {
+  async function marcarPago(jog, opts = {}) {
     const valorPadrao = time?.valor_mensalidade || 0;
     const body = {
       id_jogador: jog.id_jogador, id_time: time?.id_time,
@@ -4659,22 +4916,27 @@ function CrudMensalidades({ idTime, show, readOnly }) {
     try {
       let idMens = jog.pag?.id_mensalidade;
       if (idMens) {
-        await api.patch(`mensalidade?id_mensalidade=eq.${idMens}`, body);
+        exigirLinhas(await api.patch(`mensalidade?id_mensalidade=eq.${idMens}`, body), `Não consegui marcar ${jog.apelido||jog.nome} como pago (sem permissão ou registro removido).`);
       } else {
-        const criado = await api.post(`mensalidade`, body);
-        idMens = Array.isArray(criado) ? criado?.[0]?.id_mensalidade : criado?.id_mensalidade;
+        const criado = exigirLinhas(await api.post(`mensalidade`, body));
+        idMens = criado?.[0]?.id_mensalidade;
       }
       await sincronizarMovimentoMensalidade(idMens, body, jog.apelido || jog.nome);
-      show(`${jog.apelido||jog.nome}: Pago ✅`); reloadPag(); reloadTodasMens && reloadTodasMens();
-    } catch(e) { show("Erro: " + e.message, "error"); }
+      if (!opts.silencioso) { show(`${jog.apelido||jog.nome}: Pago ✅`); reloadPag(); reloadTodasMens && reloadTodasMens(); }
+    } catch(e) {
+      // Em lote, quem chama precisa saber da falha — engolir aqui fazia o
+      // "marcar todos" contar falha como sucesso.
+      if (opts.silencioso) throw e;
+      show("Não consegui marcar como pago: " + e.message, "error");
+    }
   }
 
   async function marcarTodosPagos(){
     const alvo=jogadoresComStatus.filter(j=>j.status==="nao_pago"||j.status==="parcial");
     if(!alvo.length){show("Ninguém pendente neste mês.","success");return;}
-    if(!window.confirm(`Marcar ${alvo.length} jogador(es) como pagos neste mês?`)) return;
+    if(!(await confirmar(`Marcar ${alvo.length} jogador(es) como pagos neste mês?`, { textoOk:"Marcar todos" }))) return;
     setSaving(true); let ok=0; const falhas=[];
-    for(const j of alvo){ try{ await marcarPago(j); ok++; }catch(e){ falhas.push(j.apelido||j.nome); } }
+    for(const j of alvo){ try{ await marcarPago(j, { silencioso:true }); ok++; }catch(e){ falhas.push(j.apelido||j.nome); } }
     setSaving(false); reloadPag(); reloadTodasMens && reloadTodasMens();
     show(falhas.length?`${ok} marcado(s). Falhou: ${falhas.join(", ")}`:`${ok} jogador(es) marcado(s) como pagos!`,falhas.length?"error":"success");
   }
@@ -4682,6 +4944,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+      {dialogo}
 
       {/* Abas */}
       <div style={{ display:"flex", gap:8 }}>
@@ -5490,7 +5753,7 @@ function PaginaAjuda() {
           O manual contém o guia completo do sistema — desde o cadastro inicial
           até o controle de mensalidades. Atualizado para a versão atual.
         </div>
-        <a href="/manual.pdf?v=1.42.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.42.1" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -5649,6 +5912,9 @@ function CrudCaixa({ idTime, show, readOnly }) {
   const [dataAte, setDataAte] = useState("");
   const [modalManual, setModalManual] = useState(null);
   const [formManual, setFormManual] = useState({});
+  const [erroManual, setErroManual] = useState("");
+  const [salvandoManual, setSalvandoManual] = useState(false);
+  const { confirmar, dialogo } = useConfirm();
   const { data: tiposManual } = useQuery(() => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&status=eq.Ativo&select=*&order=descricao.asc`) : Promise.resolve([]), [idTime]);
 
   if (loading) return <Spinner/>;
@@ -5702,7 +5968,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
     if (m.origem==="evento") return `🎉 ${m.evento?.nome || "Evento"}`;
     if (m.origem==="venda_evento") return `🎟️ ${m.evento?.nome || "Venda de cartões"}`;
     if (m.origem==="partida") return `📅 vs ${m.partida?.adversario?.nome || "Adversário"}`;
-    if (m.origem==="encontro") return `🤝 Encontro${m.encontro?.data ? " " + new Date(m.encontro.data).toLocaleDateString(localeNerd()) : ""}`;
+    if (m.origem==="encontro") return `🤝 Encontro${m.encontro?.data ? " " + fmtDataParede(m.encontro.data) : ""}`;
     return m.origem==="manual" ? "✏️ Manual" : m.origem;
   }
 
@@ -5711,7 +5977,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
     if (m.origem==="evento") return `Evento: ${m.evento?.nome || ""}`;
     if (m.origem==="venda_evento") return `Venda de cartões: ${m.evento?.nome || ""}`;
     if (m.origem==="partida") return `Partida vs ${m.partida?.adversario?.nome || ""}`;
-    if (m.origem==="encontro") return `Encontro${m.encontro?.data ? " de " + new Date(m.encontro.data).toLocaleDateString(localeNerd()) : ""}`;
+    if (m.origem==="encontro") return `Encontro${m.encontro?.data ? " de " + fmtDataParede(m.encontro.data) : ""}`;
     return m.origem==="manual" ? "Manual" : m.origem;
   }
 
@@ -5765,10 +6031,10 @@ function CrudCaixa({ idTime, show, readOnly }) {
       }).join(";"))
     ).join("\n");
     const blob = new Blob(["\uFEFF"+csv], { type:"text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
+    const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = `${nomeArq}.csv`; a.click();
-    URL.revokeObjectURL(url);
+    a.href = url; a.download = `${nomeArq}.csv`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => window.URL.revokeObjectURL(url), 4000);
   }
 
   function exportarPDF() {
@@ -5820,8 +6086,32 @@ function CrudCaixa({ idTime, show, readOnly }) {
     setTimeout(() => w.print(), 400);
   }
 
+  async function salvarManual() {
+    const falhar = (msg) => { setErroManual(msg); show(msg, "error"); };
+    setErroManual("");
+    // Aceita "50,00" e "1.234,56" (teclado brasileiro), não só "50.00".
+    const bruto = String(formManual.valor ?? "").trim();
+    const v = Number(bruto.includes(",") ? bruto.replace(/\./g, "").replace(",", ".") : bruto);
+    if (!formManual.id_tipo_movimento) { falhar((tiposManual||[]).length ? "Escolha o tipo do lançamento." : "Nenhum tipo de movimento ativo — cadastre um em Financeiro → Tipos de Movimento e tente de novo."); return; }
+    if (!(v > 0)) { falhar("Informe um valor maior que zero (ex: 50,00)."); return; }
+    if (!formManual.data_movimento) { falhar("Informe a data do lançamento."); return; }
+    const tp = (tiposManual||[]).find(x => String(x.id_tipo_movimento) === String(formManual.id_tipo_movimento));
+    const body = { id_time:idTime, id_tipo_movimento:Number(formManual.id_tipo_movimento), natureza:tp?.natureza||formManual.natureza, valor:Math.round(v*100)/100, data_movimento:formManual.data_movimento, observacao:formManual.observacao||null, origem:"manual", registrado_por:emailUsuarioLogado() };
+    setSalvandoManual(true);
+    try {
+      if (modalManual === "editar") exigirLinhas(await api.patch(`movimento_caixa?id_movimento=eq.${formManual.id_movimento}`, body), "O lançamento não foi alterado (sem permissão ou já removido).");
+      else exigirLinhas(await api.post("movimento_caixa", body), "O lançamento não foi criado. Tente de novo.");
+      // Limpa filtros: senão o lançamento salva mas some da lista filtrada
+      // e parece que o botão não fez nada.
+      setFiltroOrigem("todos"); setFiltroNatureza("todas"); setFiltroTipo("todos"); setFiltroTemporada("todas"); setDataDe(""); setDataAte(""); setBuscaObs("");
+      show("Lançamento salvo!"); setModalManual(null); reload();
+    } catch(e) { falhar("Não consegui salvar o lançamento: " + e.message); }
+    finally { setSalvandoManual(false); }
+  }
+
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+      {dialogo}
       {/* Cards de saldo */}
       <div style={{ display:"flex", gap:12, flexWrap:"wrap" }}>
         {[
@@ -5917,7 +6207,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
           <span style={{ fontSize:14, fontWeight:700, color:C.cream }}>📋 Extrato de Movimentos</span>
-          {!readOnly && <Btn style={{fontSize:11,padding:"6px 12px"}} onClick={()=>{setFormManual({natureza:"despesa",valor:"",data_movimento:hojeLocalYMD(),observacao:"",id_tipo_movimento:""});setModalManual("novo");}}>+ Lançamento manual</Btn>}
+          {!readOnly && <Btn style={{fontSize:11,padding:"6px 12px"}} onClick={()=>{setFormManual({natureza:"despesa",valor:"",data_movimento:hojeLocalYMD(),observacao:"",id_tipo_movimento:""});setErroManual("");setModalManual("novo");}}>+ Lançamento manual</Btn>}
           <span style={{ fontSize:12, color:C.dim }}>
             {filtrados.length} mov. ·
             <span style={{ color:C.win }}> +{fmtMoeda(filtrados.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0))}</span> ·
@@ -5944,8 +6234,8 @@ function CrudCaixa({ idTime, show, readOnly }) {
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, maxWidth:160 }}>{m.observacao || "—"}</td>
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, whiteSpace:"nowrap" }}>{m.registrado_por || "—"}</td>
                   <td style={{ padding:"10px 14px", whiteSpace:"nowrap" }}>{!readOnly && m.origem==="manual" && (<>
-                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setModalManual("editar");}}>Editar</Btn>{" "}
-                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!window.confirm("Excluir este lançamento manual?"))return; try{ await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`); show("Lançamento excluído."); reload(); }catch(e){ show("Não consegui excluir. Tente de novo.","error"); } }}>Excluir</Btn>
+                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setErroManual("");setModalManual("editar");}}>Editar</Btn>{" "}
+                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar("Excluir este lançamento manual?", { perigoso:true, textoOk:"Excluir" })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), "O lançamento não foi excluído (sem permissão ou já removido)."); show("Lançamento excluído."); reload(); }catch(e){ show("Não consegui excluir: " + e.message,"error"); } }}>Excluir</Btn>
                   </>)}</td>
                 </tr>
               ))}
@@ -5963,23 +6253,15 @@ function CrudCaixa({ idTime, show, readOnly }) {
               <optgroup label="Despesas">{(tiposManual||[]).filter(x=>x.natureza==="despesa").map(x=><option key={x.id_tipo_movimento} value={x.id_tipo_movimento}>{x.descricao}</option>)}</optgroup>
             </Select>
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-              <Input label="Valor (R$)" type="number" min="0" step="0.01" value={formManual.valor||""} onChange={e=>setFormManual(f=>({...f,valor:e.target.value}))}/>
+              <Input label="Valor (R$)" type="text" inputMode="decimal" placeholder="Ex: 50,00" value={formManual.valor||""} onChange={e=>setFormManual(f=>({...f,valor:e.target.value}))}/>
               <Input label="Data" type="date" value={formManual.data_movimento||""} onChange={e=>setFormManual(f=>({...f,data_movimento:e.target.value}))}/>
             </div>
             <Input label="Observação" value={formManual.observacao||""} onChange={e=>setFormManual(f=>({...f,observacao:e.target.value}))}/>
+            {(tiposManual||[]).length === 0 && <div role="alert" style={{fontSize:12,color:C.gold,background:C.gold+"18",border:`1px solid ${C.gold}55`,borderRadius:8,padding:"8px 10px"}}>⚠️ Nenhum tipo de movimento ativo neste time. Cadastre um em Financeiro → Tipos de Movimento para poder lançar.</div>}
+            {erroManual && <div role="alert" style={{fontSize:13,color:C.loss,background:C.loss+"18",border:`1px solid ${C.loss}55`,borderRadius:8,padding:"8px 10px"}}>❌ {erroManual}</div>}
             <div style={{display:"flex",justifyContent:"flex-end",gap:8}}>
               <Btn variant="secondary" onClick={()=>setModalManual(null)}>Cancelar</Btn>
-              <Btn onClick={async()=>{
-                const v=Number(formManual.valor);
-                if(!formManual.id_tipo_movimento){show("Escolha o tipo do lançamento.","error");return;}
-                if(!(v>0)){show("Informe um valor maior que zero.","error");return;}
-                if(!formManual.data_movimento){show("Informe a data.","error");return;}
-                const tp=(tiposManual||[]).find(x=>String(x.id_tipo_movimento)===String(formManual.id_tipo_movimento));
-                const body={id_time:idTime,id_tipo_movimento:Number(formManual.id_tipo_movimento),natureza:tp?.natureza||formManual.natureza,valor:Math.round(v*100)/100,data_movimento:formManual.data_movimento,observacao:formManual.observacao||null,origem:"manual",registrado_por:emailUsuarioLogado()};
-                try{ if(modalManual==="editar") await api.patch(`movimento_caixa?id_movimento=eq.${formManual.id_movimento}`,body); else await api.post("movimento_caixa",body);
-                  show("Lançamento salvo!"); setModalManual(null); reload();
-                }catch(e){ show("Não consegui salvar o lançamento. Confira os dados e tente de novo.","error"); }
-              }}>Salvar</Btn>
+              <Btn onClick={salvarManual} disabled={salvandoManual}>{salvandoManual ? "Salvando..." : "Salvar"}</Btn>
             </div>
           </div>
         </Modal>
@@ -6097,10 +6379,10 @@ function RelatorioFinanceiro({ idTime, show }) {
     const esc = (v) => `"${String(v).replace(/"/g,'""')}"`;
     const csv = [cols.join(";"), ...linhas.map(l => cols.map(c => esc(l[c])).join(";"))].join("\n");
     const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
+    const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = `relatorio-${nomeTime.replace(/\s+/g,"-")}-${hojeLocalYMD()}.csv`;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => window.URL.revokeObjectURL(url), 4000);
     show(`${linhas.length} lançamentos exportados.`);
   }
   function exportarPDF() { window.print(); }
@@ -6612,10 +6894,10 @@ function RelatorioVendas({ evento, idTime, onClose }) {
     ]);
     const csv = [cols.join(";"), ...rows.map(r => r.map(esc).join(";"))].join("\n");
     const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
+    const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = `vendas-${(evento.nome||"evento").replace(/\s+/g,"-")}.csv`;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => window.URL.revokeObjectURL(url), 4000);
   }
   function exportarPDF() { window.print(); }
 
@@ -7336,7 +7618,7 @@ function AdminAppConteudo() {
       }).catch(() => {});
   }, [session]);
 
-  const { data: times }      = useQuery(() => 
+  const { data: times, reload: reloadTimes, error: _errTimes }      = useQuery(() => 
     idTime ? api.get(`time?id_time=eq.${idTime}&select=*&limit=1`) : Promise.resolve([]),
     [session, idTime]
   );
@@ -7344,7 +7626,7 @@ function AdminAppConteudo() {
   // Flag de turma fechada — query simples na tipo_time (sem embedding, evita
   // ambiguidade de FK). Fica aqui junto dos demais hooks, ANTES de returns condicionais.
   const _idTipoTime = times?.[0]?.id_tipo_time;
-  const { data: _tipoDoTime } = useQuery(() =>
+  const { data: _tipoDoTime, error: _errTipoDoTime } = useQuery(() =>
     _idTipoTime ? api.get(`tipo_time?id_tipo_time=eq.${_idTipoTime}&select=eh_turma_fechada&limit=1`) : Promise.resolve([]),
     [_idTipoTime]
   );
@@ -7358,15 +7640,29 @@ function AdminAppConteudo() {
 
   const perms = React.useMemo(() => {
     const mapa = {};
-    const _temPerms = (permissoesRaw||[]).length > 0;
+    const linhas = permissoesRaw || [];
+    // Quem é o dono/criador? Não há role "dono" no vínculo (todos são "admin"):
+    // o criador é quem recebeu TODOS os módulos liberados (ver+editar) na criação
+    // do time — no autocadastro (Edge Function) ou na aprovação pelo Super.
+    // Times criados antes de um módulo existir (ex.: premiacao/times_internos)
+    // têm linhas parciais: faltam os módulos novos. Tratar "módulo sem linha =
+    // sem acesso" para esse usuário trancava o próprio criador fora da
+    // Premiação/Times Internos (P0-5 da bateria v1.42). Regra:
+    //  - superadmin, nenhuma linha, ou TODAS as linhas ver+editar = dono:
+    //    acesso total, inclusive a módulos sem linha (novos).
+    //  - qualquer linha restrita = admin convidado: valem as linhas, e módulo
+    //    sem linha = sem acesso (fail-closed, P0-8).
+    //  - permissões ainda carregando (null): nada liberado até saber quem é.
+    const ehDono = isSuperadmin || linhas.length === 0 || linhas.every(p => p.pode_ver && p.pode_editar);
     ["inicio","app","partidas","jogadores","adversarios","campos","posicoes","temporadas","time","mensalidades","caixa","eventos","tiposmov","premiacao","times_internos"]
       .forEach(m => {
-        const p = (permissoesRaw||[]).find(x => x.modulo === m);
-        // Sem nenhuma linha = dono (acesso total). Com linhas, módulo sem linha = sem acesso.
-        mapa[m] = p ? { ver: !!p.pode_ver, editar: !!p.pode_editar } : { ver: !_temPerms, editar: !_temPerms };
+        if (permissoesRaw === null) { mapa[m] = { ver: false, editar: false }; return; }
+        if (ehDono) { mapa[m] = { ver: true, editar: true }; return; }
+        const p = linhas.find(x => x.modulo === m);
+        mapa[m] = p ? { ver: !!p.pode_ver, editar: !!p.pode_editar } : { ver: false, editar: false };
       });
     return mapa;
-  }, [permissoesRaw]);
+  }, [permissoesRaw, isSuperadmin]);
 
   function canVer(modulo)  { return perms[modulo]?.ver    !== false; }
   function canEdit(modulo) { return perms[modulo]?.editar !== false; }
@@ -7380,18 +7676,18 @@ function AdminAppConteudo() {
     }
   }, [permissoesRaw]);
 
-  const { data: temporadas, reload: reloadTemporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]), [session, idTime]);
+  const { data: temporadas, reload: reloadTemporadas, error: _errTemporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]), [session, idTime]);
   // Dados para onboarding
   const { data: _cidades }    = useQuery(() => api.get(`cidade?select=id_cidade&limit=1`), [session]);
-  const { data: _campos, reload: _reloadCampos }     = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _campos, reload: _reloadCampos, error: _errCampos }     = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo&limit=1`) : Promise.resolve([]), [session, idTime]);
   const { data: _posicoes }   = useQuery(() => api.get(`posicao?select=id_posicao&limit=1`), [session]);
-  const { data: _adversarios, reload: _reloadAdversarios } = useQuery(() => idTime ? api.get(`adversario?id_time=eq.${idTime}&select=id_adversario&limit=1`) : Promise.resolve([]), [session, idTime]);
-  const { data: _jogadores, reload: _reloadJogadores }  = useQuery(() => idTime ? api.get(`jogador?id_time=eq.${idTime}&id_jogador=gt.0&select=id_jogador&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _adversarios, reload: _reloadAdversarios, error: _errAdversarios } = useQuery(() => idTime ? api.get(`adversario?id_time=eq.${idTime}&select=id_adversario&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _jogadores, reload: _reloadJogadores, error: _errJogadores }  = useQuery(() => idTime ? api.get(`jogador?id_time=eq.${idTime}&id_jogador=gt.0&select=id_jogador&limit=1`) : Promise.resolve([]), [session, idTime]);
   const _idsTemp = (temporadas||[]).map(t=>t.id_temporada).join(",");
   // Dados ricos (com limite defensivo): alimentam tanto o checklist quanto a Home operacional
-  const { data: _partidas, reload: _reloadPartidas }   = useQuery(() => _idsTemp ? api.get(`partida?id_temporada=in.(${_idsTemp})&select=id_partida,data,cancelada,gols_marcados,gols_sofridos,id_adversario,adversario(nome)&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
-  const { data: _timesInternos, reload: _reloadTimesInternos } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=id_time_interno&limit=1`) : Promise.resolve([]), [session, idTime]);
-  const { data: _encontros, reload: _reloadEncontros }  = useQuery(() => _idsTemp ? api.get(`encontro?id_temporada=in.(${_idsTemp})&select=id_encontro,data,status&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
+  const { data: _partidas, reload: _reloadPartidas, error: _errPartidas }   = useQuery(() => _idsTemp ? api.get(`partida?id_temporada=in.(${_idsTemp})&select=id_partida,data,cancelada,gols_marcados,gols_sofridos,id_adversario,adversario(nome)&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
+  const { data: _timesInternos, reload: _reloadTimesInternos, error: _errTimesInternos } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=id_time_interno&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _encontros, reload: _reloadEncontros, error: _errEncontros }  = useQuery(() => _idsTemp ? api.get(`encontro?id_temporada=in.(${_idsTemp})&select=id_encontro,data,status&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
   // Ao voltar para o Início, refaz a busca de partidas/encontros — assim o que foi
   // cadastrado durante a sessão aparece na agenda sem precisar relogar.
   useEffect(() => {
@@ -7403,12 +7699,24 @@ function AdminAppConteudo() {
     }
   }, [menu]);
   const [temporadaSel, setTemporadaSel] = useState(null);
+  // Escolha manual vale só para o time em que foi feita. Sem escolha manual,
+  // Partidas/Encontros abrem SEMPRE na temporada ATUAL: reavalia a cada lista
+  // nova (temporada criada/editada, reload ao trocar de menu, troca de time).
+  // Antes, uma seleção antiga ainda "válida" (ex.: 2025) ficava para sempre,
+  // mesmo depois de existir a temporada atual (2026).
+  const [temporadaManual, setTemporadaManual] = useState(null); // {idTime,idTemporada}
+  function selecionarTemporada(t) {
+    setTemporadaManual(t ? { idTime, idTemporada: t.id_temporada } : null);
+    setTemporadaSel(t);
+  }
   useEffect(() => {
     const lista = temporadas || [];
     if (lista.length === 0) { if (temporadaSel) setTemporadaSel(null); return; }
-    const aindaValida = temporadaSel && lista.some(t => t.id_temporada === temporadaSel.id_temporada);
-    if (!aindaValida) setTemporadaSel(temporadaPadrao(lista));
-  }, [temporadas]);
+    const escolhida = temporadaManual && temporadaManual.idTime === idTime
+      ? lista.find(t => t.id_temporada === temporadaManual.idTemporada) : null;
+    setTemporadaSel(escolhida || temporadaPadrao(lista));
+    // eslint-disable-next-line
+  }, [temporadas, temporadaManual, idTime]);
 
   if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>⚽ Carregando o Nerd do Campo…</div>;
 
@@ -7576,7 +7884,7 @@ function AdminAppConteudo() {
           {isSuperadmin && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
               <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>👑 Super</span>
-              <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
+              <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
                 style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
                 <option value="">— Selecione um time —</option>
                 {(todosTimesSuper||[]).map(t=>{
@@ -7590,7 +7898,7 @@ function AdminAppConteudo() {
           {!isSuperadmin && meusTimes.length > 1 && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
               <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>Meus times</span>
-              <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
+              <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
                 style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
                 <option value="">— Selecione um time —</option>
                 {meusTimes.map(ut=><option key={ut.id_time} value={ut.id_time}>{ut.time?.nome || `Time ${ut.id_time}`}</option>)}
@@ -7703,11 +8011,16 @@ function AdminAppConteudo() {
           )}
           {menu === "inicio" && (
             <PaginaInicio
-              dados={{ cidades:_cidades, campos:_campos, posicoes:_posicoes, adversarios:_adversarios, jogadores:_jogadores, temporadas, partidas:_partidas, ehTurmaFechada, timesInternos:_timesInternos, encontros:_encontros }}
+              key={idTime}
+              dados={{ cidades:_cidades, campos:_campos, posicoes:_posicoes, adversarios:_adversarios, jogadores:_jogadores, temporadas, partidas:_partidas, ehTurmaFechada, timesInternos:_timesInternos, encontros:_encontros,
+                carregando: ([times, temporadas, _campos, _adversarios, _jogadores, _partidas, _timesInternos, _encontros].some(d => d === null)
+                  || (times?.[0]?.id_tipo_time && _tipoDoTime === null))
+                  && ![_errTimes,_errTipoDoTime,_errTemporadas,_errCampos,_errAdversarios,_errJogadores,_errPartidas,_errTimesInternos,_errEncontros].some(Boolean) }}
               onNavegar={setMenu}
               idTime={idTime}
               time={time}
               show={show}
+              onModoGolDefinido={() => reloadTimes && reloadTimes()}
             />)}
           {mostrarTour && <TourBoasVindas ehTurmaFechada={ehTurmaFechada} onFechar={fecharTour} onIr={setMenu} />}
           {menu === "app" && (
@@ -7715,7 +8028,7 @@ function AdminAppConteudo() {
           )}
           {/* Turma fechada: "Partidas" vira "Encontros" */}
           {menu === "partidas" && ehTurmaFechada && (<>{secTitle("Encontros")}
-            <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={setTemporadaSel}/>
+            <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={selecionarTemporada}/>
             <ListaEncontros idTime={idTime} temporada={temporadaSel} show={show} readOnly={!canEdit("partidas")} />
           </>)}
           {menu === "partidas" && !ehTurmaFechada && !temporadaSel && (
@@ -7732,7 +8045,7 @@ function AdminAppConteudo() {
           )}
           {menu === "partidas" && !ehTurmaFechada && !partida && !novaPartida && temporadaSel && (<>
             {secTitle("Partidas")}
-            <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={setTemporadaSel}/>
+            <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={selecionarTemporada}/>
             <ListaPartidasWrapper temporada={temporadaSel} onSelect={p=>{setPartida(p);}} onNova={()=>setNovaPartida(true)} show={show} />
           </>)}
 
@@ -8147,15 +8460,28 @@ function CrudJogadores({ idTime, show, readOnly }) {
 }
 
 
-async function excluirCadastro({tabela,idCol,id,nome,show,reload,onMudou}) {
-  if(!window.confirm(`Excluir "${nome}"? Se houver histórico vinculado, a exclusão é barrada para não apagar o passado.`)) return;
-  try { await api.delete(`${tabela}?${idCol}=eq.${id}`); show(`"${nome}" excluído.`); reload&&reload(); onMudou&&onMudou(); }
-  catch(e){ show(`Não dá para excluir "${nome}": ele tem histórico vinculado (jogos/encontros). Mantenha o cadastro para preservar o histórico.`,"error"); }
+async function excluirCadastro({tabela,idCol,id,nome,show,reload,onMudou,confirmar}) {
+  // Confirmação estilizada (useConfirm), NÃO window.confirm: diálogo nativo é
+  // dispensado em silêncio em webview/navegador automatizado e o botão parecia morto.
+  if (!confirmar) { show("Não consegui abrir a confirmação de exclusão. Recarregue a página e tente de novo.", "error"); return; }
+  const ok = await confirmar(`Excluir "${nome}"? Se houver histórico vinculado, a exclusão é barrada para não apagar o passado.`, { perigoso:true, textoOk:"Excluir" });
+  if (!ok) return;
+  try {
+    exigirLinhas(await api.delete(`${tabela}?${idCol}=eq.${id}`, { prefer:"return=representation" }),
+      `"${nome}" não foi excluído (sem permissão ou já removido).`);
+    show(`"${nome}" excluído.`); reload&&reload(); onMudou&&onMudou();
+  } catch(e){
+    const fk = /23503|foreign key|violates/i.test(e.message||"");
+    show(fk ? `Não dá para excluir "${nome}": ele tem histórico vinculado (jogos/encontros). Mantenha o cadastro para preservar o histórico.`
+            : `Não consegui excluir "${nome}": ${e.message}`, "error");
+    reload&&reload();
+  }
 }
 
 // ── CRUD ADVERSÁRIOS ──────────────────────────────────────────
 function CrudAdversarios({ idTime, show, readOnly }) {
   const { t } = useIdioma();
+  const { confirmar, dialogo } = useConfirm();
   const [busca, setBusca] = useState("");
   const _idTimeA = idTime; // recebido por prop (filtrado pelo usuário logado)
   const { data: adversarios, loading, reload } = useQuery(() => 
@@ -8212,6 +8538,7 @@ function CrudAdversarios({ idTime, show, readOnly }) {
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+      {dialogo}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
         <BotoesImportExport
           onExportar={() => exportarExcel(
@@ -8277,7 +8604,7 @@ function CrudAdversarios({ idTime, show, readOnly }) {
                   {a.observacoes && <div style={{ fontSize:12, color:C.dim, marginTop:3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={a.observacoes}>{a.observacoes}</div>}
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(a)}>{t("comum.editar")}</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"adversario",idCol:"id_adversario",id:a.id_adversario,nome:a.nome,show,reload})}>Excluir</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"adversario",idCol:"id_adversario",id:a.id_adversario,nome:a.nome,show,reload,confirmar})}>Excluir</Btn>}
               </Card>
             );
           })}
@@ -8314,6 +8641,7 @@ function CrudAdversarios({ idTime, show, readOnly }) {
 // ── CRUD CAMPOS ───────────────────────────────────────────────
 function CrudCampos({ idTime, show, readOnly }) {
   const { t } = useIdioma();
+  const { confirmar, dialogo } = useConfirm();
   const [busca, setBusca] = useState("");
   const { data: campos, loading, reload } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=*,cidade(nome,estado)&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const [ufCampo, setUfCampo] = useState("RS");
@@ -8368,6 +8696,7 @@ function CrudCampos({ idTime, show, readOnly }) {
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+      {dialogo}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
         <BotoesImportExport
           onExportar={() => exportarExcel(
@@ -8437,7 +8766,7 @@ function CrudCampos({ idTime, show, readOnly }) {
                   {c.link_local && <a href={c.link_local} target="_blank" rel="noopener noreferrer" style={{ fontSize:12, color:C.gold, marginTop:4, display:"inline-block", textDecoration:"none" }}>🔗 {t("comum.abrir_mapa")}</a>}
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(c)}>{t("comum.editar")}</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"campo",idCol:"id_campo",id:c.id_campo,nome:c.nome,show,reload})}>Excluir</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"campo",idCol:"id_campo",id:c.id_campo,nome:c.nome,show,reload,confirmar})}>Excluir</Btn>}
               </Card>
             );
           })}
@@ -8474,6 +8803,7 @@ function CrudCampos({ idTime, show, readOnly }) {
 // sem data_fim aparecem ao montar um jogo do encontro. Tela isolada,
 // usada apenas quando o time é do tipo turma fechada.
 function CrudTimesInternos({ idTime, show, readOnly }) {
+  const { confirmar, dialogo } = useConfirm();
   const { data: times, loading, reload } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=*&order=data_fim.asc.nullsfirst,nome.asc`) : Promise.resolve([]), [idTime]);
   const [modal, setModal]   = useState(null);
   const [form, setForm]     = useState({});
@@ -8538,6 +8868,7 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
+        {dialogo}
         <div style={{ fontSize:12, color:C.dim }}>Times internos da turma. Só os ativos (sem data de encerramento) aparecem ao montar um jogo.</div>
         <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
           <BotoesImportExport
@@ -8600,8 +8931,8 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
                   </div>
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(t)}>Editar</Btn>}
-                {!readOnly && !t.data_fim && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={async()=>{ if(!window.confirm(`Encerrar o time interno "${t.nome}"? Ele sai dos sorteios, mas o histórico fica.`))return; try{ await api.patch(`time_interno?id_time_interno=eq.${t.id_time_interno}`,{data_fim:hojeLocalYMD()}); show("Time interno encerrado."); reload(); }catch(e){ show("Não consegui encerrar. Tente de novo.","error"); } }}>Encerrar</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"time_interno",idCol:"id_time_interno",id:t.id_time_interno,nome:t.nome,show,reload})}>Excluir</Btn>}
+                {!readOnly && !t.data_fim && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={async()=>{ if(!(await confirmar(`Encerrar o time interno "${t.nome}"? Ele sai dos sorteios, mas o histórico fica.`, { perigoso:true, textoOk:"Encerrar" })))return; try{ exigirLinhas(await api.patch(`time_interno?id_time_interno=eq.${t.id_time_interno}`,{data_fim:hojeLocalYMD()}), "O time interno não foi encerrado (sem permissão ou já removido)."); show("Time interno encerrado."); reload(); }catch(e){ show("Não consegui encerrar: " + e.message,"error"); } }}>Encerrar</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"time_interno",idCol:"id_time_interno",id:t.id_time_interno,nome:t.nome,show,reload,confirmar})}>Excluir</Btn>}
               </Card>
             );
           })}
@@ -8725,61 +9056,111 @@ function ListaEncontros({ idTime, temporada, show, readOnly }) {
 
 // Gera/exibe o link público de confirmação de presença (encontro/evento/partida).
 // Reutilizável: recebe tipo, idRef, idTime e a data (para definir expiração).
-function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido }) {
+function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, readOnly }) {
+  const { confirmar, dialogo } = useConfirm();
+  // Busca TODOS os links deste item (pode haver duplicado antigo): o vigente é
+  // o mais recente, mas as respostas de qualquer um deles contam na lista.
   const { data: links, reload } = useQuery(
-    () => (tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=*&limit=1`) : Promise.resolve([]),
+    () => (tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=*&order=id_link.desc`) : Promise.resolve([]),
     [tipo, idRef]
   );
   const [gerando, setGerando] = useState(false);
+  const [revogando, setRevogando] = useState(false);
   const link = links?.[0];
+  const idsLinks = (links || []).map(l => l.id_link).filter(Boolean);
   const urlBase = (typeof window !== "undefined") ? `${window.location.origin}/confirmar?t=` : "/confirmar?t=";
 
   async function gerar() {
     setGerando(true);
     try {
       const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)+Math.random().toString(36).slice(2)));
-      const expira = dataRef ? new Date(new Date(dataRef).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
-      await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
+      const expira = dataRef && dataParede(dataRef) ? new Date(dataParede(dataRef).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
+      exigirLinhas(await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), "O link não foi criado. Tente de novo.");
       show("Link de confirmação gerado!"); reload();
-    } catch (e) { show("Não consegui gerar o link. Tente de novo.", "error"); } finally { setGerando(false); }
+    } catch (e) { show("Não consegui gerar o link: " + e.message, "error"); } finally { setGerando(false); }
   }
   function copiar() {
     const url = urlBase + link.token;
     if (navigator?.clipboard) navigator.clipboard.writeText(url).then(() => show("Link copiado!")).catch(() => show("Não consegui copiar — selecione o link e copie manualmente.","error"));
+    else show("Selecione o link e copie manualmente.","error");
   }
   async function revogar() {
-    if(!window.confirm("Revogar este link? Quem tiver o link antigo não consegue mais responder. Você pode gerar um novo depois.")) return;
-    try { const novo=(crypto?.randomUUID?crypto.randomUUID().replace(/-/g,""):(Math.random().toString(36).slice(2)+Date.now().toString(36))); await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`,{token:novo}); show("Link antigo revogado — um novo foi gerado (respostas já dadas foram mantidas)."); reload(); }
-    catch(e){ show("Não consegui revogar o link. Tente de novo.","error"); }
+    if (!(await confirmar("Revogar este link? Quem tiver o link antigo não consegue mais responder. Um link novo é gerado na hora e as respostas já dadas são mantidas.", { perigoso:true, textoOk:"Revogar link" }))) return;
+    setRevogando(true);
+    try {
+      const novo = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
+      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`, { token:novo }),
+        "O link NÃO foi revogado (sem permissão ou link já removido). O link antigo continua valendo.");
+      show("Link antigo revogado — um novo foi gerado (respostas já dadas foram mantidas).");
+      reload(); reloadConfs();
+    } catch(e) { show("Não consegui revogar o link: " + e.message, "error"); }
+    finally { setRevogando(false); }
   }
-  const { data: confsLink } = useQuery(
-    () => link?.id_link ? api.get(`confirmacao_presenca?id_link=eq.${link.id_link}&select=*,jogador(nome,apelido)&order=criado_em.asc`).catch(()=>[]) : Promise.resolve([]),
-    [link?.id_link]
+  // Respostas do link: select=* sem embed/ordenação por coluna incerta e SEM
+  // engolir erro — antes qualquer falha virava [] e a lista sumia em silêncio.
+  const { data: confsLink, error: erroConfs, loading: carregandoConfs, reload: reloadConfs } = useQuery(
+    () => idsLinks.length ? api.get(`confirmacao_presenca?id_link=in.(${idsLinks.join(",")})&select=*`) : Promise.resolve([]),
+    [idsLinks.join(",")]
   );
+  const idsJogadores = [...new Set((confsLink || []).map(c => c.id_jogador).filter(Boolean))];
+  const { data: jogadoresConfs } = useQuery(
+    () => idsJogadores.length ? api.get(`jogador?id_jogador=in.(${idsJogadores.join(",")})&select=id_jogador,nome,apelido`) : Promise.resolve([]),
+    [idsJogadores.join(",")]
+  );
+  const nomeJogador = (id) => { const j = (jogadoresConfs || []).find(x => String(x.id_jogador) === String(id)); return j?.apelido || j?.nome || null; };
+  // Última resposta de cada pessoa (jogador ou convidado pelo nome).
+  const respostas = (() => {
+    const porPessoa = {};
+    [...(confsLink || [])].sort((a,b) => (a.id_confirmacao||0) - (b.id_confirmacao||0)).forEach(c => {
+      const chave = c.id_jogador ? `j${c.id_jogador}` : `c${String(c.nome_convidado || c.nome || "").trim().toLowerCase()}`;
+      porPessoa[chave] = c;
+    });
+    return Object.values(porPessoa);
+  })();
+  const rotulo = (c) => c.id_jogador
+    ? (nomeJogador(c.id_jogador) || "Jogador")
+    : `${c.nome_convidado || c.nome || "Convidado"} (convidado)`;
+  const grupos = [
+    { status:"vou",     titulo:"✅ Vão",     cor:C.win },
+    { status:"talvez",  titulo:"🤔 Talvez",  cor:C.gold },
+    { status:"nao_vou", titulo:"❌ Não vão", cor:C.loss },
+  ].map(g => ({ ...g, lista: respostas.filter(c => c.status === g.status) }));
 
   const Wrap = embutido ? "div" : Card;
   return (
     <Wrap style={embutido ? {} : { background:C.surf2 }}>
+      {dialogo}
       <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:10 }}>📲 Link de confirmação de presença</div>
       {!link ? (
-        <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
-          <div style={{ fontSize:13, color:C.dim, flex:1, minWidth:180 }}>Gere um link para os jogadores confirmarem presença sem precisar de login. Compartilhe no WhatsApp.</div>
-          <Btn onClick={gerar} disabled={gerando}>{gerando ? "Gerando..." : "Gerar link"}</Btn>
-        </div>
+        readOnly
+          ? <div style={{ fontSize:13, color:C.dim }}>Nenhum link de confirmação gerado para este item.</div>
+          : (
+            <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+              <div style={{ fontSize:13, color:C.dim, flex:1, minWidth:180 }}>Gere um link para os jogadores confirmarem presença sem precisar de login. Compartilhe no WhatsApp.</div>
+              <Btn onClick={gerar} disabled={gerando}>{gerando ? "Gerando..." : "Gerar link"}</Btn>
+            </div>
+          )
       ) : (
         <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-          <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-            <input readOnly value={urlBase + link.token} onFocus={e => e.target.select()}
-              style={{ flex:1, minWidth:200, background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontSize:12, padding:"8px 10px", fontFamily:"monospace" }} />
-            <Btn onClick={copiar}>Copiar</Btn>
-            <Btn variant="secondary" style={{color:C.loss}} onClick={revogar}>Revogar link</Btn>
-          </div>
-          {(confsLink||[]).length>0 && (
-            <div style={{fontSize:12,color:C.dim,lineHeight:1.7}}>
-              <b style={{color:C.win}}>✅ Vão ({confsLink.filter(c=>c.status==="vou").length}):</b> {confsLink.filter(c=>c.status==="vou").map(c=>c.jogador?.apelido||c.jogador?.nome||c.nome||"Convidado").join(", ")||"—"}<br/>
-              <b style={{color:C.loss}}>❌ Não vão ({confsLink.filter(c=>c.status!=="vou").length}):</b> {confsLink.filter(c=>c.status!=="vou").map(c=>c.jogador?.apelido||c.jogador?.nome||c.nome||"Convidado").join(", ")||"—"}
+          {!readOnly && (
+            <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+              <input readOnly value={urlBase + link.token} onFocus={e => e.target.select()}
+                style={{ flex:1, minWidth:200, background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontSize:12, padding:"8px 10px", fontFamily:"monospace" }} />
+              <Btn onClick={copiar}>Copiar</Btn>
+              <Btn variant="secondary" style={{color:C.loss}} onClick={revogar} disabled={revogando}>{revogando ? "Revogando..." : "Revogar link"}</Btn>
             </div>
           )}
+          {/* Presença confirmada pelo link — sempre visível na ficha */}
+          <div style={{ fontSize:12, color:C.dim, lineHeight:1.7 }}>
+            <b style={{ color:C.cream }}>Presença pelo link ({respostas.length} resposta{respostas.length === 1 ? "" : "s"}):</b><br/>
+            {erroConfs ? (
+              <span role="alert" style={{ color:C.loss }}>❌ Não consegui carregar as respostas ({erroConfs}). <button onClick={reloadConfs} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:12, fontWeight:700, padding:0 }}>Tentar de novo</button></span>
+            ) : carregandoConfs && !confsLink ? "Carregando respostas..."
+            : respostas.length === 0 ? "Nenhuma resposta ainda — compartilhe o link no grupo."
+            : grupos.filter(g => g.lista.length > 0).map(g => (
+                <span key={g.status}><b style={{color:g.cor}}>{g.titulo} ({g.lista.length}):</b> {g.lista.map(rotulo).join(", ")}<br/></span>
+              ))}
+          </div>
           <div style={{ fontSize:11, color:C.dim }}>
             {link.expira_em ? `Expira em ${new Date(link.expira_em).toLocaleDateString(localeNerd())} ${new Date(link.expira_em).toLocaleTimeString(localeNerd(),{hour:"2-digit",minute:"2-digit"})}.` : "Sem data de expiração."} Qualquer pessoa com o link pode responder pelos nomes da lista.
           </div>
@@ -9030,18 +9411,15 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
       ctx.fillText("Testou e gostou? Compartilha com a galera!", W/2, H - 70);
       ctx.fillText("Não gostou? Compartilha também!", W/2, H - 38);
 
-      const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+      const blob = await gerarBlobCard(canvas);
       if (!blob) throw new Error("Falha ao gerar imagem");
-      const arquivo = new File([blob], "times-do-dia.png", { type: "image/png" });
+      let arquivo = null;
+      try { arquivo = new File([blob], "times-do-dia.png", { type: "image/png" }); } catch (e) { arquivo = null; }
       const texto = "⚽ Times do dia — sorteados no Nerd do Campo!";
-      if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-        setProntoShare({ arquivo, texto });
+      if (podeCompartilharArquivo(arquivo)) {
+        setProntoShare({ arquivo, blob, texto });
       } else {
-        const u = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = u; a.download = "times-do-dia.png";
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        URL.revokeObjectURL(u);
+        baixarBlob(blob, "times-do-dia.png");
         show("Imagem dos times baixada!", "success");
       }
     } catch (e) { show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error"); }
@@ -9050,7 +9428,11 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
   async function compartilharCardAgora() {
     if (!prontoShare) return;
     try { await navigator.share({ files: [prontoShare.arquivo], text: prontoShare.texto }); }
-    catch (e) { /* cancelou: ok */ }
+    catch (e) {
+      if (e && e.name === "AbortError") return; // cancelou: mantém o modal
+      try { if (prontoShare.blob) baixarBlob(prontoShare.blob, "times-do-dia.png"); show("Não consegui abrir o compartilhamento, então baixei a imagem dos times.", "success"); }
+      catch (e2) { show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error"); }
+    }
     setProntoShare(null);
   }
 
@@ -9300,15 +9682,22 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
 
       {idEncontro && (
         <>
-          {!readOnly && <LinkConfirmacao tipo="encontro" idRef={idEncontro} idTime={idTime} dataRef={cabecalho.data ? `${cabecalho.data}T${cabecalho.hora || "12:00"}` : null} show={show} />}
+          {!readOnly && <LinkConfirmacao tipo="encontro" idRef={idEncontro} idTime={idTime} dataRef={cabecalho.data ? montarDataHoraUTC(cabecalho.data, cabecalho.hora || "12:00") : null} show={show} />}
           {!readOnly && idEncontro && (
             <div style={{ marginTop:14, display:"flex", justifyContent:"flex-end" }}>
-              <CompartilharPresenca tipo="encontro" idRef={idEncontro} idTime={idTime} titulo="" data={cabecalho.data ? `${cabecalho.data}T${cabecalho.hora || "12:00"}` : null} linkLocal={cabecalho.link_local} time={_timeEnc?.[0]} show={show} />
+              <CompartilharPresenca tipo="encontro" idRef={idEncontro} idTime={idTime} titulo="" data={cabecalho.data ? montarDataHoraUTC(cabecalho.data, cabecalho.hora || "12:00") : null} linkLocal={cabecalho.link_local} time={_timeEnc?.[0]} show={show} />
             </div>
           )}
           {/* Ordem do ritual da pelada: 1) quem veio (presença) → 2) sortear os times → 3) lançar os jogos */}
           <PresencaEncontro idEncontro={idEncontro} parts={parts||[]} jogadores={jogadores||[]} timesInternos={timesInternos||[]} mapaTI={mapaTI} reload={reloadParts} show={show} readOnly={readOnly}
             totais={{ totalPlacares, totalGolsJog, totalAssist, totalGolsContra, somaConfere, assistExcede }} statusAtual={encontro?.status} />
+          {!readOnly && idEncontro && (timesInternos||[]).length < 2 && (
+            <Card style={{ padding:16, fontSize:13, color:C.dim, lineHeight:1.6 }}>
+              🎲 <b style={{ color:C.cream }}>Sorteio de times:</b> cadastre pelo menos 2 times internos ativos
+              no menu <b style={{ color:C.cream }}>Times Internos</b> para sortear os times deste encontro.
+              {(timesInternos||[]).length === 1 ? " Hoje só há 1 ativo." : " Hoje não há nenhum ativo."}
+            </Card>
+          )}
           {!readOnly && idEncontro && (timesInternos||[]).length >= 2 && (
             <div style={{ display:"flex", justifyContent:"flex-end", marginBottom:10 }}>
               <SorteioTimes idEncontro={idEncontro} idTime={idTime} timesInternos={timesInternos||[]} jogadores={jogadores||[]} posicoes={posicoesEnc||[]} parts={parts||[]} reloadParts={reloadParts} encontro={encontro} reloadEncontro={reloadParts} show={show} readOnly={readOnly} />
@@ -9747,12 +10136,24 @@ function CrudPosicoes({ idTime, show, readOnly }) {
   async function confirmarImportPosicoes() {
     setSaving(true);
     try {
+      // Posição só entra se ainda não existir uma com o mesmo nome (normalizado)
+      // neste tipo — reimportar a planilha não duplica. E sempre com id_tipo_time:
+      // sem ele a posição nascia órfã e nunca aparecia para time nenhum.
+      const existentes = new Set((posicoes||[]).map(p => nomeNormalizado(p.nome)));
+      let importadas = 0, puladas = 0;
       for (const row of resultadoImport._dados) {
-        const body = { nome: String(row.nome||"").trim(), id_posicao_pai: row.id_grupo ? Number(row.id_grupo) : null, ordem: row.ordem ? Number(row.ordem) : null, descricao: row.descricao||null };
+        const nome = String(row.nome||"").trim();
+        if (!nome) { puladas++; continue; }
+        if (!row.id_posicao && existentes.has(nomeNormalizado(nome))) { puladas++; continue; }
+        const body = { nome, id_posicao_pai: row.id_grupo ? Number(row.id_grupo) : null, ordem: row.ordem ? Number(row.ordem) : null, descricao: row.descricao||null, id_tipo_time: _tipoTimeP || null };
         if (row.id_posicao) await api.patch(`posicao?id_posicao=eq.${row.id_posicao}`, body);
         else await api.post("posicao", body);
+        existentes.add(nomeNormalizado(nome)); importadas++;
       }
-      show(t("comum.registros_importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload();
+      show(puladas
+        ? `${importadas} posição(ões) importada(s); ${puladas} pulada(s) por já existir(em) com esse nome.`
+        : t("comum.registros_importados", { n: importadas }));
+      setResultadoImport(null); reload();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -9762,16 +10163,12 @@ function CrudPosicoes({ idTime, show, readOnly }) {
 
   async function salvar() {
     if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
-    if (form.telefone && !telefoneValido(form.telefone)) { show("Telefone inválido: informe DDD + número (10 ou 11 dígitos).", "error"); return; }
-    if (form.email && !emailValido(form.email)) { show("E-mail inválido: confira o formato (ex.: nome@exemplo.com).", "error"); return; }
-    if (form.camisa && String(form.camisa).trim()) {
-      const dono=(jogadores||[]).find(j=>!j.data_fim&&String(j.camisa)===String(form.camisa).trim()&&j.id_jogador!==form.id_jogador);
-      if(dono){ show(`A camisa ${form.camisa} já é de ${dono.apelido||dono.nome}. Escolha outro número.`,"error"); return; }
-    }
-    if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show("A data de nascimento não pode estar no futuro.","error"); return; }
+    // Não duplicar posição no mesmo tipo (nome normalizado), nem ao renomear.
+    const repetida = (posicoes||[]).find(p => nomeNormalizado(p.nome) === nomeNormalizado(form.nome) && p.id_posicao !== form.id_posicao);
+    if (repetida) { show(`Já existe a posição "${repetida.nome}" neste tipo de time.`, "error"); return; }
     setSaving(true);
     try {
-      const body = { nome: form.nome.trim(), descricao: form.descricao || null, ordem: form.ordem ? Number(form.ordem) : null, id_posicao_pai: form.id_posicao_pai ? Number(form.id_posicao_pai) : null };
+      const body = { nome: form.nome.trim(), descricao: form.descricao || null, ordem: form.ordem ? Number(form.ordem) : null, id_posicao_pai: form.id_posicao_pai ? Number(form.id_posicao_pai) : null, id_tipo_time: _tipoTimeP || null };
       if (modal === "novo") await api.post("posicao", body);
       else await api.patch(`posicao?id_posicao=eq.${form.id_posicao}`, body);
       show(t("comum.salvo")); setModal(null); reload();
@@ -9851,11 +10248,12 @@ function CrudPosicoes({ idTime, show, readOnly }) {
 
 // ── CRUD TEMPORADAS ───────────────────────────────────────────
 function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
+  const { confirmar, dialogo } = useConfirm();
   const { data: temporadas, loading, reload } = useQuery(() =>
     idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]),
     [idTime]
   );
-  const { data: times } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=*&order=nome.asc`) : Promise.resolve([]), [idTime]);
+  const { data: times, reload: reloadTimesCrud } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=*&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const [_sk, _setSk] = useState("data_inicio"); const [_asc, _setAsc] = useState(false);
   const [modal, setModal]   = useState(null);
   const [form, setForm]     = useState({});
@@ -9914,7 +10312,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       {/* Modo de gols pendente: o admin resolve aqui mesmo antes de criar temporada */}
       {!ehTurmaFechada && times?.[0] && !times[0].modo_gol && !readOnly && (
-        <EscolherModoGol idTime={idTime} time={times[0]} show={show} onDefinido={()=>reload()} compacto />
+        <EscolherModoGol idTime={idTime} time={times[0]} show={show} onDefinido={()=>reloadTimesCrud()} compacto />
       )}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
         <BotoesImportExport
@@ -9956,6 +10354,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
         />
         {!readOnly && <Btn onClick={abrirNovo}>+ Nova Temporada</Btn>}
       </div>
+      {dialogo}
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImportTemporadas} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
         {(temporadas||[]).length === 0 && !loading && (
@@ -10008,7 +10407,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
                     <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>{fmt(t.data_inicio)} &nbsp;—&nbsp; {fmt(t.data_fim)}</div>
                   </div>
                   {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0 }} onClick={() => abrirEditar(t)}>Editar</Btn>}
-                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"temporada",idCol:"id_temporada",id:t.id_temporada,nome:t.nome,show,reload,onMudou})}>Excluir</Btn>}
+                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"temporada",idCol:"id_temporada",id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar})}>Excluir</Btn>}
                 </div>
 
                 {/* Linha 2 — uniformes em destaque + comissão */}
@@ -10241,11 +10640,15 @@ function ModalSolicitarAdmin({ idTime, onClose, show }) {
 }
 
 function ConfigTime({ idTime, show, readOnly }) {
+  const { confirmar, dialogo } = useConfirm();
   const { data: times, loading, reload } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=*&limit=1`) : Promise.resolve([]), [idTime]);
   const { data: campos  } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=*&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const [ufSede, setUfSede] = useState("RS");
   const { data: cidades } = useQuery(() => ufSede ? api.get(`cidade?estado=eq.${ufSede}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [ufSede]);
   const { data: tipos   } = useQuery(() => api.get(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
+  // Quantas posições cada tipo tem — entre tipos duplicados ("Futebol de Campo"
+  // x2), o select mostra só o que tem posições, nunca o órfão vazio.
+  const { data: _posPorTipo } = useQuery(() => api.get(`posicao?select=id_tipo_time`).catch(() => []));
   const [form, setForm]   = useState(null);
   const [saving, setSaving] = useState(false);
   const [tipoOriginal, setTipoOriginal] = useState("");
@@ -10259,7 +10662,17 @@ function ConfigTime({ idTime, show, readOnly }) {
   // É turma fechada? (pelo tipo selecionado no form)
   const tipoSelecionado = (tipos||[]).find(t => String(t.id_tipo_time) === String(form?.id_tipo_time));
   const ehTurmaFechada = !!tipoSelecionado?.eh_turma_fechada;
-  const subtiposDisponiveis = (tipos||[]).filter(t => !t.eh_turma_fechada);
+  const _qtdPosPorTipo = {};
+  (_posPorTipo||[]).forEach(p => { if (p.id_tipo_time) _qtdPosPorTipo[p.id_tipo_time] = (_qtdPosPorTipo[p.id_tipo_time]||0) + 1; });
+  const tiposUnicos = tiposSemDuplicar(tipos, _qtdPosPorTipo);
+  // Se o time já está num tipo duplicado/órfão, ele continua na lista (pelo valor
+  // atual) para a troca ser decisão do usuário, não efeito colateral silencioso.
+  const tiposDoSelect = [...tiposUnicos];
+  [form?.id_tipo_time, form?.id_subtipo].forEach(idAtual => {
+    const atual = (tipos||[]).find(t => String(t.id_tipo_time) === String(idAtual));
+    if (atual && !tiposDoSelect.some(t => t.id_tipo_time === atual.id_tipo_time)) tiposDoSelect.push(atual);
+  });
+  const subtiposDisponiveis = tiposDoSelect.filter(t => !t.eh_turma_fechada);
 
   useEffect(() => {
     if (times?.[0] && !form) {
@@ -10302,7 +10715,7 @@ function ConfigTime({ idTime, show, readOnly }) {
     if (form.raio_busca_km && !(Number(form.raio_busca_km)>0&&Number(form.raio_busca_km)<=500)) { show("Raio de busca deve ficar entre 1 e 500 km.", "error"); return; }
     const _mensOriginal = times?.[0]?.valor_mensalidade;
     if (_mensOriginal != null && form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(_mensOriginal)) {
-      if (!window.confirm(`Trocar a mensalidade de ${fmtMoeda(_mensOriginal)} para ${fmtMoeda(form.valor_mensalidade)}? Cobranças já registradas mantêm o valor antigo; quem ainda não foi marcado neste mês passa a dever o valor novo.`)) return;
+      if (!(await confirmar(`Trocar a mensalidade de ${fmtMoeda(_mensOriginal)} para ${fmtMoeda(form.valor_mensalidade)}? Cobranças já registradas mantêm o valor antigo; quem ainda não foi marcado neste mês passa a dever o valor novo.`, { textoOk:"Trocar mensalidade" }))) return;
     }
     // Detecta troca de tipo OU de subtipo — ambas zeram posições dos jogadores
     const tipoMudou = tipoOriginal && form.id_tipo_time && String(form.id_tipo_time) !== String(tipoOriginal);
@@ -10405,6 +10818,7 @@ function ConfigTime({ idTime, show, readOnly }) {
           .cfg-grid-auto{grid-template-columns:1fr}
         }
       `}</style>
+      {dialogo}
       <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
 
         {/* Identidade do Time */}
@@ -10444,7 +10858,7 @@ function ConfigTime({ idTime, show, readOnly }) {
         <div className="cfg-grid-2" style={{ alignItems:"end" }}>
           <Select label="Tipo de Time" value={form.id_tipo_time||""} onChange={e => aplicarTipo(e.target.value)}>
             <option value="">Selecione...</option>
-            {(tipos||[]).map(t => <option key={t.id_tipo_time} value={t.id_tipo_time}>{t.descricao}</option>)}
+            {tiposDoSelect.map(t => <option key={t.id_tipo_time} value={t.id_tipo_time}>{t.descricao}</option>)}
           </Select>
           <div style={{ fontSize:11, color:C.dim, fontStyle:"italic", paddingBottom:4 }}>
             Ao mudar o tipo, as regras abaixo são atualizadas automaticamente
@@ -10563,7 +10977,7 @@ function ConfigTime({ idTime, show, readOnly }) {
           {(solicitacoesPend||[]).map(sol=>(
             <div key={sol.id_solicitacao} style={{display:"flex",gap:10,alignItems:"center",marginTop:10,fontSize:13,color:C.dim}}>
               <span>⏳ Solicitação pendente: <b style={{color:C.cream}}>{sol.email}</b></span>
-              <Btn variant="secondary" style={{fontSize:11,padding:"4px 10px",color:C.loss}} onClick={async()=>{ if(!window.confirm(`Cancelar a solicitação de ${sol.email}?`))return; try{ await api.patch(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`,{status:"cancelada"}); show("Solicitação cancelada."); reloadSolic(); }catch(e){ try{ await api.delete(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`); show("Solicitação cancelada."); reloadSolic(); }catch(e2){ show("Não consegui cancelar a solicitação. Tente de novo.","error"); } } }}>Cancelar solicitação</Btn>
+              <Btn variant="secondary" style={{fontSize:11,padding:"4px 10px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(`Cancelar a solicitação de ${sol.email}?`, { perigoso:true, textoOk:"Cancelar solicitação" })))return; try{ await api.patch(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`,{status:"cancelada"}); show("Solicitação cancelada."); reloadSolic(); }catch(e){ try{ await api.delete(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`); show("Solicitação cancelada."); reloadSolic(); }catch(e2){ show("Não consegui cancelar a solicitação. Tente de novo.","error"); } } }}>Cancelar solicitação</Btn>
             </div>
           ))}
         </div>
@@ -10578,6 +10992,7 @@ function ConfigTime({ idTime, show, readOnly }) {
 // tipo: "partida" | "encontro" · placarPronto: trava (não abre sem placar salvo)
 // ============================================================================
 function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, elegiveis, dataRef, time, subtitulo, onMudou, show, readOnly }) {
+  const { confirmar, dialogo } = useConfirm();
   const [token, setToken] = useState(null);
   const [tally, setTally] = useState(null);
   const [abrindo, setAbrindo] = useState(false);
@@ -10609,7 +11024,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
     const existentes = await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=token&limit=1`);
     if (existentes?.[0]?.token) { setToken(existentes[0].token); return existentes[0].token; }
     const novo = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g, "") : (Math.random().toString(36).slice(2) + Date.now().toString(36)));
-    const expira = dataRef ? new Date(new Date(dataRef).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() : null;
+    const expira = dataRef ? new Date(dataParede(dataRef).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() : null;
     await api.post("link_craque", { token: novo, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
     setToken(novo);
     return novo;
@@ -10668,9 +11083,11 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
   const [gerandoCard, setGerandoCard] = useState(false);
   function carregarFoto(url) {
     return new Promise((resolve) => {
-      if (!url) { resolve(null); return; }
+      if (!url || _cardSemFoto) { resolve(null); return; }
       const img = new Image(); img.crossOrigin = "anonymous";
-      img.onload = () => resolve(img); img.onerror = () => resolve(null);
+      const timer = setTimeout(() => resolve(null), 4000);
+      img.onload = () => { clearTimeout(timer); resolve(img); };
+      img.onerror = () => { clearTimeout(timer); resolve(null); };
       img.src = url;
     });
   }
@@ -10692,7 +11109,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
     ctx.fillStyle = GOLD; ctx.font = "800 44px Arial";
     ctx.fillText(`🏆 CRAQUE ${tipo === "encontro" ? "DO ENCONTRO" : "DA PARTIDA"}`, W/2, 92);
     ctx.fillStyle = DIM; ctx.font = "26px Arial";
-    const dataFmt = dataRef ? new Date(dataRef).toLocaleDateString(localeNerd()) : "";
+    const dataFmt = dataRef ? fmtDataParede(dataRef) : "";
     ctx.fillText([subtitulo, dataFmt].filter(Boolean).join(" · ").slice(0, 48), W/2, 134);
 
     // foto circular com borda dourada
@@ -10746,7 +11163,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
   async function compartilharCard() {
     setGerandoCard(true);
     try {
-      const canvas = await desenharCardCraque(); await compartilharCanvas(canvas,"craque-nerd-do-campo.png",null,show);
+      await compartilharCanvas(desenharCardCraque,"craque-nerd-do-campo.png",null,show);
     } catch (e) { if (e?.name !== "AbortError") show("Não consegui gerar o card. Tente novamente.", "error"); }
     finally { setGerandoCard(false); }
   }
@@ -10757,6 +11174,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
 
   return (
     <Card style={{ padding: "20px 24px" }}>
+      {dialogo}
       <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700, marginBottom: 14 }}>
         🏆 Craque {tipo === "encontro" ? "do Encontro" : "da Partida"}
       </div>
@@ -10799,7 +11217,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
           {!readOnly && (
             <div style={{ display: "flex", gap: 8 }}>
               <Btn variant="secondary" style={{ flex: 1 }} onClick={copiarLink}>🔗 Copiar link</Btn>
-              <Btn variant="secondary" style={{ flex: 1, color:C.loss }} onClick={async()=>{ if(!window.confirm("Revogar o link de votação? O link antigo para de funcionar e um novo será gerado ao copiar de novo."))return; try{ const novo=(crypto?.randomUUID?crypto.randomUUID().replace(/-/g,""):(Math.random().toString(36).slice(2)+Date.now().toString(36))); await api.patch(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}`,{token:novo}); setToken(novo); show("Link antigo revogado — novo link gerado (votos mantidos)."); }catch(e){ show("Não consegui revogar. Tente de novo.","error"); } }}>Revogar link</Btn>
+              <Btn variant="secondary" style={{ flex: 1, color:C.loss }} onClick={async()=>{ if(!(await confirmar("Revogar o link de votação? O link antigo para de funcionar e um novo é gerado na hora (votos mantidos).", { perigoso:true, textoOk:"Revogar link" })))return; try{ const novo=(crypto?.randomUUID?crypto.randomUUID().replace(/-/g,""):(Math.random().toString(36).slice(2)+Date.now().toString(36))); exigirLinhas(await api.patch(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}`,{token:novo}), "O link NÃO foi revogado (sem permissão ou link já removido). O link antigo continua valendo."); setToken(novo); show("Link antigo revogado — novo link gerado (votos mantidos)."); }catch(e){ show("Não consegui revogar: " + e.message,"error"); } }}>Revogar link</Btn>
               <Btn style={{ flex: 1 }} onClick={abrirCoroar} disabled={ord.length === 0}>🏆 Encerrar e coroar</Btn>
             </div>
           )}

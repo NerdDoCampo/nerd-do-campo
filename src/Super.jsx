@@ -18,6 +18,8 @@ let SESSION_TOKEN = sessionStorage.getItem("ndc_super_token") || null;
 let REFRESH_TOKEN = sessionStorage.getItem("ndc_super_refresh") || null;
 
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
+// Nome comparável: sem acento/caixa/espaço repetido ("Futebol  de Campo" = "futebol de campo").
+const nomeNormalizado = (s) => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
 
 async function sbAuth(path, body) {
   const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
@@ -1111,11 +1113,17 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
   useEffect(() => {
     if (permissoes !== null) {
       const mapa = {};
+      // Módulo sem linha: o padrão espelha o acesso efetivo no painel — dono
+      // (nenhuma linha, ou todas ver+editar) tem acesso total inclusive a
+      // módulo novo; convidado com alguma restrição não ganha módulo novo
+      // só porque o Super abriu e salvou esta tela.
+      const linhas = permissoes || [];
+      const ehDono = linhas.length === 0 || linhas.every(p => p.pode_ver && p.pode_editar);
       MODULOS_ADMIN.forEach(m => {
-        const p = (permissoes||[]).find(p => p.modulo === m.id);
+        const p = linhas.find(p => p.modulo === m.id);
         mapa[m.id] = {
-          pode_ver:    p ? p.pode_ver    : true,
-          pode_editar: p ? p.pode_editar : true,
+          pode_ver:    p ? p.pode_ver    : ehDono,
+          pode_editar: p ? p.pode_editar : ehDono,
         };
       });
       setPerms(mapa);
@@ -1492,7 +1500,7 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
         const p = permsPedidas.find(x => x.modulo === m.id);
         await api.post(`usuario_permissao`, {
           user_id, id_time, modulo: m.id,
-          pode_ver:    p ? !!p.pode_ver    : true,
+          pode_ver:    p ? !!p.pode_ver    : false,
           pode_editar: p ? !!p.pode_editar : false,
         });
       }
@@ -3230,6 +3238,13 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
 
   async function salvar() {
     if (!form.nome?.trim()) { show("Informe o nome da posição."); return; }
+    // Não duplicar posição no mesmo tipo (nome normalizado) — confere no banco,
+    // não só na lista em tela, para não passar em corrida/duplo clique.
+    try {
+      const atuais = await api.get(`posicao?id_tipo_time=eq.${tipo.id_tipo_time}&select=id_posicao,nome`);
+      const repetida = (atuais||[]).find(p => nomeNormalizado(p.nome) === nomeNormalizado(form.nome) && p.id_posicao !== form.id_posicao);
+      if (repetida) { show(`Já existe a posição "${repetida.nome}" neste tipo. Nada foi duplicado.`); return; }
+    } catch { /* sem a conferência, segue: o índice único do banco é a última trava */ }
     setSaving(true);
     try {
       const body = {
@@ -3324,11 +3339,25 @@ function CrudTipoTime({ show }) {
   }
 
   async function salvar() {
-    if (!form.descricao) { show("Descrição obrigatória"); return; }
+    if (!form.descricao?.trim()) { show("Descrição obrigatória"); return; }
+    // Não duplicar tipo de time: se já existe um com o mesmo nome normalizado
+    // (e mesma natureza turma/normal), usa-se o existente — nada de um segundo
+    // "Futebol de Campo" órfão, sem posições. Confere no banco, não só na tela.
+    try {
+      const atuais = await api.get(`tipo_time?select=id_tipo_time,descricao,status,eh_turma_fechada`);
+      const repetido = (atuais||[]).find(tp =>
+        nomeNormalizado(tp.descricao) === nomeNormalizado(form.descricao) &&
+        !!tp.eh_turma_fechada === !!form.eh_turma_fechada &&
+        (modal === "novo" || tp.id_tipo_time !== modal.id_tipo_time));
+      if (repetido) {
+        show(`Já existe o tipo "${repetido.descricao}" (#${repetido.id_tipo_time}, ${repetido.status}). Edite ele em vez de criar outro — nada foi duplicado.`);
+        return;
+      }
+    } catch { /* sem a conferência, segue: o índice único do banco é a última trava */ }
     setSaving(true);
     try {
       const body = {
-        descricao: form.descricao,
+        descricao: form.descricao.trim(),
         status: form.status || "Ativo",
         numero_titulares: Number(form.numero_titulares) || 11,
         quantidade_periodos: Number(form.quantidade_periodos) || 2,
@@ -3444,7 +3473,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.1";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

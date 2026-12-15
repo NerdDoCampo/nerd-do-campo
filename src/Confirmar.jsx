@@ -97,11 +97,16 @@ export default function Confirmar() {
   function fmtQuando(q) {
     if (!q) return null;
     try {
-      const d = new Date(q);
+      // Hora da parede: componentes literais, ignorando sufixo de fuso.
+      // "quando" pode vir sem fuso ("2026-12-20T14:00:00") ou com Z/offset;
+      // new Date() no formato sem fuso interpreta como hora local e
+      // formatar em UTC somaria +3h. Literal = 14:00 digitado, sempre.
+      const m = String(q).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+      if (!m) return null;
+      const d = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0), +(m[5]||0)));
       const data = d.toLocaleDateString(localeNerd(), { weekday: "long", day: "2-digit", month: "long", timeZone:"UTC" });
-      // se tiver hora significativa (não meia-noite), mostra
-      const temHora = d.getUTCHours() !== 0 || d.getUTCMinutes() !== 0;
-      const hora = temHora ? d.toLocaleTimeString(localeNerd(), { hour: "2-digit", minute: "2-digit", timeZone:"UTC" }) : null;
+      const temHora = (+(m[4]||0)) !== 0 || (+(m[5]||0)) !== 0;
+      const hora = temHora ? `${m[4]}:${m[5]}` : null;
       return hora ? `${data} às ${hora}` : data;
     } catch { return null; }
   }
