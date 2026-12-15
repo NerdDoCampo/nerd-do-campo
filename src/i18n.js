@@ -17,9 +17,14 @@ export function localeAtual(codigo) {
   const mapa = { pt: "pt-BR", es: "es-ES", en: "en-US" };
   return mapa[codigo] || mapa.pt;
 }
-export function localeSalvo() {
-  try { return localeAtual(localStorage.getItem(CHAVE_STORAGE) || IDIOMA_PADRAO); } catch (e) { return "pt-BR"; }
+// Idioma por aba: sessionStorage guarda a escolha DESTA aba; localStorage
+// é só a preferência inicial de aba nova. Sem isso, trocar o idioma numa
+// aba (ex.: /confirmar em EN) vazava a data formatada pra outra aba em PT.
+export function idiomaSalvo() {
+  try { return sessionStorage.getItem(CHAVE_STORAGE) || localStorage.getItem(CHAVE_STORAGE) || IDIOMA_PADRAO; }
+  catch (e) { try { return localStorage.getItem(CHAVE_STORAGE) || IDIOMA_PADRAO; } catch (e2) { return IDIOMA_PADRAO; } }
 }
+export function localeSalvo() { return localeAtual(idiomaSalvo()); }
 
 
 // ── Dicionário ───────────────────────────────────────────────────
@@ -58,6 +63,9 @@ const DICT = {
     "home.cta.principal": "🏆 Quero o meu time aqui",
     "home.cta.ver_tudo": "Ver tudo que o app faz",
     "home.filtro.todos": "Todos",
+    "home.busca.nome_ph": "🔍 Buscar time pelo nome...",
+    "home.filtro.somente_reais": "Só times reais (sem demonstração)",
+    "home.filtro.mostrar_demo": "Mostrar times de demonstração",
     "home.filtro.data.titulo": "Filtrar por data",
     "home.filtro.data.desc_vazio": "Opcional — sem filtro mostra todos os times",
     "home.filtro.data.desc_ativo": "Times com temporada ativa em",
@@ -414,6 +422,9 @@ const DICT = {
     "premio.melhor_categoria": "Melhor em cada categoria",
     "premio.peso_n": "peso {n}",
     "premio.ninguem": "Ninguém pontuou aqui ainda.",
+    "premio.ninguem_minimo": "Há pontuação, mas ninguém atingiu o mínimo de {n} jogos para entrar nesta categoria.",
+    "premio.lenda_minimo": "Ninguém atingiu o mínimo de {n} jogos ainda — por isso a Lenda está vazia.",
+    "premio.cavalo_minimo": "Vale o mesmo mínimo de {n} jogos das outras categorias.",
     "premio.cavalo_titulo": "Cavalo do Ano",
     "premio.cavalo_sub": "Mais cartões da temporada. Fora da Lenda — é só a zoeira do grupo.",
 
@@ -2019,7 +2030,9 @@ const DICT = {
     "publico.tab_gols": "Gols",
     "publico.compartilhar": "🔗 Compartilhar",
     "publico.compartilhar_texto": "Acompanhe o {nome} no Nerd do Campo",
-    "publico.link_copiado": "Link do time copiado!",
+    "publico.link_copiado": "✅ Link do time copiado!",
+    "publico.compartilhado": "✅ Link compartilhado!",
+    "publico.compartilhar_erro": "Não deu para compartilhar. Tente de novo.",
     "publico.visao_app_publico": "Visão App Público",
     "publico.nenhuma_temporada": "Nenhuma temporada cadastrada",
     "publico.visao_sem_temporada": "A Visão App mostra como o público enxerga seu time — mas isso depende de ter ao menos uma temporada criada, que organiza partidas, elenco e estatísticas. Crie sua primeira temporada para liberar esta visão.",
@@ -2121,6 +2134,9 @@ const DICT = {
     "home.cta.principal": "🏆 I want my team here",
     "home.cta.ver_tudo": "See everything the app does",
     "home.filtro.todos": "All",
+    "home.busca.nome_ph": "🔍 Search team by name...",
+    "home.filtro.somente_reais": "Real teams only (no demos)",
+    "home.filtro.mostrar_demo": "Show demo teams",
     "home.filtro.data.titulo": "Filter by date",
     "home.filtro.data.desc_vazio": "Optional — no filter shows every team",
     "home.filtro.data.desc_ativo": "Teams with an active season on",
@@ -2472,6 +2488,9 @@ const DICT = {
     "premio.melhor_categoria": "Best in each category",
     "premio.peso_n": "weight {n}",
     "premio.ninguem": "Nobody has scored here yet.",
+    "premio.ninguem_minimo": "There are points, but nobody reached the minimum of {n} games to enter this category.",
+    "premio.lenda_minimo": "Nobody reached the minimum of {n} games yet — that is why the Legend is empty.",
+    "premio.cavalo_minimo": "The same minimum of {n} games as the other categories applies.",
     "premio.cavalo_titulo": "Horse of the Year",
     "premio.cavalo_sub": "Most cards of the season. Not part of the Legend — just group banter.",
 
@@ -4077,7 +4096,9 @@ const DICT = {
     "publico.tab_gols": "Goals",
     "publico.compartilhar": "🔗 Share",
     "publico.compartilhar_texto": "Follow {nome} on Nerd do Campo",
-    "publico.link_copiado": "Team link copied!",
+    "publico.link_copiado": "✅ Team link copied!",
+    "publico.compartilhado": "✅ Link shared!",
+    "publico.compartilhar_erro": "Sharing failed. Please try again.",
     "publico.visao_app_publico": "Public App View",
     "publico.nenhuma_temporada": "No season registered",
     "publico.visao_sem_temporada": "The App View shows how the public sees your team — but that requires at least one season created, which organizes games, squad and statistics. Create your first season to unlock this view.",
@@ -4179,6 +4200,9 @@ const DICT = {
     "home.cta.principal": "🏆 Quiero mi equipo acá",
     "home.cta.ver_tudo": "Ver todo lo que hace la app",
     "home.filtro.todos": "Todos",
+    "home.busca.nome_ph": "🔍 Buscar equipo por nombre...",
+    "home.filtro.somente_reais": "Solo equipos reales (sin demostración)",
+    "home.filtro.mostrar_demo": "Mostrar equipos de demostración",
     "home.filtro.data.titulo": "Filtrar por fecha",
     "home.filtro.data.desc_vazio": "Opcional — sin filtro se muestran todos los equipos",
     "home.filtro.data.desc_ativo": "Equipos con temporada activa el",
@@ -4530,6 +4554,9 @@ const DICT = {
     "premio.melhor_categoria": "Mejor en cada categoría",
     "premio.peso_n": "peso {n}",
     "premio.ninguem": "Nadie sumó puntos acá todavía.",
+    "premio.ninguem_minimo": "Hay puntos, pero nadie llegó al mínimo de {n} partidos para entrar en esta categoría.",
+    "premio.lenda_minimo": "Nadie llegó al mínimo de {n} partidos todavía — por eso la Leyenda está vacía.",
+    "premio.cavalo_minimo": "Vale el mismo mínimo de {n} partidos que en las demás categorías.",
     "premio.cavalo_titulo": "Caballo del Año",
     "premio.cavalo_sub": "Más tarjetas de la temporada. Fuera de la Leyenda — es solo la cargada del grupo.",
 
@@ -6135,7 +6162,9 @@ const DICT = {
     "publico.tab_gols": "Goles",
     "publico.compartilhar": "🔗 Compartir",
     "publico.compartilhar_texto": "Seguí a {nome} en Nerd do Campo",
-    "publico.link_copiado": "¡Link del equipo copiado!",
+    "publico.link_copiado": "✅ ¡Link del equipo copiado!",
+    "publico.compartilhado": "✅ ¡Link compartido!",
+    "publico.compartilhar_erro": "No se pudo compartir. Probá de nuevo.",
     "publico.visao_app_publico": "Vista App Pública",
     "publico.nenhuma_temporada": "Ninguna temporada registrada",
     "publico.visao_sem_temporada": "La Vista App muestra cómo el público ve tu equipo, pero eso depende de tener al menos una temporada creada, que organiza partidos, plantel y estadísticas. Creá tu primera temporada para liberar esta vista.",
@@ -6215,13 +6244,12 @@ const DICT = {
 const IdiomaContext = createContext(null);
 
 export function IdiomaProvider({ children }) {
-  const [idioma, setIdiomaState] = useState(() => {
-    try { return localStorage.getItem(CHAVE_STORAGE) || IDIOMA_PADRAO; } catch (e) { return IDIOMA_PADRAO; }
-  });
+  const [idioma, setIdiomaState] = useState(idiomaSalvo);
 
   const setIdioma = useCallback((novo) => {
     setIdiomaState(novo);
-    try { localStorage.setItem(CHAVE_STORAGE, novo); } catch (e) { /* localStorage indisponível: segue só na memória */ }
+    try { sessionStorage.setItem(CHAVE_STORAGE, novo); } catch (e) { /* segue só na memória */ }
+    try { localStorage.setItem(CHAVE_STORAGE, novo); } catch (e) { /* preferência inicial indisponível */ }
   }, []);
 
   // t(chave, vars?) — busca no idioma atual; se faltar, cai no português;
@@ -6242,8 +6270,7 @@ export function IdiomaProvider({ children }) {
 // mensagens de regra). Lê o idioma salvo — mesmo padrão do localeNerd().
 // A tela rerenderiza na troca de idioma porque o pai consome o contexto.
 export function traduzirSalvo(chave, vars) {
-  let idioma = IDIOMA_PADRAO;
-  try { idioma = localStorage.getItem(CHAVE_STORAGE) || IDIOMA_PADRAO; } catch (e) { /* sem storage: português */ }
+  const idioma = idiomaSalvo();
   let texto = (DICT[idioma] && DICT[idioma][chave]) ?? DICT[IDIOMA_PADRAO][chave] ?? chave;
   if (vars) Object.keys(vars).forEach(k => { texto = texto.replace(`{${k}}`, vars[k]); });
   return texto;

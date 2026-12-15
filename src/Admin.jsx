@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo } from "./i18n";
-const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.50.0";
+import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo} from "./i18n";
+const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.51.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -639,10 +639,10 @@ function VisaoGeral({ temporada }) {
     () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=*,adversario(nome),campo:id_campo(nome)&order=data.asc`),
     [temporada.id_temporada]
   );
-  const { data: topGols }   = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&order=gols_marcados.desc&limit=5`), [temporada.id_temporada]);
-  const { data: topAssist } = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&order=assistencias.desc&limit=5`), [temporada.id_temporada]);
+  const { data: topGols }   = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&gols_marcados=gt.0&order=gols_marcados.desc&limit=5`), [temporada.id_temporada]);
+  const { data: topAssist } = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&assistencias=gt.0&order=assistencias.desc&limit=5`), [temporada.id_temporada]);
   const { data: turmaJogsVG } = useQuery(() => sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`).catch(()=>[]), [temporada.id_temporada]);
-  const { data: encontrosVG } = useQuery(() => sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro,data`).catch(()=>[]), [temporada.id_temporada]);
+  const { data: encontrosVG } = useQuery(() => sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro,data,campo:id_campo(nome)&order=data.asc`).catch(()=>[]), [temporada.id_temporada]);
   const { data: jogosVG } = useQuery(() => sb(`encontro_jogo?select=id_encontro_jogo,placar_a,placar_b,encontro!inner(id_temporada)&encontro.id_temporada=eq.${temporada.id_temporada}`).catch(()=>[]), [temporada.id_temporada]);
 
   if (loading) return <Spinner />;
@@ -660,6 +660,10 @@ function VisaoGeral({ temporada }) {
   const pct = jogadas.length > 0 ? Math.round((pts/(jogadas.length*3))*100) : 0;
   const ultima  = [...jogadas].reverse()[0];
   const proxima = (partidas||[]).find(p => p.cancelada !== "S" && p.gols_marcados === null);
+  const _hojeVG = hojeLocalYMD();
+  const _encsVG = [...(encontrosVG||[])].sort((a,b)=>String(a.data).localeCompare(String(b.data)));
+  const ultimoEncVG  = [..._encsVG].reverse().find(e => String(e.data).slice(0,10) <= _hojeVG);
+  const proximoEncVG = _encsVG.find(e => String(e.data).slice(0,10) > _hojeVG);
   const maxGols   = topGols?.[0]?.gols_marcados || 1;
   const maxAssist = topAssist?.[0]?.assistencias || 1;
 
@@ -674,9 +678,9 @@ function VisaoGeral({ temporada }) {
     const max = items?.[0]?.[valKey] || 1;
     return (
       <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-        {(items||[]).map((j,i) => (
+        {(items||[]).filter(j=>(j[valKey]||0)>0).map((j,i,arr) => (
           <div key={i} style={{ display:"flex", alignItems:"center", gap:10 }}>
-            <span style={{ fontSize:13, color:cor, fontWeight:800, width:18, textAlign:"center" }}>{i+1}</span>
+            <span style={{ fontSize:13, color:cor, fontWeight:800, width:18, textAlign:"center" }}>{1+arr.filter(x=>(x[valKey]||0)>(j[valKey]||0)).length}</span>
             <div style={{ width:34, height:34, borderRadius:"50%", background:C.surf2, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:cor, fontSize:13 }}>{j.camisa||"?"}</div>
             <div style={{ flex:1 }}>
               <div style={{ fontWeight:700, fontSize:13 }}>{j.jogador}</div>
@@ -747,8 +751,11 @@ function VisaoGeral({ temporada }) {
       <style>{`.duo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:480px){.duo-grid{grid-template-columns:1fr}}`}</style>
       <div className="duo-grid">
         <Card>
-          <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("publico.ultimo_jogo")}</div>
-          {ultima ? (<>
+          <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{ehTurmaVG ? t("inicio.ultimo_encontro") : t("publico.ultimo_jogo")}</div>
+          {ehTurmaVG ? (ultimoEncVG ? (<>
+            <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{fmtDataA(ultimoEncVG.data)} · {fmtHoraA(ultimoEncVG.data)}</div>
+            {ultimoEncVG.campo?.nome && <div style={{ fontSize:12, color:C.dim }}>🏟️ {ultimoEncVG.campo.nome}</div>}
+          </>) : <div style={{color:C.dim}}>{t("publico.turma_sem_encontros")}</div>) : ultima ? (<>
             <div style={{ fontSize:13, color:C.dim, marginBottom:4 }}>{fmtDataA(ultima.data)} · {ultima.em_casa==="S"?t("jogos.em_casa").replace("🏠 ",""):t("jogos.fora").replace("✈️ ","")}</div>
             <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{ultima.adversario?.nome || t("publico.a_definir")}</div>
             <div style={{ display:"flex", alignItems:"center", gap:12 }}>
@@ -759,8 +766,11 @@ function VisaoGeral({ temporada }) {
           </>) : <div style={{color:C.dim}}>{t("publico.nenhum_jogo")}</div>}
         </Card>
         <Card>
-          <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("publico.proximo_jogo")}</div>
-          {proxima ? (<>
+          <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{ehTurmaVG ? t("inicio.proximo_encontro") : t("publico.proximo_jogo")}</div>
+          {ehTurmaVG ? (proximoEncVG ? (<>
+            <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{fmtDataA(proximoEncVG.data)} · {fmtHoraA(proximoEncVG.data)}</div>
+            {proximoEncVG.campo?.nome && <div style={{ fontSize:12, color:C.dim }}>🏟️ {proximoEncVG.campo.nome}</div>}
+          </>) : <div style={{color:C.dim}}>{t("inicio.nenhum_encontro")}</div>) : proxima ? (<>
             <div style={{ fontSize:13, color:C.dim, marginBottom:4 }}>{fmtDataA(proxima.data)} · {fmtHoraA(proxima.data)} · {proxima.em_casa==="S"?t("jogos.em_casa").replace("🏠 ",""):t("jogos.fora").replace("✈️ ","")}</div>
             <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{proxima.adversario?.nome||t("publico.a_definir")}</div>
             <div style={{ fontSize:12, color:C.dim }}>🏟️ {proxima.campo?.nome}</div>
@@ -1171,19 +1181,21 @@ function Gols({ temporada }) {
   const [filtroPartida, setFiltroPartida] = useState("todos");
   const { data: gols, loading } = useQuery(() => sb(`vw_gols_partida?id_temporada=eq.${temporada.id_temporada}&select=*&order=data_partida.asc,periodo.asc,minuto.asc`), [temporada.id_temporada]);
   const { data: partidas } = useQuery(
-    () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,data,adversario(nome)&cancelada=eq.N&gols_marcados=not.is.null&order=data.asc`),
+    () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,data,adversario(nome)&or=(cancelada.eq.N,cancelada.is.null)&gols_marcados=not.is.null&order=data.asc`),
     [temporada.id_temporada]
   );
   if (loading) return <Spinner />;
-  const lista = filtroPartida==="todos"?(gols||[]):(gols||[]).filter(g=>g.id_partida===Number(filtroPartida));
+  const idsValidas = new Set((partidas||[]).map(x=>x.id_partida));
+  const golsValidos = (gols||[]).filter(g=>idsValidas.has(g.id_partida)); // cancelada fora
+  const lista = filtroPartida==="todos"?golsValidos:golsValidos.filter(g=>g.id_partida===Number(filtroPartida));
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", gap:10, alignItems:"center", flexWrap:"wrap" }}>
         <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("publico.filtrar")}</span>
         <select value={filtroPartida} onChange={e=>setFiltroPartida(e.target.value)} style={{ background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 14px", fontFamily:"inherit", fontSize:13 }}>
-          <option value="todos">{t("publico.todos_jogos",{n:(gols||[]).length})}</option>
+          <option value="todos">{t("publico.todos_jogos",{n:golsValidos.length})}</option>
           {(partidas||[]).map(p => {
-            const qtd = (gols||[]).filter(g=>g.id_partida===p.id_partida).length;
+            const qtd = golsValidos.filter(g=>g.id_partida===p.id_partida).length;
             return <option key={p.id_partida} value={p.id_partida}>{fmtDataA(p.data)} — {p.adversario?.nome || t("publico.a_definir")} ({t(qtd!==1?"publico.gol_plur":"publico.gol_sing",{n:qtd})})</option>;
           })}
         </select>
@@ -5151,9 +5163,9 @@ function CrudMensalidades({ idTime, show, readOnly }) {
     [time?.id_time, mesSel, anoSel]
   );
 
-  // Relatório — inadimplentes: saldo devedor em mês PASSADO (não pago ou
-  // parcial) OU pagamento parcial em qualquer mês até o atual. Não pago só
-  // do mês corrente é pendente do mês, ainda não inadimplência.
+  // Relatório — inadimplentes: qualquer saldo devedor até o mês ATUAL
+  // (não pago ou parcial). O rótulo promete "todos em dia" — pendência
+  // do mês corrente também entra, senão o gestor para de cobrar.
   const { data: todasMens, reload: reloadTodasMens } = useQuery(
     () => api.get(`mensalidade?id_time=eq.${time?.id_time}&select=*&order=ano.desc,mes.desc`),
     [time?.id_time]
@@ -5164,6 +5176,9 @@ function CrudMensalidades({ idTime, show, readOnly }) {
     const ini=j.data_inicio?String(j.data_inicio).slice(0,7):null;
     const fim=j.data_fim?String(j.data_fim).slice(0,7):null;
     const ref=`${ano}-${String(mes).padStart(2,"0")}`;
+    // Inativo (já saiu) não é cobrado do mês da saída em diante;
+    // meses anteriores à saída seguem cobráveis (histórico).
+    if (fim && String(j.data_fim).slice(0,10) <= hojeLocalYMD() && ref >= fim) return false;
     return (!ini||ref>=ini)&&(!fim||ref<=fim);
   };
   const _inicioCobranca = (()=>{ const regs=(todasMens||[]).map(m=>_mesNum(m.ano,m.mes)); const atual=_mesNum(hoje.getFullYear(),hoje.getMonth()+1); return regs.length?Math.min(...regs,atual):atual; })();
@@ -5195,10 +5210,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
   const inadimplentes = (jogadores||[]).map(j=>{
     const debitos=[]; const atual=_mesNum(hoje.getFullYear(),hoje.getMonth()+1);
     for(let n=_inicioCobranca;n<=atual;n++){ const ano=Math.floor((n-1)/12),mes=n-ano*12; const c=cobrancasMes(mes,ano).find(x=>x.id_jogador===j.id_jogador); if(c&&(c.status==="nao_pago"||c.status==="parcial")&&Math.max(0,c.valor_esperado-c.valor_pago)>0) debitos.push({...c,_mesNum:n,valor_esperado:c.valor_esperado,valor_pago:c.valor_pago}); }
-    const atualNum=_mesNum(hoje.getFullYear(),hoje.getMonth()+1);
-    // Qualifica: qualquer saldo de mês passado, ou parcial de qualquer mês
-    // (a meia mensalidade do mês corrente já aparece aqui, não só com 2+).
-    const qualifica=debitos.some(d=>d._mesNum<atualNum || d.status==="parcial");
+    const qualifica=debitos.length>0; // inclui o mês atual
     return {...j,debitos,qualifica,totalDev:debitos.reduce((sum,m)=>sum+Math.max(0,m.valor_esperado-m.valor_pago),0)};
   }).filter(j=>j.qualifica);
 
@@ -5969,10 +5981,11 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
     return { lenda, porCategoria };
   }, [jogadores, cfg, catsAtivas]);
 
-  // Cavalo do Ano — mais cartões, fora da lenda, sem filtro de mínimo
+  // Cavalo do Ano — mais cartões, fora da lenda, COM o mesmo mínimo
   const cavalo = useMemo(() =>
-    [...jogadores].filter(j => Number(j.cartoes||0) > 0).sort((a, b) => b.cartoes - a.cartoes).slice(0, 5),
-  [jogadores]);
+    [...jogadores].filter(j => Number(j.cartoes||0) > 0 && Number(j.jogos||0) >= Number(cfg.minimo_jogos||0)).sort((a, b) => b.cartoes - a.cartoes).slice(0, 5),
+  [jogadores, cfg.minimo_jogos]);
+  const temPontuacaoSemMinimo = (cat) => jogadores.some(j => Number(j[cat.campo]||0) > 0 && Number(j.jogos||0) < Number(cfg.minimo_jogos||0));
 
   async function salvar() {
     setSalvando(true);
@@ -6043,7 +6056,7 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
           <span style={{ fontSize:15, fontWeight:800, color:C.gold }}>{t("premio.lenda_titulo")} {temporada?.nome ? `· ${temporada.nome}` : ""}</span>
         </div>
         {lenda.length === 0 ? (
-          <div style={{ fontSize:13, color:C.dim, padding:"8px 0" }}>{t("premio.lenda_vazio")}</div>
+          <div style={{ fontSize:13, color:C.dim, padding:"8px 0" }}>{jogadores.length && !jogadores.some(j=>Number(j.jogos||0)>=Number(cfg.minimo_jogos||0)) ? t("premio.lenda_minimo",{n:cfg.minimo_jogos}) : t("premio.lenda_vazio")}</div>
         ) : (
           <>
             <div style={{ display:"flex", alignItems:"flex-end", gap:8, justifyContent:"center", marginBottom:8 }}>
@@ -6058,7 +6071,7 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
             </div>
             {lenda.slice(3).map((j, i) => (
               <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:9, padding:"7px 0", borderBottom: i===lenda.slice(3).length-1?"none":`1px solid ${C.border}`, fontSize:13 }}>
-                <span style={{ width:20, color:C.dim, fontWeight:800, textAlign:"center" }}>{i+4}</span>
+                <span style={{ width:20, color:C.dim, fontWeight:800, textAlign:"center" }}>{1+lenda.filter(x=>x._total>j._total).length}</span>
                 <span style={{ flex:1, color:C.cream, fontWeight:600 }}>{nomeJ(j)}</span>
                 <span style={{ color:C.gold, fontWeight:800 }}>{j._total}</span>
               </div>
@@ -6085,10 +6098,10 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
             </button>
             {aberto && (
               <div style={{ padding:"4px 14px 8px" }}>
-                {rank.length === 0 ? <div style={{ fontSize:12, color:C.dim, padding:"8px 0" }}>{t("premio.ninguem")}</div> :
+                {rank.length === 0 ? <div style={{ fontSize:12, color:C.dim, padding:"8px 0" }}>{temPontuacaoSemMinimo(cat) ? t("premio.ninguem_minimo",{n:cfg.minimo_jogos}) : t("premio.ninguem")}</div> :
                   rank.map((j, i) => (
                     <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:9, padding:"7px 0", borderBottom: i===rank.length-1?"none":`1px solid ${C.border}`, fontSize:13 }}>
-                      <span style={{ width:22, textAlign:"center", fontWeight:800, color: i===0?C.gold:C.dim }}>{i===0?"🥇":i+1}</span>
+                      <span style={{ width:22, textAlign:"center", fontWeight:800, color: i===0?C.gold:C.dim }}>{(1+rank.filter(x=>x._valor>j._valor).length)===1?"🥇":1+rank.filter(x=>x._valor>j._valor).length}</span>
                       <span style={{ flex:1, color:C.cream, fontWeight:600 }}>{nomeJ(j)} <span style={{ color:C.dim, fontSize:12 }}>· {j._valor}{cat.unidade==="%"?"%":` ${t(j._valor!==1 ? `premio.${cat.id}.un_p` : `premio.${cat.id}.un_s`)}`}</span></span>
                       <span style={{ color:C.gold, fontWeight:800 }}>{j._pts}</span>
                     </div>
@@ -6103,7 +6116,7 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
       {cavalo.length > 0 && (
         <div style={{ border:`1px dashed ${C.loss}`, background:"rgba(229,57,53,.08)", borderRadius:12, padding:"13px 15px" }}>
           <div style={{ fontSize:14, fontWeight:800, color:"#ff6b66", marginBottom:3 }}>🐴 {t("premio.cavalo_titulo")}</div>
-          <div style={{ fontSize:11, color:C.dim, marginBottom:10 }}>{t("premio.cavalo_sub")}</div>
+          <div style={{ fontSize:11, color:C.dim, marginBottom:10 }}>{t("premio.cavalo_sub")} {t("premio.cavalo_minimo",{n:cfg.minimo_jogos})}</div>
           {cavalo.map((j, i) => (
             <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:9, padding:"7px 0", borderBottom: i===cavalo.length-1?"none":"1px solid rgba(229,57,53,.2)", fontSize:13 }}>
               <span style={{ width:22, textAlign:"center", fontWeight:800, color:"#ff6b66" }}>{i===0?"🐴":i+1}</span>
@@ -6155,7 +6168,7 @@ function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.50.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.51.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -8734,8 +8747,8 @@ function CrudJogadores({ idTime, show, readOnly }) {
     if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
     if (form.telefone && !telefoneValido(form.telefone)) { show(t("comum.telefone_invalido"), "error"); return; }
     if (form.email && !emailValido(form.email)) { show(t("comum.email_invalido"), "error"); return; }
-    if (form.camisa && String(form.camisa).trim()) {
-      const dono=(jogadores||[]).find(j=>!j.data_fim&&String(j.camisa)===String(form.camisa).trim()&&j.id_jogador!==form.id_jogador);
+    if (form.camisa && String(form.camisa).trim() && !form.data_fim) {
+      const dono=(jogadores||[]).find(j=>!j.data_fim&&camisaNormalizada(j.camisa)===camisaNormalizada(form.camisa)&&j.id_jogador!==form.id_jogador);
       if(dono){ show(t("cadjogadores.camisa_de_outro",{n:form.camisa,nome:dono.apelido||dono.nome}),"error"); return; }
     }
     if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show(t("comum.nascimento_futuro"),"error"); return; }
@@ -8826,7 +8839,9 @@ function CrudJogadores({ idTime, show, readOnly }) {
             try {
               const rows = await lerExcel(file);
               const erros = []; const validos = [];
-              const camisasVistas = new Set((jogadores||[]).filter(j=>!j.data_fim).map(j=>j.camisa));
+              // camisa normalizada -> dono (ativo); importação não fura
+              // duplicidade nem em linha nova nem em atualização
+              const camisasVistas = new Map((jogadores||[]).filter(j=>!j.data_fim&&camisaNormalizada(j.camisa)).map(j=>[camisaNormalizada(j.camisa), String(j.id_jogador)]));
               rows.forEach((row, i) => {
                 const linha = i + 2;
                 const nome = String(row["nome"]||"").trim();
@@ -8835,9 +8850,14 @@ function CrudJogadores({ idTime, show, readOnly }) {
                 if (posNome && !posicoesLista.find(p => nomeNormalizado(p.nome) === nomeNormalizado(posNome)))
                   erros.push({ linha, mensagem: t("cadjogadores.erro_posicao", { pos: posNome }) });
                 const camisa = row["camisa"] ? String(row["camisa"]).trim() : null;
-                if (camisa && !row["id_jogador"] && camisasVistas.has(camisa))
-                  erros.push({ linha, mensagem: t("cadjogadores.erro_camisa", { camisa }) });
-                if (camisa && !row["id_jogador"]) camisasVistas.add(camisa);
+                const camisaNorm = camisaNormalizada(camisa);
+                const linhaInativa = !!String(row["data_fim"]||"").trim();
+                if (camisaNorm && !linhaInativa) {
+                  const donoId = camisasVistas.get(camisaNorm);
+                  if (donoId && donoId !== String(row["id_jogador"]||""))
+                    erros.push({ linha, mensagem: t("cadjogadores.erro_camisa", { camisa }) });
+                  else camisasVistas.set(camisaNorm, String(row["id_jogador"]||`linha${linha}`));
+                }
                 if (row["telefone"] && !telefoneValido(row["telefone"])) erros.push({ linha, mensagem: "Telefone inválido (DDD + número)." });
                 if (row["email"] && !emailValido(row["email"])) erros.push({ linha, mensagem: "E-mail inválido." });
                 if (!erros.find(e => e.linha === linha)) validos.push(row);
@@ -8994,6 +9014,11 @@ function CrudAdversarios({ idTime, show, readOnly }) {
 
   async function salvar() {
     if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (form.contato && String(form.contato).trim()) {
+      const c = String(form.contato).trim();
+      const okContato = c.includes("@") ? emailValido(c) : telefoneValido(c);
+      if (!okContato) { show(t(c.includes("@") ? "comum.email_invalido" : "comum.telefone_invalido"), "error"); return; }
+    }
     setSaving(true);
     try {
       const body = { nome: form.nome.trim(), id_campo: form.id_campo?Number(form.id_campo):null, id_cidade: form.id_cidade?Number(form.id_cidade):null, contato: form.contato||null, observacoes: form.observacoes||null, id_time: idTime||null };
@@ -9034,6 +9059,9 @@ function CrudAdversarios({ idTime, show, readOnly }) {
                 const campoNome = String(row["campo"]||"").trim();
                 if (campoNome && !(campos||[]).find(c => c.nome.toUpperCase() === campoNome.toUpperCase()))
                   erros.push({ linha, mensagem: t("cadadversarios.erro_campo_nao_encontrado", { campo: campoNome }) });
+                const contatoImp = String(row["contato"]||"").trim();
+                if (contatoImp && !(contatoImp.includes("@") ? emailValido(contatoImp) : telefoneValido(contatoImp)))
+                  erros.push({ linha, mensagem: t(contatoImp.includes("@") ? "comum.email_invalido" : "comum.telefone_invalido") });
                 if (!erros.find(e => e.linha === linha)) validos.push(row);
               });
               setResultadoImport({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r.id_adversario).length, new: validos.filter(r=>!r.id_adversario).length }, _dados: validos });
@@ -10836,6 +10864,9 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
                 if (!String(row["nome"]||"").trim()) erros.push({ linha, mensagem: tr("temporada.campo_obrigatorio", { campo: "nome" }) });
                 if (!String(row["data_inicio"]||"").trim()) erros.push({ linha, mensagem: tr("temporada.campo_obrigatorio", { campo: "data_inicio" }) });
                 if (!String(row["data_fim"]||"").trim()) erros.push({ linha, mensagem: tr("temporada.campo_obrigatorio", { campo: "data_fim" }) });
+                const _dIni = String(row["data_inicio"]||"").slice(0,10), _dFim = String(row["data_fim"]||"").slice(0,10);
+                if (/^\d{4}-\d{2}-\d{2}$/.test(_dIni) && /^\d{4}-\d{2}-\d{2}$/.test(_dFim) && _dIni > _dFim)
+                  erros.push({ linha, mensagem: tr("temporada.erro_datas") });
                 if (!erros.find(e => e.linha === linha)) validos.push(row);
               });
               setResultadoImport({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r.id_temporada).length, new: validos.filter(r=>!r.id_temporada).length }, _dados: validos });
