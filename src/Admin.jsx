@@ -175,8 +175,12 @@ function AdminAppConteudo() {
     return mapa;
   }, [permissoesRaw, isSuperadmin]);
 
-  function canVer(modulo)  { return perms[modulo]?.ver    !== false; }
-  function canEdit(modulo) { return perms[modulo]?.editar !== false; }
+  // Fail-closed: modulo de permissao desconhecido = negado (o banco tambem
+  // nega via pode_modulo). Dicas/Indique/Avaliar/Ajuda nao sao modulos de
+  // permissao: sao telas abertas a qualquer admin do time.
+  const MODULOS_ABERTOS = ["dicas","indique","avaliar","ajuda"];
+  function canVer(modulo)  { return MODULOS_ABERTOS.includes(modulo) || perms[modulo]?.ver    === true; }
+  function canEdit(modulo) { return MODULOS_ABERTOS.includes(modulo) || perms[modulo]?.editar === true; }
 
   // Redirecionar para o primeiro menu permitido após carregar permissões
   useEffect(() => {

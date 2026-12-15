@@ -1,5 +1,5 @@
 // Cache versionado: muda a cada release, forçando atualização.
-const CACHE_NAME = 'nerd-do-campo-1.62.0';
+const CACHE_NAME = 'nerd-do-campo-1.63.0';
 const STATIC_ASSETS = ['/manifest.json'];
 
 self.addEventListener('install', event => {
