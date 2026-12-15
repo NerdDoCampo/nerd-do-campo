@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
 import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome } from "../regras";
-import { C, carregarLogo, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, garantirParticipacaoJogadorZero, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
+import { C, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, garantirParticipacaoJogadorZero, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 
 export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow }) {
@@ -426,7 +426,7 @@ export function CompartilharResultado({ partida, gols, jogadores, time, temporad
     let y = 56;
 
     // header: escudo + nome
-    desenharLogoCard(ctx, _logoCache, PAD+58, y+58, 58, "⚽");
+    desenharLogoCard(ctx, logoCacheAtual(), PAD+58, y+58, 58, "⚽");
     ctx.textAlign = "left";
     ctx.fillStyle = CREAM; ctx.font = "800 44px Arial";
     ctx.fillText((time?.nome || tr("comum.meu_time_caps")).toUpperCase().slice(0,22), PAD+140, y+50);
@@ -634,7 +634,7 @@ export function ConvocarPartida({ partida, time, idTime, show }) {
 
     const PAD = 56; let y = 56;
     // header
-    desenharLogoCard(ctx, _logoCache, PAD+58, y+58, 58, "⚽");
+    desenharLogoCard(ctx, logoCacheAtual(), PAD+58, y+58, 58, "⚽");
     ctx.textAlign = "left"; ctx.fillStyle = CREAM; ctx.font = "800 44px Arial";
     ctx.fillText((time?.nome||tr("link.card_meu_time")).toUpperCase().slice(0,22), PAD+140, y+50);
     ctx.fillStyle = DIM; ctx.font = "22px Arial";
@@ -848,7 +848,7 @@ export function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local,
     const ehEvento = tipo === "evento";
     const PAD = 56; let y = 56;
     // header
-    desenharLogoCard(ctx, _logoCache, PAD+58, y+58, 58, ehEvento?"🎉":"⚽");
+    desenharLogoCard(ctx, logoCacheAtual(), PAD+58, y+58, 58, ehEvento?"🎉":"⚽");
     ctx.textAlign = "left"; ctx.fillStyle = CREAM; ctx.font = "800 44px Arial";
     ctx.fillText((time?.nome||tr("link.card_meu_time")).toUpperCase().slice(0,22), PAD+140, y+50);
     ctx.fillStyle = DIM; ctx.font = "22px Arial";
@@ -2443,7 +2443,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
   const [gerandoCard, setGerandoCard] = useState(false);
   function carregarFoto(url) {
     return new Promise((resolve) => {
-      if (!url || _cardSemFoto) { resolve(null); return; }
+      if (!url || cardSemFotoAtual()) { resolve(null); return; }
       const img = new Image(); img.crossOrigin = "anonymous";
       const timer = setTimeout(() => resolve(null), 4000);
       img.onload = () => { clearTimeout(timer); resolve(img); };
@@ -2513,7 +2513,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
     ctx.fillText(tr("craque.card_frase"), W/2, 860);
 
     // rodapé marca
-    desenharLogoCard(ctx, _logoCache, 90, H-92, 40, "⚽");
+    desenharLogoCard(ctx, logoCacheAtual(), 90, H-92, 40, "⚽");
     ctx.textAlign = "left";
     ctx.fillStyle = GOLD; ctx.font = "800 30px Arial"; ctx.fillText(time?.nome || "Nerd do Campo", 150, H-96);
     ctx.fillStyle = DIM; ctx.font = "24px Arial"; ctx.fillText("nerddocampo.com.br", 150, H-60);

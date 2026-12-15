@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma } from "../i18n";
 import { montarDataHoraUTC, horaDeTS, dataDeTS } from "../regras";
-import { C, NIVEIS_FORCA, carregarLogo, desenharLogoCard, emailUsuarioLogado, api, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
+import { C, NIVEIS_FORCA, carregarLogo, logoCacheAtual, desenharLogoCard, emailUsuarioLogado, api, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao, BlocoCraque } from "./jogos";
 
 export function ListaEncontros({ idTime, temporada, show, readOnly }) {
@@ -270,7 +270,7 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
       grad.addColorStop(0,"#0B3D2E"); grad.addColorStop(1,"#15402C");
       ctx.fillStyle = grad; ctx.fillRect(0,0,W,H);
       // logo no topo (com borda dourada e sombra) + título
-      desenharLogoCard(ctx, _logoCache, W/2, 110, 64, "⚽");
+      desenharLogoCard(ctx, logoCacheAtual(), W/2, 110, 64, "⚽");
       ctx.textAlign = "center";
       ctx.fillStyle = GOLD; ctx.font = "900 60px Arial";
       ctx.fillText(tr("encontro.card_times_dia"), W/2, 245);

@@ -3,7 +3,7 @@ import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } fro
 import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC } from "../regras";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.58.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.58.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -30,6 +30,11 @@ export const NIVEIS_FORCA = { 1:{nome:"Iniciante", estrelas:"⭐"}, 2:{nome:"Med
 let _logoCache = undefined; // undefined = não tentou; null = falhou/sem logo; Image = ok
 let _logoPromise = null;
 let _cardSemFoto = false; // retry de card sem foto externa (se ela contaminar o canvas)
+// Getters p/ outros módulos (jogos/encontros): as variáveis são privadas deste
+// módulo; acessar _logoCache/_cardSemFoto de fora lança ReferenceError e o
+// compartilhar imagem caía em "Não consegui gerar a imagem" (regressão v1.58).
+export function logoCacheAtual(){ return _logoCache; }
+export function cardSemFotoAtual(){ return _cardSemFoto; }
 export function carregarLogo() {
   if (_logoCache !== undefined) return Promise.resolve(_logoCache);
   if (_logoPromise) return _logoPromise;
