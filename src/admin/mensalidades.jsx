@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useIdioma } from "../i18n";
-import { normalizarStatusMensalidade } from "../regras";
+import { normalizarStatusMensalidade, saldoJogadorMensalidade, anoMesDeNumero } from "../regras";
 import { C, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, f, Card, Btn, Input, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeMes, fmtMoeda } from "./compartilhado";
 
 export const STATUS_CFG = {
@@ -42,6 +42,19 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   // do mês corrente também entra, senão o gestor para de cobrar.
   const { data: todasMens, reload: reloadTodasMens, error: erroTodasMens } = useQuery(
     () => api.getAll(`mensalidade?id_time=eq.${time?.id_time}&select=*&order=ano.desc,mes.desc,id_mensalidade.desc`),
+    [time?.id_time]
+  );
+
+  // Fase 1 v1.59 (invisível): base histórica + cálculo novo em paralelo.
+  // Busca tolerante: sem a tabela/colunas (SQL ainda não rodado) cai no
+  // comportamento antigo sem quebrar a tela. Nada aqui muda o que é exibido.
+  const { data: baseHistorica } = useQuery(
+    () => time?.id_time ? Promise.all([
+      api.get(`mensalidade_vigencia?id_time=eq.${time.id_time}&select=ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc`).catch(()=>null),
+      api.get(`time?id_time=eq.${time.id_time}&select=cobranca_desde_ano,cobranca_desde_mes&limit=1`).catch(()=>null),
+    ]).then(([vigencias, marco]) => (vigencias && marco?.[0]?.cobranca_desde_ano)
+      ? { vigencias, marco:{ ano:marco[0].cobranca_desde_ano, mes:marco[0].cobranca_desde_mes } } : null)
+      : Promise.resolve(null),
     [time?.id_time]
   );
 
@@ -87,6 +100,21 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
     const qualifica=debitos.length>0; // inclui o mês atual
     return {...j,debitos,qualifica,totalDev:debitos.reduce((sum,m)=>sum+Math.max(0,m.valor_esperado-m.valor_pago),0)};
   }).filter(j=>j.qualifica);
+
+  // Comparação antes/depois agregada (sem dado pessoal no log): dívida
+  // total pelo cálculo antigo x saldo consolidado novo. Divergência
+  // esperada só onde há crédito/parcial atravessando meses.
+  if (baseHistorica && jogadores && todasMens) {
+    const ate={ ano:hoje.getFullYear(), mes:hoje.getMonth()+1 };
+    const novo=(jogadores||[]).reduce((s,j)=>s+saldoJogadorMensalidade({
+      marco:baseHistorica.marco, ate, vigencias:baseHistorica.vigencias,
+      valorAtual:time?.valor_mensalidade||0,
+      registros:(todasMens||[]).filter(m=>m.id_jogador===j.id_jogador),
+      elegivelMes:(mes,ano)=>_elegivel(j,mes,ano),
+    }).deve,0);
+    const antigo=inadimplentes.reduce((s,j)=>s+j.totalDev,0);
+    if (Math.abs(novo-antigo)>0.005) console.info("[financeiro v1.59] dívida antes/depois", { antigo, novo, marco:anoMesDeNumero(_inicioCobranca) });
+  }
 
   if (erroPag || erroTodasMens) return <ErroLeitura onRetry={() => { reloadPag(); reloadTodasMens(); }}/>;
 
