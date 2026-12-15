@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.43.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.44.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1390,13 +1390,13 @@ function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
   return (
     <div style={{ display:"flex", gap:8 }}>
       <button onClick={onExportar} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
-        📥 {t("comum.exportar")} / modelo
+        📥 {t("comum.exportar")} / {t("comum.modelo")}
       </button>
       <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📤 {loadingImport?t("comum.validando"):t("comum.importar")}
       </button>
       <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={e => { if(e.target.files[0]) onImportar(e.target.files[0]); e.target.value=""; }} style={{ display:"none" }}/>
-      <span style={{ fontSize:11, color:"#8FAF9A", alignSelf:"center" }}>Importar: baixe o modelo em Exportar, preencha a aba Dados sem mudar os cabeçalhos e envie o .xlsx. É tudo-ou-nada: se der erro, nada é importado.</span>
+      <span style={{ fontSize:11, color:"#8FAF9A", alignSelf:"center" }}>{t("comum.importar_dica")}</span>
     </div>
   );
 }
@@ -1411,7 +1411,7 @@ function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
       <div style={{ background:"#103D2A", borderRadius:12, border:"1px solid #1F5C3E", width:"100%", maxWidth:600, maxHeight:"80vh", display:"flex", flexDirection:"column" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 20px", borderBottom:"1px solid #1F5C3E" }}>
           <span style={{ fontWeight:700, fontSize:16, textTransform:"uppercase", color:temErros?"#E53935":"#4CAF50" }}>
-            {temErros?"❌ Nada para importar":`✅ ${t("comum.pronto_importar")}`}
+            {temErros?t("comum.nada_importar"):`✅ ${t("comum.pronto_importar")}`}
           </span>
           <button onClick={onClose} aria-label={t("comum.fechar")} style={{ background:"none", border:"none", color:"#8FAF9A", fontSize:20, cursor:"pointer" }}>✕</button>
         </div>
@@ -6025,7 +6025,7 @@ function PaginaAjuda() {
           O manual contém o guia completo do sistema — desde o cadastro inicial
           até o controle de mensalidades. Atualizado para a versão atual.
         </div>
-        <a href="/manual.pdf?v=1.43.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.44.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -8529,20 +8529,20 @@ function CrudJogadores({ idTime, show, readOnly }) {
 
   async function salvar() {
     if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
-    if (form.telefone && !telefoneValido(form.telefone)) { show("Telefone inválido: informe DDD + número (10 ou 11 dígitos).", "error"); return; }
-    if (form.email && !emailValido(form.email)) { show("E-mail inválido: confira o formato (ex.: nome@exemplo.com).", "error"); return; }
+    if (form.telefone && !telefoneValido(form.telefone)) { show(t("comum.telefone_invalido"), "error"); return; }
+    if (form.email && !emailValido(form.email)) { show(t("comum.email_invalido"), "error"); return; }
     if (form.camisa && String(form.camisa).trim()) {
       const dono=(jogadores||[]).find(j=>!j.data_fim&&String(j.camisa)===String(form.camisa).trim()&&j.id_jogador!==form.id_jogador);
-      if(dono){ show(`A camisa ${form.camisa} já é de ${dono.apelido||dono.nome}. Escolha outro número.`,"error"); return; }
+      if(dono){ show(t("cadjogadores.camisa_de_outro",{n:form.camisa,nome:dono.apelido||dono.nome}),"error"); return; }
     }
-    if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show("A data de nascimento não pode estar no futuro.","error"); return; }
+    if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show(t("comum.nascimento_futuro"),"error"); return; }
     setSaving(true);
     try {
       const body = { nome: form.nome.trim(), apelido: form.apelido||null, camisa: form.camisa||null, id_posicao: form.id_posicao ? Number(form.id_posicao) : null, forca: Number(form.forca)||2, telefone: form.telefone||null, email: form.email||null, data_nascimento: form.data_nascimento||null, data_inicio: form.data_inicio||null, observacoes: form.observacoes||null, foto_url: form.foto_url||null, id_time: idTime||null };
       if (modal === "novo") await api.post("jogador", body);
       else await api.patch(`jogador?id_jogador=eq.${form.id_jogador}`, body);
       show(modal === "novo" ? t("cadjogadores.criado") : t("cadjogadores.atualizado")); setModal(null); reload();
-    } catch (e) { show("Não consegui salvar o jogador. Confira os dados e tente de novo.", "error"); } finally { setSaving(false); }
+    } catch (e) { show(t("cadjogadores.erro_salvar"), "error"); } finally { setSaving(false); }
   }
 
   const [loadingImport, setLoadingImport] = useState(null);
@@ -8791,13 +8791,13 @@ function CrudAdversarios({ idTime, show, readOnly }) {
 
   async function salvar() {
     if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
-    if (form.telefone && !telefoneValido(form.telefone)) { show("Telefone inválido: informe DDD + número (10 ou 11 dígitos).", "error"); return; }
-    if (form.email && !emailValido(form.email)) { show("E-mail inválido: confira o formato (ex.: nome@exemplo.com).", "error"); return; }
+    if (form.telefone && !telefoneValido(form.telefone)) { show(t("comum.telefone_invalido"), "error"); return; }
+    if (form.email && !emailValido(form.email)) { show(t("comum.email_invalido"), "error"); return; }
     if (form.camisa && String(form.camisa).trim()) {
       const dono=(jogadores||[]).find(j=>!j.data_fim&&String(j.camisa)===String(form.camisa).trim()&&j.id_jogador!==form.id_jogador);
-      if(dono){ show(`A camisa ${form.camisa} já é de ${dono.apelido||dono.nome}. Escolha outro número.`,"error"); return; }
+      if(dono){ show(t("cadjogadores.camisa_de_outro",{n:form.camisa,nome:dono.apelido||dono.nome}),"error"); return; }
     }
-    if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show("A data de nascimento não pode estar no futuro.","error"); return; }
+    if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show(t("comum.nascimento_futuro"),"error"); return; }
     setSaving(true);
     try {
       const body = { nome: form.nome.trim(), id_campo: form.id_campo?Number(form.id_campo):null, id_cidade: form.id_cidade?Number(form.id_cidade):null, contato: form.contato||null, observacoes: form.observacoes||null, id_time: idTime||null };
@@ -9101,7 +9101,7 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
         if (row["id"]) await api.patch(`time_interno?id_time_interno=eq.${row["id"]}`, body);
         else await api.post("time_interno", body);
       }
-      show("Importação concluída!"); setResultadoImport(null); reload();
+      show(t("comum.importacao_concluida")); setResultadoImport(null); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
@@ -10473,7 +10473,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
         <div style={{ fontSize:12, color:C.dim }}>ℹ️ {qtdOcultas} posição(ões) duplicada(s)/inativa(s) oculta(s) — elas não aparecem para seleção e o histórico fica preservado.</div>
       )}
       {posicoesAtivas.length === 0 && (
-        <div style={{ fontSize:13, color:C.gold, background:C.gold+"18", border:`1px solid ${C.gold}55`, borderRadius:8, padding:"10px 12px" }}>⚠️ Nenhuma posição ativa para este tipo de time. Fale com o suporte para configurar as posições.</div>
+        <div style={{ fontSize:13, color:C.gold, background:C.gold+"18", border:`1px solid ${C.gold}55`, borderRadius:8, padding:"10px 12px" }}>{t("cadposicoes.nenhuma_ativa")}</div>
       )}
       {[t("cadposicoes.grupos"), t("cadposicoes.detalhadas")].map((titulo, gi) => {
         const lista = gi === 0 ? grupos : filhas;
@@ -10992,7 +10992,7 @@ function ConfigTime({ idTime, show, readOnly }) {
 
   async function salvar() {
     if (!form?.nome?.trim()) { show("Informe o nome do time.", "error"); return; }
-    if (form.telefone && !telefoneValido(form.telefone)) { show("Telefone inválido: informe DDD + número (10 ou 11 dígitos).", "error"); return; }
+    if (form.telefone && !telefoneValido(form.telefone)) { show(t("comum.telefone_invalido"), "error"); return; }
     if (form.data_fundacao && form.data_fundacao > hojeLocalYMD()) { show("A data de fundação não pode estar no futuro.", "error"); return; }
     if (form.valor_mensalidade !== "" && form.valor_mensalidade != null && !(Number(form.valor_mensalidade) >= 0)) { show("O valor da mensalidade não pode ser negativo.", "error"); return; }
     if (form.saldo_inicial !== "" && form.saldo_inicial != null && !(Number(form.saldo_inicial) >= 0)) { show("O saldo inicial não pode ser negativo.", "error"); return; }
