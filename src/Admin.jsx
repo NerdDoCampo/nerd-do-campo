@@ -1,7 +1,7 @@
-const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.38.0";
+const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.41.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1080,14 +1080,15 @@ function lerExcel(file) {
 }
 
 function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
+  const { t } = useIdioma();
   const inputRef = React.useRef();
   return (
     <div style={{ display:"flex", gap:8 }}>
       <button onClick={onExportar} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
-        📥 Exportar
+        📥 {t("comum.exportar")}
       </button>
       <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
-        📤 {loadingImport?"Validando...":"Importar"}
+        📤 {loadingImport?t("comum.validando"):t("comum.importar")}
       </button>
       <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={e => { if(e.target.files[0]) onImportar(e.target.files[0]); e.target.value=""; }} style={{ display:"none" }}/>
     </div>
@@ -1095,29 +1096,30 @@ function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
 }
 
 function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
+  const { t } = useIdioma();
   if (!resultado) return null;
-  const { erros, validos, mensagem } = resultado;
+  const { erros, validos, mensagem, resumo } = resultado;
   const temErros = erros && erros.length > 0;
   return (
     <div style={{ position:"fixed", inset:0, background:"#00000088", display:"flex", alignItems:"center", justifyContent:"center", zIndex:600, padding:24 }}>
       <div style={{ background:"#103D2A", borderRadius:12, border:"1px solid #1F5C3E", width:"100%", maxWidth:600, maxHeight:"80vh", display:"flex", flexDirection:"column" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 20px", borderBottom:"1px solid #1F5C3E" }}>
           <span style={{ fontWeight:700, fontSize:16, textTransform:"uppercase", color:temErros?"#E53935":"#4CAF50" }}>
-            {temErros?"❌ Erros Encontrados":"✅ Pronto para Importar"}
+            {temErros?`❌ ${t("comum.erros_encontrados")}`:`✅ ${t("comum.pronto_importar")}`}
           </span>
-          <button onClick={onClose} aria-label="Fechar" style={{ background:"none", border:"none", color:"#8FAF9A", fontSize:20, cursor:"pointer" }}>✕</button>
+          <button onClick={onClose} aria-label={t("comum.fechar")} style={{ background:"none", border:"none", color:"#8FAF9A", fontSize:20, cursor:"pointer" }}>✕</button>
         </div>
         <div style={{ padding:20, overflowY:"auto", display:"flex", flexDirection:"column", gap:16 }}>
           {temErros ? (
             <>
               <div style={{ background:"#E5393522", border:"1px solid #E5393555", borderRadius:8, padding:"12px 16px" }}>
-                <div style={{ color:"#E53935", fontWeight:700, marginBottom:4 }}>⚠️ {erros.length} erro{erros.length!==1?"s":""} — nenhum dado importado.</div>
-                <div style={{ fontSize:12, color:"#8FAF9A" }}>Corrija a planilha e tente novamente.</div>
+                <div style={{ color:"#E53935", fontWeight:700, marginBottom:4 }}>⚠️ {t(erros.length!==1?"comum.import_erro_plur":"comum.import_erro_sing", { n: erros.length })}</div>
+                <div style={{ fontSize:12, color:"#8FAF9A" }}>{t("comum.corrija_planilha")}</div>
               </div>
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
                 {erros.map((e,i) => (
                   <div key={i} style={{ background:"#174D36", borderRadius:6, padding:"8px 12px", fontSize:13 }}>
-                    <span style={{ color:"#E8A020", fontWeight:700 }}>Linha {e.linha}:</span>{" "}
+                    <span style={{ color:"#E8A020", fontWeight:700 }}>{t("comum.linha_n", { n: e.linha })}</span>{" "}
                     <span style={{ color:"#F0E8D0" }}>{e.mensagem}</span>
                   </div>
                 ))}
@@ -1126,13 +1128,13 @@ function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
           ) : (
             <>
               <div style={{ background:"#4CAF5022", border:"1px solid #4CAF5055", borderRadius:8, padding:"12px 16px" }}>
-                <div style={{ color:"#4CAF50", fontWeight:700, marginBottom:4 }}>✅ {validos} registro{validos!==1?"s":""} validado{validos!==1?"s":""}</div>
-                <div style={{ fontSize:12, color:"#8FAF9A" }}>{mensagem}</div>
+                <div style={{ color:"#4CAF50", fontWeight:700, marginBottom:4 }}>✅ {t(validos!==1?"comum.import_validado_plur":"comum.import_validado_sing", { n: validos })}</div>
+                <div style={{ fontSize:12, color:"#8FAF9A" }}>{resumo ? t("comum.resumo_upd_new", resumo) : mensagem}</div>
               </div>
               <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
-                <button onClick={onClose} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>Cancelar</button>
+                <button onClick={onClose} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
                 <button onClick={onConfirmar} disabled={salvando} style={{ background:"#E8A020", border:"none", borderRadius:8, padding:"9px 18px", color:"#0B3D2E", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:salvando?"not-allowed":"pointer", textTransform:"uppercase" }}>
-                  {salvando?"Importando...":"Confirmar"}
+                  {salvando?t("comum.importando"):t("comum.confirmar")}
                 </button>
               </div>
             </>
@@ -1810,7 +1812,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
               (partidas||[]).map(p => ({
                 id_partida: p.id_partida,
                 adversario: p.adversario?.nome||"",
-                data: p.data ? new Date(p.data).toLocaleDateString(localeNerd()) : "",
+                data: p.data ? new Date(p.data).toLocaleDateString("pt-BR") : "", // planilha sempre DD/MM/AAAA (o import espera esse formato)
                 hora: horaDeTS(p.data),
                 em_casa: p.em_casa==="S"?"SIM":"NAO",
                 cancelada: p.cancelada==="S"?"SIM":"NAO",
@@ -1839,6 +1841,20 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
               try {
                 const rows = await lerExcel(file);
                 const erros = []; const validos = [];
+                // REGRA 10 (import): 1 partida por data no time. Partidas já cadastradas que
+                // aparecem na planilha valem pela data da planilha (permite trocar datas entre linhas).
+                const diaDe = (txt) => {
+                  const pt = String(txt||"").trim().split("/");
+                  if (pt.length !== 3 || pt[2].length !== 4) return null;
+                  const [d, m, a] = pt.map(Number);
+                  if (!d || !m || !a || m > 12 || d > 31) return null;
+                  return `${pt[2]}-${pt[1].padStart(2,"0")}-${pt[0].padStart(2,"0")}`;
+                };
+                const idsNaPlanilha = new Set(rows.map(r => String(r["id_partida"]||"").trim()).filter(Boolean));
+                const ocupadas = new Set((partidas||[])
+                  .filter(pp => pp.cancelada !== "S" && pp.data && !idsNaPlanilha.has(String(pp.id_partida)))
+                  .map(pp => String(pp.data).slice(0,10)));
+                const diasNaPlanilha = {};
                 rows.forEach((row, i) => {
                   const linha = i + 2;
                   const advNome = String(row["adversario"]||"").trim();
@@ -1849,13 +1865,20 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
                   }
                   if (!String(row["data"]||"").trim()) { erros.push({ linha, mensagem: "Campo 'data' é obrigatório." }); return; }
                   if (!String(row["hora"]||"").trim()) { erros.push({ linha, mensagem: "Campo 'hora' é obrigatório." }); return; }
+                  const diaChave = diaDe(row["data"]);
+                  if (!diaChave) { erros.push({ linha, mensagem: "Data inválida. Use o formato DD/MM/AAAA." }); return; }
+                  if (String(row["cancelada"]||"NAO").toUpperCase() !== "SIM") {
+                    if (ocupadas.has(diaChave)) { erros.push({ linha, mensagem: `Já existe uma partida cadastrada em ${String(row["data"]).trim()} para este time.` }); return; }
+                    if (diasNaPlanilha[diaChave]) { erros.push({ linha, mensagem: `Data repetida na planilha (mesma data da linha ${diasNaPlanilha[diaChave]}).` }); return; }
+                    diasNaPlanilha[diaChave] = linha;
+                  }
                   const gm = row["gols_marcados"] !== "" ? Number(row["gols_marcados"]) : null;
                   const gs = row["gols_sofridos"] !== "" ? Number(row["gols_sofridos"]) : null;
                   if (gm !== null && isNaN(gm)) erros.push({ linha, mensagem: "gols_marcados deve ser número." });
                   if (gs !== null && isNaN(gs)) erros.push({ linha, mensagem: "gols_sofridos deve ser número." });
                   if (!erros.find(e => e.linha === linha)) validos.push({...row, _adv: advOk});
                 });
-                setResultadoImportPartida({ erros, validos: validos.length, mensagem: `${validos.filter(r=>r.id_partida).length} atualizações + ${validos.filter(r=>!r.id_partida).length} novas.`, _dados: validos });
+                setResultadoImportPartida({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r.id_partida).length, new: validos.filter(r=>!r.id_partida).length }, _dados: validos });
               } catch(e) { onShow(e.message, "error"); } finally { setLoadingImportPartida(false); }
             }}
             loadingImport={loadingImportPartida}
@@ -5150,6 +5173,7 @@ function _rankearCategoria(lista, cat) {
 }
 
 function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) {
+  const { t } = useIdioma();
   const { data: cfgRaw, loading: loadCfg, reload: reloadCfg } = useQuery(
     () => idTime ? api.get(`premiacao_config?id_time=eq.${idTime}&select=*`) : Promise.resolve([]), [idTime]);
   const { data: base, loading: loadBase } = useQuery(
@@ -5211,8 +5235,8 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
     };
     try {
       await sb(`premiacao_config?on_conflict=id_time`, { method:"POST", body: JSON.stringify(body), prefer: "resolution=merge-duplicates" });
-      show && show("Configuração salva!"); reloadCfg && reloadCfg();
-    } catch { show && show("Não consegui salvar. Tente de novo.", "error"); }
+      show && show(t("premio.config_salva")); reloadCfg && reloadCfg();
+    } catch { show && show(t("premio.erro_salvar"), "error"); }
     setSalvando(false);
   }
 
@@ -5221,7 +5245,7 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
   }
 
   if (loadCfg || loadBase) return <Spinner/>;
-  if (!temporada?.id_temporada) return <EstadoVazio icone="📆" titulo="Sem temporada" texto="Crie uma temporada e registre jogos para começar a premiação." />;
+  if (!temporada?.id_temporada) return <EstadoVazio icone="📆" titulo={t("premio.sem_temporada_titulo")} texto={t("premio.sem_temporada_texto")} />;
 
   const avatar = (j, tam = 40) => j.foto_url
     ? <img src={j.foto_url} alt="" style={{ width:tam, height:tam, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
@@ -5238,26 +5262,26 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-      <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>🏆 Premiação</div>
+      <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>🏆 {t("premio.titulo")}</div>
 
       {/* CONFIG */}
       <Card style={{ padding:"14px 16px" }}>
-        <div style={{ fontSize:11, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>Peso das categorias (0 = desligada)</div>
-        <div style={{ fontSize:12, color:C.dim, marginBottom:10, lineHeight:1.4 }}>A Lenda do Ano é a soma dos pontos de cada categoria, ajustada pela posição de cada jogador e multiplicada pelo peso.</div>
+        <div style={{ fontSize:11, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>{t("premio.peso_titulo")}</div>
+        <div style={{ fontSize:12, color:C.dim, marginBottom:10, lineHeight:1.4 }}>{t("premio.peso_explica")}</div>
         {PREMIO_CATS.filter(c => !c.tf || ehTurmaFechada).map(cat => (
           <div key={cat.id} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 0", borderBottom:`1px solid ${C.border}` }}>
             <span style={{ fontSize:19, width:26, textAlign:"center", flexShrink:0 }} aria-hidden="true">{cat.ic}</span>
-            <span style={{ flex:1, fontSize:13.5, color:C.cream, fontWeight:600 }}>{cat.nome}<small style={{ display:"block", color:C.dim, fontSize:11, fontWeight:400 }}>{cat.sub}</small></span>
+            <span style={{ flex:1, fontSize:13.5, color:C.cream, fontWeight:600 }}>{t(`premio.${cat.id}.nome`)}<small style={{ display:"block", color:C.dim, fontSize:11, fontWeight:400 }}>{t(`premio.${cat.id}.sub`)}</small></span>
             <Stepper campo={cat.peso}/>
           </div>
         ))}
         <div style={{ display:"flex", alignItems:"center", gap:10, marginTop:12, paddingTop:12, borderTop:`1px dashed ${C.border}` }}>
-          <span style={{ flex:1, fontSize:13, color:C.cream, fontWeight:600 }}>🎮 Mínimo de jogos pra entrar</span>
+          <span style={{ flex:1, fontSize:13, color:C.cream, fontWeight:600 }}>🎮 {t("premio.minimo_jogos")}</span>
           <Stepper campo="minimo_jogos" max={100}/>
         </div>
         {!readOnly && (
           <button onClick={salvar} disabled={salvando} style={{ marginTop:12, width:"100%", background:C.gold, color:"#0B3D2E", border:"none", borderRadius:8, padding:11, fontSize:13, fontWeight:800, cursor:salvando?"default":"pointer" }}>
-            {salvando ? "Salvando..." : "Salvar configuração"}
+            {salvando ? t("comum.salvando") : t("premio.salvar_config")}
           </button>
         )}
       </Card>
@@ -5266,10 +5290,10 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
       <Card style={{ padding:"14px 16px" }}>
         <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:12 }}>
           <span style={{ fontSize:20 }}>👑</span>
-          <span style={{ fontSize:15, fontWeight:800, color:C.gold }}>Lenda do Ano {temporada?.nome ? `· ${temporada.nome}` : ""}</span>
+          <span style={{ fontSize:15, fontWeight:800, color:C.gold }}>{t("premio.lenda_titulo")} {temporada?.nome ? `· ${temporada.nome}` : ""}</span>
         </div>
         {lenda.length === 0 ? (
-          <div style={{ fontSize:13, color:C.dim, padding:"8px 0" }}>Sem jogadores suficientes ainda. Ajuste o mínimo de jogos ou registre mais partidas.</div>
+          <div style={{ fontSize:13, color:C.dim, padding:"8px 0" }}>{t("premio.lenda_vazio")}</div>
         ) : (
           <>
             <div style={{ display:"flex", alignItems:"flex-end", gap:8, justifyContent:"center", marginBottom:8 }}>
@@ -5295,7 +5319,7 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
 
       {/* CATEGORIAS */}
       {catsAtivas.length > 0 && (
-        <div style={{ fontSize:11, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", margin:"2px 4px" }}>Melhor em cada categoria</div>
+        <div style={{ fontSize:11, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", margin:"2px 4px" }}>{t("premio.melhor_categoria")}</div>
       )}
       {catsAtivas.map(cat => {
         const rank = porCategoria[cat.id] || [];
@@ -5305,17 +5329,17 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
             <button onClick={() => setAbertos(a => ({ ...a, [cat.id]: !a[cat.id] }))}
               style={{ width:"100%", display:"flex", alignItems:"center", gap:8, padding:"11px 14px", background:C.surf2, border:"none", cursor:"pointer", fontFamily:"inherit" }}>
               <span style={{ fontSize:17 }}>{cat.ic}</span>
-              <span style={{ flex:1, textAlign:"left", fontSize:13.5, fontWeight:700, color:C.cream }}>{cat.nome}</span>
-              <span style={{ fontSize:11, color:C.gold, fontWeight:800, background:"rgba(232,160,32,.14)", borderRadius:20, padding:"2px 9px" }}>peso {cfg[cat.peso]}</span>
+              <span style={{ flex:1, textAlign:"left", fontSize:13.5, fontWeight:700, color:C.cream }}>{t(`premio.${cat.id}.nome`)}</span>
+              <span style={{ fontSize:11, color:C.gold, fontWeight:800, background:"rgba(232,160,32,.14)", borderRadius:20, padding:"2px 9px" }}>{t("premio.peso_n", { n: cfg[cat.peso] })}</span>
               <span style={{ color:C.dim, fontSize:12 }}>{aberto?"▲":"▼"}</span>
             </button>
             {aberto && (
               <div style={{ padding:"4px 14px 8px" }}>
-                {rank.length === 0 ? <div style={{ fontSize:12, color:C.dim, padding:"8px 0" }}>Ninguém pontuou aqui ainda.</div> :
+                {rank.length === 0 ? <div style={{ fontSize:12, color:C.dim, padding:"8px 0" }}>{t("premio.ninguem")}</div> :
                   rank.map((j, i) => (
                     <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:9, padding:"7px 0", borderBottom: i===rank.length-1?"none":`1px solid ${C.border}`, fontSize:13 }}>
                       <span style={{ width:22, textAlign:"center", fontWeight:800, color: i===0?C.gold:C.dim }}>{i===0?"🥇":i+1}</span>
-                      <span style={{ flex:1, color:C.cream, fontWeight:600 }}>{nomeJ(j)} <span style={{ color:C.dim, fontSize:12 }}>· {j._valor}{cat.unidade==="%"?"%":` ${cat.unidade}${j._valor!==1?"s":""}`}</span></span>
+                      <span style={{ flex:1, color:C.cream, fontWeight:600 }}>{nomeJ(j)} <span style={{ color:C.dim, fontSize:12 }}>· {j._valor}{cat.unidade==="%"?"%":` ${t(j._valor!==1 ? `premio.${cat.id}.un_p` : `premio.${cat.id}.un_s`)}`}</span></span>
                       <span style={{ color:C.gold, fontWeight:800 }}>{j._pts}</span>
                     </div>
                   ))}
@@ -5328,8 +5352,8 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
       {/* CAVALO DO ANO */}
       {cavalo.length > 0 && (
         <div style={{ border:`1px dashed ${C.loss}`, background:"rgba(229,57,53,.08)", borderRadius:12, padding:"13px 15px" }}>
-          <div style={{ fontSize:14, fontWeight:800, color:"#ff6b66", marginBottom:3 }}>🐴 Cavalo do Ano</div>
-          <div style={{ fontSize:11, color:C.dim, marginBottom:10 }}>Mais cartões da temporada. Fora da Lenda — é só a zoeira do grupo.</div>
+          <div style={{ fontSize:14, fontWeight:800, color:"#ff6b66", marginBottom:3 }}>🐴 {t("premio.cavalo_titulo")}</div>
+          <div style={{ fontSize:11, color:C.dim, marginBottom:10 }}>{t("premio.cavalo_sub")}</div>
           {cavalo.map((j, i) => (
             <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:9, padding:"7px 0", borderBottom: i===cavalo.length-1?"none":"1px solid rgba(229,57,53,.2)", fontSize:13 }}>
               <span style={{ width:22, textAlign:"center", fontWeight:800, color:"#ff6b66" }}>{i===0?"🐴":i+1}</span>
@@ -7683,31 +7707,33 @@ function SeletorTemporada({ temporadas, temporadaSel, onSelect }) {
   );
 }
 function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readOnly, mapaPosJog }) {
+  const { t } = useIdioma();
   if (!lista.length) return null;
   const inativoGrupo = grupo === "Inativos";
   return (
     <div>
-      <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{grupo} ({lista.length})</div>
+      <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{inativoGrupo ? t("cadjogadores.grupo_inativos") : grupo === "Ativos" ? t("cadjogadores.grupo_ativos") : grupo} ({lista.length})</div>
       <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
         {lista.map((j) => {
           const nomeExib = j.apelido || j.nome;
+          const nomeForcaJ = NIVEIS_FORCA[j.forca||2] ? t("cadjogadores.forca_nome_" + (j.forca||2)) : "";
           const posTxt = j.posicao?.nome ? (j.posicao.id_posicao_pai && mapaPosJog[j.posicao.id_posicao_pai] ? `${mapaPosJog[j.posicao.id_posicao_pai]} › ${j.posicao.nome}` : j.posicao.nome) : null;
           const idade = calcularIdade(j.data_nascimento);
           const fmtData = (d) => { if (!d) return "—"; const s = String(d); return new Date(s.length === 10 ? s + "T12:00:00" : s).toLocaleDateString(localeNerd()); };
-          const forcaTxt = `${NIVEIS_FORCA[j.forca||2]?.estrelas || "⭐⭐"} ${NIVEIS_FORCA[j.forca||2]?.nome || ""}`.trim();
+          const forcaTxt = `${NIVEIS_FORCA[j.forca||2]?.estrelas || "⭐⭐"} ${nomeForcaJ}`.trim();
           // Todos os campos do cadastro — sempre exibidos, na mesma ordem, independente da ordenação
           const campos = [
-            ["Nome completo", j.nome || "—"],
-            ["Apelido", j.apelido || "—"],
-            ["Nº camisa", (j.camisa != null && j.camisa !== "") ? j.camisa : "—"],
-            ["Posição", posTxt || "—"],
-            ["Força", forcaTxt],
-            ["Nascimento", j.data_nascimento ? `${fmtData(j.data_nascimento)}${idade != null ? ` · ${idade} anos` : ""}` : "—"],
-            ["Telefone", j.telefone || "—"],
-            ["E-mail", j.email || "—"],
-            ["Entrada", fmtData(j.data_inicio)],
+            [t("cadjogadores.lbl_nome_completo"), j.nome || "—"],
+            [t("cadjogadores.lbl_apelido"), j.apelido || "—"],
+            [t("cadjogadores.lbl_camisa_n"), (j.camisa != null && j.camisa !== "") ? j.camisa : "—"],
+            [t("cadjogadores.lbl_posicao"), posTxt || "—"],
+            [t("cadjogadores.lbl_forca"), forcaTxt],
+            [t("cadjogadores.lbl_nascimento"), j.data_nascimento ? `${fmtData(j.data_nascimento)}${idade != null ? ` · ${t("cadjogadores.anos", { n: idade })}` : ""}` : "—"],
+            [t("cadjogadores.lbl_telefone"), j.telefone || "—"],
+            [t("cadjogadores.lbl_email"), j.email || "—"],
+            [t("cadjogadores.lbl_entrada"), fmtData(j.data_inicio)],
           ];
-          if (j.data_fim) campos.push(["Saída", fmtData(j.data_fim)]);
+          if (j.data_fim) campos.push([t("cadjogadores.lbl_saida"), fmtData(j.data_fim)]);
           return (
             <Card key={j.id_jogador} style={{ padding:12, opacity: inativoGrupo ? 0.7 : 1 }}>
               {/* Topo: identidade rápida + ações */}
@@ -7723,13 +7749,13 @@ function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readO
                   <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{nomeExib}</span>
                     {posTxt && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{posTxt}</span>}
-                    <span title={NIVEIS_FORCA[j.forca||2]?.nome} style={{ color:C.gold, letterSpacing:"1px", fontSize:12 }}>{NIVEIS_FORCA[j.forca||2]?.estrelas || "⭐⭐"}</span>
+                    <span title={nomeForcaJ || undefined} style={{ color:C.gold, letterSpacing:"1px", fontSize:12 }}>{NIVEIS_FORCA[j.forca||2]?.estrelas || "⭐⭐"}</span>
                   </div>
                 </div>
                 <div style={{ display:"flex", flexDirection:"column", gap:6, flexShrink:0 }}>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => onEditar(j)}>Editar</Btn>
-                  {!j.data_fim && !readOnly && <Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => onInativar(j)}>Inativar</Btn>}
-                  {j.data_fim && !readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", color:C.win, borderColor:C.win }} onClick={() => onReativar(j)}>Reativar</Btn>}
+                  <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => onEditar(j)}>{t("comum.editar")}</Btn>
+                  {!j.data_fim && !readOnly && <Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => onInativar(j)}>{t("comum.inativar")}</Btn>}
+                  {j.data_fim && !readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", color:C.win, borderColor:C.win }} onClick={() => onReativar(j)}>{t("comum.reativar")}</Btn>}
                 </div>
               </div>
 
@@ -7744,7 +7770,7 @@ function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readO
               </div>
               {/* Observações em largura cheia */}
               <div style={{ marginTop:8 }}>
-                <span style={{ fontSize:9, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>Observações</span>
+                <span style={{ fontSize:9, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{t("comum.observacoes")}</span>
                 <span style={{ fontSize:13, color: j.observacoes ? C.cream : C.dim, display:"block" }}>{j.observacoes || "—"}</span>
               </div>
             </Card>
@@ -7757,6 +7783,7 @@ function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readO
 
 
 function CrudJogadores({ idTime, show, readOnly }) {
+  const { t } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const [busca, setBusca] = useState("");
   const _idTimeJ = idTime; // recebido por prop (filtrado pelo usuário logado)
@@ -7784,13 +7811,13 @@ function CrudJogadores({ idTime, show, readOnly }) {
   function abrirEditar(j) { setForm({ ...j, id_posicao: j.id_posicao ? String(j.id_posicao) : "", forca: j.forca || 2 }); setModal(j); }
 
   async function salvar() {
-    if (!form.nome) { show("Nome obrigatório.", "error"); return; }
+    if (!form.nome) { show(t("comum.nome_obrigatorio"), "error"); return; }
     setSaving(true);
     try {
       const body = { nome: form.nome, apelido: form.apelido||null, camisa: form.camisa||null, id_posicao: form.id_posicao ? Number(form.id_posicao) : null, forca: Number(form.forca)||2, telefone: form.telefone||null, email: form.email||null, data_nascimento: form.data_nascimento||null, data_inicio: form.data_inicio||null, observacoes: form.observacoes||null, foto_url: form.foto_url||null, id_time: idTime||null };
       if (modal === "novo") await api.post("jogador", body);
       else await api.patch(`jogador?id_jogador=eq.${form.id_jogador}`, body);
-      show(modal === "novo" ? "Jogador criado!" : "Jogador atualizado!"); setModal(null); reload();
+      show(modal === "novo" ? t("cadjogadores.criado") : t("cadjogadores.atualizado")); setModal(null); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
@@ -7821,19 +7848,19 @@ function CrudJogadores({ idTime, show, readOnly }) {
         if (row.id_jogador) await api.patch(`jogador?id_jogador=eq.${row.id_jogador}`, body);
         else await api.post("jogador", body);
       }
-      show(`${resultadoImport._dados.length} jogador(es) importado(s)!`); setResultadoImport(null); reload();
+      show(t("cadjogadores.importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
   async function inativar(j) {
-    if (!(await confirmar(`Inativar ${j.apelido || j.nome}?`, { perigoso:true, textoOk:"Inativar" }))) return;
-    try { await api.patch(`jogador?id_jogador=eq.${j.id_jogador}`, { data_fim: new Date().toISOString().split("T")[0] }); show("Jogador inativado."); reload(); }
+    if (!(await confirmar(t("cadjogadores.inativar_confirma", { nome: j.apelido || j.nome }), { perigoso:true, textoOk:t("comum.inativar") }))) return;
+    try { await api.patch(`jogador?id_jogador=eq.${j.id_jogador}`, { data_fim: new Date().toISOString().split("T")[0] }); show(t("cadjogadores.inativado")); reload(); }
     catch (e) { show(e.message, "error"); }
   }
 
   async function reativar(j) {
-    if (!(await confirmar(`Reativar ${j.apelido || j.nome}?`, { textoOk:"Reativar" }))) return;
-    try { await api.patch(`jogador?id_jogador=eq.${j.id_jogador}`, { data_fim: null }); show("Jogador reativado!"); reload(); }
+    if (!(await confirmar(t("cadjogadores.reativar_confirma", { nome: j.apelido || j.nome }), { textoOk:t("comum.reativar") }))) return;
+    try { await api.patch(`jogador?id_jogador=eq.${j.id_jogador}`, { data_fim: null }); show(t("cadjogadores.reativado")); reload(); }
     catch (e) { show(e.message, "error"); }
   }
 
@@ -7876,30 +7903,30 @@ function CrudJogadores({ idTime, show, readOnly }) {
               rows.forEach((row, i) => {
                 const linha = i + 2;
                 const nome = String(row["nome"]||"").trim();
-                if (!nome) { erros.push({ linha, mensagem: "Campo 'nome' é obrigatório." }); return; }
+                if (!nome) { erros.push({ linha, mensagem: t("comum.campo_nome_obrigatorio") }); return; }
                 const posNome = String(row["posicao"]||"").trim();
                 if (posNome && !posicoesLista.find(p => p.nome.toUpperCase() === posNome.toUpperCase()))
-                  erros.push({ linha, mensagem: `Posição '${posNome}' não encontrada.` });
+                  erros.push({ linha, mensagem: t("cadjogadores.erro_posicao", { pos: posNome }) });
                 const camisa = row["camisa"] ? String(row["camisa"]).trim() : null;
                 if (camisa && !row["id_jogador"] && camisasVistas.has(camisa))
-                  erros.push({ linha, mensagem: `Camisa '${camisa}' já está em uso por outro jogador.` });
+                  erros.push({ linha, mensagem: t("cadjogadores.erro_camisa", { camisa }) });
                 if (camisa && !row["id_jogador"]) camisasVistas.add(camisa);
                 if (!erros.find(e => e.linha === linha)) validos.push(row);
               });
-              setResultadoImport({ erros, validos: validos.length, mensagem: `${validos.filter(r=>r.id_jogador).length} atualizações + ${validos.filter(r=>!r.id_jogador).length} novos.`, _dados: validos });
+              setResultadoImport({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r.id_jogador).length, new: validos.filter(r=>!r.id_jogador).length }, _dados: validos });
             } catch(e) { show(e.message, "error"); } finally { setLoadingImport(null); }
           }}
           loadingImport={loadingImport==="jogadores"}
         />
-        {!readOnly && <Btn onClick={abrirNovo}>+ Novo Jogador</Btn>}
+        {!readOnly && <Btn onClick={abrirNovo}>{t("cadjogadores.novo_btn")}</Btn>}
       </div>
-      <Input placeholder="🔍 Buscar por nome..." value={busca} onChange={e => setBusca(e.target.value)}
-        aria-label="Buscar na lista" style={{ maxWidth:320 }} />
+      <Input placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
+        aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       {(ativos.length > 0 || inativos.length > 0) && (
         <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-          <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>Ordenar:</span>
-          {[["camisa","Camisa"],["apelido","Nome"],["idade_sort","Idade"],["forca","Força"]].map(([k,lbl]) => (
+          <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{t("comum.ordenar")}</span>
+          {[["camisa",t("cadjogadores.ord_camisa")],["apelido",t("cadjogadores.ord_nome")],["idade_sort",t("cadjogadores.ord_idade")],["forca",t("cadjogadores.lbl_forca")]].map(([k,lbl]) => (
             <button key={k} onClick={()=>{ if(_sk===k)_setAsc(a=>!a); else {_setSk(k); _setAsc(true);} }}
               style={{ background:_sk===k?C.gold:C.surf2, color:_sk===k?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:11, fontWeight:700, cursor:"pointer" }}>
               {lbl}{_sk===k ? (_asc?" ↑":" ↓") : ""}
@@ -7908,9 +7935,9 @@ function CrudJogadores({ idTime, show, readOnly }) {
         </div>
       )}
       {ativos.length === 0 && inativos.length === 0 && !loading && (
-        <EstadoVazio icone="👟" titulo="Nenhum jogador ainda"
-          texto="Cadastre os jogadores do seu elenco para montar escalações, registrar gols e acompanhar estatísticas. Você pode adicionar um a um ou importar vários de uma planilha."
-          acaoLabel={!readOnly ? "+ Cadastrar primeiro jogador" : null} onAcao={!readOnly ? abrirNovo : null}/>
+        <EstadoVazio icone="👟" titulo={t("cadjogadores.vazio_titulo")}
+          texto={t("cadjogadores.vazio_texto")}
+          acaoLabel={!readOnly ? t("cadjogadores.cadastrar_primeiro") : null} onAcao={!readOnly ? abrirNovo : null}/>
       )}
       {ativos.length > 0 && (
         <TabelaJogadores grupo="Ativos" lista={sortData(ativos, _sk, _asc)}
@@ -7921,23 +7948,23 @@ function CrudJogadores({ idTime, show, readOnly }) {
           onEditar={abrirEditar} onInativar={inativar} onReativar={reativar} readOnly={readOnly} mapaPosJog={mapaPosJog}/>
       )}
       {modal && (
-        <Modal title={modal === "novo" ? "Novo Jogador" : "Editar Jogador"} onClose={() => setModal(null)} size="lg">
+        <Modal title={modal === "novo" ? t("cadjogadores.modal_novo") : t("cadjogadores.modal_editar")} onClose={() => setModal(null)} size="lg">
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <ImageUpload
-              label="Foto do Jogador"
+              label={t("cadjogadores.foto")}
               value={form.foto_url||""}
               onUpload={url => set("foto_url", url)}
               bucket="jogadores"
               nomeArquivo={`jogador_${form.id_jogador||"novo_"+Date.now()}`}
             />
-            <Input label="Nome *" value={form.nome||""} onChange={e => set("nome", e.target.value)} />
-              <Input label="Apelido" value={form.apelido||""} onChange={e => set("apelido", e.target.value)} />
+            <Input label={t("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} />
+              <Input label={t("cadjogadores.lbl_apelido")} value={form.apelido||""} onChange={e => set("apelido", e.target.value)} />
             </div>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label="Camisa" value={form.camisa||""} onChange={e => set("camisa", e.target.value)} />
-              <Select label="Posição" value={form.id_posicao||""} onChange={e => set("id_posicao", e.target.value)}>
-                <option value="">Selecione...</option>
+              <Input label={t("cadjogadores.camisa")} value={form.camisa||""} onChange={e => set("camisa", e.target.value)} />
+              <Select label={t("cadjogadores.lbl_posicao")} value={form.id_posicao||""} onChange={e => set("id_posicao", e.target.value)}>
+                <option value="">{t("comum.selecione")}</option>
                 {(() => {
                   const idsComFilhas = new Set((posicoes||[]).filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
                   return (posicoes||[])
@@ -7945,30 +7972,30 @@ function CrudJogadores({ idTime, show, readOnly }) {
                     .map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>);
                 })()}
               </Select>
-              <Select label="Força (para o sorteio de times)" value={form.forca||2} onChange={e => set("forca", e.target.value)}>
-                <option value={1}>⭐ Iniciante</option>
-                <option value={2}>⭐⭐ Mediano</option>
-                <option value={3}>⭐⭐⭐ Bom</option>
-                <option value={4}>⭐⭐⭐⭐ Craque</option>
+              <Select label={t("cadjogadores.forca_sorteio")} value={form.forca||2} onChange={e => set("forca", e.target.value)}>
+                <option value={1}>{NIVEIS_FORCA[1].estrelas} {t("cadjogadores.forca_nome_1")}</option>
+                <option value={2}>{NIVEIS_FORCA[2].estrelas} {t("cadjogadores.forca_nome_2")}</option>
+                <option value={3}>{NIVEIS_FORCA[3].estrelas} {t("cadjogadores.forca_nome_3")}</option>
+                <option value={4}>{NIVEIS_FORCA[4].estrelas} {t("cadjogadores.forca_nome_4")}</option>
               </Select>
             </div>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label="Data de nascimento" type="date" value={form.data_nascimento ? String(form.data_nascimento).split("T")[0] : ""} onChange={e => set("data_nascimento", e.target.value)} />
+              <Input label={t("cadjogadores.data_nascimento")} type="date" value={form.data_nascimento ? String(form.data_nascimento).split("T")[0] : ""} onChange={e => set("data_nascimento", e.target.value)} />
             </div>
             {(posicoes||[]).length === 0 && (
               <div style={{ fontSize:12, color:C.gold, marginTop:-4 }}>
-                ⚠️ Nenhuma posição cadastrada para o tipo deste time. Fale com o suporte para configurar as posições.
+                {t("cadjogadores.sem_posicao")}
               </div>
             )}
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label="Telefone" value={form.telefone||""} onChange={e => set("telefone", e.target.value)} />
-              <Input label="E-mail" type="email" value={form.email||""} onChange={e => set("email", e.target.value)} />
+              <Input label={t("cadjogadores.lbl_telefone")} value={form.telefone||""} onChange={e => set("telefone", e.target.value)} />
+              <Input label={t("cadjogadores.lbl_email")} type="email" value={form.email||""} onChange={e => set("email", e.target.value)} />
             </div>
-            <Input label="Data de Início" type="date" value={form.data_inicio||""} onChange={e => set("data_inicio", e.target.value)} />
-            <Input label="Observações" value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
+            <Input label={t("cadjogadores.data_inicio")} type="date" value={form.data_inicio||""} onChange={e => set("data_inicio", e.target.value)} />
+            <Input label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>Cancelar</Btn>
-              <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? "Salvando..." : readOnly ? "Somente Leitura" : "Salvar"}</Btn>
+              <Btn variant="secondary" onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
+              <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? t("comum.salvando") : readOnly ? t("comum.somente_leitura") : t("comum.salvar")}</Btn>
             </div>
           </div>
         </Modal>
@@ -7979,6 +8006,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
 
 // ── CRUD ADVERSÁRIOS ──────────────────────────────────────────
 function CrudAdversarios({ idTime, show, readOnly }) {
+  const { t } = useIdioma();
   const [busca, setBusca] = useState("");
   const _idTimeA = idTime; // recebido por prop (filtrado pelo usuário logado)
   const { data: adversarios, loading, reload } = useQuery(() => 
@@ -8006,7 +8034,7 @@ function CrudAdversarios({ idTime, show, readOnly }) {
         if (row.id_adversario) await api.patch(`adversario?id_adversario=eq.${row.id_adversario}`, body);
         else await api.post("adversario", body);
       }
-      show(`${resultadoImport._dados.length} registro(s) importado(s)!`); setResultadoImport(null); reload();
+      show(t("comum.registros_importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
@@ -8014,13 +8042,13 @@ function CrudAdversarios({ idTime, show, readOnly }) {
   function abrirEditar(a) { setForm({ ...a, id_campo: a.id_campo?String(a.id_campo):"", id_cidade: a.id_cidade?String(a.id_cidade):"" }); setModal(a); if (a.id_cidade) { api.get(`cidade?id_cidade=eq.${a.id_cidade}&select=estado&limit=1`).then(d => { if (d?.[0]?.estado) setUfAdv(d[0].estado); }).catch(()=>{}); } }
 
   async function salvar() {
-    if (!form.nome) { show("Nome obrigatório.", "error"); return; }
+    if (!form.nome) { show(t("comum.nome_obrigatorio"), "error"); return; }
     setSaving(true);
     try {
       const body = { nome: form.nome, id_campo: form.id_campo?Number(form.id_campo):null, id_cidade: form.id_cidade?Number(form.id_cidade):null, contato: form.contato||null, observacoes: form.observacoes||null, id_time: idTime||null };
       if (modal === "novo") await api.post("adversario", body);
       else await api.patch(`adversario?id_adversario=eq.${form.id_adversario}`, body);
-      show("Salvo!"); setModal(null); reload();
+      show(t("comum.salvo")); setModal(null); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
@@ -8050,27 +8078,27 @@ function CrudAdversarios({ idTime, show, readOnly }) {
               rows.forEach((row, i) => {
                 const linha = i + 2;
                 const nome = String(row["nome"]||"").trim();
-                if (!nome) { erros.push({ linha, mensagem: "Campo 'nome' é obrigatório." }); return; }
+                if (!nome) { erros.push({ linha, mensagem: t("comum.campo_nome_obrigatorio") }); return; }
                 const campoNome = String(row["campo"]||"").trim();
                 if (campoNome && !(campos||[]).find(c => c.nome.toUpperCase() === campoNome.toUpperCase()))
-                  erros.push({ linha, mensagem: `Campo '${campoNome}' não encontrado. Cadastre primeiro.` });
+                  erros.push({ linha, mensagem: t("cadadversarios.erro_campo_nao_encontrado", { campo: campoNome }) });
                 if (!erros.find(e => e.linha === linha)) validos.push(row);
               });
-              setResultadoImport({ erros, validos: validos.length, mensagem: `${validos.filter(r=>r.id_adversario).length} atualizações + ${validos.filter(r=>!r.id_adversario).length} novos.`, _dados: validos });
+              setResultadoImport({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r.id_adversario).length, new: validos.filter(r=>!r.id_adversario).length }, _dados: validos });
             } catch(e) { show(e.message, "error"); } finally { setLoadingImport(null); }
           }}
           loadingImport={loadingImport==="adversarios"}
         />
-        {!readOnly && <Btn onClick={abrirNovo}>+ Novo Adversário</Btn>}
+        {!readOnly && <Btn onClick={abrirNovo}>{t("cadadversarios.novo_btn")}</Btn>}
       </div>
-      <Input placeholder="🔍 Buscar por nome..." value={busca} onChange={e => setBusca(e.target.value)}
-        aria-label="Buscar na lista" style={{ maxWidth:320 }} />
+      <Input placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
+        aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
         {(adversarios||[]).length === 0 && !loading && (
-          <EstadoVazio icone="👥" titulo="Nenhum adversário cadastrado"
-            texto="Cadastre os times que você costuma enfrentar para registrá-los nas partidas. Você também pode deixar para definir o adversário na hora de criar cada jogo."
-            acaoLabel={!readOnly ? "+ Cadastrar adversário" : null} onAcao={!readOnly ? abrirNovo : null}/>
+          <EstadoVazio icone="👥" titulo={t("cadadversarios.vazio_titulo")}
+            texto={t("cadadversarios.vazio_texto")}
+            acaoLabel={!readOnly ? t("cadadversarios.cadastrar") : null} onAcao={!readOnly ? abrirNovo : null}/>
         )}
         <div style={{ display:"flex", flexDirection:"column", gap:10, padding:(adversarios||[]).length?14:0 }}>
           {(sortData((adversarios||[]).filter(a => !busca.trim() || _semAcento(a.nome).includes(_semAcento(busca))), _sk, _asc)||[]).map((a) => {
@@ -8082,7 +8110,7 @@ function CrudAdversarios({ idTime, show, readOnly }) {
                   <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{a.nome}</span>
                     {a.cidade && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{a.cidade.nome}/{a.cidade.estado}</span>}
-                    {inativo && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>Inativo</span>}
+                    {inativo && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativo")}</span>}
                   </div>
                   {(a.campo?.nome || a.contato) && (
                     <div style={{ display:"flex", gap:14, flexWrap:"wrap", marginTop:4, fontSize:12, color:C.dim }}>
@@ -8092,32 +8120,32 @@ function CrudAdversarios({ idTime, show, readOnly }) {
                   )}
                   {a.observacoes && <div style={{ fontSize:12, color:C.dim, marginTop:3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={a.observacoes}>{a.observacoes}</div>}
                 </div>
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(a)}>Editar</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(a)}>{t("comum.editar")}</Btn>}
               </Card>
             );
           })}
         </div>
       </Card>
       {modal && (
-        <Modal title={modal === "novo" ? "Novo Adversário" : "Editar Adversário"} onClose={() => setModal(null)}>
+        <Modal title={modal === "novo" ? t("cadadversarios.modal_novo") : t("cadadversarios.modal_editar")} onClose={() => setModal(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <Input label="Nome *" value={form.nome||""} onChange={e => set("nome", e.target.value)} />
-            <Select label="Campo" value={form.id_campo||""} onChange={e => set("id_campo", e.target.value)}>
-              <option value="">Selecione...</option>
+            <Input label={t("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} />
+            <Select label={t("cadadversarios.campo")} value={form.id_campo||""} onChange={e => set("id_campo", e.target.value)}>
+              <option value="">{t("comum.selecione")}</option>
               {(campos||[]).map(c => <option key={c.id_campo} value={c.id_campo}>{c.nome}</option>)}
             </Select>
-            <Select label="Estado (UF)" value={ufAdv} onChange={e => { setUfAdv(e.target.value); set("id_cidade", ""); }}>
+            <Select label={t("comum.estado_uf")} value={ufAdv} onChange={e => { setUfAdv(e.target.value); set("id_cidade", ""); }}>
               {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
             </Select>
-            <Select label="Cidade" value={form.id_cidade||""} onChange={e => set("id_cidade", e.target.value)}>
-              <option value="">{cidades === null ? "Carregando..." : "Selecione..."}</option>
+            <Select label={t("comum.cidade")} value={form.id_cidade||""} onChange={e => set("id_cidade", e.target.value)}>
+              <option value="">{cidades === null ? t("comum.carregando") : t("comum.selecione")}</option>
               {(cidades||[]).map(c => <option key={c.id_cidade} value={c.id_cidade}>{c.nome}</option>)}
             </Select>
-            <Input label="Contato" value={form.contato||""} onChange={e => set("contato", e.target.value)} />
-            <Input label="Observações" value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
+            <Input label={t("cadadversarios.contato")} value={form.contato||""} onChange={e => set("contato", e.target.value)} />
+            <Input label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>Cancelar</Btn>
-              <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? "Salvando..." : readOnly ? "Somente Leitura" : "Salvar"}</Btn>
+              <Btn variant="secondary" onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
+              <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? t("comum.salvando") : readOnly ? t("comum.somente_leitura") : t("comum.salvar")}</Btn>
             </div>
           </div>
         </Modal>
@@ -8128,6 +8156,7 @@ function CrudAdversarios({ idTime, show, readOnly }) {
 
 // ── CRUD CAMPOS ───────────────────────────────────────────────
 function CrudCampos({ idTime, show, readOnly }) {
+  const { t } = useIdioma();
   const [busca, setBusca] = useState("");
   const { data: campos, loading, reload } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=*,cidade(nome,estado)&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const [ufCampo, setUfCampo] = useState("RS");
@@ -8159,7 +8188,7 @@ function CrudCampos({ idTime, show, readOnly }) {
         if (row.id_campo) await api.patch(`campo?id_campo=eq.${row.id_campo}`, body);
         else await api.post("campo", body);
       }
-      show(`${resultadoImport._dados.length} registro(s) importado(s)!`); setResultadoImport(null); reload();
+      show(t("comum.registros_importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
@@ -8167,14 +8196,14 @@ function CrudCampos({ idTime, show, readOnly }) {
   function abrirEditar(c) { setForm({ ...c, id_cidade: c.id_cidade?String(c.id_cidade):"" }); setModal(c); if (c.id_cidade) { api.get(`cidade?id_cidade=eq.${c.id_cidade}&select=estado&limit=1`).then(d => { if (d?.[0]?.estado) setUfCampo(d[0].estado); }).catch(()=>{}); } }
 
   async function salvar() {
-    if (!form.nome) { show("Nome obrigatório.", "error"); return; }
-    if (form.link_local && !linkLocalValido(form.link_local)) { show("Link de localização inválido. Cole um link de mapa (ex: Google Maps).", "error"); return; }
+    if (!form.nome) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (form.link_local && !linkLocalValido(form.link_local)) { show(t("cadcampos.link_invalido"), "error"); return; }
     setSaving(true);
     try {
       const body = { nome: form.nome, endereco: form.endereco||null, id_cidade: form.id_cidade?Number(form.id_cidade):null, link_local: form.link_local ? normalizarLink(form.link_local) : null, observacoes: form.observacoes||null, id_time: idTime||null };
       if (modal === "novo") await api.post("campo", body);
       else await api.patch(`campo?id_campo=eq.${form.id_campo}`, body);
-      show("Salvo!"); setModal(null); reload();
+      show(t("comum.salvo")); setModal(null); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
@@ -8206,7 +8235,7 @@ function CrudCampos({ idTime, show, readOnly }) {
               rows.forEach((row, i) => {
                 const linha = i + 2;
                 const nome = String(row["nome"]||"").trim();
-                if (!nome) { erros.push({ linha, mensagem: "Campo 'nome' é obrigatório." }); return; }
+                if (!nome) { erros.push({ linha, mensagem: t("comum.campo_nome_obrigatorio") }); return; }
                 const cidadeNome = String(row["cidade"]||"").trim();
                 const ufRow = String(row["uf"]||"").trim().toUpperCase();
                 if (cidadeNome) {
@@ -8214,28 +8243,28 @@ function CrudCampos({ idTime, show, readOnly }) {
                   let candidatos = (cidadesBR||[]).filter(c => c.nome.toUpperCase() === cidadeNome.toUpperCase());
                   if (ufRow) candidatos = candidatos.filter(c => (c.estado||"").toUpperCase() === ufRow);
                   if (candidatos.length === 0) {
-                    erros.push({ linha, mensagem: `Cidade '${cidadeNome}'${ufRow?` (${ufRow})`:""} não encontrada na base. Confira a aba 'Cidades'.` });
+                    erros.push({ linha, mensagem: t("cadcampos.erro_cidade_nao_encontrada", { cidade: cidadeNome, uf: ufRow ? ` (${ufRow})` : "" }) });
                   } else if (candidatos.length > 1) {
-                    erros.push({ linha, mensagem: `Cidade '${cidadeNome}' existe em mais de um estado. Preencha a coluna 'uf' para indicar qual.` });
+                    erros.push({ linha, mensagem: t("cadcampos.erro_cidade_ambigua", { cidade: cidadeNome }) });
                   }
                 }
                 if (!erros.find(e => e.linha === linha)) validos.push(row);
               });
-              setResultadoImport({ erros, validos: validos.length, mensagem: `${validos.filter(r=>r.id_campo).length} atualizações + ${validos.filter(r=>!r.id_campo).length} novos.`, _dados: validos });
+              setResultadoImport({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r.id_campo).length, new: validos.filter(r=>!r.id_campo).length }, _dados: validos });
             } catch(e) { show(e.message, "error"); } finally { setLoadingImport(null); }
           }}
           loadingImport={loadingImport==="campos"}
         />
-        {!readOnly && <Btn onClick={abrirNovo}>+ Novo Campo</Btn>}
+        {!readOnly && <Btn onClick={abrirNovo}>{t("cadcampos.novo_btn")}</Btn>}
       </div>
-      <Input placeholder="🔍 Buscar por nome..." value={busca} onChange={e => setBusca(e.target.value)}
-        aria-label="Buscar na lista" style={{ maxWidth:320 }} />
+      <Input placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
+        aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
         {(campos||[]).length === 0 && !loading && (
-          <EstadoVazio icone="📍" titulo="Nenhum campo cadastrado"
-            texto="Cadastre os campos onde seu time joga. Eles aparecem ao criar partidas e ajudam a galera a saber onde é o jogo."
-            acaoLabel={!readOnly ? "+ Cadastrar campo" : null} onAcao={!readOnly ? abrirNovo : null}/>
+          <EstadoVazio icone="📍" titulo={t("cadcampos.vazio_titulo")}
+            texto={t("cadcampos.vazio_texto")}
+            acaoLabel={!readOnly ? t("cadcampos.cadastrar") : null} onAcao={!readOnly ? abrirNovo : null}/>
         )}
         <div style={{ display:"flex", flexDirection:"column", gap:10, padding:(campos||[]).length?14:0 }}>
           {(sortData((campos||[]).filter(c => !busca.trim() || _semAcento(c.nome).includes(_semAcento(busca)) || _semAcento(c.cidade?.nome).includes(_semAcento(busca))), _sk, _asc)||[]).map((c) => {
@@ -8247,35 +8276,35 @@ function CrudCampos({ idTime, show, readOnly }) {
                   <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{c.nome}</span>
                     {c.cidade && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{c.cidade.nome}/{c.cidade.estado}</span>}
-                    {inativo && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>Inativo</span>}
+                    {inativo && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativo")}</span>}
                   </div>
                   {c.endereco && <div style={{ fontSize:12, color:C.dim, marginTop:4 }}>{c.endereco}</div>}
-                  {c.link_local && <a href={c.link_local} target="_blank" rel="noopener noreferrer" style={{ fontSize:12, color:C.gold, marginTop:4, display:"inline-block", textDecoration:"none" }}>🔗 Abrir no mapa</a>}
+                  {c.link_local && <a href={c.link_local} target="_blank" rel="noopener noreferrer" style={{ fontSize:12, color:C.gold, marginTop:4, display:"inline-block", textDecoration:"none" }}>🔗 {t("comum.abrir_mapa")}</a>}
                 </div>
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(c)}>Editar</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(c)}>{t("comum.editar")}</Btn>}
               </Card>
             );
           })}
         </div>
       </Card>
       {modal && (
-        <Modal title={modal === "novo" ? "Novo Campo" : "Editar Campo"} onClose={() => setModal(null)}>
+        <Modal title={modal === "novo" ? t("cadcampos.modal_novo") : t("cadcampos.modal_editar")} onClose={() => setModal(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <Input label="Nome *" value={form.nome||""} onChange={e => set("nome", e.target.value)} />
-            <Input label="Endereço" value={form.endereco||""} onChange={e => set("endereco", e.target.value)} />
-            <Input label="Link de localização (opcional)" value={form.link_local||""} onChange={e => set("link_local", e.target.value)} placeholder="https://maps.google.com/..." />
-            <div style={{ fontSize:11, color:C.dim, marginTop:-4 }}>Quando o campo é usado numa partida ou encontro, este link é trazido automaticamente.</div>
-            <Select label="Estado (UF)" value={ufCampo} onChange={e => { setUfCampo(e.target.value); set("id_cidade", ""); }}>
+            <Input label={t("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} />
+            <Input label={t("cadcampos.endereco")} value={form.endereco||""} onChange={e => set("endereco", e.target.value)} />
+            <Input label={t("cadcampos.link_label")} value={form.link_local||""} onChange={e => set("link_local", e.target.value)} placeholder="https://maps.google.com/..." />
+            <div style={{ fontSize:11, color:C.dim, marginTop:-4 }}>{t("cadcampos.link_dica")}</div>
+            <Select label={t("comum.estado_uf")} value={ufCampo} onChange={e => { setUfCampo(e.target.value); set("id_cidade", ""); }}>
               {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
             </Select>
-            <Select label="Cidade" value={form.id_cidade||""} onChange={e => set("id_cidade", e.target.value)}>
-              <option value="">{cidades === null ? "Carregando..." : "Selecione..."}</option>
+            <Select label={t("comum.cidade")} value={form.id_cidade||""} onChange={e => set("id_cidade", e.target.value)}>
+              <option value="">{cidades === null ? t("comum.carregando") : t("comum.selecione")}</option>
               {(cidades||[]).map(c => <option key={c.id_cidade} value={c.id_cidade}>{c.nome}</option>)}
             </Select>
-            <Input label="Observações" value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
+            <Input label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>Cancelar</Btn>
-              <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? "Salvando..." : readOnly ? "Somente Leitura" : "Salvar"}</Btn>
+              <Btn variant="secondary" onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
+              <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? t("comum.salvando") : readOnly ? t("comum.somente_leitura") : t("comum.salvar")}</Btn>
             </div>
           </div>
         </Modal>
@@ -8379,7 +8408,7 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
                   if (!String(row["nome"]||"").trim()) { erros.push({ linha, mensagem: "Campo 'nome' é obrigatório." }); return; }
                   validos.push(row);
                 });
-                setResultadoImport({ erros, validos: validos.length, mensagem: `${validos.filter(r=>r["id"]).length} atualizações + ${validos.filter(r=>!r["id"]).length} novos.`, _dados: validos });
+                setResultadoImport({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r["id"]).length, new: validos.filter(r=>!r["id"]).length }, _dados: validos });
               } catch(e) { show(e.message, "error"); } finally { setLoadingImport(null); }
             }}
             loadingImport={loadingImport==="ti"}
@@ -9518,13 +9547,14 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
 
 // ── CRUD POSIÇÕES ─────────────────────────────────────────────
 function CrudPosicoes({ idTime, show, readOnly }) {
+  const { t } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   // Tela de CONSULTA: o admin apenas visualiza as posições do tipo do seu time.
   // A gestão de posições é feita pelo super admin (no cadastro do Tipo de Time).
   const { data: _timeInfoP } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_tipo_time,id_subtipo&limit=1`) : Promise.resolve([]), [idTime]);
   const _tipoTimeP = _timeInfoP?.[0]?.id_subtipo || _timeInfoP?.[0]?.id_tipo_time;
   const { data: _tiposP } = useQuery(() => api.get(`tipo_time?select=id_tipo_time,descricao`));
-  const _tipoNomeP = (_tiposP||[]).find(t => String(t.id_tipo_time) === String(_tipoTimeP))?.descricao;
+  const _tipoNomeP = (_tiposP||[]).find(tp => String(tp.id_tipo_time) === String(_tipoTimeP))?.descricao;
   const { data: posicoes, loading, reload } = useQuery(() =>
     _tipoTimeP ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeP}&select=*&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeP]
   );
@@ -9548,7 +9578,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
         if (row.id_posicao) await api.patch(`posicao?id_posicao=eq.${row.id_posicao}`, body);
         else await api.post("posicao", body);
       }
-      show(`${resultadoImport._dados.length} registro(s) importado(s)!`); setResultadoImport(null); reload();
+      show(t("comum.registros_importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -9557,20 +9587,20 @@ function CrudPosicoes({ idTime, show, readOnly }) {
   function abrirEditar(p) { setForm({ ...p, id_posicao_pai: p.id_posicao_pai ? String(p.id_posicao_pai) : "" }); setModal(p); }
 
   async function salvar() {
-    if (!form.nome) { show("Nome obrigatório.", "error"); return; }
+    if (!form.nome) { show(t("comum.nome_obrigatorio"), "error"); return; }
     setSaving(true);
     try {
       const body = { nome: form.nome, descricao: form.descricao || null, ordem: form.ordem ? Number(form.ordem) : null, id_posicao_pai: form.id_posicao_pai ? Number(form.id_posicao_pai) : null };
       if (modal === "novo") await api.post("posicao", body);
       else await api.patch(`posicao?id_posicao=eq.${form.id_posicao}`, body);
-      show("Salvo!"); setModal(null); reload();
+      show(t("comum.salvo")); setModal(null); reload();
     } catch (e) { show(e.message, "error"); }
     finally { setSaving(false); }
   }
 
   async function inativar(p) {
-    if (!(await confirmar(`Inativar a posição "${p.nome}"?`, { perigoso:true, textoOk:"Inativar" }))) return;
-    try { await api.patch(`posicao?id_posicao=eq.${p.id_posicao}`, { data_fim: new Date().toISOString().split("T")[0] }); show("Inativado."); reload(); }
+    if (!(await confirmar(t("cadposicoes.inativar_confirma", { nome: p.nome }), { perigoso:true, textoOk:t("comum.inativar") }))) return;
+    try { await api.patch(`posicao?id_posicao=eq.${p.id_posicao}`, { data_fim: new Date().toISOString().split("T")[0] }); show(t("comum.inativado")); reload(); }
     catch (e) { show(e.message, "error"); }
   }
 
@@ -9583,9 +9613,9 @@ function CrudPosicoes({ idTime, show, readOnly }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       {dialogo}
       <div style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 14px", fontSize:13, color:C.dim }}>
-        ℹ️ As posições são definidas pelo tipo de time{_tipoNomeP ? <> (<b style={{color:C.cream}}>{_tipoNomeP}</b>)</> : ""} e são iguais para todos os times desse tipo. Esta tela é apenas para consulta. Para alterações, fale com o suporte.
+        ℹ️ {t("cadposicoes.info_antes")}{_tipoNomeP ? <> (<b style={{color:C.cream}}>{_tipoNomeP}</b>)</> : ""} {t("cadposicoes.info_depois")}
       </div>
-      {["Grupos (pai)","Posições detalhadas"].map((titulo, gi) => {
+      {[t("cadposicoes.grupos"), t("cadposicoes.detalhadas")].map((titulo, gi) => {
         const lista = gi === 0 ? grupos : filhas;
         if (!lista.length) return null;
         return (
@@ -9602,7 +9632,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
                         <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                           <span style={{ fontWeight:700, fontSize:15, color:C.cream }}>{p.nome}</span>
                           {mapaPosicoes[p.id_posicao_pai] && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{mapaPosicoes[p.id_posicao_pai]}</span>}
-                          {inativo && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>Inativa</span>}
+                          {inativo && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativa")}</span>}
                         </div>
                         {p.descricao && <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{p.descricao}</div>}
                       </div>
@@ -9616,20 +9646,20 @@ function CrudPosicoes({ idTime, show, readOnly }) {
       })}
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImportPosicoes} salvando={saving}/>
       {modal && (
-        <Modal title={modal === "novo" ? "Nova Posição" : "Editar Posição"} onClose={() => setModal(null)}>
+        <Modal title={modal === "novo" ? t("cadposicoes.modal_novo") : t("cadposicoes.modal_editar")} onClose={() => setModal(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <Input label="Nome *" value={form.nome||""} onChange={e => set("nome", e.target.value)} />
-            <Input label="Descrição (sigla)" value={form.descricao||""} onChange={e => set("descricao", e.target.value)} placeholder="ex: VOL, ZAG, CA..." />
+            <Input label={t("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} />
+            <Input label={t("cadposicoes.descricao_label")} value={form.descricao||""} onChange={e => set("descricao", e.target.value)} placeholder={t("cadposicoes.descricao_placeholder")} />
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label="Ordem" type="number" min="1" value={form.ordem||""} onChange={e => set("ordem", e.target.value)} />
-              <Select label="Grupo pai (deixe vazio se for grupo)" value={form.id_posicao_pai||""} onChange={e => set("id_posicao_pai", e.target.value)}>
-                <option value="">— É um grupo —</option>
+              <Input label={t("cadposicoes.ordem")} type="number" min="1" value={form.ordem||""} onChange={e => set("ordem", e.target.value)} />
+              <Select label={t("cadposicoes.grupo_pai")} value={form.id_posicao_pai||""} onChange={e => set("id_posicao_pai", e.target.value)}>
+                <option value="">{t("cadposicoes.e_grupo")}</option>
                 {(posicoes||[]).filter(p => !p.id_posicao_pai).map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
               </Select>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>Cancelar</Btn>
-              <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? "Salvando..." : readOnly ? "Somente Leitura" : "Salvar"}</Btn>
+              <Btn variant="secondary" onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
+              <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? t("comum.salvando") : readOnly ? t("comum.somente_leitura") : t("comum.salvar")}</Btn>
             </div>
           </div>
         </Modal>
@@ -9737,7 +9767,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
                 if (!String(row["data_fim"]||"").trim()) erros.push({ linha, mensagem: "Campo 'data_fim' é obrigatório." });
                 if (!erros.find(e => e.linha === linha)) validos.push(row);
               });
-              setResultadoImport({ erros, validos: validos.length, mensagem: `${validos.filter(r=>r.id_temporada).length} atualizações + ${validos.filter(r=>!r.id_temporada).length} novas.`, _dados: validos });
+              setResultadoImport({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r.id_temporada).length, new: validos.filter(r=>!r.id_temporada).length }, _dados: validos });
             } catch(e) { show(e.message, "error"); } finally { setLoadingImport(null); }
           }}
           loadingImport={loadingImport==="temporadas"}
