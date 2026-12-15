@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useIdioma } from "../i18n";
-import { camisaNormalizada, telefoneValido, emailValido } from "../regras";
-import { localeNerd, UFS_BR, C, NIVEIS_FORCA, api, exigirLinhas, ImageUpload, hojeLocalYMD, fmtDataParede, linkLocalValido, normalizarLink, carregarTodasCidades, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, calcularIdade, sortData, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, _semAcento, nomeNormalizado, nomePosicaoLimpo, nomePosicaoExibicao, descricaoPosicaoExibicao, posicoesSelecionaveis, posicoesSomenteAtivas, fmtData, resultado, _corAvatar, _iniciais } from "./compartilhado";
+import { camisaNormalizada, telefoneValido, emailValido, excecaoVigenteJogador } from "../regras";
+import { localeNerd, UFS_BR, C, NIVEIS_FORCA, api, exigirLinhas, ImageUpload, hojeLocalYMD, fmtDataParede, linkLocalValido, normalizarLink, carregarTodasCidades, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, calcularIdade, sortData, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, _semAcento, nomeNormalizado, nomePosicaoLimpo, nomePosicaoExibicao, descricaoPosicaoExibicao, posicoesSelecionaveis, posicoesSomenteAtivas, fmtData, resultado, _corAvatar, _iniciais, sb, fmtMoeda, nomeMes } from "./compartilhado";
 import { EscolherModoGol } from "./acompanhar";
 
 export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readOnly, mapaPosJog }) {
-  const { t } = useIdioma();
+  const { t, idioma } = useIdioma();
   if (!lista.length) return null;
   const inativoGrupo = grupo === "Inativos";
   return (
@@ -32,6 +32,8 @@ export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar
             [t("cadjogadores.lbl_entrada"), fmtData(j.data_inicio)],
           ];
           if (j.data_fim) campos.push([t("cadjogadores.lbl_saida"), fmtData(j.data_fim)]);
+          if (j.mensalidade_individual != null) campos.push([t("cadjogadores.lbl_mensalidade_individual"),
+            j.mensalidade_individual === 0 ? t("mensal.status_isento") : fmtMoeda(j.mensalidade_individual, idioma)]);
           return (
             <Card key={j.id_jogador} style={{ padding:12, opacity: inativoGrupo ? 0.7 : 1 }}>
               {/* Topo: identidade rápida + ações */}
@@ -81,12 +83,12 @@ export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar
 
 
 export function CrudJogadores({ idTime, show, readOnly }) {
-  const { t } = useIdioma();
+  const { t, idioma } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const [busca, setBusca] = useState("");
   const _idTimeJ = idTime; // recebido por prop (filtrado pelo usuário logado)
   // Tipo de time, para filtrar as posições disponíveis
-  const { data: _timeInfo } = useQuery(() => _idTimeJ ? api.get(`time?id_time=eq.${_idTimeJ}&select=id_tipo_time,id_subtipo&limit=1`) : Promise.resolve([]), [_idTimeJ]);
+  const { data: _timeInfo } = useQuery(() => _idTimeJ ? api.get(`time?id_time=eq.${_idTimeJ}&select=id_tipo_time,id_subtipo,valor_mensalidade&limit=1`) : Promise.resolve([]), [_idTimeJ]);
   const _tipoTimeJ = _timeInfo?.[0]?.id_subtipo || _timeInfo?.[0]?.id_tipo_time;
   const { data: jogadores, loading, reload } = useQuery(() => 
     _idTimeJ ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${_idTimeJ}&select=*,posicao(nome,ordem,id_posicao_pai)&order=camisa.asc`) : Promise.resolve([]),
@@ -101,13 +103,31 @@ export function CrudJogadores({ idTime, show, readOnly }) {
   const { data: _posicoesJog } = useQuery(() => _tipoTimeJ ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeJ}&select=*&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeJ]);
   const posicoes = posicoesSelecionaveis(_posicoesJog);
   const posicoesLista = posicoes;
+  // v1.62: exceção individual de mensalidade (vigência por jogador).
+  // Tolerante sem o SQL: campo some do cálculo, cadastro segue normal.
+  const { data: vigJogadores, reload: reloadVigJog } = useQuery(
+    () => _idTimeJ ? api.getAll(`jogador_mensalidade_vigencia?id_time=eq.${_idTimeJ}&select=id_jogador,ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc`).catch(()=>null) : Promise.resolve(null),
+    [_idTimeJ]
+  );
+  const _hojeJog = new Date();
+  const excecaoAtual = (j) => {
+    const exc = excecaoVigenteJogador((vigJogadores||[]).filter(v=>v.id_jogador===j.id_jogador),
+      _hojeJog.getFullYear(), _hojeJog.getMonth()+1);
+    return (exc===undefined || exc===null) ? null : exc;
+  };
+  async function gravarExcecao(idJogador, valor, ano, mes) {
+    await sb(`jogador_mensalidade_vigencia?on_conflict=id_jogador,ano_inicio,mes_inicio`, { method:"POST",
+      prefer:"resolution=merge-duplicates",
+      body: JSON.stringify({ id_time:Number(idTime), id_jogador:Number(idJogador),
+        ano_inicio:ano, mes_inicio:mes, valor, origem:"cadastro" }) });
+  }
   const [modal, setModal] = useState(null);
   const [form, setForm]   = useState({});
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  function abrirNovo() { setForm({ nome:"", apelido:"", camisa:"", id_posicao:"", forca:2, telefone:"", email:"", data_nascimento:"", data_inicio:"", observacoes:"" }); setModal("novo"); }
-  function abrirEditar(j) { setForm({ ...j, id_posicao: j.id_posicao ? String(j.id_posicao) : "", forca: j.forca || 2 }); setModal(j); }
+  function abrirNovo() { setForm({ nome:"", apelido:"", camisa:"", id_posicao:"", forca:2, telefone:"", email:"", data_nascimento:"", data_inicio:"", observacoes:"", mensalidade_individual:"" }); setModal("novo"); }
+  function abrirEditar(j) { setForm({ ...j, id_posicao: j.id_posicao ? String(j.id_posicao) : "", forca: j.forca || 2, mensalidade_individual: excecaoAtual(j) ?? "" }); setModal(j); }
 
   // ── Colar lista de nomes (v1.54 ativação): um por linha, prévia com
   // duplicados marcados (já cadastrado ou repetido na lista) e fora do envio.
@@ -157,11 +177,36 @@ export function CrudJogadores({ idTime, show, readOnly }) {
       if(dono){ show(t("cadjogadores.camisa_de_outro",{n:form.camisa,nome:dono.apelido||dono.nome}),"error"); return; }
     }
     if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show(t("comum.nascimento_futuro"),"error"); return; }
+    const _mensTxt = String(form.mensalidade_individual ?? "").trim();
+    const _mensNova = _mensTxt === "" ? null : Number(_mensTxt.replace(",", "."));
+    if (_mensNova !== null && !(_mensNova >= 0)) { show(t("cadjogadores.mensalidade_invalida"), "error"); return; }
+    const _mensAtual = modal === "novo" ? null : excecaoAtual(form);
+    const _mensMudou = _mensNova !== _mensAtual;
+    if (_mensMudou && modal !== "novo") {
+      const okMens = await confirmar(t("cadjogadores.mensalidade_confirma", {
+        valor: _mensNova === null ? t("cadjogadores.mensalidade_valor_time")
+          : _mensNova === 0 ? t("mensal.status_isento") : fmtMoeda(_mensNova, idioma),
+        mes: nomeMes(idioma, _hojeJog.getMonth()+1), ano: _hojeJog.getFullYear(),
+      }), { textoOk: t("comum.salvar") });
+      if (!okMens) return;
+    }
     setSaving(true);
     try {
       const body = { nome: form.nome.trim(), apelido: form.apelido||null, camisa: form.camisa||null, id_posicao: form.id_posicao ? Number(form.id_posicao) : null, forca: Number(form.forca)||2, telefone: form.telefone||null, email: form.email||null, data_nascimento: form.data_nascimento||null, data_inicio: form.data_inicio||null, observacoes: form.observacoes||null, foto_url: form.foto_url||null, id_time: idTime||null };
-      if (modal === "novo") await api.post("jogador", body);
+      let _idJog = form.id_jogador;
+      if (modal === "novo") { const _criado = await api.post("jogador", body); _idJog = Array.isArray(_criado) ? _criado[0]?.id_jogador : _criado?.id_jogador; }
       else await api.patch(`jogador?id_jogador=eq.${form.id_jogador}`, body);
+      if (_mensMudou && _idJog) {
+        // Novo jogador: exceção nasce no mês de entrada; edição vale do
+        // mês atual em diante. Nunca retroage sobre mês já cobrado.
+        const _ini = modal === "novo" && form.data_inicio ? String(form.data_inicio).slice(0,7).split("-") : null;
+        try {
+          await gravarExcecao(_idJog, _mensNova,
+            _ini ? Number(_ini[0]) : _hojeJog.getFullYear(),
+            _ini ? Number(_ini[1]) : _hojeJog.getMonth()+1);
+          reloadVigJog && reloadVigJog();
+        } catch(e) { show(t("cadjogadores.mensalidade_erro"), "error"); setModal(null); reload(); return; }
+      }
       show(modal === "novo" ? t("cadjogadores.criado") : t("cadjogadores.atualizado")); setModal(null); reload();
     } catch (e) { show(t("cadjogadores.erro_salvar"), "error"); } finally { setSaving(false); }
   }
@@ -192,9 +237,17 @@ export function CrudJogadores({ idTime, show, readOnly }) {
         };
         if (row.id_jogador) await api.patch(`jogador?id_jogador=eq.${row.id_jogador}`, body);
         else { const _criado = await api.post("jogador", body); row.id_jogador = (Array.isArray(_criado) ? _criado[0]?.id_jogador : _criado?.id_jogador) || row.id_jogador; }
+        // Coluna ausente (planilha antiga) não mexe; vazia volta ao valor
+        // do time; número/0 vira exceção do mês atual em diante.
+        if (row["mensalidade_individual"] !== undefined && row.id_jogador) {
+          const _txt = String(row["mensalidade_individual"]).trim();
+          const _val = _txt === "" ? null : Number(_txt.replace(",", "."));
+          const _atual = excecaoAtual({ id_jogador: Number(row.id_jogador) });
+          if (_val !== _atual) await gravarExcecao(row.id_jogador, _val, _hojeJog.getFullYear(), _hojeJog.getMonth()+1);
+        }
       });
       if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(t("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
-      show(t("cadjogadores.importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload();
+      show(t("cadjogadores.importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload(); reloadVigJog && reloadVigJog();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
@@ -211,7 +264,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
   }
 
   if (loading) return <Spinner />;
-  const _comIdade = (jogadores||[]).map(j => ({ ...j, idade_sort: calcularIdade(j.data_nascimento) ?? -1 }));
+  const _comIdade = (jogadores||[]).map(j => ({ ...j, idade_sort: calcularIdade(j.data_nascimento) ?? -1, mensalidade_individual: excecaoAtual(j) }));
   const _filtrados = busca.trim()
     ? _comIdade.filter(j => _semAcento(j.nome).includes(_semAcento(busca)) || _semAcento(j.apelido).includes(_semAcento(busca)) || String(j.camisa||"").includes(busca.trim()))
     : _comIdade;
@@ -224,7 +277,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
         <BotoesImportExport
           onExportar={() => exportarExcel(
-            (jogadores||[]).filter(j=>!j.data_fim).map(j => ({...j, posicao_nome: nomePosicaoLimpo(j.posicao?.nome)})),
+            (jogadores||[]).filter(j=>!j.data_fim).map(j => ({...j, posicao_nome: nomePosicaoLimpo(j.posicao?.nome), mensalidade_individual: excecaoAtual(j) ?? ""})),
             [
               { key:"id_jogador",    label:"id",          width:8,  descricao:"NÃO altere. Vazio = novo." },
               { key:"nome",          label:"nome",        width:25, descricao:"Nome completo. OBRIGATÓRIO." },
@@ -236,6 +289,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
               { key:"data_inicio",   label:"data_inicio", width:14, descricao:"Data de entrada no time (AAAA-MM-DD)." },
               { key:"data_fim",      label:"data_fim",    width:14, descricao:"Data de saída do time (AAAA-MM-DD). Preencher para inativar." },
               { key:"observacoes",   label:"observacoes", width:40, descricao:"Observações sobre o jogador." },
+              { key:"mensalidade_individual", label:"mensalidade_individual", width:16, descricao:"Valor mensal só deste jogador. Vazio = valor do time. 0 = isento. Vale do mês atual em diante." },
             ],
             "jogadores",
             ["- id preenchido = atualiza", "- id vazio = cria novo", "- Posição deve estar cadastrada no sistema"]
@@ -266,6 +320,9 @@ export function CrudJogadores({ idTime, show, readOnly }) {
                 }
                 if (row["telefone"] && !telefoneValido(row["telefone"])) erros.push({ linha, mensagem: "Telefone inválido (DDD + número)." });
                 if (row["email"] && !emailValido(row["email"])) erros.push({ linha, mensagem: "E-mail inválido." });
+                if (row["mensalidade_individual"] !== undefined && String(row["mensalidade_individual"]).trim() !== ""
+                    && !(Number(String(row["mensalidade_individual"]).replace(",", ".")) >= 0))
+                  erros.push({ linha, mensagem: t("cadjogadores.mensalidade_invalida") });
                 if (!erros.find(e => e.linha === linha)) validos.push(row);
               });
               setResultadoImport({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r.id_jogador).length, new: validos.filter(r=>!r.id_jogador).length }, _dados: validos });
@@ -388,7 +445,13 @@ export function CrudJogadores({ idTime, show, readOnly }) {
               <Input label={t("cadjogadores.lbl_telefone")} value={form.telefone||""} onChange={e => set("telefone", e.target.value)} />
               <Input label={t("cadjogadores.lbl_email")} type="email" value={form.email||""} onChange={e => set("email", e.target.value)} />
             </div>
-            <Input label={t("cadjogadores.data_inicio")} type="date" value={form.data_inicio||""} onChange={e => set("data_inicio", e.target.value)} />
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+              <Input label={t("cadjogadores.data_inicio")} type="date" value={form.data_inicio||""} onChange={e => set("data_inicio", e.target.value)} />
+              <Input label={t("cadjogadores.lbl_mensalidade_individual")} type="number" min="0" step="0.01"
+                placeholder={_timeInfo?.[0]?.valor_mensalidade != null ? fmtMoeda(_timeInfo[0].valor_mensalidade, idioma) : ""}
+                value={form.mensalidade_individual ?? ""} onChange={e => set("mensalidade_individual", e.target.value)} />
+            </div>
+            <div style={{ fontSize:12, color:C.dim, marginTop:-6, lineHeight:1.5 }}>{t("cadjogadores.mensalidade_ajuda")}</div>
             <Input label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
               <Btn variant="secondary" onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>

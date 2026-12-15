@@ -5,6 +5,7 @@ import {
   totaisCaixa, extratoAcumulado, resumoCaixa, resumoPeriodo, contarGolsPorNome, contarAssistPorNome,
   sanitizarTextoLog, urlSegura,
   mesNumero, valorVigenteMensalidade, saldoJogadorMensalidade,
+  excecaoVigenteJogador, valorVigenteJogador,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -246,5 +247,51 @@ describe("financeiro v1.59 fase 1 (vigência/marco/saldo)", () => {
     const r=saldoJogadorMensalidade({marco:{ano:2026,mes:10},ate:{ano:2026,mes:12},
       vigencias:vig,valorAtual:50,registros:[]});
     expect(r.deve).toBe(110);
+  });
+});
+
+describe("mensalidade individual v1.62 (exceção com vigência)", () => {
+  const vigTime=[{ano_inicio:2026,mes_inicio:1,valor:50}];
+  test("vazio usa o valor do time; exceção vale do mês dela em diante", () => {
+    const vigJog=[{ano_inicio:2026,mes_inicio:3,valor:25}];
+    expect(excecaoVigenteJogador(vigJog,2026,2)).toBeUndefined();
+    expect(valorVigenteJogador(vigJog,vigTime,2026,2,50)).toBe(50);
+    expect(valorVigenteJogador(vigJog,vigTime,2026,3,50)).toBe(25);
+    expect(valorVigenteJogador([],vigTime,2026,3,50)).toBe(50);
+    expect(valorVigenteJogador(null,vigTime,2026,3,50)).toBe(50);
+  });
+  test("zero é isento explícito, diferente de vazio", () => {
+    const vigJog=[{ano_inicio:2026,mes_inicio:1,valor:0}];
+    expect(excecaoVigenteJogador(vigJog,2026,1)).toBe(0);
+    expect(valorVigenteJogador(vigJog,vigTime,2026,1,50)).toBe(0);
+    const r=saldoJogadorMensalidade({marco:{ano:2026,mes:1},ate:{ano:2026,mes:3},
+      vigencias:vigTime,vigenciasJogador:vigJog,valorAtual:50,registros:[]});
+    expect(r.devido).toBe(0); expect(r.deve).toBe(0); expect(r.mesesAbertos).toEqual([]);
+  });
+  test("limpar a exceção volta ao valor do time sem retroagir", () => {
+    const vigJog=[{ano_inicio:2026,mes_inicio:1,valor:25},{ano_inicio:2026,mes_inicio:3,valor:null}];
+    expect(excecaoVigenteJogador(vigJog,2026,2)).toBe(25);
+    expect(excecaoVigenteJogador(vigJog,2026,3)).toBeNull();
+    expect(valorVigenteJogador(vigJog,vigTime,2026,3,50)).toBe(50);
+    const r=saldoJogadorMensalidade({marco:{ano:2026,mes:1},ate:{ano:2026,mes:3},
+      vigencias:vigTime,vigenciasJogador:vigJog,valorAtual:50,registros:[]});
+    expect(r.deve).toBe(100); // 25 + 25 + 50
+  });
+  test("saldo mistura época do time e exceção; registro lançado manda", () => {
+    const vigJog=[{ano_inicio:2026,mes_inicio:2,valor:25}];
+    const r=saldoJogadorMensalidade({marco:{ano:2026,mes:1},ate:{ano:2026,mes:3},
+      vigencias:vigTime,vigenciasJogador:vigJog,valorAtual:50,
+      registros:[{ano:2026,mes:1,status:"pago",valor_esperado:50,valor_pago:50}]});
+    expect(r.devido).toBe(100); expect(r.deve).toBe(50);
+    expect(r.mesesAbertos.map(m=>[m.mes,m.restante])).toEqual([[2,25],[3,25]]);
+  });
+  test("reajuste do time não muda quem tem exceção; crédito cobre mês individual", () => {
+    const vigTime2=[{ano_inicio:2026,mes_inicio:1,valor:50},{ano_inicio:2026,mes_inicio:2,valor:80}];
+    const vigJog=[{ano_inicio:2026,mes_inicio:1,valor:25}];
+    expect(valorVigenteJogador(vigJog,vigTime2,2026,2,80)).toBe(25);
+    const r=saldoJogadorMensalidade({marco:{ano:2026,mes:1},ate:{ano:2026,mes:2},
+      vigencias:vigTime2,vigenciasJogador:vigJog,valorAtual:80,
+      registros:[{ano:2026,mes:1,status:"pago",valor_esperado:25,valor_pago:50}]});
+    expect(r.deve).toBe(0); expect(r.credito).toBe(0);
   });
 });

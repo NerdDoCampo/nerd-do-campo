@@ -187,10 +187,35 @@ export function valorVigenteMensalidade(vigencias, ano, mes, valorAtual){
   return melhor ? melhor.valor : (Number(valorAtual)||0);
 }
 
-// Saldo consolidado: devido (registro manda; sem registro, valor vigente;
-// isento deve 0) e pago somados do marco até `ate`. Saldo = pago - devido:
-// negativo deve, positivo é crédito que abate meses seguintes.
-export function saldoJogadorMensalidade({ marco, ate, vigencias, valorAtual, registros, elegivelMes }){
+// ── v1.62: mensalidade individual do jogador (exceção com vigência) ──
+// Vigência individual: última com início <= mês manda. valor null é a
+// "volta ao valor do time" a partir daquele mês; valor 0 é isento
+// explícito. Sem vigência individual aplicável, vale o valor do time.
+// Retorna undefined = sem exceção naquele mês; null = exceção encerrada
+// (volta ao time); número = valor individual (0 inclusive).
+export function excecaoVigenteJogador(vigenciasJogador, ano, mes){
+  const alvo=mesNumero(ano,mes);
+  let melhor=null;
+  (vigenciasJogador||[]).forEach(v=>{
+    const n=mesNumero(v.ano_inicio ?? v.ano, v.mes_inicio ?? v.mes);
+    if(n<=alvo && (!melhor || n>melhor.n)) melhor={ n, valor:(v.valor===null||v.valor===undefined)?null:Number(v.valor)||0 };
+  });
+  return melhor ? melhor.valor : undefined;
+}
+// Valor que o jogador deve naquele mês: exceção individual quando há
+// (0 = isento), senão o valor vigente do time.
+export function valorVigenteJogador(vigenciasJogador, vigencias, ano, mes, valorAtual){
+  const exc=excecaoVigenteJogador(vigenciasJogador, ano, mes);
+  return (exc===undefined || exc===null)
+    ? valorVigenteMensalidade(vigencias, ano, mes, valorAtual)
+    : exc;
+}
+
+// Saldo consolidado: devido (registro manda; sem registro, valor vigente
+// do jogador — exceção individual ou time; isento deve 0) e pago somados
+// do marco até `ate`. Saldo = pago - devido: negativo deve, positivo é
+// crédito que abate meses seguintes.
+export function saldoJogadorMensalidade({ marco, ate, vigencias, vigenciasJogador, valorAtual, registros, elegivelMes }){
   const ini=mesNumero(marco.ano, marco.mes), fim=mesNumero(ate.ano, ate.mes);
   const porMes={};
   (registros||[]).forEach(r=>{ porMes[mesNumero(r.ano,r.mes)]=r; });
@@ -200,7 +225,7 @@ export function saldoJogadorMensalidade({ marco, ate, vigencias, valorAtual, reg
     if(elegivelMes && !elegivelMes(mes,ano)) continue;
     const reg=porMes[n]||null;
     const status=reg?.status||"nao_pago";
-    const esp=reg?.valor_esperado ?? valorVigenteMensalidade(vigencias,ano,mes,valorAtual);
+    const esp=reg?.valor_esperado ?? valorVigenteJogador(vigenciasJogador,vigencias,ano,mes,valorAtual);
     const dev=status==="isento" ? 0 : (Number(esp)||0);
     const pg=status==="isento"||status==="nao_pago" ? 0 : (Number(reg?.valor_pago)||0);
     devido+=dev; pago+=pg;
