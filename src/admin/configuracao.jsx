@@ -1,0 +1,455 @@
+import React, { useState, useEffect } from "react";
+import { useIdioma } from "../i18n";
+import { telefoneValido } from "../regras";
+import { UFS_BR, C, emailUsuarioLogado, api, ImageUpload, hojeLocalYMD, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, tiposSemDuplicar, posicaoMesclada, fmtMoeda } from "./compartilhado";
+
+export const MODULOS_ADMIN = [
+  { id:"inicio", ic:"🏠", chave:"menu.inicio" },
+  { id:"app", ic:"👁️", chave:"menu.visaoapp" },
+  { id:"partidas", ic:"📅", chave:"menu.partidas" },
+  { id:"jogadores", ic:"👕", chave:"menu.jogadores" },
+  { id:"premiacao", ic:"🏆", chave:"menu.premiacao" },
+  { id:"adversarios", ic:"⚔️", chave:"menu.adversarios" },
+  { id:"campos", ic:"🏟️", chave:"menu.campos" },
+  { id:"posicoes", ic:"🎯", chave:"menu.posicoes" },
+  { id:"temporadas", ic:"📆", chave:"menu.temporadas" },
+  { id:"time", ic:"⚙️", chave:"menu.meutime" },
+  { id:"mensalidades", ic:"💰", chave:"menu.mensalidades" },
+  { id:"caixa", ic:"💵", chave:"menu.caixa" },
+  { id:"eventos", ic:"🎉", chave:"menu.eventos" },
+  { id:"tiposmov", ic:"🏷️", chave:"menu.tiposmov" },
+  { id:"times_internos", ic:"🆚", chave:"menu.times_internos" },
+];
+
+// Admin logado solicita um novo administrador para o time (com permissões por módulo).
+// Vira uma solicitação pendente que o Super aprova no painel dele.
+export function ModalSolicitarAdmin({ idTime, onClose, show }) {
+  const { t } = useIdioma();
+  const [email, setEmail] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [perms, setPerms] = useState(() => {
+    const m = {}; MODULOS_ADMIN.forEach(x => { m[x.id] = { pode_ver: ["inicio","app","partidas","jogadores","premiacao"].includes(x.id), pode_editar: false }; }); return m;
+  });
+  function toggle(modulo, campo) {
+    setPerms(prev => ({ ...prev, [modulo]: {
+      ...prev[modulo], [campo]: !prev[modulo][campo],
+      ...(campo === "pode_ver" && prev[modulo].pode_ver ? { pode_editar: false } : {}),
+      ...(campo === "pode_editar" && !prev[modulo].pode_editar ? { pode_ver: true } : {}),
+    }}));
+  }
+  function todos(ver, editar) {
+    const m = {}; MODULOS_ADMIN.forEach(x => { m[x.id] = { pode_ver: ver, pode_editar: editar }; }); setPerms(m);
+  }
+  async function enviar() {
+    const em = email.trim().toLowerCase();
+    const tel = telefone.replace(/\D/g, "");
+    if (!/\S+@\S+\.\S+/.test(em)) { show(t("soladmin.erro_email"), "error"); return; }
+    if (tel.length < 10) { show(t("soladmin.erro_telefone"), "error"); return; }
+    setSaving(true);
+    try {
+      await api.post("solicitacao_admin", {
+        id_time: idTime,
+        email: em,
+        telefone: tel,
+        permissoes: MODULOS_ADMIN.map(m => ({ modulo: m.id, pode_ver: perms[m.id].pode_ver, pode_editar: perms[m.id].pode_editar })),
+        status: "pendente",
+        solicitado_por: emailUsuarioLogado() || null,
+      });
+      show(t("soladmin.enviada"));
+      onClose();
+    } catch (e) { show(t("soladmin.erro_enviar"), "error"); }
+    finally { setSaving(false); }
+  }
+  const Sw = ({ on, onClick }) => (
+    <button type="button" onClick={onClick} aria-pressed={on}
+      style={{ width:38, height:22, borderRadius:11, border:"none", cursor:"pointer", position:"relative", background: on ? C.win : C.surf2, transition:"background .15s" }}>
+      <span style={{ position:"absolute", top:2, left: on ? 18 : 2, width:18, height:18, borderRadius:"50%", background:"#fff", transition:"left .15s" }}/>
+    </button>
+  );
+  return (
+    <Modal title={t("soladmin.titulo")} onClose={onClose}>
+      <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+        <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>
+          {t("soladmin.intro_antes")}<b style={{color:C.cream}}>{t("soladmin.ver")}</b>{t("soladmin.intro_meio")}<b style={{color:C.cream}}>{t("soladmin.editar")}</b>{t("soladmin.intro_depois")}
+        </div>
+        <Input label={t("soladmin.email_label")} type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder={t("soladmin.email_placeholder")}/>
+        <Input label={t("soladmin.telefone_label")} value={telefone} onChange={e=>setTelefone(e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={13} placeholder={t("soladmin.telefone_placeholder")}/>
+        <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
+          <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>todos(true,true)}>{t("soladmin.liberar_tudo")}</Btn>
+          <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px", color:C.loss }} onClick={()=>todos(false,false)}>{t("soladmin.bloquear_tudo")}</Btn>
+        </div>
+        <div style={{ border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
+          <div style={{ display:"flex", background:C.surf2, padding:"8px 12px", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>
+            <span style={{ flex:1 }}>{t("soladmin.modulo")}</span><span style={{ width:60, textAlign:"center" }}>{t("soladmin.ver")}</span><span style={{ width:60, textAlign:"center" }}>{t("comum.editar")}</span>
+          </div>
+          {MODULOS_ADMIN.map((m,i) => (
+            <div key={m.id} style={{ display:"flex", alignItems:"center", padding:"9px 12px", background: i%2===0?C.surface:C.bg, borderTop:`1px solid ${C.border}` }}>
+              <span style={{ flex:1, fontSize:13, color:C.cream, fontWeight:600 }}>{m.ic} {t(m.chave)}</span>
+              <span style={{ width:60, display:"flex", justifyContent:"center" }}><Sw on={perms[m.id].pode_ver} onClick={()=>toggle(m.id,"pode_ver")}/></span>
+              <span style={{ width:60, display:"flex", justifyContent:"center" }}><Sw on={perms[m.id].pode_editar} onClick={()=>toggle(m.id,"pode_editar")}/></span>
+            </div>
+          ))}
+        </div>
+        <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
+          <Btn variant="secondary" onClick={onClose}>{t("comum.cancelar")}</Btn>
+          <Btn onClick={enviar} disabled={saving}>{saving ? t("login.enviando") : t("soladmin.enviar")}</Btn>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function ConfigTime({ idTime, show, readOnly }) {
+  const { t } = useIdioma();
+  const { confirmar, dialogo } = useConfirm();
+  const { data: times, loading, reload } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=*&limit=1`) : Promise.resolve([]), [idTime]);
+  const { data: campos  } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=*&order=nome.asc`) : Promise.resolve([]), [idTime]);
+  const [ufSede, setUfSede] = useState("RS");
+  const { data: cidades } = useQuery(() => ufSede ? api.get(`cidade?estado=eq.${ufSede}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [ufSede]);
+  const { data: tipos   } = useQuery(() => api.get(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
+  // Quantas posições cada tipo tem — entre tipos duplicados ("Futebol de Campo"
+  // x2), o select mostra só o que tem posições, nunca o órfão vazio.
+  const { data: _posPorTipo } = useQuery(() => api.get(`posicao?select=id_tipo_time,nome,data_fim`).catch(() => []));
+  const [form, setForm]   = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [tipoOriginal, setTipoOriginal] = useState("");
+  const [subtipoOriginal, setSubtipoOriginal] = useState("");
+  const [confirmaTroca, setConfirmaTroca] = useState(null); // {qtd, motivo:'tipo'|'subtipo'} quando precisa confirmar
+  const [textoConfirma, setTextoConfirma] = useState("");
+  const [dirty, setDirty] = useState(false); // há alterações não salvas?
+  const [pedirAdmin, setPedirAdmin] = useState(false); // modal de solicitar novo admin
+  const { data: solicitacoesPend, reload: reloadSolic } = useQuery(() => idTime ? api.get(`solicitacao_admin?id_time=eq.${idTime}&status=eq.pendente&select=id_solicitacao,email,criado_em&order=criado_em.desc`).catch(()=>[]) : Promise.resolve([]), [idTime]);
+  const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setDirty(true); };
+  // É turma fechada? (pelo tipo selecionado no form)
+  const tipoSelecionado = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(form?.id_tipo_time));
+  const ehTurmaFechada = !!tipoSelecionado?.eh_turma_fechada;
+  const _qtdPosPorTipo = {};
+  (_posPorTipo||[]).forEach(p => { if (p.id_tipo_time && !p.data_fim && !posicaoMesclada(p)) _qtdPosPorTipo[p.id_tipo_time] = (_qtdPosPorTipo[p.id_tipo_time]||0) + 1; });
+  const tiposUnicos = tiposSemDuplicar(tipos, _qtdPosPorTipo);
+  // Se o time já está num tipo duplicado/órfão, ele continua na lista (pelo valor
+  // atual) para a troca ser decisão do usuário, não efeito colateral silencioso.
+  const tiposDoSelect = [...tiposUnicos];
+  [form?.id_tipo_time, form?.id_subtipo].forEach(idAtual => {
+    const atual = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(idAtual));
+    if (atual && !tiposDoSelect.some(tp => tp.id_tipo_time === atual.id_tipo_time)) tiposDoSelect.push(atual);
+  });
+  const subtiposDisponiveis = tiposDoSelect.filter(tp => !tp.eh_turma_fechada);
+
+  useEffect(() => {
+    if (times?.[0] && !form) {
+      const tm = times[0];
+      setForm({ ...tm, id_campo: tm.id_campo ? String(tm.id_campo) : "", id_cidade_sede: tm.id_cidade_sede ? String(tm.id_cidade_sede) : "", id_tipo_time: tm.id_tipo_time ? String(tm.id_tipo_time) : "", id_subtipo: tm.id_subtipo ? String(tm.id_subtipo) : "", data_fundacao: tm.data_fundacao ? tm.data_fundacao.split("T")[0] : "" });
+      setTipoOriginal(tm.id_tipo_time ? String(tm.id_tipo_time) : "");
+      setSubtipoOriginal(tm.id_subtipo ? String(tm.id_subtipo) : "");
+      // Descobre a UF da cidade-sede atual para pré-selecionar o dropdown de estado
+      if (tm.id_cidade_sede) {
+        api.get(`cidade?id_cidade=eq.${tm.id_cidade_sede}&select=estado&limit=1`)
+          .then(d => { if (d?.[0]?.estado) setUfSede(d[0].estado); })
+          .catch(() => {});
+      }
+    }
+  }, [times]);
+
+  function aplicarTipo(id_tipo) {
+    const tipo = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(id_tipo));
+    if (!tipo) return;
+    setDirty(true);
+    setForm(f => ({ ...f,
+      id_tipo_time: String(id_tipo),
+      numero_titulares: tipo.numero_titulares,
+      quantidade_periodos: tipo.quantidade_periodos,
+      minutos_padrao_periodo: tipo.minutos_padrao_periodo,
+      permite_acrescimos: tipo.permite_acrescimos,
+    }));
+  }
+
+  async function salvar() {
+    if (!form?.nome?.trim()) { show(t("config.erro_nome"), "error"); return; }
+    if (form.telefone && !telefoneValido(form.telefone)) { show(t("comum.telefone_invalido"), "error"); return; }
+    if (form.data_fundacao && form.data_fundacao > hojeLocalYMD()) { show(t("config.erro_fundacao"), "error"); return; }
+    if (form.valor_mensalidade !== "" && form.valor_mensalidade != null && !(Number(form.valor_mensalidade) >= 0)) { show(t("config.erro_mensalidade_neg"), "error"); return; }
+    if (form.saldo_inicial !== "" && form.saldo_inicial != null && !(Number(form.saldo_inicial) >= 0)) { show(t("config.erro_saldo_neg"), "error"); return; }
+    const _tit=Number(form.numero_titulares), _per=Number(form.quantidade_periodos), _min=Number(form.minutos_padrao_periodo);
+    if (form.numero_titulares && (!Number.isInteger(_tit)||_tit<1||_tit>15)) { show(t("config.erro_titulares"), "error"); return; }
+    if (form.quantidade_periodos && (!Number.isInteger(_per)||_per<1||_per>4)) { show(t("config.erro_periodos"), "error"); return; }
+    if (form.minutos_padrao_periodo && (!Number.isInteger(_min)||_min<1||_min>90)) { show(t("config.erro_minutos"), "error"); return; }
+    if (form.raio_busca_km && !(Number(form.raio_busca_km)>0&&Number(form.raio_busca_km)<=500)) { show(t("config.erro_raio"), "error"); return; }
+    const _mensOriginal = times?.[0]?.valor_mensalidade;
+    if (_mensOriginal != null && form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(_mensOriginal)) {
+      if (!(await confirmar(t("config.trocar_mensalidade", { de: fmtMoeda(_mensOriginal), para: fmtMoeda(form.valor_mensalidade) }), { textoOk:t("config.trocar_mensalidade_ok") }))) return;
+    }
+    // Detecta troca de tipo OU de subtipo — ambas zeram posições dos jogadores
+    const tipoMudou = tipoOriginal && form.id_tipo_time && String(form.id_tipo_time) !== String(tipoOriginal);
+    const subtipoMudou = ehTurmaFechada && form.id_subtipo && String(form.id_subtipo) !== String(subtipoOriginal);
+    if ((tipoMudou || subtipoMudou) && !confirmaTroca) {
+      try {
+        const jogs = await api.get(`jogador?id_jogador=gt.0&id_time=eq.${form.id_time}&id_posicao=not.is.null&select=id_jogador`);
+        setTextoConfirma("");
+        setConfirmaTroca({ qtd: (jogs||[]).length, motivo: tipoMudou ? "tipo" : "subtipo" });
+      } catch {
+        setConfirmaTroca({ qtd: 0, motivo: tipoMudou ? "tipo" : "subtipo" });
+      }
+      return;
+    }
+    await salvarDefinitivo(false);
+  }
+
+  function aplicarSubtipo(id_sub) {
+    const sub = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(id_sub));
+    setForm(f => ({ ...f,
+      id_subtipo: String(id_sub),
+      ...(sub ? {
+        numero_titulares: sub.numero_titulares,
+        quantidade_periodos: sub.quantidade_periodos,
+        minutos_padrao_periodo: sub.minutos_padrao_periodo,
+        permite_acrescimos: sub.permite_acrescimos,
+      } : {}),
+    }));
+  }
+
+  async function salvarDefinitivo(zerarPosicoes) {
+    setSaving(true);
+    try {
+      const body = {
+        nome: form.nome, telefone: form.telefone||null,
+        escudo_url: form.escudo_url||null,
+        id_campo: form.id_campo ? Number(form.id_campo) : null,
+        id_cidade_sede: form.id_cidade_sede ? Number(form.id_cidade_sede) : null,
+        id_tipo_time: form.id_tipo_time ? Number(form.id_tipo_time) : null,
+        id_subtipo: (ehTurmaFechada && form.id_subtipo) ? Number(form.id_subtipo) : null,
+        valor_mensalidade: form.valor_mensalidade ? Number(form.valor_mensalidade) : null,
+        saldo_inicial: form.saldo_inicial ? Number(form.saldo_inicial) : 0,
+        data_fundacao: form.data_fundacao||null,
+        numero_titulares: form.numero_titulares ? Number(form.numero_titulares) : null,
+        quantidade_periodos: form.quantidade_periodos ? Number(form.quantidade_periodos) : null,
+        minutos_padrao_periodo: form.minutos_padrao_periodo ? Number(form.minutos_padrao_periodo) : null,
+        permite_acrescimos: form.permite_acrescimos||"N",
+        tecnico: form.tecnico||null, presidente: form.presidente||null,
+        vice_presidente: form.vice_presidente||null, financeiro: form.financeiro||null,
+        vice_financeiro: form.vice_financeiro||null, marca_jogos: form.marca_jogos||null,
+        resp_redes_sociais: form.resp_redes_sociais||null, resp_eventos: form.resp_eventos||null,
+        raio_busca_km: form.raio_busca_km ? Number(form.raio_busca_km) : 50,
+        observacoes: form.observacoes||null, publico: form.publico !== false
+      };
+      // Modo de registro de gols: só para time normal e nunca grava nulo
+      // (regra: depois de definido, não volta a ficar indefinido).
+      if (!ehTurmaFechada && (form.modo_gol === "simples" || form.modo_gol === "detalhado")) {
+        body.modo_gol = form.modo_gol;
+      }
+      await api.patch(`time?id_time=eq.${form.id_time}`, body);
+      // Se trocou o tipo de time: zera a posição dos jogadores (cadastro atual),
+      // preservando o histórico das partidas (participacao não é tocada).
+      if (zerarPosicoes) {
+        try {
+          await api.patch(`jogador?id_time=eq.${form.id_time}&id_jogador=gt.0`, { id_posicao: null }, { permitirZero:true });
+          show(t("config.tipo_alterado"));
+        } catch(e) {
+          show(t("config.erro_limpar_posicoes"), "error");
+        }
+      } else {
+        show(t("config.salvas"));
+        setDirty(false);
+      }
+      setTipoOriginal(form.id_tipo_time ? String(form.id_tipo_time) : "");
+      setSubtipoOriginal(form.id_subtipo ? String(form.id_subtipo) : "");
+      setConfirmaTroca(null); setTextoConfirma("");
+      reload();
+    } catch (e) { show(e.message, "error"); }
+    finally { setSaving(false); }
+  }
+
+  if (loading) return <Spinner />;
+  if (!form) return (
+    <Card style={{ padding:24, textAlign:"center" }}>
+      <div style={{ fontSize:14, color:C.dim }}>{t("config.erro_carregar")}</div>
+    </Card>
+  );
+
+  return (
+    <Card style={{ padding:24 }}>
+      <style>{`
+        .identidade-row{display:flex;align-items:flex-start;gap:20px}
+        .cfg-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+        .cfg-grid-auto{display:grid;grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:12px}
+        .identidade-row .cfg-grid-2{flex:1}
+        @media(max-width:480px){
+          .identidade-row{flex-direction:column;align-items:center}
+          .identidade-row .cfg-grid-2{width:100%}
+          .cfg-grid-2{grid-template-columns:1fr}
+          .cfg-grid-auto{grid-template-columns:1fr}
+        }
+      `}</style>
+      {dialogo}
+      <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
+
+        {/* Identidade do Time */}
+        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.identidade")}</div>
+        <div className="identidade-row">
+          <ImageUpload label={t("temporada.escudo")} value={form.escudo_url||""} onUpload={url => set("escudo_url", url)} bucket="escudos" nomeArquivo={`time_${form.id_time}`}/>
+          <div className="cfg-grid-2">
+            <Input label={t("config.nome_time")} value={form.nome||""} onChange={e => set("nome", e.target.value)}/>
+            <div><Input label={t("config.telefone")} value={form.telefone||""} onChange={e => set("telefone", e.target.value)}/>{form.publico!==false&&<div style={{fontSize:11,color:C.gold,marginTop:4}}>{t("config.telefone_publico")}</div>}</div>
+            <Input label={t("config.data_fundacao")} type="date" value={form.data_fundacao||""} onChange={e => set("data_fundacao", e.target.value)}/>
+            <Select label={t("config.estado_uf")} value={ufSede} onChange={e => { setUfSede(e.target.value); set("id_cidade_sede", ""); }}>
+              {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
+            </Select>
+            <Select label={t("config.cidade_sede")} value={form.id_cidade_sede||""} onChange={e => set("id_cidade_sede", e.target.value)}>
+              <option value="">{cidades === null ? t("comum.carregando") : t("comum.selecione")}</option>
+              {(cidades||[]).map(c => <option key={c.id_cidade} value={c.id_cidade}>{c.nome}</option>)}
+            </Select>
+            <Select label={t("config.campo_principal")} value={form.id_campo||""} onChange={e => set("id_campo", e.target.value)}>
+              <option value="">{t("comum.selecione")}</option>
+              {(campos||[]).map(c => <option key={c.id_campo} value={c.id_campo}>{c.nome}</option>)}
+            </Select>
+            <Input label={t("config.valor_mensalidade")} type="number" min="0" step="0.01" value={form.valor_mensalidade||""} onChange={e => set("valor_mensalidade", e.target.value)}/>
+            <Input label={t("config.raio_busca")} type="number" min="1" step="1" value={form.raio_busca_km ?? 50} onChange={e => set("raio_busca_km", e.target.value)}/>
+            {!ehTurmaFechada && (
+              <Select label={t("config.registro_gols")} value={form.modo_gol||""} onChange={e => set("modo_gol", e.target.value)}>
+                <option value="" disabled>{t("config.selecione_ellipsis")}</option>
+                <option value="simples">{t("config.modo_simples")}</option>
+                <option value="detalhado">{t("config.modo_detalhado")}</option>
+              </Select>
+            )}
+            <Input label={t("config.saldo_inicial")} type="number" step="0.01" value={form.saldo_inicial||""} onChange={e => set("saldo_inicial", e.target.value)}/>
+          </div>
+        </div>
+
+        {/* Tipo de Time */}
+        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.tipo_time")}</div>
+        <div className="cfg-grid-2" style={{ alignItems:"end" }}>
+          <Select label={t("config.tipo_time")} value={form.id_tipo_time||""} onChange={e => aplicarTipo(e.target.value)}>
+            <option value="">{t("comum.selecione")}</option>
+            {tiposDoSelect.map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
+          </Select>
+          <div style={{ fontSize:11, color:C.dim, fontStyle:"italic", paddingBottom:4 }}>
+            {t("config.tipo_dica")}
+          </div>
+        </div>
+
+        {ehTurmaFechada && (
+          <div className="cfg-grid-2" style={{ alignItems:"end" }}>
+            <Select label={t("config.modalidade")} value={form.id_subtipo||""} onChange={e => aplicarSubtipo(e.target.value)}>
+              <option value="">{t("config.selecione_modalidade")}</option>
+              {subtiposDisponiveis.map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
+            </Select>
+            <div style={{ fontSize:11, color:C.dim, fontStyle:"italic", paddingBottom:4 }}>
+              {t("config.modalidade_dica")}
+            </div>
+          </div>
+        )}
+
+        {/* Regras do Jogo */}
+        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.regras_jogo")}</div>
+        <div className="cfg-grid-auto">
+          <Input label={t("config.num_titulares")}    type="number" min="1" value={form.numero_titulares||""} onChange={e => set("numero_titulares", e.target.value)} />
+          <Input label={t("config.qtd_periodos")}   type="number" min="1" value={form.quantidade_periodos||""} onChange={e => set("quantidade_periodos", e.target.value)} />
+          <Input label={t("config.min_periodo")} type="number" min="1" value={form.minutos_padrao_periodo||""} onChange={e => set("minutos_padrao_periodo", e.target.value)} />
+          <Select label={t("config.permite_acrescimos")} value={form.permite_acrescimos||"N"} onChange={e => set("permite_acrescimos", e.target.value)}>
+            <option value="N">{t("comum.nao")}</option>
+            <option value="S">{t("comum.sim")}</option>
+          </Select>
+        </div>
+
+        <details open={!!(form.tecnico||form.presidente||form.vice_presidente||form.financeiro||form.vice_financeiro||form.marca_jogos||form.resp_redes_sociais||form.resp_eventos)}>
+          <summary style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4, borderLeft:`3px solid ${C.gold}`, paddingLeft:10, cursor:"pointer", listStyle:"none" }}>
+            {t("config.comissao_atual")} <span style={{ color:C.dim, fontWeight:400, textTransform:"none" }}>{t("config.toque_expandir")}</span>
+          </summary>
+          <div className="cfg-grid-2" style={{ marginTop:14 }}>
+            <Input label={t("temporada.tecnico")}         value={form.tecnico||""}         onChange={e => set("tecnico",          e.target.value)} />
+            <Input label={t("temporada.presidente")}      value={form.presidente||""}      onChange={e => set("presidente",       e.target.value)} />
+            <Input label={t("temporada.vice_presidente")} value={form.vice_presidente||""} onChange={e => set("vice_presidente",  e.target.value)} />
+            <Input label={t("temporada.financeiro")}      value={form.financeiro||""}      onChange={e => set("financeiro",       e.target.value)} />
+            <Input label={t("temporada.vice_financeiro")} value={form.vice_financeiro||""} onChange={e => set("vice_financeiro",  e.target.value)} />
+            <Input label={t("temporada.marca_jogos")}     value={form.marca_jogos||""}     onChange={e => set("marca_jogos",      e.target.value)} />
+            <Input label={t("temporada.resp_redes")}     value={form.resp_redes_sociais||""} onChange={e => set("resp_redes_sociais", e.target.value)} />
+            <Input label={t("temporada.resp_eventos")}   value={form.resp_eventos||""}    onChange={e => set("resp_eventos",     e.target.value)} />
+          </div>
+        </details>
+        <Input label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
+        {/* Toggle público/privado */}
+        <div style={{ background: form.publico !== false ? C.win+"11" : C.loss+"11", border:`1px solid ${form.publico !== false ? C.win+"44" : C.loss+"44"}`, borderRadius:10, padding:"16px 20px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:16 }}>
+          <div>
+            <div style={{ fontWeight:700, fontSize:14, color: form.publico !== false ? C.win : C.loss, marginBottom:4 }}>
+              {form.publico !== false ? t("config.perfil_publico") : t("config.perfil_privado")}
+            </div>
+            <div style={{ fontSize:12, color:C.dim, lineHeight:1.5 }}>
+              {form.publico !== false
+                ? t("config.perfil_publico_desc")
+                : t("config.perfil_privado_desc")}
+            </div>
+          </div>
+          <button
+            onClick={() => set("publico", form.publico === false ? true : false)}
+            style={{ flexShrink:0, width:52, height:28, borderRadius:14, border:"none", cursor:"pointer", position:"relative", background: form.publico !== false ? C.win : C.dim, transition:"background 0.2s" }}>
+            <span style={{ position:"absolute", top:3, left: form.publico !== false ? 26 : 3, width:22, height:22, borderRadius:"50%", background:"white", transition:"left 0.2s", display:"block" }}/>
+          </button>
+        </div>
+
+        {/* Barra de salvar: fica visível (sticky) assim que houver alteração — sem precisar rolar até o fim */}
+        {(dirty || saving) && !readOnly ? (
+          <div style={{ position:"sticky", bottom:0, background:"#091F15ee", backdropFilter:"blur(4px)",
+            borderTop:`1px solid ${C.gold}`, borderRadius:"0 0 12px 12px", padding:"12px 16px",
+            display:"flex", alignItems:"center", justifyContent:"flex-end", gap:10, zIndex:50,
+            margin:"8px -24px -24px -24px" }}>
+            <span style={{ marginRight:"auto", fontSize:12, color:C.gold, fontWeight:700 }}>{t("config.alteracoes_nao_salvas")}</span>
+            <Btn onClick={salvar} disabled={saving}>{saving ? t("comum.salvando") : t("config.salvar_config")}</Btn>
+          </div>
+        ) : (
+          <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8 }}>
+            <Btn onClick={salvar} disabled={saving || readOnly}>{readOnly ? t("comum.somente_leitura") : t("config.salvar_config")}</Btn>
+          </div>
+        )}
+      </div>
+
+      {confirmaTroca && (
+        <Modal title={confirmaTroca.motivo === "subtipo" ? t("config.trocar_modalidade_titulo") : t("config.trocar_tipo_titulo")} onClose={() => { setConfirmaTroca(null); setTextoConfirma(""); }}>
+          <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+            <div style={{ background:`${C.loss}1A`, border:`1px solid ${C.loss}55`, borderRadius:8, padding:"12px 14px", fontSize:14, color:C.cream, lineHeight:1.5 }}>
+              {confirmaTroca.motivo === "subtipo"
+                ? <>{t("config.troca_modalidade_antes")}<b>{t("config.posicoes_removidas")}</b></>
+                : <>{t("config.troca_tipo_antes")}<b>{t("config.posicoes_removidas")}</b></>}
+              {confirmaTroca.qtd > 0 ? <>{t("config.afeta_sing")}<b>{t("config.afeta_jogadores", { n: confirmaTroca.qtd })}</b>{t("config.afeta_depois")}</> : "."}
+              <br/><br/>
+              {t("config.recadastrar_antes")}<b>{t("config.recadastrar_negrito")}</b>{t("config.recadastrar_meio")}{confirmaTroca.motivo === "subtipo" ? t("config.nova_modalidade") : t("config.novo_tipo")}{t("config.historico_preservado")}
+              <br/><br/>
+              <b>{t("config.nao_desfeita")}</b>
+            </div>
+            <div>
+              <div style={{ fontSize:13, color:C.dim, marginBottom:6 }}>{t("config.digite_antes")}<b style={{color:C.gold}}>TROCAR</b>{t("config.digite_depois")}</div>
+              <Input value={textoConfirma} onChange={e => setTextoConfirma(e.target.value)} placeholder={t("config.digite_placeholder")}/>
+            </div>
+            <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
+              <Btn variant="secondary" onClick={() => { setConfirmaTroca(null); setTextoConfirma(""); }}>{t("comum.cancelar")}</Btn>
+              <Btn variant="danger" disabled={textoConfirma.trim().toUpperCase() !== "TROCAR" || saving}
+                onClick={() => salvarDefinitivo(true)}>
+                {saving ? t("comum.salvando") : t("config.confirmar_troca")}
+              </Btn>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {!readOnly && (
+        <div style={{ marginTop:24, paddingTop:20, borderTop:`1px solid ${C.border}` }}>
+          <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.admins_time")}</div>
+          <div style={{ fontSize:13, color:C.dim, lineHeight:1.5, marginBottom:12 }}>
+            {t("config.admins_desc")}
+          </div>
+          <Btn onClick={() => setPedirAdmin(true)}>{t("config.solicitar_admin")}</Btn>
+          {(solicitacoesPend||[]).map(sol=>(
+            <div key={sol.id_solicitacao} style={{display:"flex",gap:10,alignItems:"center",marginTop:10,fontSize:13,color:C.dim}}>
+              <span>{t("config.solicitacao_pendente")} <b style={{color:C.cream}}>{sol.email}</b></span>
+              <Btn variant="secondary" style={{fontSize:11,padding:"4px 10px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(t("config.cancelar_solicitacao_q", { email: sol.email }), { perigoso:true, textoOk:t("config.cancelar_solicitacao") })))return; try{ await api.patch(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`,{status:"cancelada"}); show(t("config.solicitacao_cancelada")); reloadSolic(); }catch(e){ try{ await api.delete(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`); show(t("config.solicitacao_cancelada")); reloadSolic(); }catch(e2){ show(t("config.erro_cancelar_solicitacao"),"error"); } } }}>{t("config.cancelar_solicitacao")}</Btn>
+            </div>
+          ))}
+        </div>
+      )}
+      {pedirAdmin && <ModalSolicitarAdmin idTime={idTime} show={show} onClose={() => setPedirAdmin(false)}/>}
+    </Card>
+  );
+}
+
+// ============================================================================
+// Craque da Partida / Encontro — votação da galera (bloco compartilhado)
+// tipo: "partida" | "encontro" · placarPronto: trava (não abre sem placar salvo)
+// ============================================================================
