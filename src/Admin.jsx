@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.45.1";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.45.2";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -2784,7 +2784,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
 
 // ── Convocar para a próxima partida: card de convocação + link de presença ──
 function ConvocarPartida({ partida, time, idTime, show }) {
-  const { t: tr } = useIdioma();
+  const { t: tr, idioma } = useIdioma();
   const [gerando, setGerando] = useState(false);
   const [pronto, setPronto] = useState(null); // { arquivo, texto, url, copiou } quando pronto p/ compartilhar
 
@@ -6112,6 +6112,7 @@ function PaginaDicas({ ehTurmaFechada }) {
 }
 
 function PaginaAjuda() {
+  const { t } = useIdioma();
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:24, maxWidth:640 }}>
       <Card style={{ padding:32, textAlign:"center" }}>
@@ -6123,7 +6124,7 @@ function PaginaAjuda() {
           O manual contém o guia completo do sistema — desde o cadastro inicial
           até o controle de mensalidades. Atualizado para a versão atual.
         </div>
-        <a href="/manual.pdf?v=1.45.1" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.45.2" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -8899,13 +8900,6 @@ function CrudAdversarios({ idTime, show, readOnly }) {
 
   async function salvar() {
     if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
-    if (form.telefone && !telefoneValido(form.telefone)) { show(t("comum.telefone_invalido"), "error"); return; }
-    if (form.email && !emailValido(form.email)) { show(t("comum.email_invalido"), "error"); return; }
-    if (form.camisa && String(form.camisa).trim()) {
-      const dono=(jogadores||[]).find(j=>!j.data_fim&&String(j.camisa)===String(form.camisa).trim()&&j.id_jogador!==form.id_jogador);
-      if(dono){ show(t("cadjogadores.camisa_de_outro",{n:form.camisa,nome:dono.apelido||dono.nome}),"error"); return; }
-    }
-    if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show(t("comum.nascimento_futuro"),"error"); return; }
     setSaving(true);
     try {
       const body = { nome: form.nome.trim(), id_campo: form.id_campo?Number(form.id_campo):null, id_cidade: form.id_cidade?Number(form.id_cidade):null, contato: form.contato||null, observacoes: form.observacoes||null, id_time: idTime||null };
@@ -9210,7 +9204,7 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
         if (row["id"]) await api.patch(`time_interno?id_time_interno=eq.${row["id"]}`, body);
         else await api.post("time_interno", body);
       }
-      show(t("comum.importacao_concluida")); setResultadoImport(null); reload();
+      show(tr("comum.importacao_concluida")); setResultadoImport(null); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
@@ -9954,6 +9948,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
 
 function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }) {
   const { t: tr } = useIdioma();
+  const { confirmar, dialogo } = useConfirm();
   const ehNovo = !encontro;
   const [idEncontro, setIdEncontro] = useState(encontro?.id_encontro || null);
   const [craqueEnc, setCraqueEnc] = useState({ votacao_craque: encontro?.votacao_craque ?? null, id_craque: encontro?.id_craque ?? null });
@@ -10042,6 +10037,7 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+      {dialogo}
       <Btn variant="secondary" onClick={onVoltar} style={{ alignSelf:"flex-start" }}>← Voltar</Btn>
 
       {/* Cabeçalho do encontro */}
@@ -11041,6 +11037,7 @@ function ModalSolicitarAdmin({ idTime, onClose, show }) {
 }
 
 function ConfigTime({ idTime, show, readOnly }) {
+  const { t } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const { data: times, loading, reload } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=*&limit=1`) : Promise.resolve([]), [idTime]);
   const { data: campos  } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=*&order=nome.asc`) : Promise.resolve([]), [idTime]);
@@ -11414,7 +11411,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
   async function apurar(tk) {
     const t = tk || token; if (!t) return;
     try {
-      const r = await rpc("craque_apurar", { p_token: t });
+      const r = await api.post("rpc/craque_apurar", { p_token: t });
       if (!r?.erro) setTally(r.resultado || []);
     } catch { /* best-effort */ }
   }
