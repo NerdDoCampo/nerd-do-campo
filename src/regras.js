@@ -64,12 +64,55 @@ export function telefoneValido(v){ if(!v||!String(v).trim()) return true; const 
 export function emailValido(v){ if(!v||!String(v).trim()) return true; return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v).trim()); }
 
 // ── Caixa ──
+const _cent = (v) => Math.round((Number(v)||0)*100)/100;
+const _deltaMov = (m) => m.natureza==="receita" ? (Number(m.valor)||0)
+  : m.natureza==="despesa" ? -(Number(m.valor)||0) : 0;
+const _dataMov = (m) => String(m?.data_movimento||"").slice(0,10);
+
 export function totaisCaixa(movimentos, saldoInicial){
   const movs=movimentos||[];
   const totalReceitas=movs.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0);
   const totalDespesas=movs.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0);
   const inicial=Number(saldoInicial)||0;
   return { totalReceitas, totalDespesas, saldoAtual: inicial + totalReceitas - totalDespesas };
+}
+
+// v1.61 fase 3: saldo atual só até hoje; futuro é previsão separada.
+// Sem data válida conta como realizado (não some do saldo).
+export function resumoCaixa(movimentos, saldoInicial, hojeYMD){
+  const hoje=String(hojeYMD||"").slice(0,10);
+  let rec=0, desp=0, prevRec=0, prevDesp=0, qtdFuturos=0;
+  (movimentos||[]).forEach(m=>{
+    const v=Number(m.valor)||0; if(!v) return;
+    const futuro=hoje && _dataMov(m) > hoje;
+    if(futuro){ qtdFuturos++; if(m.natureza==="receita") prevRec+=v; else if(m.natureza==="despesa") prevDesp+=v; }
+    else if(m.natureza==="receita") rec+=v;
+    else if(m.natureza==="despesa") desp+=v;
+  });
+  const inicial=Number(saldoInicial)||0;
+  const saldoAtual=_cent(inicial+rec-desp);
+  const previstoLiquido=_cent(prevRec-prevDesp);
+  return { saldoInicial:_cent(inicial), totalReceitas:_cent(rec), totalDespesas:_cent(desp),
+    saldoAtual, previstoReceitas:_cent(prevRec), previstoDespesas:_cent(prevDesp),
+    previstoLiquido, saldoProjetado:_cent(saldoAtual+previstoLiquido), qtdFuturos };
+}
+
+// v1.61 fase 3: relatório por período que fecha a conta.
+// abertura = inicial + tudo antes de `de`; fechamento = abertura + entradas - saídas.
+export function resumoPeriodo(movimentos, saldoInicial, { de=null, ate=null }={}){
+  let abertura=Number(saldoInicial)||0, entradas=0, saidas=0;
+  const dentro=[];
+  (movimentos||[]).forEach(m=>{
+    const d=_dataMov(m);
+    if(de && d && d < de){ abertura+=_deltaMov(m); return; }
+    if(ate && d && d > ate) return;
+    dentro.push(m);
+    if(m.natureza==="receita") entradas+=Number(m.valor)||0;
+    else if(m.natureza==="despesa") saidas+=Number(m.valor)||0;
+  });
+  abertura=_cent(abertura); entradas=_cent(entradas); saidas=_cent(saidas);
+  return { abertura, entradas, saidas, saldoPeriodo:_cent(entradas-saidas),
+    fechamento:_cent(abertura+entradas-saidas), movimentos:dentro };
 }
 export function extratoAcumulado(movimentos, saldoInicial){
   let acc=Number(saldoInicial)||0;

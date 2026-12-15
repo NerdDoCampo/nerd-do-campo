@@ -3,7 +3,7 @@ import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } fro
 import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC } from "../regras";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.60.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.61.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -260,6 +260,50 @@ export const api = {
 };
 // PostgREST: PATCH/DELETE que não atinge nenhuma linha (RLS, id errado) volta
 // 200/204 com [] — sem isto o app mostra "sucesso" e nada muda (botão silencioso).
+// ── Financeiro v1.61 fase 4: tipo do sistema por código interno ──
+// Renomear/inativar o tipo na tela não quebra a sincronização: a busca é
+// pelo código (coluna tipo_movimento.codigo), com fallback pelo nome para
+// banco ainda sem o SQL v1.61 / tipo criado por trigger antigo.
+export async function obterTipoMovimentoSistema(idTime, codigo, descricao) {
+  try {
+    const porCodigo = await api.get(`tipo_movimento?id_time=eq.${idTime}&codigo=eq.${codigo}&select=id_tipo_movimento&limit=1`);
+    if (porCodigo?.[0]?.id_tipo_movimento) return porCodigo[0].id_tipo_movimento;
+  } catch(e) { /* coluna codigo ainda não existe: cai no nome */ }
+  try {
+    const porNome = await api.get(`tipo_movimento?id_time=eq.${idTime}&natureza=eq.receita&descricao=eq.${encodeURIComponent(descricao)}&select=id_tipo_movimento&limit=1`);
+    if (porNome?.[0]?.id_tipo_movimento) return porNome[0].id_tipo_movimento;
+  } catch(e) { /* segue para criar */ }
+  try {
+    const criado = await api.post(`tipo_movimento`, { descricao, natureza:"receita", status:"Ativo", id_time:idTime, codigo });
+    return (Array.isArray(criado) ? criado?.[0]?.id_tipo_movimento : criado?.id_tipo_movimento) || null;
+  } catch(e) {
+    try {
+      const criado = await api.post(`tipo_movimento`, { descricao, natureza:"receita", status:"Ativo", id_time:idTime });
+      return (Array.isArray(criado) ? criado?.[0]?.id_tipo_movimento : criado?.id_tipo_movimento) || null;
+    } catch(e2) { return null; } // sem categoria não bloqueia a receita
+  }
+}
+
+// Sincroniza UM movimento por origem (mensalidade/vendedor): a trava é o
+// índice único parcial no banco. Dois cliques/abas: o segundo INSERT bate
+// no índice (23505) e vira UPDATE do mesmo movimento — nunca duplica.
+export async function sincronizarMovimentoUnico(coluna, idOrigem, body) {
+  const existentes = await api.get(`movimento_caixa?${coluna}=eq.${idOrigem}&select=id_movimento`);
+  if (existentes && existentes.length > 0) {
+    await api.patch(`movimento_caixa?${coluna}=eq.${idOrigem}`, body);
+    return;
+  }
+  try {
+    await api.post(`movimento_caixa`, body);
+  } catch(e) {
+    if (/23505|duplicate key|uniq_mov|unique/i.test(e?.message || "")) {
+      await api.patch(`movimento_caixa?${coluna}=eq.${idOrigem}`, body);
+      return;
+    }
+    throw e;
+  }
+}
+
 export function exigirLinhas(res, msg) {
   if (!Array.isArray(res) || res.length === 0) throw new Error(msg || "Nada foi alterado — você pode não ter permissão para esta ação neste time.");
   return res;
