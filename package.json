@@ -1,6 +1,6 @@
 {
   "name": "nerd-do-campo",
-  "version": "1.41.0",
+  "version": "1.42.2",
   "private": true,
   "dependencies": {
     "react": "^18.2.0",

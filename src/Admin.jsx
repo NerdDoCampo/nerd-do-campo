@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.41.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.2";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -9,19 +9,6 @@ const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG"
 // Conta pública de demonstração — divulgada no login, no /conheca e no app público.
 const DEMO_EMAIL = "vemtestar@nerddocampo.com.br";
 const DEMO_SENHA = "teste2026";
-// Copia um valor solto (e-mail OU senha) para colar direto no campo.
-// Usa a API moderna e cai num fallback que funciona no iOS.
-async function copiarDemo(txt) {
-  try { if (navigator?.clipboard) { await navigator.clipboard.writeText(txt); return true; } } catch (e) { /* cai no fallback */ }
-  try {
-    const ta = document.createElement("textarea");
-    ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(ta);
-    return ok;
-  } catch (e) { return false; }
-}
 
 const C = {
   bg:      "#0B3D2E", surface: "#103D2A", surf2: "#174D36",
@@ -38,15 +25,46 @@ const C = {
 const NIVEIS_FORCA = { 1:{nome:"Iniciante", estrelas:"⭐"}, 2:{nome:"Mediano", estrelas:"⭐⭐"}, 3:{nome:"Bom", estrelas:"⭐⭐⭐"}, 4:{nome:"Craque", estrelas:"⭐⭐⭐⭐"} };
 
 // Carrega a logo do sistema uma única vez (cache em memória) para uso nos cards.
-let _logoCache = undefined; // undefined = não tentou; null = falhou; Image = ok
+let _logoCache = undefined; // undefined = não tentou; null = falhou/sem logo; Image = ok
+let _logoPromise = null;
+let _cardSemFoto = false; // retry de card sem foto externa (se ela contaminar o canvas)
 function carregarLogo() {
   if (_logoCache !== undefined) return Promise.resolve(_logoCache);
-  return new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => { _logoCache = img; resolve(img); };
-    img.onerror = () => { _logoCache = null; resolve(null); };
-    img.src = "/logo.png";
-  });
+  if (_logoPromise) return _logoPromise;
+  _logoPromise = (async () => {
+    // Via fetch+blob: a imagem vira blob: da mesma origem e NUNCA contamina
+    // (taint) o canvas — mesmo se /logo.png redirecionar p/ outro domínio.
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+      const res = await fetch("/logo.png", ctrl ? { signal: ctrl.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (res.ok) {
+        const blob = await res.blob();
+        if (blob && blob.size > 0 && String(blob.type || "").startsWith("image/")) {
+          const img = await new Promise(resolve => {
+            const i = new Image();
+            const u = window.URL.createObjectURL(blob);
+            i.onload = () => resolve(i);
+            i.onerror = () => { window.URL.revokeObjectURL(u); resolve(null); };
+            i.src = u;
+          });
+          if (img) { _logoCache = img; return img; }
+        }
+      }
+    } catch (e) { /* cai para o fallback abaixo */ }
+    const img = await new Promise(resolve => {
+      const i = new Image();
+      i.crossOrigin = "anonymous"; // sem CORS válido, onerror -> sem logo (não contamina)
+      const timer = setTimeout(() => resolve(null), 4000);
+      i.onload = () => { clearTimeout(timer); resolve(i); };
+      i.onerror = () => { clearTimeout(timer); resolve(null); };
+      i.src = "/logo.png";
+    });
+    _logoCache = img;
+    return img;
+  })();
+  return _logoPromise;
 }
 
 // Desenha a logo redonda com borda dourada e sombra no centro (cx,cy), raio r.
@@ -115,7 +133,7 @@ function distanciaKm(lat1, lon1, lat2, lon2) {
 }
 
 // ── Supabase ──────────────────────────────────────────────────
-const URL  = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
+const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
 const ANON = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54enRmZnVsbXZvaGR1dnVkYmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODY5ODMsImV4cCI6MjA5NTA2Mjk4M30.CwEmjukApMTJhkbKh1jlp4Q-IYrM26u-5SYx9p20nsg";
 
 let SESSION_TOKEN = sessionStorage.getItem("ndc_token") || null;
@@ -134,7 +152,7 @@ function emailUsuarioLogado() {
 }
 
 async function sbAuth(path, body) {
-  const res = await fetch(`${URL}/auth/v1/${path}`, {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
     method: "POST",
     headers: { apikey: ANON, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -146,7 +164,7 @@ async function sbAuth(path, body) {
 async function buscarUsuarioAtual() {
   if (!SESSION_TOKEN) return null;
   try {
-    const res = await fetch(`${URL}/auth/v1/user`, {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
       headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}` },
     });
     if (!res.ok) return null;
@@ -186,7 +204,7 @@ async function sb(path, opts = {}, _jaTentou = false) {
     Prefer: opts.prefer || "return=representation",
     ...opts.headers,
   };
-  const res = await fetch(`${URL}/rest/v1/${path}`, { headers, ...opts });
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers, ...opts });
   if (res.status === 401 && !_jaTentou && SESSION_TOKEN) {
     const renovou = await renovarToken();
     if (renovou) return sb(path, opts, true);
@@ -213,15 +231,21 @@ const api = {
   get:    (path)         => sb(path),
   post:   (path, body)   => { const r = sb(path, { method: "POST",   body: JSON.stringify(body) }); if (!String(path).startsWith("rpc/marcar_atividade")) _carimbarAtividade(); return r; },
   patch:  (path, body)   => { const r = sb(path, { method: "PATCH",  body: JSON.stringify(body) }); _carimbarAtividade(); return r; },
-  delete: (path)         => { const r = sb(path, { method: "DELETE",  prefer: "return=minimal" }); _carimbarAtividade(); return r; },
+  delete: (path, opts)   => { const r = sb(path, { method: "DELETE",  prefer: opts?.prefer || "return=minimal" }); _carimbarAtividade(); return r; },
 };
+// PostgREST: PATCH/DELETE que não atinge nenhuma linha (RLS, id errado) volta
+// 200/204 com [] — sem isto o app mostra "sucesso" e nada muda (botão silencioso).
+function exigirLinhas(res, msg) {
+  if (!Array.isArray(res) || res.length === 0) throw new Error(msg || "Nada foi alterado — você pode não ter permissão para esta ação neste time.");
+  return res;
+}
 
 // ── Upload de imagem para Supabase Storage ────────────────────
 async function uploadImagem(bucket, file, nomeArquivo) {
   const ext  = file.name.split(".").pop();
   const nome = nomeArquivo || `${Date.now()}_${Math.random().toString(36).slice(2)}`;
   const path = `${nome}.${ext}`;
-  const res = await fetch(`${URL}/storage/v1/object/${bucket}/${path}`, {
+  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
     method: "POST",
     headers: {
       apikey: ANON,
@@ -233,7 +257,7 @@ async function uploadImagem(bucket, file, nomeArquivo) {
   });
   if (!res.ok) throw new Error("Erro ao fazer upload da imagem");
   // Cache-bust na URL para garantir que o browser carregue a imagem nova
-  return `${URL}/storage/v1/object/public/${bucket}/${path}?t=${Date.now()}`;
+  return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${path}?t=${Date.now()}`;
 }
 
 // ── Componente de upload de imagem ────────────────────────────
@@ -291,11 +315,154 @@ function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
 // ── Paleta ────────────────────────────────────────────────────
 
 
-// Funções auxiliares compartilhadas
-function fmtDataP(ts) { return ts ? new Date(ts).toLocaleDateString(localeNerd()) : "—"; }
-// ── Tratamento de HORA — "hora da parede" (Caminho A) ──
-// Convenção: a hora é gravada e lida literalmente em UTC, sem conversão
-// de fuso. Assim "14h" digitado é "14h" em qualquer lugar do mundo.
+
+// ── Helpers v1.42: data local, temporada padrão, validações, compartilhar ──
+function hojeLocalYMD() {
+  try { return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()); }
+  catch(e){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+}
+function temporadaPadrao(lista) {
+  const l=(lista||[]).filter(Boolean); if(!l.length) return null;
+  const hoje=hojeLocalYMD();
+  const ini=t=>String(t.data_inicio||"").slice(0,10), fim=t=>String(t.data_fim||"").slice(0,10);
+  const atual=l.find(t=>t.atual===true||t.atual==="S"||t.eh_atual===true);
+  if(atual) return atual;
+  // ATUAL = período que contém hoje (mesma regra do selo ATUAL em Temporadas).
+  // Se houver sobreposição, vence a de início mais recente — sem depender da
+  // ordem em que a query devolveu a lista.
+  const contem=l.filter(t=>ini(t)&&ini(t)<=hoje&&(!fim(t)||fim(t)>=hoje))
+    .sort((a,b)=>ini(b).localeCompare(ini(a)));
+  if(contem.length) return contem[0];
+  // Nenhuma contém hoje: a próxima a começar; se todas já acabaram, a mais recente.
+  const futuras=l.filter(t=>ini(t)>hoje).sort((a,b)=>ini(a).localeCompare(ini(b)));
+  if(futuras.length) return futuras[0];
+  return [...l].sort((a,b)=>ini(b).localeCompare(ini(a)))[0];
+}
+function telefoneValido(v){ if(!v||!String(v).trim()) return true; const d=String(v).replace(/\D/g,""); return d.length>=10&&d.length<=13; }
+function emailValido(v){ if(!v||!String(v).trim()) return true; return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v).trim()); }
+async function canvasParaBlob(canvas){
+  if(!canvas) return null;
+  const blob = await new Promise(res=>{ try{ canvas.toBlob(b=>res(b&&b.size?b:null),"image/png"); }catch(e){ res(null); } });
+  if(blob) return blob;
+  // Fallback: toDataURL -> Blob (navegadores onde toBlob devolve null).
+  // Se o canvas estiver contaminado (tainted), toDataURL lança -> null.
+  try{
+    const dataUrl = canvas.toDataURL("image/png");
+    const b64 = dataUrl.split(",")[1];
+    if(!b64) return null;
+    const bin = atob(b64); const bytes = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    const b = new Blob([bytes], { type: "image/png" });
+    return b.size ? b : null;
+  }catch(e){ return null; }
+}
+// Gera o blob do card. `desenhar` pode ser o canvas pronto ou uma função que
+// desenha. Se a 1ª tentativa falhar (ex.: imagem externa contaminou o canvas),
+// redesenha SEM logo e SEM foto externa — a imagem sai mesmo assim.
+async function gerarBlobCard(desenhar){
+  const canvas = typeof desenhar === "function" ? await desenhar() : desenhar;
+  let blob = await canvasParaBlob(canvas);
+  if(!blob && typeof desenhar === "function"){
+    const logoSalva = _logoCache;
+    _logoCache = null; _cardSemFoto = true;
+    try{ blob = await canvasParaBlob(await desenhar()); }
+    catch(e){ blob = null; }
+    finally{ _logoCache = logoSalva; _cardSemFoto = false; }
+  }
+  return blob;
+}
+function baixarBlob(blob, nomeArquivo){
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = nomeArquivo;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>window.URL.revokeObjectURL(url), 4000); // revogar na hora cancela o download em alguns navegadores
+  return true;
+}
+function podeCompartilharArquivo(arquivo){
+  try{ return !!(arquivo && navigator.share && navigator.canShare && navigator.canShare({ files:[arquivo] })); }
+  catch(e){ return false; }
+}
+// Compartilha o arquivo se der; senão baixa. Retorna "share" | "download" | "cancelado" | false.
+async function compartilharArquivo(blob, nomeArquivo, texto){
+  let arquivo = null;
+  try{ arquivo = new File([blob], nomeArquivo, { type:"image/png" }); }catch(e){ arquivo = null; }
+  if(podeCompartilharArquivo(arquivo)){
+    try{ await navigator.share(texto ? { files:[arquivo], text:texto } : { files:[arquivo] }); return "share"; }
+    catch(e){ if(e && e.name === "AbortError") return "cancelado"; /* outro erro: cai p/ download */ }
+  }
+  try{ baixarBlob(blob, nomeArquivo); return "download"; }catch(e){ return false; }
+}
+async function compartilharCanvas(canvasOuDesenhar, nomeArquivo, texto, show){
+  let blob = null;
+  try{ blob = await gerarBlobCard(canvasOuDesenhar); }catch(e){ blob = null; }
+  if(!blob){ show&&show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.","error"); return false; }
+  const r = await compartilharArquivo(blob, nomeArquivo, texto);
+  if(r === "download") show&&show("Imagem baixada! É só anexar no grupo.","success");
+  if(!r) show&&show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.","error");
+  return r === "share" || r === "download";
+}
+
+// ── Limite de titulares (P0-9): vale em TODOS os caminhos ──
+function limiteTitularesValido(v){ const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; }
+// Se o limite não veio pronto (time ainda carregando ou numero_titulares vazio),
+// busca do time e, se vazio, da modalidade (tipo_time do subtipo/tipo).
+async function resolverLimiteTitulares(idTime, limiteAtual){
+  const pronto = limiteTitularesValido(limiteAtual);
+  if(pronto || !idTime) return pronto;
+  try{
+    const t = (await api.get(`time?id_time=eq.${idTime}&select=numero_titulares,id_tipo_time,id_subtipo&limit=1`))?.[0];
+    const doTime = limiteTitularesValido(t?.numero_titulares);
+    if(doTime) return doTime;
+    const idTipo = t?.id_subtipo || t?.id_tipo_time;
+    if(idTipo){
+      const tipo = (await api.get(`tipo_time?id_tipo_time=eq.${idTipo}&select=numero_titulares&limit=1`))?.[0];
+      return limiteTitularesValido(tipo?.numero_titulares);
+    }
+  }catch(e){ /* sem limite resolvido: não trava por erro de rede */ }
+  return null;
+}
+// Conta titulares direto no banco (a lista da tela pode estar desatualizada:
+// toggle não recarregava e dava para ligar o 12º, 13º... em sequência).
+async function contarTitularesBanco(idPartida, excluirIdParticipacao){
+  const rows = await api.get(`participacao?id_partida=eq.${idPartida}&titular=eq.S&id_jogador=gt.0&select=id_participacao`);
+  return (rows||[]).filter(r => String(r.id_participacao) !== String(excluirIdParticipacao)).length;
+}
+
+// ── Tratamento de DATA/HORA — "hora da parede" (convenção única) ──
+// A hora digitada (ex.: 14:00) é a hora exibida em TODO lugar: lista, ficha,
+// imagem e link público. Não é um instante com fuso; é texto de relógio.
+// Gravação: montarDataHoraUTC monta "YYYY-MM-DDTHH:MM:00.000Z".
+// Leitura: NUNCA passar o valor do banco direto para `new Date(...)`.
+//   O banco pode devolver sem fuso ("2026-12-20T14:00:00", coluna timestamp)
+//   ou com Z/offset ("...T14:00:00+00:00", timestamptz). Sem fuso, o JS
+//   interpreta como hora LOCAL do navegador e formatar em UTC somava +3h
+//   no Brasil (bug P0-4: admin 17:00, link público 14:00). Por isso a
+//   leitura extrai os componentes literais da string (ano/mês/dia/hora/
+//   minuto) e ignora o sufixo de fuso: nos dois formatos, os componentes
+//   são exatamente a hora da parede gravada. Dado antigo gravado como
+//   instante convertido (14h digitado -> 17:00Z) não tem como ser
+//   distinguido de um 17h digitado; ele continua exibindo o que está
+//   gravado, sem deslocamento novo.
+function partesParede(ts) {
+  const m = String(ts || "").match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+  if (!m) return null;
+  return { ano:+m[1], mes:+m[2], dia:+m[3], hora:+(m[4]||0), minuto:+(m[5]||0), temHora: m[4] !== undefined };
+}
+// Date "de mentira" em UTC com os componentes da parede — só para formatar
+// (toLocale* com timeZone:"UTC") e comparar; nunca é instante real.
+function dataParede(ts) {
+  const p = partesParede(ts);
+  return p ? new Date(Date.UTC(p.ano, p.mes-1, p.dia, p.hora, p.minuto)) : null;
+}
+// "Agora" na parede de São Paulo, no mesmo relógio de dataParede (comparações).
+function agoraParede() {
+  try {
+    const partes = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());
+    const v = {}; partes.forEach(x => { v[x.type] = x.value; });
+    return new Date(Date.UTC(+v.year, +v.month-1, +v.day, (+v.hour)%24, +v.minute));
+  } catch(e) { return new Date(); }
+}
 // Monta o timestamp para salvar: data (YYYY-MM-DD) + hora (HH:MM) -> ISO com Z
 function montarDataHoraUTC(dataYMD, horaHM) {
   if (!dataYMD) return null;
@@ -303,18 +470,26 @@ function montarDataHoraUTC(dataYMD, horaHM) {
   const [hh, mm] = h.split(":");
   return `${dataYMD}T${hh.padStart(2,"0")}:${mm}:00.000Z`;
 }
-// Lê a hora (HH:MM) de um timestamp, sem conversão de fuso
+// Lê a hora (HH:MM) literal, sem conversão de fuso
 function horaDeTS(ts) {
-  if (!ts) return "";
-  const d = new Date(ts);
-  return `${String(d.getUTCHours()).padStart(2,"0")}:${String(d.getUTCMinutes()).padStart(2,"0")}`;
+  const p = partesParede(ts);
+  return p ? `${String(p.hora).padStart(2,"0")}:${String(p.minuto).padStart(2,"0")}` : "";
 }
-// Lê a data (YYYY-MM-DD) de um timestamp, sem conversão de fuso
+// Lê a data (YYYY-MM-DD) literal, sem conversão de fuso
 function dataDeTS(ts) {
-  if (!ts) return "";
-  return String(ts).slice(0,10);
+  return ts ? String(ts).slice(0,10) : "";
 }
-function fmtHoraP(ts) { return ts ? new Date(ts).toLocaleTimeString(localeNerd(), { hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) : "—"; }
+function fmtDataParede(ts, opcoes) {
+  const d = dataParede(ts);
+  return d ? d.toLocaleDateString(localeNerd(), { ...(opcoes||{}), timeZone:"UTC" }) : "—";
+}
+function fmtHoraParede(ts) {
+  const p = partesParede(ts);
+  return p ? `${String(p.hora).padStart(2,"0")}:${String(p.minuto).padStart(2,"0")}` : "—";
+}
+// Funções auxiliares compartilhadas
+function fmtDataP(ts) { return fmtDataParede(ts); }
+function fmtHoraP(ts) { return fmtHoraParede(ts); }
 function resultadoP(p) {
   if (p.cancelada === "S") return { label:"Cancelado", cor:C.dim };
   if (p.gols_marcados === null) return { label:"Aguardando", cor:C.gold };
@@ -333,7 +508,7 @@ function BadgeP({ label, cor }) {
 // VISÃO DO APP PÚBLICO — espelhada no admin
 // ══════════════════════════════════════════════════════════════
 
-function fmtDataA(ts) { return ts ? new Date(ts).toLocaleDateString(localeNerd(), { timeZone:"UTC" }) : "—"; }
+function fmtDataA(ts) { return fmtDataParede(ts); }
 // valida link de localização: aceita vazio, ou texto que CONTENHA uma URL
 function extrairURL(v) {
   if (!v) return null;
@@ -355,7 +530,7 @@ function linkLocalValido(v) {
 function normalizarLink(v) {
   return extrairURL(v); // retorna a URL pronta, ou null se não achar
 }
-function fmtHoraA(ts) { return ts ? new Date(ts).toLocaleTimeString(localeNerd(), { hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) : "—"; }
+function fmtHoraA(ts) { return fmtHoraParede(ts); }
 function resultadoA(p) {
   if (p.cancelada === "S") return { label:"Cancelado", cor:C.dim };
   if (p.gols_marcados === null) return { label:"Aguardando", cor:C.gold };
@@ -374,8 +549,14 @@ function VisaoGeral({ temporada }) {
   );
   const { data: topGols }   = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&order=gols_marcados.desc&limit=5`), [temporada.id_temporada]);
   const { data: topAssist } = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&order=assistencias.desc&limit=5`), [temporada.id_temporada]);
+  const { data: turmaJogsVG } = useQuery(() => sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`).catch(()=>[]), [temporada.id_temporada]);
+  const { data: encontrosVG } = useQuery(() => sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro,data`).catch(()=>[]), [temporada.id_temporada]);
+  const { data: jogosVG } = useQuery(() => sb(`encontro_jogo?select=id_encontro_jogo,placar_a,placar_b,encontro!inner(id_temporada)&encontro.id_temporada=eq.${temporada.id_temporada}`).catch(()=>[]), [temporada.id_temporada]);
 
   if (loading) return <Spinner />;
+  const ehTurmaVG = (encontrosVG||[]).length>0;
+  const topGolsEfetivo = ehTurmaVG ? [...(turmaJogsVG||[])].filter(j=>(j.gols||0)>0).sort((a,b)=>b.gols-a.gols).slice(0,5).map(j=>({jogador:j.apelido||j.nome,camisa:j.camisa||"",posicao:`${j.presencas||0} presença(s)`,gols_marcados:j.gols})) : topGols;
+  const topAssistEfetivo = ehTurmaVG ? [...(turmaJogsVG||[])].filter(j=>(j.assistencias||0)>0).sort((a,b)=>b.assistencias-a.assistencias).slice(0,5).map(j=>({jogador:j.apelido||j.nome,camisa:j.camisa||"",posicao:`${j.presencas||0} presença(s)`,assistencias:j.assistencias})) : topAssist;
 
   const jogadas = (partidas||[]).filter(p => p.cancelada !== "S" && p.gols_marcados !== null);
   const v  = jogadas.filter(p => p.gols_marcados > p.gols_sofridos).length;
@@ -449,6 +630,14 @@ function VisaoGeral({ temporada }) {
         </Card>
       )}
       <style>{`.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}@media(max-width:480px){.stat-grid{grid-template-columns:repeat(2,1fr)}}`}</style>
+      {ehTurmaVG ? (<>
+      <div className="stat-grid">
+        <StatCard label="Encontros" value={(encontrosVG||[]).length}/>
+        <StatCard label="Jogos de rodízio" value={(jogosVG||[]).length}/>
+        <StatCard label="Gols" value={(turmaJogsVG||[]).reduce((a,j)=>a+(j.gols||0),0)}/>
+        <StatCard label="Presenças" value={(turmaJogsVG||[]).reduce((a,j)=>a+(j.presencas||0),0)}/>
+      </div>
+      </>) : (<>
       <div className="stat-grid">
         <StatCard label="Jogos" value={jogadas.length}/>
         <StatCard label="Vitórias" value={v} cor={C.win}/>
@@ -461,6 +650,7 @@ function VisaoGeral({ temporada }) {
         <StatCard label="Gols Contra" value={gs} cor={C.dim}/>
         <StatCard label="Aproveit." value={`${pct}%`} cor={pct>=60?C.win:pct>=40?C.draw:C.loss}/>
       </div>
+      </>)}
 
       <style>{`.duo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:480px){.duo-grid{grid-template-columns:1fr}}`}</style>
       <div className="duo-grid">
@@ -490,8 +680,8 @@ function VisaoGeral({ temporada }) {
       </div>
 
       <div className="duo-grid">
-        <Card><div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>⚽ Artilheiros</div><RankList items={topGols} valKey="gols_marcados" cor={C.gold}/></Card>
-        <Card><div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>🅰️ Assistências</div><RankList items={topAssist} valKey="assistencias" cor={C.win}/></Card>
+        <Card><div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>⚽ Artilheiros</div><RankList items={topGolsEfetivo} valKey="gols_marcados" cor={C.gold}/></Card>
+        <Card><div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>🅰️ Assistências</div><RankList items={topAssistEfetivo} valKey="assistencias" cor={C.win}/></Card>
       </div>
     </div>
   );
@@ -594,7 +784,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                   }
                   <div style={{ minWidth:0 }}>
                     <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                    <div style={{ fontSize:10, color:C.dim }}>{p.posicao?.nome}</div>
+                    <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
                   </div>
                   {p.capitao==="S" && <span title="Capitão" style={{ fontSize:14, marginLeft:"auto" }}>©</span>}
                 </div>
@@ -612,7 +802,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                     <div style={{ width:28, height:28, borderRadius:"50%", background:C.border, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:C.dim, fontSize:11, flexShrink:0 }}>{p.camisa}</div>
                     <div style={{ minWidth:0 }}>
                       <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                      <div style={{ fontSize:10, color:C.dim }}>{p.posicao?.nome}</div>
+                      <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
                     </div>
                   </div>
                 ))}
@@ -698,10 +888,10 @@ function Elenco({ time, temporada }) {
   );
   if (loading) return <Spinner />;
   const ativos = (jogadores||[]).filter(j => !j.data_fim);
-  const grupos = [...new Set(ativos.map(j => j.posicao?.nome).filter(Boolean))]
+  const grupos = [...new Set(ativos.map(j => nomePosicaoLimpo(j.posicao?.nome)).filter(Boolean))]
     .sort((a, b) => {
-      const ordemA = ativos.find(j => j.posicao?.nome === a)?.posicao?.ordem ?? 999;
-      const ordemB = ativos.find(j => j.posicao?.nome === b)?.posicao?.ordem ?? 999;
+      const ordemA = ativos.find(j => nomePosicaoLimpo(j.posicao?.nome) === a)?.posicao?.ordem ?? 999;
+      const ordemB = ativos.find(j => nomePosicaoLimpo(j.posicao?.nome) === b)?.posicao?.ordem ?? 999;
       return ordemA - ordemB;
     });
   const uniformes = [
@@ -752,7 +942,7 @@ function Elenco({ time, temporada }) {
         </div>
       </Card>
       {grupos.map(grupo => {
-        const jogs = ativos.filter(j => j.posicao?.nome === grupo)
+        const jogs = ativos.filter(j => nomePosicaoLimpo(j.posicao?.nome) === grupo)
           .sort((a, b) => {
             const na = Number(a.camisa), nb = Number(b.camisa);
             if (!isNaN(na) && !isNaN(nb)) return na - nb;
@@ -794,8 +984,21 @@ function Estatisticas({ time, temporada }) {
     () => temporada?.id_temporada ? sb(`vw_craque_ano?id_temporada=eq.${temporada.id_temporada}&select=id_jogador,titulos,jogador:id_jogador(nome,apelido,camisa,foto_url)&order=titulos.desc`) : Promise.resolve([]),
     [temporada?.id_temporada]
   );
+  const { data: turmaJogs } = useQuery(
+    () => temporada?.id_temporada ? sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`).catch(()=>[]) : Promise.resolve([]),
+    [temporada?.id_temporada]
+  );
   if (loading) return <Spinner />;
-  const sorted = [...(stats||[])].sort((a,b) => {
+  const _mapaStats={}; (stats||[]).forEach(j=>{_mapaStats[j.id_jogador]={...j};});
+  (turmaJogs||[]).forEach(j=>{ const atual=_mapaStats[j.id_jogador]||{id_jogador:j.id_jogador,jogador:j.apelido||j.nome,camisa:j.camisa||"",posicao:"",total_partidas:0,partidas_titular:0,partidas_reserva:0,partidas_capitao:0,gols_marcados:0,assistencias:0,gols_contra:0,cartoes_amarelos:0,cartoes_vermelhos:0};
+    atual.total_partidas=(atual.total_partidas||0)+(j.presencas||0);
+    atual.gols_marcados=(atual.gols_marcados||0)+(j.gols||0);
+    atual.assistencias=(atual.assistencias||0)+(j.assistencias||0);
+    atual.gols_contra=(atual.gols_contra||0)+(j.gols_contra||0);
+    atual.cartoes_amarelos=(atual.cartoes_amarelos||0)+(j.cartoes_amarelos||j.cartao_amarelo||0);
+    atual.cartoes_vermelhos=(atual.cartoes_vermelhos||0)+(j.cartoes_vermelhos||j.cartao_vermelho||0);
+    _mapaStats[j.id_jogador]=atual; });
+  const sorted = Object.values(_mapaStats).sort((a,b) => {
     const va=a[sortKey]??0; const vb=b[sortKey]??0;
     return asc?va-vb:vb-va;
   });
@@ -927,7 +1130,17 @@ function Gols({ temporada }) {
 function VisaoAppPublico({ time, temporadas, onNavegar }) {
   const [aba, setAba] = useState(0);
   const [temporadaSel, setTemporadaSel] = useState(null);
-  useEffect(() => { if (temporadas?.length && !temporadaSel) setTemporadaSel(temporadas[0]); }, [temporadas]);
+  const [manual, setManual] = useState(null); // {idTime,idTemporada} escolhido à mão
+  useEffect(() => {
+    const lista = temporadas || [];
+    if (!lista.length) { if (temporadaSel) setTemporadaSel(null); return; }
+    const escolhida = manual && manual.idTime === time?.id_time
+      ? lista.find(t => t.id_temporada === manual.idTemporada) : null;
+    // Sem escolha manual deste time: sempre a ATUAL (reavalia quando a lista
+    // muda — ex.: temporada nova criada — e ao trocar de time).
+    setTemporadaSel(escolhida || temporadaPadrao(lista));
+    // eslint-disable-next-line
+  }, [temporadas, manual, time?.id_time]);
 
   const TABS_P = [
     { label:"Visão Geral", icon:"📊" },
@@ -975,7 +1188,7 @@ function VisaoAppPublico({ time, temporadas, onNavegar }) {
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
             {(temporadas||[]).map(t => (
               <button key={t.id_temporada}
-                onClick={() => setTemporadaSel(t)}
+                onClick={() => { setManual({ idTime: time?.id_time, idTemporada: t.id_temporada }); setTemporadaSel(t); }}
                 style={{ background: temporadaSel?.id_temporada === t.id_temporada ? C.gold : C.surface,
                   color: temporadaSel?.id_temporada === t.id_temporada ? "#0B3D2E" : C.cream,
                   border:`1px solid ${temporadaSel?.id_temporada === t.id_temporada ? C.gold : C.border}`,
@@ -1071,8 +1284,13 @@ function lerExcel(file) {
         const wb = XLSX.read(e.target.result, { type: "array", cellDates: true });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(ws, { defval: "", raw: false });
-        resolve(rows);
-      } catch (err) { reject(err); }
+        const uteis = (rows||[]).filter(r=>Object.values(r).some(v=>String(v||"").trim()!==""));
+        if(!uteis.length) { reject(new Error("Arquivo vazio ou formato não reconhecido. Nenhum dado foi importado. Baixe o modelo em Exportar e preencha a aba Dados.")); return; }
+        const cabecalhos = Object.keys(uteis[0]||{});
+        if(!cabecalhos.some(c=>["nome","descricao","data"].includes(String(c).trim().toLowerCase()))) { reject(new Error(`Formato não reconhecido: a primeira linha deve ter as colunas do modelo (encontrei: ${cabecalhos.join(", ")||"nenhuma"}). Nenhum dado foi importado.`)); return; }
+        uteis.forEach(r=>{ if(r.id!==undefined&&r.id!==""){ ["id_jogador","id_adversario","id_campo","id_temporada","id_partida","id_time_interno","id_evento"].forEach(k=>{ if(r[k]===undefined||r[k]==="") r[k]=r.id; }); } });
+        resolve(uteis);
+      } catch (err) { reject(err?.message?.includes("importado")?err:new Error("Arquivo vazio ou formato não reconhecido. Nenhum dado foi importado. Use o modelo baixado em Exportar (.xlsx).")); }
     };
     reader.onerror = () => reject(new Error("Erro ao ler arquivo"));
     reader.readAsArrayBuffer(file);
@@ -1085,12 +1303,13 @@ function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
   return (
     <div style={{ display:"flex", gap:8 }}>
       <button onClick={onExportar} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
-        📥 {t("comum.exportar")}
+        📥 {t("comum.exportar")} / modelo
       </button>
       <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📤 {loadingImport?t("comum.validando"):t("comum.importar")}
       </button>
       <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={e => { if(e.target.files[0]) onImportar(e.target.files[0]); e.target.value=""; }} style={{ display:"none" }}/>
+      <span style={{ fontSize:11, color:"#8FAF9A", alignSelf:"center" }}>Importar: baixe o modelo em Exportar, preencha a aba Dados sem mudar os cabeçalhos e envie o .xlsx. É tudo-ou-nada: se der erro, nada é importado.</span>
     </div>
   );
 }
@@ -1099,13 +1318,13 @@ function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
   const { t } = useIdioma();
   if (!resultado) return null;
   const { erros, validos, mensagem, resumo } = resultado;
-  const temErros = erros && erros.length > 0;
+  const temErros = (erros && erros.length > 0) || !validos;
   return (
     <div style={{ position:"fixed", inset:0, background:"#00000088", display:"flex", alignItems:"center", justifyContent:"center", zIndex:600, padding:24 }}>
       <div style={{ background:"#103D2A", borderRadius:12, border:"1px solid #1F5C3E", width:"100%", maxWidth:600, maxHeight:"80vh", display:"flex", flexDirection:"column" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 20px", borderBottom:"1px solid #1F5C3E" }}>
           <span style={{ fontWeight:700, fontSize:16, textTransform:"uppercase", color:temErros?"#E53935":"#4CAF50" }}>
-            {temErros?`❌ ${t("comum.erros_encontrados")}`:`✅ ${t("comum.pronto_importar")}`}
+            {temErros?"❌ Nada para importar":`✅ ${t("comum.pronto_importar")}`}
           </span>
           <button onClick={onClose} aria-label={t("comum.fechar")} style={{ background:"none", border:"none", color:"#8FAF9A", fontSize:20, cursor:"pointer" }}>✕</button>
         </div>
@@ -1425,16 +1644,93 @@ function useQuery(fetcher, deps = []) {
     catch (e) { setError(e.message); }
     finally { setLoading(false); }
   }, deps);
-  useEffect(() => { load(); }, [load]);
+  const _seq = useRef(0);
+  useEffect(() => { setData(null); const seq=++_seq.current; (async()=>{ setLoading(true); try{ const r=await fetcher(); if(_seq.current===seq) setData(r); }catch(e){ if(_seq.current===seq) setError(e.message); }finally{ if(_seq.current===seq) setLoading(false); } })(); }, [load]);
   return { data, loading, error, reload: load };
 }
 
 const _semAcento = (s) => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-function fmtData(ts) { return ts ? new Date(ts).toLocaleDateString(localeNerd()) : "—"; }
-function fmtHora(ts) { return ts ? new Date(ts).toLocaleTimeString(localeNerd(), { hour: "2-digit", minute: "2-digit", timeZone:"UTC" }) : "—"; }
+// Nome comparável: sem acento/caixa/espaço repetido ("Futebol  de Campo" = "futebol de campo").
+const nomeNormalizado = (s) => _semAcento(s).trim().replace(/\s+/g, " ");
+// Tipos sem duplicar por nome normalizado (+ turma fechada é outro tipo).
+// Entre duplicados, fica o que TEM posições (o órfão sem posições era o que
+// aparecia primeiro no cadastro e deixava o time sem posição nenhuma);
+// empate: mais posições, depois menor id. qtdPosicoes: {id_tipo_time: n}.
+function tiposSemDuplicar(tipos, qtdPosicoes) {
+  const porChave = new Map();
+  (tipos||[]).forEach(tp => {
+    const chave = nomeNormalizado(tp.descricao) + "|" + (tp.eh_turma_fechada ? "turma" : "normal");
+    const atual = porChave.get(chave);
+    const qtd = (qtdPosicoes||{})[tp.id_tipo_time] || 0;
+    const qtdAtual = atual ? ((qtdPosicoes||{})[atual.id_tipo_time] || 0) : -1;
+    if (!atual || qtd > qtdAtual || (qtd === qtdAtual && tp.id_tipo_time < atual.id_tipo_time)) porChave.set(chave, tp);
+  });
+  return [...porChave.values()].sort((a,b) => String(a.descricao).localeCompare(String(b.descricao), "pt-BR"));
+}
+
+// Posições: a mesclagem de duplicadas (SQL v1.42.1) inativa a duplicada e
+// renomeia para "Goleiro (duplicada mesclada em #1)". Nenhuma lista de seleção
+// pode mostrar isso: só posição ativa, nome limpo e uma por nome. Se o grupo
+// só tiver mescladas (canônica sumiu/inativou), entra UMA representante com o
+// nome limpo para a posição não desaparecer da tela até o SQL da v1.42.2
+// reativar a canônica e migrar as referências.
+const RE_POSICAO_MESCLADA = /\s*\(duplicad[ao] mesclad[ao] em #\d+\)\s*$/i;
+function nomePosicaoLimpo(nome) {
+  let n = String(nome || "").trim();
+  while (RE_POSICAO_MESCLADA.test(n)) n = n.replace(RE_POSICAO_MESCLADA, "").trim();
+  return n;
+}
+function posicaoMesclada(pos) { return RE_POSICAO_MESCLADA.test(String(pos?.nome || "")); }
+function posicoesSelecionaveis(lista) {
+  const todas = (lista || []).filter(pos => pos && nomePosicaoLimpo(pos.nome));
+  const idsPai = new Set(todas.filter(pos => pos.id_posicao_pai).map(pos => pos.id_posicao_pai));
+  const grupos = new Map();
+  todas.forEach(pos => {
+    const chave = nomeNormalizado(nomePosicaoLimpo(pos.nome));
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave).push(pos);
+  });
+  const escolhidas = [];
+  grupos.forEach(grupo => {
+    const ordenado = [...grupo].sort((a, b) => {
+      const nota = (x) => (!x.data_fim && !posicaoMesclada(x)) ? 0 : (!posicaoMesclada(x) ? 1 : 2);
+      if (nota(a) !== nota(b)) return nota(a) - nota(b);
+      const paiA = idsPai.has(a.id_posicao) ? 0 : 1, paiB = idsPai.has(b.id_posicao) ? 0 : 1;
+      if (paiA !== paiB) return paiA - paiB;
+      const ordA = a.ordem ?? 999, ordB = b.ordem ?? 999;
+      if (ordA !== ordB) return ordA - ordB;
+      return (a.id_posicao || 0) - (b.id_posicao || 0);
+    });
+    const esc = ordenado[0];
+    // Inativa comum (sem mescla no grupo) não é selecionável.
+    if (esc.data_fim && !grupo.some(posicaoMesclada)) return;
+    escolhidas.push({ ...esc, nome: nomePosicaoLimpo(esc.nome) });
+  });
+  // Filha cujo pai era a duplicada mesclada passa a apontar para a representante.
+  const porId = new Map(todas.map(pos => [pos.id_posicao, pos]));
+  const repPorChave = new Map(escolhidas.map(pos => [nomeNormalizado(pos.nome), pos]));
+  return escolhidas.map(pos => {
+    if (!pos.id_posicao_pai || escolhidas.some(x => x.id_posicao === pos.id_posicao_pai)) return pos;
+    const pai = porId.get(pos.id_posicao_pai);
+    const rep = pai ? repPorChave.get(nomeNormalizado(nomePosicaoLimpo(pai.nome))) : null;
+    return { ...pos, id_posicao_pai: rep && rep.id_posicao !== pos.id_posicao ? rep.id_posicao : null };
+  }).sort((a, b) => ((a.ordem ?? 999) - (b.ordem ?? 999)) || String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+}
+// Tela de consulta: só ativas de verdade (mesclada/inativa nem como representante).
+function posicoesSomenteAtivas(lista) { return posicoesSelecionaveis(lista).filter(pos => !pos.data_fim); }
+// Erro do caixa em português claro, sem código/constraint crus para o gestor.
+function erroCaixaAmigavel(e) {
+  const m = String(e?.message || e || "");
+  if (/23514|movimento_caixa_origem_check/.test(m)) return "O banco ainda não aceita lançamento manual: falta rodar a atualização do caixa (SQL da v1.42.2) no Supabase. Nada foi salvo — rode a atualização e tente de novo.";
+  if (/23503|foreign key/i.test(m)) return "Não consegui salvar: o tipo de movimento escolhido não existe mais. Recarregue a página e tente de novo.";
+  if (/row-level security|42501|permission denied/i.test(m)) return "Sem permissão para lançar no caixa deste time. Fale com o administrador do time.";
+  return "Não consegui salvar o lançamento. Confira tipo, valor e data e tente de novo.";
+}
+function fmtData(ts) { return fmtDataParede(ts); }
+function fmtHora(ts) { return fmtHoraParede(ts); }
 function resultado(p) {
   if (p.cancelada === "S")      return { label: "Cancelado", cor: C.dim };
-  if (p.gols_marcados === null) return { label: "Pendente",  cor: C.dim };
+  if (p.gols_marcados === null || p.gols_marcados === undefined) return { label: "Pendente",  cor: C.dim };
   if (p.gols_marcados > p.gols_sofridos) return { label: "Vitória", cor: C.win };
   if (p.gols_marcados < p.gols_sofridos) return { label: "Derrota", cor: C.loss };
   return { label: "Empate", cor: C.draw };
@@ -1592,7 +1888,6 @@ function Login({ onLogin, aviso }) {
   const [emailRec, setEmailRec] = useState("");
   const [enviandoRec, setEnviandoRec] = useState(false);
   const [msgRec, setMsgRec] = useState(null);
-  const [copiadoDemo, setCopiadoDemo] = useState("");
 
   async function handleLogin(emailArg, senhaArg) {
     const mail = typeof emailArg === "string" ? emailArg : email;
@@ -1677,20 +1972,7 @@ function Login({ onLogin, aviso }) {
         <div style={{ fontSize:12, color:C.cream, lineHeight:1.5, marginBottom:10 }}>
           {t("login.demo_texto")}
         </div>
-        <div style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 11px", marginBottom:10 }}>
-          {[["email",t("login.email"),DEMO_EMAIL],["senha",t("login.senha"),DEMO_SENHA]].map(([campo, rotulo, valor], idx) => (
-            <div key={campo} style={{ display:"flex", alignItems:"center", gap:8, padding:"5px 0", borderTop: idx === 0 ? "none" : `1px solid ${C.border}` }}>
-              <span style={{ color:C.dim, fontSize:11.5, width:46, flexShrink:0 }}>{rotulo}</span>
-              <span style={{ color:C.cream, fontFamily:"monospace", fontSize:11.5, flex:1, wordBreak:"break-all" }}>{valor}</span>
-              <button onClick={async () => { const ok = await copiarDemo(valor); setCopiadoDemo(ok ? campo : "erro"); setTimeout(() => setCopiadoDemo(""), 2000); }}
-                aria-label={`Copiar ${rotulo.toLowerCase()}`}
-                style={{ background:"transparent", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:6, padding:"4px 9px", fontSize:11, fontWeight:700, cursor:"pointer", fontFamily:"inherit", flexShrink:0 }}>
-                {copiadoDemo === campo ? "✅" : "📋"}
-              </button>
-            </div>
-          ))}
-        </div>
-        {copiadoDemo === "erro" && <div style={{ fontSize:11, color:C.dim, marginBottom:8 }}>{t("login.copiar_erro")}</div>}
+        <div style={{fontSize:12,color:C.dim,lineHeight:1.5,marginBottom:10}}>Entre com um toque, sem digitar nada. Conta compartilhada de demonstração: não coloque dados reais.</div>
         <button onClick={() => { setEmail(DEMO_EMAIL); setSenha(DEMO_SENHA); handleLogin(DEMO_EMAIL, DEMO_SENHA); }} disabled={loading}
           style={{ width:"100%", background:C.gold, color:"#0B3D2E", border:"none", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, cursor:loading?"default":"pointer", fontFamily:"inherit" }}>
           {loading ? t("login.entrando") : t("login.demo_botao")}
@@ -1722,6 +2004,7 @@ function Login({ onLogin, aviso }) {
                 {msgRec.txt}
               </div>
             )}
+            <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>A recuperação é pelo e-mail cadastrado. Se o e-mail estiver errado ou você não tiver mais acesso a ele, chama a gente no WhatsApp <a href="https://wa.me/5551994418950?text=Oi!%20N%C3%A3o%20consigo%20recuperar%20minha%20senha%20do%20Nerd%20do%20Campo." target="_blank" rel="noopener noreferrer" style={{color:C.win,fontWeight:700}}>(51) 99441-8950</a> que a gente ajuda a recuperar o acesso.</div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
               <Btn variant="secondary" onClick={() => setModalRecuperar(false)}>{t("login.fechar")}</Btn>
               <Btn onClick={enviarRecuperacao} disabled={enviandoRec}>{enviandoRec ? t("login.enviando") : t("login.enviar_link")}</Btn>
@@ -1742,7 +2025,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
   // Tipo do time e posições do tipo — para resolver a ordem do pai no esquema tático
   const { data: _timeLista } = useQuery(() => temporada?.id_time ? api.get(`time?id_time=eq.${temporada.id_time}&select=id_tipo_time,id_subtipo&limit=1`) : Promise.resolve([]), [temporada]);
   const _tipoLista = _timeLista?.[0]?.id_subtipo || _timeLista?.[0]?.id_tipo_time;
-  const { data: _posLista } = useQuery(() => _tipoLista ? api.get(`posicao?id_tipo_time=eq.${_tipoLista}&select=id_posicao,id_posicao_pai,ordem`) : Promise.resolve([]), [_tipoLista]);
+  const { data: _posLista } = useQuery(() => _tipoLista ? api.get(`posicao?id_tipo_time=eq.${_tipoLista}&data_fim=is.null&select=id_posicao,id_posicao_pai,ordem`) : Promise.resolve([]), [_tipoLista]);
   const mapaPosLista = {};
   (_posLista || []).forEach(p => { mapaPosLista[p.id_posicao] = p; });
 
@@ -1774,7 +2057,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
         const mes = partes[1]?.padStart(2,"0") || "01";
         const ano = partes[2] || new Date().getFullYear();
         const hora = String(row.hora||"00:00");
-        const dataISO = `${ano}-${mes}-${dia}T${hora}:00`;
+        const dataISO = montarDataHoraUTC(`${ano}-${mes}-${dia}`, hora); // mesma convenção da tela (hora da parede com Z)
         const gm = row["gols_marcados"] !== "" ? Number(row["gols_marcados"]) : null;
         const gs = row["gols_sofridos"] !== "" ? Number(row["gols_sofridos"]) : null;
         const body = {
@@ -1812,7 +2095,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
               (partidas||[]).map(p => ({
                 id_partida: p.id_partida,
                 adversario: p.adversario?.nome||"",
-                data: p.data ? new Date(p.data).toLocaleDateString("pt-BR") : "", // planilha sempre DD/MM/AAAA (o import espera esse formato)
+                data: p.data ? fmtDataParede(p.data) : "", // planilha sempre DD/MM/AAAA literal (o import espera esse formato)
                 hora: horaDeTS(p.data),
                 em_casa: p.em_casa==="S"?"SIM":"NAO",
                 cancelada: p.cancelada==="S"?"SIM":"NAO",
@@ -2157,7 +2440,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
     ctx.fillStyle = DIM; ctx.font = "18px Arial";
     ctx.fillText("mandante", W*0.23, cy+22);
     ctx.fillText("visitante", W*0.77, cy+22);
-    const dataFmt = partida.data ? new Date(partida.data).toLocaleDateString(localeNerd(),{day:"2-digit",month:"2-digit"}) : "";
+    const dataFmt = partida.data ? fmtDataParede(partida.data,{day:"2-digit",month:"2-digit"}) : "";
     ctx.fillText(`${dataFmt}${partida.campo?.nome ? " · "+partida.campo.nome : ""}`.slice(0,40), W/2, cy+62);
 
     // gols e assistências — encolhe a fonte pra caber na largura do card (nunca vaza a borda)
@@ -2254,25 +2537,9 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
   async function compartilhar() {
     setGerando(true);
     try {
-      const canvas = await desenharCard();
-      const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
-      if (!blob) throw new Error("Falha ao gerar imagem");
-      const arquivo = new File([blob], "resultado-nerd-do-campo.png", { type: "image/png" });
-
-      // tenta Web Share com arquivo (celular)
-      if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-        await navigator.share({ files: [arquivo] });
-      } else {
-        // fallback: baixar a imagem
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url; a.download = "resultado-nerd-do-campo.png";
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        show && show("Imagem baixada! É só anexar no grupo.", "success");
-      }
+      await compartilharCanvas(desenharCard,"resultado-nerd-do-campo.png",null,show);
     } catch (e) {
-      if (e.name !== "AbortError") show && show("Não consegui compartilhar: " + e.message, "error");
+      if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
     } finally { setGerando(false); }
   }
 
@@ -2308,7 +2575,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
       if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
-    const expira = partida.data ? new Date(new Date(partida.data).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (regra original de 1 dia + 15 dias para ajustes pós-jogo)
+    const expira = partida.data ? new Date(dataParede(partida.data).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (regra original de 1 dia + 15 dias para ajustes pós-jogo)
     try {
       await api.post("link_confirmacao", { token, tipo:"partida", id_ref: partida.id_partida, id_time: idTime, expira_em: expira });
     } catch(e) {
@@ -2378,7 +2645,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     y += blocoH + 34;
 
     // infos: data, horário, local
-    const dt = partida.data ? new Date(partida.data) : null;
+    const dt = dataParede(partida.data); // hora da parede (ver convenção no topo)
     const dias = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
     const dataTxt = dt ? `${dias[dt.getUTCDay()]}, ${dt.toLocaleDateString(localeNerd(),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : "A definir";
     const horaTxt = dt ? dt.toLocaleTimeString(localeNerd(),{hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).replace(":","h") : "A definir";
@@ -2414,31 +2681,27 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     try {
       const token = await garantirLink();
       const url = urlBase + token;
-      const canvas = await desenharCard();
-      const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+      const blob = await gerarBlobCard(desenharCard);
       if (!blob) throw new Error("Falha ao gerar imagem");
-      const arquivo = new File([blob], "convocacao-nerd-do-campo.png", { type: "image/png" });
+      let arquivo = null;
+      try { arquivo = new File([blob], "convocacao-nerd-do-campo.png", { type: "image/png" }); } catch (e) { arquivo = null; }
       const texto = `📣 Confirme sua presença no próximo jogo:\n${url}` + (partida.link_local && partida.link_local.trim() ? `\n\n📍 Local: ${partida.link_local.trim()}` : "");
 
-      const podeShare = navigator.canShare && navigator.canShare({ files: [arquivo] });
+      const podeShare = podeCompartilharArquivo(arquivo);
       if (podeShare) {
         // Copia o link agora (o WhatsApp descarta o texto quando há imagem junto).
         let copiou = false;
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); copiou = true; } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
         // Abre o modal de confirmação: o usuário lê com calma e dispara o share quando quiser.
-        setPronto({ arquivo, texto, url, copiou });
+        setPronto({ arquivo, blob, texto, url, copiou });
       } else {
         // fallback: baixa a imagem e copia o link
-        const u = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = u; a.download = "convocacao-nerd-do-campo.png";
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        URL.revokeObjectURL(u);
+        baixarBlob(blob, "convocacao-nerd-do-campo.png");
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
         show && show("Imagem baixada e link copiado! Cole no grupo junto da imagem.", "success");
       }
     } catch (e) {
-      if (e.name !== "AbortError") show && show("Não consegui convocar: " + e.message, "error");
+      if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
     } finally { setGerando(false); }
   }
 
@@ -2454,7 +2717,14 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     try {
       await navigator.share({ files: [pronto.arquivo], text: pronto.texto });
       compartilhou = true;
-    } catch (e) { /* usuário cancelou: tudo bem */ }
+    } catch (e) {
+      if (e && e.name === "AbortError") return; // cancelou: mantém o modal p/ tentar de novo
+      // share falhou de verdade: baixa a imagem em vez de sumir em silêncio
+      try { if (pronto.blob) baixarBlob(pronto.blob, "convite-nerd-do-campo.png"); } catch (e2) { /* segue p/ aviso */ }
+      setPronto(null);
+      show && show("Não consegui abrir o compartilhamento, então baixei a imagem. Anexe no grupo e cole o link de confirmação.", "success");
+      return;
+    }
     setPronto(null);
     if (compartilhou && pronto.url) {
       show && show(linkCopiado
@@ -2519,7 +2789,7 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
       if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
-    const expira = data ? new Date(new Date(data).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
+    const expira = data ? new Date(dataParede(data).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
     try {
       await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
     } catch(e) {
@@ -2571,7 +2841,7 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     y += linhas.slice(0,2).length*64 + 30;
 
     // infos: data, (hora), (local)
-    const dt = data ? new Date(data) : null;
+    const dt = dataParede(data); // hora da parede (ver convenção no topo)
     const dias = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
     const temHora = data && String(data).length > 10; // TIMESTAMPTZ tem hora; DATE não
     const dataTxt = dt ? `${dias[dt.getUTCDay()]}, ${dt.toLocaleDateString(localeNerd(),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : "A definir";
@@ -2615,27 +2885,23 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     try {
       const token = await garantirLink();
       const url = urlBase + token;
-      const canvas = await desenharCard();
-      const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+      const blob = await gerarBlobCard(desenharCard);
       if (!blob) throw new Error("Falha ao gerar imagem");
-      const arquivo = new File([blob], "convite-nerd-do-campo.png", { type: "image/png" });
+      let arquivo = null;
+      try { arquivo = new File([blob], "convite-nerd-do-campo.png", { type: "image/png" }); } catch (e) { arquivo = null; }
       const texto = `📣 Confirme sua presença:\n${url}` + (linkLocal && linkLocal.trim() ? `\n\n📍 Local: ${linkLocal.trim()}` : "");
-      const podeShare = navigator.canShare && navigator.canShare({ files: [arquivo] });
+      const podeShare = podeCompartilharArquivo(arquivo);
       if (podeShare) {
         let copiou = false;
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); copiou = true; } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
-        setPronto({ arquivo, texto, url, copiou });
+        setPronto({ arquivo, blob, texto, url, copiou });
       } else {
-        const u = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = u; a.download = "convite-nerd-do-campo.png";
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        URL.revokeObjectURL(u);
+        baixarBlob(blob, "convite-nerd-do-campo.png");
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
         show && show("Imagem baixada e link copiado! Cole no grupo junto da imagem.", "success");
       }
     } catch (e) {
-      if (e.name !== "AbortError") show && show("Não consegui compartilhar: " + e.message, "error");
+      if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
     } finally { setGerando(false); }
   }
 
@@ -2650,7 +2916,14 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     try {
       await navigator.share({ files: [pronto.arquivo], text: pronto.texto });
       compartilhou = true;
-    } catch (e) { /* usuário cancelou: tudo bem */ }
+    } catch (e) {
+      if (e && e.name === "AbortError") return; // cancelou: mantém o modal p/ tentar de novo
+      // share falhou de verdade: baixa a imagem em vez de sumir em silêncio
+      try { if (pronto.blob) baixarBlob(pronto.blob, "convite-nerd-do-campo.png"); } catch (e2) { /* segue p/ aviso */ }
+      setPronto(null);
+      show && show("Não consegui abrir o compartilhamento, então baixei a imagem. Anexe no grupo e cole o link de confirmação.", "success");
+      return;
+    }
     setPronto(null);
     if (compartilhou && pronto.url) {
       show && show(linkCopiado
@@ -2851,7 +3124,11 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   const meuTipoTime = meuTime?.id_tipo_time;
   const meuTipoPosicoes = meuTime?.id_subtipo || meuTime?.id_tipo_time; // posições vêm do subtipo na turma
   const minhaCidade = meuTime?.cidade; // {nome, estado, latitude, longitude}
-  const { data: posicoes }      = useQuery(() => meuTipoPosicoes ? api.get(`posicao?id_tipo_time=eq.${meuTipoPosicoes}&select=*&order=ordem.asc`) : Promise.resolve([]), [meuTipoPosicoes]);
+  const { data: _posicoesFicha } = useQuery(() => meuTipoPosicoes ? api.get(`posicao?id_tipo_time=eq.${meuTipoPosicoes}&select=*&order=ordem.asc`) : Promise.resolve([]), [meuTipoPosicoes]);
+  const posicoes = posicoesSelecionaveis(_posicoesFicha);
+  // Limite de titulares: o do time; se vazio, o da modalidade (subtipo/tipo).
+  const { data: _tipoTitData } = useQuery(() => meuTipoPosicoes ? api.get(`tipo_time?id_tipo_time=eq.${meuTipoPosicoes}&select=numero_titulares&limit=1`) : Promise.resolve([]), [meuTipoPosicoes]);
+  const limiteTitularesFicha = limiteTitularesValido(meuTime?.numero_titulares) ?? limiteTitularesValido(_tipoTitData?.[0]?.numero_titulares);
   const { data: advsFicha } = useQuery(() => idTime ? api.get(`adversario?id_time=eq.${idTime}&select=id_adversario,nome&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const { data: camposFicha } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo,nome,link_local&order=nome.asc`) : Promise.resolve([]), [idTime]);
   // Raio ajustável na tela (inicia com o padrão do time; ajuste é temporário, não salva)
@@ -2861,7 +3138,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   const dataPartida = partida.data ? partida.data.split("T")[0] : null;
   const semAdversario = !(partida.id_adversario); // partida "procurando" se não tem adversário
   // A ordem dos blocos acompanha o estado: antes do jogo, convocar; depois, lançar placar/escalação/gols
-  const jaAconteceu = partida.data ? new Date(partida.data) < new Date() : false;
+  const jaAconteceu = partida.data ? dataParede(partida.data) < agoraParede() : false;
   const [verProcurando, setVerProcurando] = useState(false); // botão: ver times procurando jogo mesmo com adversário definido
   const mostrarDisponiveis = (semAdversario || verProcurando) && !!dataPartida;
   const { data: disponiveis, loading: loadingDisp } = useQuery(
@@ -2879,7 +3156,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   );
   // Esquema tático dos titulares (ex: 4-4-2), pela posição cadastrada nesta partida.
   const mapaPosicoes = {};
-  (posicoes || []).forEach(p => { mapaPosicoes[p.id_posicao] = p; });
+  [...(_posicoesFicha || []), ...(posicoes || [])].forEach(p => { mapaPosicoes[p.id_posicao] = p; });
   const esquemaTatico = calcularEsquema(participacoes, mapaPosicoes);
   const { data: gols, reload: reloadGols } = useQuery(
     () => api.get(`gol?select=*,participacao!inner(id_partida,id_jogador,jogador(nome,apelido)),jogador(nome,apelido)&participacao.id_partida=eq.${partida.id_partida}&order=periodo.asc,minuto.asc`),
@@ -2898,25 +3175,46 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   const [savingPlacar, setSavingPlacar] = useState(false);
   const [placar, setPlacar] = useState({ gols_marcados: p0.gols_marcados ?? "", gols_sofridos: p0.gols_sofridos ?? "" });
   const [modalEscalacao, setModalEscalacao] = useState(false);
+  const [modalSubst, setModalSubst] = useState(null); // {sai, entra, minuto, erro, salvando}
   const [modalGol, setModalGol] = useState(false);
   const [editGol, setEditGol] = useState(null);
 
   async function salvarPlacar() {
+    // Placar vazio NÃO é 0x0: Number("") vira 0 e a partida pendente fechava
+    // como empate sem ninguém decidir. Vazio dos dois lados só salva como
+    // empate com confirmação explícita; um lado só vazio é erro de digitação.
+    const gmVazio = placar.gols_marcados === "" || placar.gols_marcados === null || placar.gols_marcados === undefined;
+    const gsVazio = placar.gols_sofridos === "" || placar.gols_sofridos === null || placar.gols_sofridos === undefined;
+    if (gmVazio !== gsVazio) { show("Preencha os dois lados do placar (use 0 se o time não fez gol) — ou deixe os dois vazios para manter a partida pendente.", "error"); return; }
+    if (gmVazio && gsVazio) {
+      if (!(await confirmar("O placar está vazio. Salvar esta partida como EMPATE de 0 x 0? Se o jogo ainda não aconteceu ou o placar não foi lançado, cancele e ela continua pendente.", { textoOk: "Salvar empate 0 x 0" }))) return;
+    }
     // REGRA 9 (parte 2): se a escalação tem MENOS titulares que o parametrizado, confirmar
-    const numeroTitulares = meuTime?.numero_titulares || null;
+    const numeroTitulares = limiteTitularesFicha;
     if (numeroTitulares) {
       const titularesEscalados = (participacoes || []).filter(p => p.titular === "S" && p.id_jogador > 0).length;
+      if (titularesEscalados > numeroTitulares) {
+        if (!(await confirmar(`A escalação tem ${titularesEscalados} titulares, mas este time joga com ${numeroTitulares}. Salvar o placar mesmo assim? (Ajuste a escalação para corrigir.)`, { textoOk:"Salvar assim mesmo" }))) return;
+      }
       if (titularesEscalados > 0 && titularesEscalados < numeroTitulares) {
         if (!(await confirmar(`A escalação tem ${titularesEscalados} titulares, mas o time joga com ${numeroTitulares}. Confirmar mesmo assim? (Ex: faltaram jogadores no dia.)`, { textoOk:"Salvar assim mesmo" }))) return;
       }
     }
+    const gm=gmVazio?0:Number(placar.gols_marcados), gs=gsVazio?0:Number(placar.gols_sofridos);
+    if(!Number.isInteger(gm)||!Number.isInteger(gs)||gm<0||gs<0){show("Placar precisa ser número inteiro maior ou igual a zero.","error");return;}
+    const somaGols=(participacoes||[]).reduce((sum,x)=>sum+(x.gols||0),0)+(gols||[]).length;
+    const somaContra=(participacoes||[]).reduce((sum,x)=>sum+(x.gols_contra||0),0);
+    if((somaGols>0&&somaGols!==gm)||(somaContra>0&&somaContra!==gs)){
+      if(!(await confirmar(`O placar (${gm} x ${gs}) não bate com os gols lançados (${somaGols} a favor${somaContra?`, ${somaContra} contra`:""}). Salvar mesmo assim?`,{textoOk:"Salvar assim mesmo"}))) return;
+    }
     setSavingPlacar(true);
     try {
-      const upd = await api.patch(`partida?id_partida=eq.${partida.id_partida}`, {
-        gols_marcados: Number(placar.gols_marcados),
-        gols_sofridos: Number(placar.gols_sofridos),
+      await api.patch(`partida?id_partida=eq.${partida.id_partida}`, {
+        gols_marcados: gm,
+        gols_sofridos: gs,
       });
-      setPartida(u => ({ ...u, gols_marcados: Number(placar.gols_marcados), gols_sofridos: Number(placar.gols_sofridos) }));
+      setPlacar({ gols_marcados: gm, gols_sofridos: gs });
+      setPartida(u => ({ ...u, gols_marcados: gm, gols_sofridos: gs }));
       show("Placar salvo!");
     } catch (e) { show(e.message, "error"); }
     finally { setSavingPlacar(false); }
@@ -2978,7 +3276,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   }
 
   function abrirMovP() {
-    setFormMovP({ id_tipo_movimento:"", valor:"", data_movimento: (partida.data ? partida.data.split("T")[0] : new Date().toISOString().split("T")[0]), observacao:"" });
+    setFormMovP({ id_tipo_movimento:"", valor:"", data_movimento: (partida.data ? partida.data.split("T")[0] : hojeLocalYMD()), observacao:"" });
     setModalMovP(true);
   }
   async function salvarMovP() {
@@ -3064,10 +3362,10 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       )}
 
       {/* Link de confirmação de presença + convite para o WhatsApp (antes do jogo: primeira ação da tela) */}
-      {!readOnly && !cancelada && !jaAconteceu && (
+      {!cancelada && !jaAconteceu && (
         <Card style={{ background:C.surf2, display:"flex", flexDirection:"column", gap:14 }}>
-          <LinkConfirmacao tipo="partida" idRef={partida.id_partida} idTime={idTime} dataRef={partida.data} show={show} embutido />
-          <ConvocarPartida partida={partida} time={meuTimeData?.[0]} idTime={idTime} show={show}/>
+          <LinkConfirmacao tipo="partida" idRef={partida.id_partida} idTime={idTime} dataRef={partida.data} show={show} embutido readOnly={readOnly} />
+          {!readOnly && <ConvocarPartida partida={partida} time={meuTimeData?.[0]} idTime={idTime} show={show}/>}
         </Card>
       )}
 
@@ -3115,7 +3413,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
                         <td style={{ padding: "10px 12px" }}><CamisaCell pa={pa} reload={reloadPart} show={show} readOnly={readOnly} /></td>
                         <td style={{ padding: "10px 12px", fontWeight: 700 }}>{pa.jogador?.apelido || pa.jogador?.nome}</td>
                         <td style={{ padding: "10px 12px" }}><PosicaoCell pa={pa} posicoes={posicoes} reload={reloadPart} show={show} readOnly={readOnly} /></td>
-                        <td style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="titular" reload={reloadPart} show={show} /></td>
+                        <td style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="titular" reload={reloadPart} show={show} idTime={idTime} limiteTitulares={limiteTitularesFicha} titularesAtuais={(participacoes||[]).filter(x=>x.titular==="S"&&x.id_jogador>0).length} /></td>
                         <td style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="capitao" reload={reloadPart} show={show} exclusivo /></td>
                         <td style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_amarelo" reload={reloadPart} show={show} /></td>
                         <td style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_vermelho" reload={reloadPart} show={show} /></td>
@@ -3313,10 +3611,10 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       })()}
 
       {/* Link de confirmação + convite (depois do jogo: desce para o fim, sem atrapalhar o lançamento) */}
-      {!readOnly && !cancelada && jaAconteceu && (
+      {!cancelada && jaAconteceu && (
         <Card style={{ background:C.surf2, display:"flex", flexDirection:"column", gap:14 }}>
-          <LinkConfirmacao tipo="partida" idRef={partida.id_partida} idTime={idTime} dataRef={partida.data} show={show} embutido />
-          <ConvocarPartida partida={partida} time={meuTimeData?.[0]} idTime={idTime} show={show}/>
+          <LinkConfirmacao tipo="partida" idRef={partida.id_partida} idTime={idTime} dataRef={partida.data} show={show} embutido readOnly={readOnly} />
+          {!readOnly && <ConvocarPartida partida={partida} time={meuTimeData?.[0]} idTime={idTime} show={show}/>}
         </Card>
       )}
 
@@ -3326,12 +3624,28 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
           placarPronto={partida.gols_marcados !== null && partida.gols_marcados !== undefined}
           estado={partida.votacao_craque} idCraque={partida.id_craque}
           time={meuTimeData?.[0]} subtitulo={partida.adversario?.nome ? `vs ${partida.adversario.nome}` : "Partida"}
-          elegiveis={(participacoes||[]).map(pt => ({ id_jogador: pt.id_jogador, nome: pt.jogador?.nome, apelido: pt.jogador?.apelido, camisa: pt.camisa ?? pt.jogador?.camisa, foto_url: pt.jogador?.foto_url, posicao: pt.posicao?.nome }))}
+          elegiveis={(participacoes||[]).map(pt => ({ id_jogador: pt.id_jogador, nome: pt.jogador?.nome, apelido: pt.jogador?.apelido, camisa: pt.camisa ?? pt.jogador?.camisa, foto_url: pt.jogador?.foto_url, posicao: nomePosicaoLimpo(pt.posicao?.nome) }))}
           dataRef={partida.data} show={show} readOnly={readOnly}
           onMudou={async () => { try { const r = await api.get(`partida?id_partida=eq.${partida.id_partida}&select=votacao_craque,id_craque&limit=1`); if (r?.[0]) setPartida(u => ({ ...u, ...r[0] })); } catch {} }} />
       )}
 
-      {/* Ação destrutiva: isolada no fim da página, longe das ações rotineiras */}
+      {/* Status especial + substituições */}
+      {!readOnly && (
+        <Card style={{padding:"16px 20px"}}>
+          <div style={{fontSize:13,color:C.gold,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:700,marginBottom:10}}>Status da partida e substituições</div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
+            {cancelada ? (
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{cancelada:"N"}); setPartida(u=>({...u,cancelada:"N"})); show("Cancelamento desfeito."); }catch(e){ show("Não consegui desfazer. Tente de novo.","error"); } }}>↺ Desfazer cancelamento</Btn>
+            ) : (<>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ if(!(await confirmar("Registrar WO a favor? Placar fica 3 x 0 e a observação marca WO.",{textoOk:"Registrar WO"})))return; const obs=`[WO] ${partida.observacoes||""}`.trim(); try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{gols_marcados:3,gols_sofridos:0,observacoes:obs}); setPartida(u=>({...u,gols_marcados:3,gols_sofridos:0,observacoes:obs})); setPlacar({gols_marcados:3,gols_sofridos:0}); show("WO registrado (3 x 0)."); }catch(e){ show("Não consegui registrar o WO.","error"); } }}>🏳️ WO a favor (3x0)</Btn>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ const obs=`[ADIADA] ${partida.observacoes||""}`.trim(); try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}); setPartida(u=>({...u,observacoes:obs})); show("Partida marcada como adiada. Edite a data em Editar dados quando remarcar."); }catch(e){ show("Não consegui marcar como adiada.","error"); } }}>📅 Marcar adiada</Btn>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={()=>setModalSubst({ sai:"", entra:"", minuto:"", erro:"", salvando:false })}>🔄 Registrar substituição</Btn>
+            </>)}
+          </div>
+          {partida.observacoes && <div style={{fontSize:12,color:C.dim}}>📝 {partida.observacoes}</div>}
+          <div style={{fontSize:11,color:C.dim,marginTop:6}}>Comissão técnica (técnico, presidente etc.) fica em Meu Time → Comissão Atual.</div>
+        </Card>
+      )}
       {!cancelada && !readOnly && (
         <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8, paddingTop:16, borderTop:`1px solid ${C.border}` }}>
           <Btn variant="danger" style={{ fontSize: 11, padding: "8px 16px" }} onClick={cancelarPartida}>Cancelar Partida</Btn>
@@ -3339,6 +3653,39 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       )}
 
       {/* Modais */}
+      {modalSubst && (
+        <Modal title="Registrar substituição" onClose={() => setModalSubst(null)} size="sm">
+          <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
+            <Select label="Quem saiu" value={modalSubst.sai} onChange={e=>setModalSubst(m=>({...m, sai:e.target.value, erro:""}))}>
+              <option value="">Selecione...</option>
+              {(participacoes||[]).map(pt => <option key={pt.id_participacao} value={pt.jogador?.apelido || pt.jogador?.nome || ""}>{pt.jogador?.apelido || pt.jogador?.nome}</option>)}
+            </Select>
+            <Input label="Quem saiu (se não estiver na lista)" value={modalSubst.sai} onChange={e=>setModalSubst(m=>({...m, sai:e.target.value, erro:""}))} placeholder="Nome de quem saiu"/>
+            <Select label="Quem entrou" value={modalSubst.entra} onChange={e=>setModalSubst(m=>({...m, entra:e.target.value, erro:""}))}>
+              <option value="">Selecione...</option>
+              {(jogadores||[]).map(j => <option key={j.id_jogador} value={j.apelido || j.nome}>{j.apelido || j.nome}</option>)}
+            </Select>
+            <Input label="Quem entrou (se não estiver na lista)" value={modalSubst.entra} onChange={e=>setModalSubst(m=>({...m, entra:e.target.value, erro:""}))} placeholder="Nome de quem entrou"/>
+            <Input label="Minuto (opcional)" type="number" min="0" value={modalSubst.minuto} onChange={e=>setModalSubst(m=>({...m, minuto:e.target.value}))}/>
+            {modalSubst.erro && <div role="alert" style={{fontSize:13,color:C.loss,background:C.loss+"18",border:`1px solid ${C.loss}55`,borderRadius:8,padding:"8px 10px"}}>❌ {modalSubst.erro}</div>}
+            <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
+              <Btn variant="secondary" onClick={()=>setModalSubst(null)}>Cancelar</Btn>
+              <Btn disabled={modalSubst.salvando} onClick={async()=>{
+                const sai=modalSubst.sai.trim(), entra=modalSubst.entra.trim(), min=modalSubst.minuto.trim();
+                if(!sai || !entra){ setModalSubst(m=>({...m, erro:"Informe quem saiu e quem entrou."})); return; }
+                if(sai.toLowerCase()===entra.toLowerCase()){ setModalSubst(m=>({...m, erro:"Quem saiu e quem entrou não podem ser a mesma pessoa."})); return; }
+                const linha=`Substituição${min?` ${min}'`:""}: saiu ${sai}, entrou ${entra}.`;
+                const obs=[partida.observacoes,linha].filter(Boolean).join(" ");
+                setModalSubst(m=>({...m, salvando:true, erro:""}));
+                try{
+                  exigirLinhas(await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}), "A substituição não foi registrada (sem permissão ou partida removida).");
+                  setPartida(u=>({...u,observacoes:obs})); setModalSubst(null); show("Substituição registrada nas observações.");
+                }catch(e){ setModalSubst(m=>({...m, salvando:false, erro:"Não consegui registrar: " + e.message})); show("Não consegui registrar a substituição.","error"); }
+              }}>{modalSubst.salvando ? "Registrando..." : "Registrar"}</Btn>
+            </div>
+          </div>
+        </Modal>
+      )}
       {editDados && (
         <Modal title="Editar dados do jogo" onClose={() => setEditDados(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
@@ -3404,7 +3751,8 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
             jogadores={jogadores || []}
             posicoes={posicoes || []}
             participacoes={participacoes || []}
-            meuTime={meuTime}
+            meuTime={meuTime ? { ...meuTime, numero_titulares: limiteTitularesFicha } : meuTime}
+            idTime={idTime}
             onSalvo={() => { setModalEscalacao(false); reloadPart(); show("Jogador adicionado!"); }}
             show={show}
             readOnly={readOnly}
@@ -3428,7 +3776,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
 }
 
 // ── Células editáveis da escalação ────────────────────────────
-function ToggleCell({ pa, field, reload, show, exclusivo = false }) {
+function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteTitulares=null, titularesAtuais=0, idTime=null }) {
   const [val, setVal]     = useState(pa[field]);
   const [saving, setSaving] = useState(false);
   // sem isso, um toggle "exclusivo" (capitão) não refletiria nas OUTRAS linhas
@@ -3436,16 +3784,30 @@ function ToggleCell({ pa, field, reload, show, exclusivo = false }) {
   // próprio estado local e não resincroniza sozinha com a prop.
   useEffect(() => { setVal(pa[field]); }, [pa[field]]);
   async function toggle() {
+    if (saving) return;
     setSaving(true);
     const novo = val === "S" ? "N" : "S";
     try {
+      if (field === "titular" && novo === "S") {
+        // Limite do time/modalidade + contagem FRESCA no banco: a lista da
+        // tela não recarregava entre toggles e o 12º titular passava.
+        const limite = await resolverLimiteTitulares(idTime, limiteTitulares);
+        if (limite) {
+          let atuais = titularesAtuais;
+          try { atuais = await contarTitularesBanco(pa.id_partida, pa.id_participacao); } catch (e) { /* usa a contagem da tela */ }
+          if (atuais >= limite) {
+            show(`Este time joga com ${limite} titulares e a escalação já está completa (${atuais} de ${limite}). Tire um titular antes de promover outro.`, "error");
+            setSaving(false); reload && reload(); return;
+          }
+        }
+      }
       // campo exclusivo (ex: capitão): só um por partida — desmarca os outros antes
       if (exclusivo && novo === "S" && pa.id_partida) {
         await api.patch(`participacao?id_partida=eq.${pa.id_partida}&id_participacao=neq.${pa.id_participacao}`, { [field]: "N" });
       }
       await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { [field]: novo });
       setVal(novo);
-      if (exclusivo && novo === "S") reload && reload(); // outros toggles na tela precisam refletir o "N"
+      reload && reload(); // contagem de titulares/capitão da tela precisa refletir já
     } catch (e) { show(e.message, "error"); }
     finally { setSaving(false); }
   }
@@ -3458,12 +3820,17 @@ function ToggleCell({ pa, field, reload, show, exclusivo = false }) {
 function NumCell({ pa, field, reload, show }) {
   const [val, setVal]     = useState(pa[field] || 0);
   const [saving, setSaving] = useState(false);
+  // Sem isto, o vermelho gravado pelo 2º amarelo só aparecia ao reabrir a
+  // ficha: o reload traz pa.cartao_vermelho novo, mas a célula guardava o
+  // estado local inicial (mesmo motivo do useEffect no ToggleCell).
+  useEffect(() => { setVal(pa[field] || 0); }, [pa[field]]);
   async function change(novo) {
     if (novo < 0) return;
     setSaving(true);
     try {
-      await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { [field]: novo });
-      setVal(novo);
+      const extra = field==="cartao_amarelo"&&novo>=2 ? {cartao_vermelho: Math.max(1,pa.cartao_vermelho||0)} : {};
+      await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { [field]: novo, ...extra });
+      setVal(novo); if(extra.cartao_vermelho) { show("Segundo amarelo: cartão vermelho registrado."); reload&&reload(); }
     } catch (e) { show(e.message, "error"); }
     finally { setSaving(false); }
   }
@@ -3501,28 +3868,30 @@ function PosicaoCell({ pa, posicoes, reload, show, readOnly }) {
     try { await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { id_posicao: novo ? Number(novo) : null }); reload(); }
     catch (e) { show(e.message, "error"); }
   }
-  if (readOnly) return <span style={{ color:C.dim, fontSize:13 }}>{pa.posicao?.nome}</span>;
-  const idsComFilhas = new Set((posicoes||[]).filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
-  const opcoes = (posicoes||[]).filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao));
+  if (readOnly) return <span style={{ color:C.dim, fontSize:13 }}>{nomePosicaoLimpo(pa.posicao?.nome)}</span>;
+  const selecionaveis = posicoesSelecionaveis(posicoes);
+  const idsComFilhas = new Set(selecionaveis.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
+  const opcoes = selecionaveis.filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao));
   return editando
     ? <select autoFocus defaultValue={pa.id_posicao || ""} onChange={e => muda(e.target.value)} onBlur={() => setEditando(false)}
         style={{ background:C.bg, border:`1px solid ${C.gold}`, borderRadius:4, color:C.cream, fontSize:12, padding:"4px 6px", fontFamily:"inherit" }}>
         <option value="">—</option>
         {opcoes.map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
       </select>
-    : <span onClick={() => setEditando(true)} style={{ color:C.dim, fontSize:13, cursor:"pointer", borderBottom:`1px dotted ${C.dim}66` }}>{pa.posicao?.nome || "—"}</span>;
+    : <span onClick={() => setEditando(true)} style={{ color:C.dim, fontSize:13, cursor:"pointer", borderBottom:`1px dotted ${C.dim}66` }}>{nomePosicaoLimpo(pa.posicao?.nome) || "—"}</span>;
 }
 
-function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, onSalvo, show, readOnly = false }) {
+function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, onSalvo, show, readOnly = false, idTime = null }) {
   const jaEscalados = new Set((participacoes).map(p => p.id_jogador));
   const disponiveis = jogadores.filter(j => !jaEscalados.has(j.id_jogador));
 
-  const [form, setForm] = useState({ id_jogador: "", camisa: "", id_posicao: "", titular: "S", capitao: "N" });
+  const numeroTitulares = limiteTitularesValido(meuTime?.numero_titulares);
+  const titularesAtuais = (participacoes || []).filter(p => p.titular === "S" && p.id_jogador > 0).length;
+  const escalacaoCompleta = !!(numeroTitulares && titularesAtuais >= numeroTitulares);
+
+  const [form, setForm] = useState({ id_jogador: "", camisa: "", id_posicao: "", titular: escalacaoCompleta ? "N" : "S", capitao: "N" });
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
-
-  const numeroTitulares = meuTime?.numero_titulares || null;
-  const titularesAtuais = (participacoes || []).filter(p => p.titular === "S" && p.id_jogador > 0).length;
 
   // Traz confirmados "Vou" (jogadores cadastrados) como reservas. Convidados ignorados.
   // Entram como reserva (titular "N") para não estourar o limite de titulares; o admin promove.
@@ -3532,7 +3901,12 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
       const links = await api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=id_link&limit=1`);
       if (!links?.[0]) { show("Nenhum link de confirmação foi gerado para esta partida.", "error"); setSaving(false); return; }
       const confs = await api.get(`confirmacao_presenca?id_link=eq.${links[0].id_link}&status=eq.vou&id_jogador=not.is.null&select=id_jogador`);
-      const aAdicionar = (confs||[]).filter(c => !jaEscalados.has(c.id_jogador));
+      let escaladosAgora = jaEscalados;
+      try {
+        const atuais = await api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=gt.0&select=id_jogador`);
+        escaladosAgora = new Set((atuais||[]).map(x => x.id_jogador));
+      } catch (e) { /* usa a lista da tela */ }
+      const aAdicionar = (confs||[]).filter(c => !escaladosAgora.has(c.id_jogador));
       const convidados = await api.get(`confirmacao_presenca?id_link=eq.${links[0].id_link}&status=eq.vou&id_jogador=is.null&select=id_confirmacao`);
       if (aAdicionar.length === 0) {
         show((convidados||[]).length > 0 ? `Todos os jogadores confirmados já estão escalados. ${convidados.length} convidado(s) ignorados.` : "Nenhum jogador novo confirmado para trazer.");
@@ -3573,15 +3947,20 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
       }
     }
 
-    // REGRA 9: número de titulares parametrizado
-    if (form.titular === "S" && numeroTitulares) {
-      if (titularesAtuais >= numeroTitulares) {
-        show(`Este time joga com ${numeroTitulares} titulares e a escalação já está completa. Adicione como reserva ou ajuste a escalação.`, "error"); return;
-      }
-    }
-
     setSaving(true);
     try {
+      // REGRA 9: número de titulares do time/modalidade, contagem fresca no banco
+      if (form.titular === "S") {
+        const limite = await resolverLimiteTitulares(idTime, numeroTitulares);
+        if (limite) {
+          let atuais = titularesAtuais;
+          try { atuais = await contarTitularesBanco(partida.id_partida, null); } catch (e) { /* usa a contagem da tela */ }
+          if (atuais >= limite) {
+            show(`Este time joga com ${limite} titulares e a escalação já está completa (${atuais} de ${limite}). Adicione como reserva ou tire um titular antes.`, "error");
+            setSaving(false); return;
+          }
+        }
+      }
       await api.post("participacao", {
         id_partida: partida.id_partida,
         id_jogador: Number(form.id_jogador),
@@ -3599,8 +3978,8 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {numeroTitulares && (
-        <div style={{ fontSize: 12, color: titularesAtuais >= numeroTitulares ? C.gold : C.dim, background: C.surf2, borderRadius: 8, padding: "8px 12px" }}>
-          Titulares: {titularesAtuais} de {numeroTitulares}
+        <div style={{ fontSize: 12, color: escalacaoCompleta ? C.gold : C.dim, background: C.surf2, borderRadius: 8, padding: "8px 12px" }}>
+          Titulares: {titularesAtuais} de {numeroTitulares}{escalacaoCompleta ? " — escalação completa, novos jogadores entram como reserva." : ""}
         </div>
       )}
       <Select label="Jogador *" value={form.id_jogador} onChange={e => set("id_jogador", e.target.value)}>
@@ -3613,9 +3992,10 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
           <option value="">Selecione...</option>
           {(() => {
             // IDs que são grupos-pai (têm filhas) — esses não são selecionáveis, só organizam.
-            const idsComFilhas = new Set(posicoes.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
+            const selecionaveis = posicoesSelecionaveis(posicoes);
+            const idsComFilhas = new Set(selecionaveis.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
             // Selecionáveis: posições planas (sem pai e sem filhas) + posições filhas.
-            return posicoes
+            return selecionaveis
               .filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao))
               .map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>);
           })()}
@@ -3623,7 +4003,7 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Select label="Titular" value={form.titular} onChange={e => set("titular", e.target.value)}>
-          <option value="S">Sim</option><option value="N">Não</option>
+          <option value="S" disabled={escalacaoCompleta}>Sim{escalacaoCompleta ? " (completo)" : ""}</option><option value="N">Não</option>
         </Select>
         <Select label="Capitão" value={form.capitao} onChange={e => set("capitao", e.target.value)}>
           <option value="N">Não</option><option value="S">Sim</option>
@@ -3781,7 +4161,7 @@ const MENU_BASE = [
   { id:"jogadores",   label:"Jogadores",   icon:"👕", grupo:"Cadastros",   hint:"Os craques (e os pernas de pau também). Seu elenco completo." },
   { id:"premiacao",   label:"Premiação",   icon:"🏆", grupo:"Cadastros",   hint:"A Lenda do Ano e os craques de cada categoria. Você define o peso de cada uma." },
   { id:"partidas",    label:"Partidas",    icon:"📅", grupo:"Jogos",       hint:"Aqui o jogo acontece. Escale, marque o placar, registre os gols." },
-  { id:"tiposmov",    label:"Tipos de Mov.", icon:"🏷️", grupo:"Financeiro", hint:"Organize as entradas e saídas. Cada real no seu lugar." },
+  { id:"tiposmov",    label:"Tipos de Movimentação", icon:"🏷️", grupo:"Financeiro", hint:"Organize as entradas e saídas. Cada real no seu lugar." },
   { id:"mensalidades",label:"Mensalidades", icon:"💰", grupo:"Financeiro", hint:"Quem tá em dia e quem tá devendo. Você vai saber na hora." },
   { id:"caixa",       label:"Caixa",        icon:"💵", grupo:"Financeiro", hint:"O cofre do time. Bateu o olho, sabe quanto tem." },
   { id:"eventos",     label:"Eventos",      icon:"🎉", grupo:"Financeiro", hint:"Churrasco, rifa, confraternização. Organize e arrecade sem dor de cabeça." },
@@ -3803,7 +4183,7 @@ const MENU_LABEL_KEY = {
   jogadores:"menu.jogadores", premiacao:"menu.premiacao", partidas:"menu.partidas",
   tiposmov:"menu.tiposmov", mensalidades:"menu.mensalidades", caixa:"menu.caixa",
   eventos:"menu.eventos", relatorio:"menu.relatorio", app:"menu.visaoapp",
-  dicas:"menu.dicas", indique:"menu.indique", avaliar:"menu.avaliar", ajuda:"menu.ajuda",
+  dicas:"menu.dicas", indique:"menu.indique", avaliar:"menu.avaliar", ajuda:"menu.ajuda", times_internos:"menu.times_internos",
 };
 // Grupo (português, chave interna — usada em comparação de lógica) → chave de tradução
 const MENU_GRUPO_KEY = {
@@ -3859,10 +4239,15 @@ function TourBoasVindas({ ehTurmaFechada, onFechar, onIr }) {
 // Neutro entre as opções; avisa que pode ser alterado depois.
 function EscolherModoGol({ idTime, time, show, onDefinido, compacto }) {
   const [salvando, setSalvando] = useState(false);
+  const [definido, setDefinido] = useState(null);
+  // Some na hora ao escolher: quem renderiza decide por time.modo_gol, que é
+  // dado velho até o pai recarregar — sem este estado o card permanecia.
+  if (definido || time?.modo_gol) return null;
   async function definir(modo) {
     setSalvando(true);
     try {
       await api.patch(`time?id_time=eq.${idTime}`, { modo_gol: modo });
+      setDefinido(modo);
       show(`Modo de registro definido: ${modo === "simples" ? "Simples" : "Detalhado"}.`);
       if (onDefinido) onDefinido(modo);
     } catch (e) {
@@ -4022,8 +4407,12 @@ function AniversariantesDoMes({ idTime }) {
   );
 }
 
-function PaginaInicio({ dados, onNavegar, idTime, time, show }) {
+function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido }) {
   const { cidades, campos, posicoes, adversarios, jogadores, temporadas, partidas, ehTurmaFechada, timesInternos, encontros } = dados;
+  // Ao trocar de time as queries voltam a null (useQuery limpa o dado velho).
+  // Sem esta trava o checklist "regredia" para 0% e a Home virava onboarding
+  // até as respostas chegarem. Dado null = ainda carregando, não "não tem".
+  if (dados.carregando) return <Spinner />;
 
   const etapas = ehTurmaFechada ? [
     {
@@ -4136,11 +4525,11 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show }) {
   const configurado = pct === 100;
 
   // ── Dados operacionais (para a Home pós-configuração) ──
-  const agora = new Date();
-  const hojeYMD = agora.toISOString().split("T")[0];
+  const agora = agoraParede(); // relógio da parede (SP), comparável com dataParede()
+  const hojeYMD = hojeLocalYMD();
   const partidasValidas = (partidas || []).filter(p => p.cancelada !== "S");
-  const proximaPartida = !ehTurmaFechada ? partidasValidas.find(p => p.data && new Date(p.data) >= agora) : null;
-  const pendentesPlacar = !ehTurmaFechada ? partidasValidas.filter(p => p.data && new Date(p.data) < agora && p.gols_marcados === null) : [];
+  const proximaPartida = !ehTurmaFechada ? partidasValidas.find(p => p.data && dataParede(p.data) >= agora) : null;
+  const pendentesPlacar = !ehTurmaFechada ? partidasValidas.filter(p => p.data && dataParede(p.data) < agora && p.gols_marcados === null) : [];
   const ultimoResultado = !ehTurmaFechada ? [...partidasValidas].reverse().find(p => p.gols_marcados !== null) : null;
   const encontrosLista = (encontros || []);
   const proximoEncontro = ehTurmaFechada ? encontrosLista.find(e => e.data && String(e.data).split("T")[0] >= hojeYMD) : null;
@@ -4157,7 +4546,7 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show }) {
 
       {/* Escolha do modo de registro de gols (só para times normais que ainda não definiram) */}
       {!ehTurmaFechada && time && !time.modo_gol && (
-        <EscolherModoGol idTime={idTime} time={time} show={show} />
+        <EscolherModoGol idTime={idTime} time={time} show={show} onDefinido={onModoGolDefinido} />
       )}
 
       {/* ── Card herói: o próximo compromisso do time ── */}
@@ -4276,7 +4665,7 @@ function PaginaInicio({ dados, onNavegar, idTime, time, show }) {
 
       {/* Escolha do modo de registro de gols (só para times normais que ainda não definiram) */}
       {!ehTurmaFechada && time && !time.modo_gol && (
-        <EscolherModoGol idTime={idTime} time={time} show={show} />
+        <EscolherModoGol idTime={idTime} time={time} show={show} onDefinido={onModoGolDefinido} />
       )}
 
       {/* Header de boas-vindas */}
@@ -4440,12 +4829,13 @@ function CrudMensalidades({ idTime, show, readOnly }) {
   const [formPag, setFormPag]   = useState({});
   const [saving, setSaving]     = useState(false);
   const [abaRel, setAbaRel]     = useState("mensal"); // mensal | inadimplentes
+  const { confirmar, dialogo } = useConfirm();
 
   const { data: times }     = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,valor_mensalidade&limit=1`) : Promise.resolve([]), [idTime]);
   const time = times?.[0];
 
   const { data: jogadores } = useQuery(
-    () => api.get(`jogador?id_time=eq.${time?.id_time}&id_jogador=gt.0&select=id_jogador,nome,apelido,camisa,foto_url&data_fim=is.null&order=nome.asc`),
+    () => api.get(`jogador?id_time=eq.${time?.id_time}&id_jogador=gt.0&select=id_jogador,nome,apelido,camisa,foto_url,data_inicio,data_fim,telefone&order=nome.asc`),
     [time?.id_time]
   );
 
@@ -4455,16 +4845,27 @@ function CrudMensalidades({ idTime, show, readOnly }) {
   );
 
   // Relatório — inadimplentes (2+ meses em aberto)
-  const { data: todasMens } = useQuery(
+  const { data: todasMens, reload: reloadTodasMens } = useQuery(
     () => api.get(`mensalidade?id_time=eq.${time?.id_time}&select=*&order=ano.desc,mes.desc`),
     [time?.id_time]
   );
 
-  // Cruzar jogadores com pagamentos do mês
-  const jogadoresComStatus = (jogadores||[]).map(j => {
-    const pag = (pagamentos||[]).find(p => p.id_jogador === j.id_jogador);
-    return { ...j, pag: pag || null, status: pag?.status || "nao_pago" };
-  });
+  const _mesNum = (ano,mes)=>ano*12+mes;
+  const _elegivel = (j,mes,ano) => {
+    const ini=j.data_inicio?String(j.data_inicio).slice(0,7):null;
+    const fim=j.data_fim?String(j.data_fim).slice(0,7):null;
+    const ref=`${ano}-${String(mes).padStart(2,"0")}`;
+    return (!ini||ref>=ini)&&(!fim||ref<=fim);
+  };
+  const _inicioCobranca = (()=>{ const regs=(todasMens||[]).map(m=>_mesNum(m.ano,m.mes)); const atual=_mesNum(hoje.getFullYear(),hoje.getMonth()+1); return regs.length?Math.min(...regs,atual):atual; })();
+  const cobrancasMes = (mes,ano) => {
+    if(_mesNum(ano,mes)<_inicioCobranca) return [];
+    return (jogadores||[]).filter(j=>_elegivel(j,mes,ano)).map(j=>{
+      const pag=(todasMens||[]).find(m=>m.id_jogador===j.id_jogador&&m.mes===mes&&m.ano===ano)||null;
+      return {...j,pag,status:pag?.status||"nao_pago",valor_esperado:pag?.valor_esperado??(time?.valor_mensalidade||0),valor_pago:pag?.valor_pago||0,mes,ano};
+    });
+  };
+  const jogadoresComStatus = cobrancasMes(mesSel,anoSel);
 
   const filtrados = filtroStatus === "todos"
     ? jogadoresComStatus
@@ -4478,24 +4879,13 @@ function CrudMensalidades({ idTime, show, readOnly }) {
     .reduce((s, j) => s + (j.pag?.valor_pago || 0), 0);
   const totalPendente = jogadoresComStatus
     .filter(j => j.status === "nao_pago" || j.status === "parcial")
-    .reduce((s, j) => s + ((j.pag?.valor_esperado || time?.valor_mensalidade || 0) - (j.pag?.valor_pago || 0)), 0);
+    .reduce((s, j) => s + Math.max(0,(j.valor_esperado||0)-(j.valor_pago||0)), 0);
 
-  // Inadimplentes — 2+ meses em aberto
-  const inadimplentes = (jogadores||[]).filter(j => {
-    const debitos = (todasMens||[]).filter(m =>
-      m.id_jogador === j.id_jogador &&
-      (m.status === "nao_pago" || m.status === "parcial")
-    );
-    return debitos.length >= 2;
-  }).map(j => {
-    const debitos = (todasMens||[]).filter(m =>
-      m.id_jogador === j.id_jogador &&
-      (m.status === "nao_pago" || m.status === "parcial")
-    );
-    const totalDev = debitos.reduce((s,m) =>
-      s + ((m.valor_esperado||0) - (m.valor_pago||0)), 0);
-    return { ...j, debitos, totalDev };
-  });
+  const inadimplentes = (jogadores||[]).map(j=>{
+    const debitos=[]; const atual=_mesNum(hoje.getFullYear(),hoje.getMonth()+1);
+    for(let n=_inicioCobranca;n<=atual;n++){ const ano=Math.floor((n-1)/12),mes=n-ano*12; const c=cobrancasMes(mes,ano).find(x=>x.id_jogador===j.id_jogador); if(c&&(c.status==="nao_pago"||c.status==="parcial")&&Math.max(0,c.valor_esperado-c.valor_pago)>0) debitos.push({...c,valor_esperado:c.valor_esperado,valor_pago:c.valor_pago}); }
+    return {...j,debitos,totalDev:debitos.reduce((sum,m)=>sum+Math.max(0,m.valor_esperado-m.valor_pago),0)};
+  }).filter(j=>j.debitos.length>=2);
 
   function abrirModal(jog) {
     const valorPadrao = time?.valor_mensalidade || 0;
@@ -4504,10 +4894,10 @@ function CrudMensalidades({ idTime, show, readOnly }) {
       id_time:        time?.id_time,
       mes:            mesSel,
       ano:            anoSel,
-      status:         jog.pag?.status || "pago",
+      status:         jog.status || jog.pag?.status || "nao_pago",
       valor_esperado: jog.pag?.valor_esperado ?? valorPadrao,
-      valor_pago:     jog.pag?.valor_pago ?? valorPadrao,
-      data_pagamento: jog.pag?.data_pagamento || new Date().toISOString().split("T")[0],
+      valor_pago:     jog.pag?.valor_pago ?? 0,
+      data_pagamento: jog.pag?.data_pagamento || null,
       observacoes:    jog.pag?.observacoes || "",
       _jog: jog,
     });
@@ -4531,7 +4921,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
         const idTipo = tipos?.[0]?.id_tipo_movimento || null;
         const body = {
           id_time: dados.id_time, id_tipo_movimento: idTipo, natureza: "receita",
-          valor: Number(dados.valor_pago), data_movimento: dados.data_pagamento || new Date().toISOString().split("T")[0],
+          valor: Number(dados.valor_pago), data_movimento: dados.data_pagamento || hojeLocalYMD(),
           observacao: `Mensalidade ${String(dados.mes).padStart(2,"0")}/${dados.ano}${nomeJogador?` — ${nomeJogador}`:""}`,
           origem: "mensalidade", id_mensalidade,
           registrado_por: emailUsuarioLogado(),
@@ -4551,6 +4941,12 @@ function CrudMensalidades({ idTime, show, readOnly }) {
   }
 
   async function salvarPagamento() {
+    const esp=Number(formPag.valor_esperado)||0, pg=Number(formPag.valor_pago)||0;
+    if(esp<0||pg<0){show("Valores não podem ser negativos.","error");return;}
+    if(formPag.status==="parcial"&&pg>=esp&&esp>0){formPag.status="pago";}
+    if(formPag.status==="parcial"&&pg<=0){show("Pagamento parcial precisa de valor maior que zero.","error");return;}
+    if(formPag.status==="nao_pago") formPag.valor_pago=0;
+    if((formPag.status==="pago"||formPag.status==="parcial")&&!formPag.data_pagamento) formPag.data_pagamento=hojeLocalYMD();
     setSaving(true);
     try {
       const body = {
@@ -4575,37 +4971,52 @@ function CrudMensalidades({ idTime, show, readOnly }) {
         idMens = Array.isArray(criado) ? criado?.[0]?.id_mensalidade : criado?.id_mensalidade;
       }
       await sincronizarMovimentoMensalidade(idMens, body, modalJog.apelido || modalJog.nome);
-      show("Pagamento salvo!"); setModalJog(null); reloadPag();
-    } catch(e) { show("Erro: " + e.message, "error"); }
+      show("Pagamento salvo!"); setModalJog(null); reloadPag(); reloadTodasMens && reloadTodasMens();
+    } catch(e) { show("Não consegui salvar o pagamento. Confira os dados e tente de novo.", "error"); }
     finally { setSaving(false); }
   }
 
-  async function marcarPago(jog) {
+  async function marcarPago(jog, opts = {}) {
     const valorPadrao = time?.valor_mensalidade || 0;
     const body = {
       id_jogador: jog.id_jogador, id_time: time?.id_time,
       mes: mesSel, ano: anoSel, status: "pago",
-      valor_esperado: valorPadrao, valor_pago: valorPadrao,
-      data_pagamento: new Date().toISOString().split("T")[0],
+      valor_esperado: jog.pag?.valor_esperado ?? valorPadrao, valor_pago: jog.pag?.valor_esperado ?? valorPadrao,
+      data_pagamento: hojeLocalYMD(),
       atualizado_em: new Date().toISOString(),
     };
     try {
       let idMens = jog.pag?.id_mensalidade;
       if (idMens) {
-        await api.patch(`mensalidade?id_mensalidade=eq.${idMens}`, body);
+        exigirLinhas(await api.patch(`mensalidade?id_mensalidade=eq.${idMens}`, body), `Não consegui marcar ${jog.apelido||jog.nome} como pago (sem permissão ou registro removido).`);
       } else {
-        const criado = await api.post(`mensalidade`, body);
-        idMens = Array.isArray(criado) ? criado?.[0]?.id_mensalidade : criado?.id_mensalidade;
+        const criado = exigirLinhas(await api.post(`mensalidade`, body));
+        idMens = criado?.[0]?.id_mensalidade;
       }
       await sincronizarMovimentoMensalidade(idMens, body, jog.apelido || jog.nome);
-      show(`${jog.apelido||jog.nome}: Pago ✅`); reloadPag();
-    } catch(e) { show("Erro: " + e.message, "error"); }
+      if (!opts.silencioso) { show(`${jog.apelido||jog.nome}: Pago ✅`); reloadPag(); reloadTodasMens && reloadTodasMens(); }
+    } catch(e) {
+      // Em lote, quem chama precisa saber da falha — engolir aqui fazia o
+      // "marcar todos" contar falha como sucesso.
+      if (opts.silencioso) throw e;
+      show("Não consegui marcar como pago: " + e.message, "error");
+    }
   }
 
+  async function marcarTodosPagos(){
+    const alvo=jogadoresComStatus.filter(j=>j.status==="nao_pago"||j.status==="parcial");
+    if(!alvo.length){show("Ninguém pendente neste mês.","success");return;}
+    if(!(await confirmar(`Marcar ${alvo.length} jogador(es) como pagos neste mês?`, { textoOk:"Marcar todos" }))) return;
+    setSaving(true); let ok=0; const falhas=[];
+    for(const j of alvo){ try{ await marcarPago(j, { silencioso:true }); ok++; }catch(e){ falhas.push(j.apelido||j.nome); } }
+    setSaving(false); reloadPag(); reloadTodasMens && reloadTodasMens();
+    show(falhas.length?`${ok} marcado(s). Falhou: ${falhas.join(", ")}`:`${ok} jogador(es) marcado(s) como pagos!`,falhas.length?"error":"success");
+  }
   if (!time) return <Spinner/>;
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+      {dialogo}
 
       {/* Abas */}
       <div style={{ display:"flex", gap:8 }}>
@@ -4654,7 +5065,8 @@ function CrudMensalidades({ idTime, show, readOnly }) {
         </Card>
 
         {/* Filtros de status */}
-        <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+        <div style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center" }}>
+          {!readOnly && <Btn onClick={marcarTodosPagos} disabled={saving} style={{fontSize:11,padding:"6px 14px"}}>✅ Marcar todos como pagos</Btn>}
           {[["todos","Todos",C.cream], ...Object.entries(STATUS_CFG).map(([k,v])=>[k,v.label,v.cor])].map(([k,l,c]) => (
             <button key={k} onClick={() => setFiltroStatus(k)}
               style={{ background: filtroStatus===k ? c+"33" : C.surface, color: filtroStatus===k ? c : C.dim,
@@ -4686,7 +5098,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
                 <td style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" ? "—" : fmtMoeda(esperado)}</td>
                 <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fmtMoeda(pago) : "—"}</td>
                 <td style={{ padding:"11px 14px", color: saldo>0 ? C.loss : C.win, fontWeight:700 }}>
-                  {j.status==="isento" ? "—" : saldo>0 ? `-${fmtMoeda(saldo)}` : "✓"}
+                  {j.status==="isento" ? "—" : saldo>0 ? `-${fmtMoeda(saldo)}` : saldo<0 ? `crédito ${fmtMoeda(-saldo)}` : "✓"}
                 </td>
                 <td style={{ padding:"11px 14px", display:"flex", gap:6 }}>
                   {!readOnly && j.status !== "pago" && j.status !== "isento" && (
@@ -4806,13 +5218,13 @@ function CrudMensalidades({ idTime, show, readOnly }) {
             <tbody>
               {MESES_LABEL.map((mes, idx) => {
                 const m = idx + 1;
-                const mens = (todasMens||[]).filter(p => p.mes===m && p.ano===anoSel);
+                const mens = cobrancasMes(m,anoSel);
                 const pagos    = mens.filter(p=>p.status==="pago").length;
                 const parciais = mens.filter(p=>p.status==="parcial").length;
                 const nao_pagos= mens.filter(p=>p.status==="nao_pago").length;
                 const isentos  = mens.filter(p=>p.status==="isento").length;
                 const arrec    = mens.reduce((s,p)=>s+(p.valor_pago||0), 0);
-                const pend     = mens.reduce((s,p)=>s+((p.valor_esperado||0)-(p.valor_pago||0)), 0);
+                const pend     = mens.filter(p=>p.status!=="isento").reduce((s,p)=>s+Math.max(0,(p.valor_esperado||0)-(p.valor_pago||0)), 0);
                 const ehAtual  = m===mesSel && anoSel===hoje.getFullYear();
                 return (
                   <tr key={m} style={{ background: ehAtual ? C.gold+"11" : idx%2===0?C.surface:C.bg,
@@ -4849,8 +5261,8 @@ function CrudMensalidades({ idTime, show, readOnly }) {
                 {Object.entries(STATUS_CFG).map(([k,v]) => (
                   <button key={k} onClick={() => {
                     setFP("status", k);
-                    if (k === "pago") setFP("valor_pago", formPag.valor_esperado);
-                    if (k === "isento") { setFP("valor_esperado", 0); setFP("valor_pago", 0); }
+                    if (k === "pago") { setFP("valor_pago", formPag.valor_esperado); if(!formPag.data_pagamento) setFP("data_pagamento", hojeLocalYMD()); }
+                    if (k === "isento") { setFP("valor_pago", 0); }
                     if (k === "nao_pago") setFP("valor_pago", 0);
                   }}
                     style={{ background: formPag.status===k ? v.cor+"33" : C.surface,
@@ -4905,7 +5317,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
 // PÁGINA DE AJUDA
 // ══════════════════════════════════════════════════════════════
 function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
-  const [nota, setNota] = useState(5);
+  const [nota, setNota] = useState(0);
   const [hover, setHover] = useState(0);
   const [texto, setTexto] = useState("");
   const [publicar, setPublicar] = useState(true);
@@ -4921,6 +5333,7 @@ function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
   const nomeExib = meuNome.includes("@") ? meuNome.split("@")[0] : meuNome;
 
   async function enviar() {
+    if (!nota) { show("Toque nas estrelas para dar sua nota.", "error"); return; }
     if (!texto.trim()) { show("Escreva um comentário antes de enviar.", "error"); return; }
     if (texto.trim().length > 500) { show("O texto passou de 500 caracteres.", "error"); return; }
     setEnviando(true);
@@ -4971,7 +5384,7 @@ function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
             style={{ fontSize:44, cursor:"pointer", color: n <= estrelaAtiva ? C.gold : C.border, letterSpacing:6, transition:"color .1s" }}>★</span>
         ))}
       </div>
-      <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>Toque nas estrelas — você deu {nota} de 5</div>
+      <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>{nota ? `Você deu ${nota} de 5` : "Toque nas estrelas para avaliar"}</div>
 
       <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>Conta como tem sido sua experiência</div>
       <textarea value={texto} onChange={e => setTexto(e.target.value.slice(0,500))} rows={4}
@@ -5000,7 +5413,7 @@ function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
       </div>
 
       <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
-        <Btn onClick={enviar} disabled={enviando || !texto.trim()}>{enviando ? "Enviando..." : "Enviar avaliação"}</Btn>
+        <Btn onClick={enviar} disabled={enviando || !texto.trim() || !nota}>{enviando ? "Enviando..." : "Enviar avaliação"}</Btn>
       </div>
     </Card>
   );
@@ -5182,6 +5595,9 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
   const { data: rodizio } = useQuery(
     () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_premiacao_rodizio?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
     [temporada?.id_temporada, ehTurmaFechada]);
+  const { data: turmaJogsPremio } = useQuery(
+    () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`).catch(()=>[]) : Promise.resolve([]),
+    [temporada?.id_temporada, ehTurmaFechada]);
   const { data: lavagem } = useQuery(
     () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_premiacao_lavagem?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
     [temporada?.id_temporada, ehTurmaFechada]);
@@ -5196,8 +5612,13 @@ function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) 
   const jogadores = useMemo(() => {
     const mapaR = {}; (rodizio||[]).forEach(r => { mapaR[r.id_jogador] = r.vitorias_internas; });
     const mapaL = {}; (lavagem||[]).forEach(l => { mapaL[l.id_jogador] = l.lavagens; });
-    return (base||[]).map(j => ({ ...j, vitorias_internas: mapaR[j.id_jogador]||0, lavagens: mapaL[j.id_jogador]||0 }));
-  }, [base, rodizio, lavagem]);
+    const mapa={}; (base||[]).forEach(j=>{mapa[j.id_jogador]={...j};});
+    (turmaJogsPremio||[]).forEach(j=>{ const a=mapa[j.id_jogador]||{id_jogador:j.id_jogador,nome:j.nome,apelido:j.apelido,foto_url:j.foto_url,jogos:0,gols:0,assistencias:0,cartoes:0,craque_titulos:0,aproveitamento_pct:0};
+      a.jogos=(a.jogos||0)+(j.presencas||0); a.gols=(a.gols||0)+(j.gols||0); a.assistencias=(a.assistencias||0)+(j.assistencias||0);
+      a.cartoes=(a.cartoes||0)+(j.cartoes_amarelos||j.cartao_amarelo||0)+(j.cartoes_vermelhos||j.cartao_vermelho||0);
+      if(!a.nome)a.nome=j.nome; if(!a.apelido)a.apelido=j.apelido; mapa[j.id_jogador]=a; });
+    return Object.values(mapa).map(j => ({ ...j, vitorias_internas: mapaR[j.id_jogador]||j.vitorias_internas||0, lavagens: mapaL[j.id_jogador]||0 }));
+  }, [base, rodizio, lavagem, turmaJogsPremio]);
 
   const catsAtivas = PREMIO_CATS.filter(c => (!c.tf || ehTurmaFechada) && Number(cfg[c.peso]||0) > 0);
 
@@ -5404,7 +5825,7 @@ function PaginaAjuda() {
           O manual contém o guia completo do sistema — desde o cadastro inicial
           até o controle de mensalidades. Atualizado para a versão atual.
         </div>
-        <a href="/manual.pdf?v=1.35.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.42.2" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -5467,13 +5888,15 @@ function CrudTiposMov({ idTime, show, readOnly }) {
 
   async function salvar() {
     if (!form.descricao?.trim()) { show("Informe a descrição.", "error"); return; }
+    const dup=(tipos||[]).find(x=>x.descricao.trim().toLowerCase()===form.descricao.trim().toLowerCase()&&x.natureza===form.natureza&&x.id_tipo_movimento!==form.id_tipo_movimento);
+    if(dup){ show(`Já existe um tipo "${dup.descricao}" (${form.natureza}). Use outro nome.`,"error"); return; }
     setSaving(true);
     try {
       const body = { descricao: form.descricao.trim(), natureza: form.natureza, status: form.status||"Ativo", id_time: idTime };
       if (modal === "editar") await api.patch(`tipo_movimento?id_tipo_movimento=eq.${form.id_tipo_movimento}`, body);
       else await api.post(`tipo_movimento`, body);
       show("Tipo salvo!"); setModal(null); reload();
-    } catch(e){ show("Erro: "+e.message, "error"); }
+    } catch(e){ show("Não consegui salvar o tipo. Ele pode já existir com esse nome.", "error"); }
     finally { setSaving(false); }
   }
 
@@ -5559,6 +5982,12 @@ function CrudCaixa({ idTime, show, readOnly }) {
   const [buscaObs, setBuscaObs] = useState("");
   const [dataDe, setDataDe] = useState("");
   const [dataAte, setDataAte] = useState("");
+  const [modalManual, setModalManual] = useState(null);
+  const [formManual, setFormManual] = useState({});
+  const [erroManual, setErroManual] = useState("");
+  const [salvandoManual, setSalvandoManual] = useState(false);
+  const { confirmar, dialogo } = useConfirm();
+  const { data: tiposManual } = useQuery(() => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&status=eq.Ativo&select=*&order=descricao.asc`) : Promise.resolve([]), [idTime]);
 
   if (loading) return <Spinner/>;
 
@@ -5611,8 +6040,8 @@ function CrudCaixa({ idTime, show, readOnly }) {
     if (m.origem==="evento") return `🎉 ${m.evento?.nome || "Evento"}`;
     if (m.origem==="venda_evento") return `🎟️ ${m.evento?.nome || "Venda de cartões"}`;
     if (m.origem==="partida") return `📅 vs ${m.partida?.adversario?.nome || "Adversário"}`;
-    if (m.origem==="encontro") return `🤝 Encontro${m.encontro?.data ? " " + new Date(m.encontro.data).toLocaleDateString(localeNerd()) : ""}`;
-    return m.origem;
+    if (m.origem==="encontro") return `🤝 Encontro${m.encontro?.data ? " " + fmtDataParede(m.encontro.data) : ""}`;
+    return m.origem==="manual" ? "✏️ Manual" : m.origem;
   }
 
   function origemTexto(m) {
@@ -5620,8 +6049,8 @@ function CrudCaixa({ idTime, show, readOnly }) {
     if (m.origem==="evento") return `Evento: ${m.evento?.nome || ""}`;
     if (m.origem==="venda_evento") return `Venda de cartões: ${m.evento?.nome || ""}`;
     if (m.origem==="partida") return `Partida vs ${m.partida?.adversario?.nome || ""}`;
-    if (m.origem==="encontro") return `Encontro${m.encontro?.data ? " de " + new Date(m.encontro.data).toLocaleDateString(localeNerd()) : ""}`;
-    return m.origem;
+    if (m.origem==="encontro") return `Encontro${m.encontro?.data ? " de " + fmtDataParede(m.encontro.data) : ""}`;
+    return m.origem==="manual" ? "Manual" : m.origem;
   }
 
   // Monta as linhas do extrato (recalcula saldo acumulado sobre o filtrado)
@@ -5674,10 +6103,10 @@ function CrudCaixa({ idTime, show, readOnly }) {
       }).join(";"))
     ).join("\n");
     const blob = new Blob(["\uFEFF"+csv], { type:"text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
+    const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = `${nomeArq}.csv`; a.click();
-    URL.revokeObjectURL(url);
+    a.href = url; a.download = `${nomeArq}.csv`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => window.URL.revokeObjectURL(url), 4000);
   }
 
   function exportarPDF() {
@@ -5686,12 +6115,13 @@ function CrudCaixa({ idTime, show, readOnly }) {
     const totD = filtrados.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0);
     const saldoFim = linhas.length ? linhas[linhas.length-1].Saldo : saldoInicial;
     const brl = v => "R$ " + Number(v).toFixed(2).replace(".",",");
+    const escHtml = v => String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
     const linhasHtml = linhas.map(l => `<tr>
-      <td>${l.Data}</td><td>${l.Descrição}</td><td>${l.Origem}</td>
+      <td>${escHtml(l.Data)}</td><td>${escHtml(l.Descrição)}</td><td>${escHtml(l.Origem)}</td>
       <td style="color:${l.Tipo==="Receita"?"#2e7d32":"#c62828"}">${l.Tipo}</td>
       <td style="text-align:right">${brl(l.Valor)}</td>
       <td style="text-align:right">${brl(l.Saldo)}</td>
-      <td>${l.Observação}</td><td>${l["Lançado por"]||""}</td></tr>`).join("");
+      <td>${escHtml(l.Observação)}</td><td>${escHtml(l["Lançado por"]||"")}</td></tr>`).join("");
     const periodo = (dataDe||dataAte) ? `Período: ${dataDe?new Date(dataDe+"T12:00:00").toLocaleDateString(localeNerd()):"início"} a ${dataAte?new Date(dataAte+"T12:00:00").toLocaleDateString(localeNerd()):"hoje"}` : "Período: completo";
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Extrato de Caixa</title>
       <style>
@@ -5728,8 +6158,32 @@ function CrudCaixa({ idTime, show, readOnly }) {
     setTimeout(() => w.print(), 400);
   }
 
+  async function salvarManual() {
+    const falhar = (msg) => { setErroManual(msg); show(msg, "error"); };
+    setErroManual("");
+    // Aceita "50,00" e "1.234,56" (teclado brasileiro), não só "50.00".
+    const bruto = String(formManual.valor ?? "").trim();
+    const v = Number(bruto.includes(",") ? bruto.replace(/\./g, "").replace(",", ".") : bruto);
+    if (!formManual.id_tipo_movimento) { falhar((tiposManual||[]).length ? "Escolha o tipo do lançamento." : "Nenhum tipo de movimento ativo — cadastre um em Financeiro → Tipos de Movimento e tente de novo."); return; }
+    if (!(v > 0)) { falhar("Informe um valor maior que zero (ex: 50,00)."); return; }
+    if (!formManual.data_movimento) { falhar("Informe a data do lançamento."); return; }
+    const tp = (tiposManual||[]).find(x => String(x.id_tipo_movimento) === String(formManual.id_tipo_movimento));
+    const body = { id_time:idTime, id_tipo_movimento:Number(formManual.id_tipo_movimento), natureza:tp?.natureza||formManual.natureza, valor:Math.round(v*100)/100, data_movimento:formManual.data_movimento, observacao:formManual.observacao||null, origem:"manual", registrado_por:emailUsuarioLogado() };
+    setSalvandoManual(true);
+    try {
+      if (modalManual === "editar") exigirLinhas(await api.patch(`movimento_caixa?id_movimento=eq.${formManual.id_movimento}`, body), "O lançamento não foi alterado (sem permissão ou já removido).");
+      else exigirLinhas(await api.post("movimento_caixa", body), "O lançamento não foi criado. Tente de novo.");
+      // Limpa filtros: senão o lançamento salva mas some da lista filtrada
+      // e parece que o botão não fez nada.
+      setFiltroOrigem("todos"); setFiltroNatureza("todas"); setFiltroTipo("todos"); setFiltroTemporada("todas"); setDataDe(""); setDataAte(""); setBuscaObs("");
+      show("Lançamento salvo!"); setModalManual(null); reload();
+    } catch(e) { falhar(erroCaixaAmigavel(e)); }
+    finally { setSalvandoManual(false); }
+  }
+
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+      {dialogo}
       {/* Cards de saldo */}
       <div style={{ display:"flex", gap:12, flexWrap:"wrap" }}>
         {[
@@ -5748,7 +6202,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
 
       {/* Filtro de origem */}
       <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
-        {[["todos","Todos"],["partida","📅 Partidas"],["evento","🎉 Eventos"],["mensalidade","💰 Mensalidades"]].map(([k,l]) => (
+        {[["todos","Todos"],["partida","📅 Partidas"],["evento","🎉 Eventos"],["mensalidade","💰 Mensalidades"],["encontro","🤝 Encontros"],["manual","✏️ Manuais"]].map(([k,l]) => (
           <button key={k} onClick={()=>setFiltroOrigem(k)}
             style={{ background: filtroOrigem===k?C.gold:C.surface, color: filtroOrigem===k?"#0B3D2E":C.dim,
               border:`1px solid ${filtroOrigem===k?C.gold:C.border}`, borderRadius:8, padding:"6px 14px",
@@ -5815,7 +6269,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
           <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
             <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarExcel}>📊 Excel</Btn>
             <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarCSV}>📄 CSV</Btn>
-            <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarPDF}>📕 PDF</Btn>
+            <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarPDF}>🖨️ Imprimir / PDF</Btn>
           </div>
         </div>
         </details>
@@ -5825,6 +6279,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
           <span style={{ fontSize:14, fontWeight:700, color:C.cream }}>📋 Extrato de Movimentos</span>
+          {!readOnly && <Btn style={{fontSize:11,padding:"6px 12px"}} onClick={()=>{setFormManual({natureza:"despesa",valor:"",data_movimento:hojeLocalYMD(),observacao:"",id_tipo_movimento:""});setErroManual("");setModalManual("novo");}}>+ Lançamento manual</Btn>}
           <span style={{ fontSize:12, color:C.dim }}>
             {filtrados.length} mov. ·
             <span style={{ color:C.win }}> +{fmtMoeda(filtrados.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0))}</span> ·
@@ -5834,7 +6289,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
         <div style={{ overflowX:"auto" }}>
           <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {["Data","Descrição","Origem","Valor", temFiltro?"Acum. (seleção)":"Saldo","Obs.","Lançado por"].map(h=>(
+              {["Data","Descrição","Origem","Valor", temFiltro?"Acum. (seleção)":"Saldo","Obs.","Lançado por",""].map(h=>(
                 <th key={h} className={(h==="Obs."||h==="Lançado por")?"col-ocultar-mobile":undefined} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>
               ))}
             </tr></thead>
@@ -5850,6 +6305,10 @@ function CrudCaixa({ idTime, show, readOnly }) {
                   <td style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.saldoAcc>=0?C.cream:C.loss }}>{fmtMoeda(m.saldoAcc)}</td>
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, maxWidth:160 }}>{m.observacao || "—"}</td>
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, whiteSpace:"nowrap" }}>{m.registrado_por || "—"}</td>
+                  <td style={{ padding:"10px 14px", whiteSpace:"nowrap" }}>{!readOnly && m.origem==="manual" && (<>
+                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setErroManual("");setModalManual("editar");}}>Editar</Btn>{" "}
+                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar("Excluir este lançamento manual?", { perigoso:true, textoOk:"Excluir" })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), "O lançamento não foi excluído (sem permissão ou já removido)."); show("Lançamento excluído."); reload(); }catch(e){ show(erroCaixaAmigavel(e),"error"); } }}>Excluir</Btn>
+                  </>)}</td>
                 </tr>
               ))}
               {extrato.length===0 && <tr><td colSpan={7} style={{ padding:24, textAlign:"center", color:C.dim }}>Nenhum movimento registrado.</td></tr>}
@@ -5857,13 +6316,35 @@ function CrudCaixa({ idTime, show, readOnly }) {
           </table>
         </div>
       </Card>
+      {modalManual && (
+        <Modal title={modalManual==="novo"?"Novo lançamento manual":"Editar lançamento manual"} onClose={()=>setModalManual(null)}>
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            <Select label="Tipo" value={formManual.id_tipo_movimento||""} onChange={e=>{const tp=(tiposManual||[]).find(x=>String(x.id_tipo_movimento)===e.target.value); setFormManual(f=>({...f,id_tipo_movimento:e.target.value,natureza:tp?.natureza||f.natureza}));}}>
+              <option value="">Selecione...</option>
+              <optgroup label="Receitas">{(tiposManual||[]).filter(x=>x.natureza==="receita").map(x=><option key={x.id_tipo_movimento} value={x.id_tipo_movimento}>{x.descricao}</option>)}</optgroup>
+              <optgroup label="Despesas">{(tiposManual||[]).filter(x=>x.natureza==="despesa").map(x=><option key={x.id_tipo_movimento} value={x.id_tipo_movimento}>{x.descricao}</option>)}</optgroup>
+            </Select>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+              <Input label="Valor (R$)" type="text" inputMode="decimal" placeholder="Ex: 50,00" value={formManual.valor||""} onChange={e=>setFormManual(f=>({...f,valor:e.target.value}))}/>
+              <Input label="Data" type="date" value={formManual.data_movimento||""} onChange={e=>setFormManual(f=>({...f,data_movimento:e.target.value}))}/>
+            </div>
+            <Input label="Observação" value={formManual.observacao||""} onChange={e=>setFormManual(f=>({...f,observacao:e.target.value}))}/>
+            {(tiposManual||[]).length === 0 && <div role="alert" style={{fontSize:12,color:C.gold,background:C.gold+"18",border:`1px solid ${C.gold}55`,borderRadius:8,padding:"8px 10px"}}>⚠️ Nenhum tipo de movimento ativo neste time. Cadastre um em Financeiro → Tipos de Movimento para poder lançar.</div>}
+            {erroManual && <div role="alert" style={{fontSize:13,color:C.loss,background:C.loss+"18",border:`1px solid ${C.loss}55`,borderRadius:8,padding:"8px 10px"}}>❌ {erroManual}</div>}
+            <div style={{display:"flex",justifyContent:"flex-end",gap:8}}>
+              <Btn variant="secondary" onClick={()=>setModalManual(null)}>Cancelar</Btn>
+              <Btn onClick={salvarManual} disabled={salvandoManual}>{salvandoManual ? "Salvando..." : "Salvar"}</Btn>
+            </div>
+          </div>
+        </Modal>
+      )}
       {temFiltro && (
         <div style={{ fontSize:11, color:C.gold, fontStyle:"italic" }}>
           ℹ️ Com filtros ativos, a coluna "Acum. (seleção)" soma apenas os movimentos exibidos — não representa o saldo real do caixa.
         </div>
       )}
       <div style={{ fontSize:11, color:C.dim, fontStyle:"italic" }}>
-        💡 Movimentos são lançados nas Partidas (custos do jogo), nos Eventos (arrecadações) e automaticamente nas Mensalidades pagas.
+        💡 Movimentos vêm das Partidas, Eventos e Mensalidades pagas — ou lance um avulso em "+ Lançamento manual". Só lançamento manual pode ser editado/excluído aqui; os outros se corrigem na origem.
       </div>
     </div>
   );
@@ -5970,10 +6451,10 @@ function RelatorioFinanceiro({ idTime, show }) {
     const esc = (v) => `"${String(v).replace(/"/g,'""')}"`;
     const csv = [cols.join(";"), ...linhas.map(l => cols.map(c => esc(l[c])).join(";"))].join("\n");
     const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
+    const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = `relatorio-${nomeTime.replace(/\s+/g,"-")}-${new Date().toISOString().slice(0,10)}.csv`;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    a.href = url; a.download = `relatorio-${nomeTime.replace(/\s+/g,"-")}-${hojeLocalYMD()}.csv`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => window.URL.revokeObjectURL(url), 4000);
     show(`${linhas.length} lançamentos exportados.`);
   }
   function exportarPDF() { window.print(); }
@@ -6003,7 +6484,7 @@ function RelatorioFinanceiro({ idTime, show }) {
         </div>
         <div style={{ display:"flex", gap:8 }} className="no-print">
           <Btn variant="secondary" onClick={exportarCSV}>⬇ CSV</Btn>
-          <Btn onClick={exportarPDF}>🖨️ PDF</Btn>
+          <Btn onClick={exportarPDF}>🖨️ Imprimir / PDF</Btn>
         </div>
       </div>
 
@@ -6251,7 +6732,7 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
     const body = {
       id_time: idTime, id_tipo_movimento: idTipo, natureza: "receita",
       valor: c.entregue,
-      data_movimento: evento.data_evento || new Date().toISOString().split("T")[0],
+      data_movimento: evento.data_evento || hojeLocalYMD(),
       observacao: montarObservacaoVenda(v),
       origem: "venda_evento", id_evento: evento.id_evento, id_evento_vendedor: v.id_evento_vendedor,
       registrado_por: emailUsuarioLogado(),
@@ -6485,10 +6966,10 @@ function RelatorioVendas({ evento, idTime, onClose }) {
     ]);
     const csv = [cols.join(";"), ...rows.map(r => r.map(esc).join(";"))].join("\n");
     const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
+    const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = `vendas-${(evento.nome||"evento").replace(/\s+/g,"-")}.csv`;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => window.URL.revokeObjectURL(url), 4000);
   }
   function exportarPDF() { window.print(); }
 
@@ -6520,7 +7001,7 @@ function RelatorioVendas({ evento, idTime, onClose }) {
           </div>
           <div style={{ display:"flex", gap:8 }} className="no-print">
             <Btn variant="secondary" onClick={exportarCSV}>⬇ CSV</Btn>
-            <Btn onClick={exportarPDF}>🖨️ PDF</Btn>
+            <Btn onClick={exportarPDF}>🖨️ Imprimir / PDF</Btn>
           </div>
         </div>
 
@@ -6636,7 +7117,7 @@ function CrudEventos({ idTime, show, readOnly }) {
   const [buscaEv, setBuscaEv] = useState("");
 
   function abrirNovo() {
-    setForm({ nome:"", data_evento:new Date().toISOString().split("T")[0], link_local:"", meta:"", modo:"detalhado", resultado_direto:"", id_temporada: temporadas?.[0]?.id_temporada || "", observacoes:"", eh_financeiro:true, controla_venda:false, valor_unitario:"", meta_padrao:"" });
+    setForm({ nome:"", data_evento:hojeLocalYMD(), link_local:"", meta:"", modo:"detalhado", resultado_direto:"", id_temporada: temporadaPadrao(temporadas)?.id_temporada || "", observacoes:"", eh_financeiro:true, controla_venda:false, valor_unitario:"", meta_padrao:"" });
     setModal("novo");
   }
   function set(k,v){ setForm(f=>({ ...f, [k]:v })); }
@@ -6729,7 +7210,7 @@ function CrudEventos({ idTime, show, readOnly }) {
           } catch(e){ idTipo = null; }
           const existe = await api.get(`movimento_caixa?id_evento_vendedor=eq.${v.id_evento_vendedor}&select=id_movimento`);
           const body = { id_time:idTime, id_tipo_movimento:idTipo, natureza:"receita", valor:entregue,
-            data_movimento: ev.data_evento || new Date().toISOString().split("T")[0], observacao:obs,
+            data_movimento: ev.data_evento || hojeLocalYMD(), observacao:obs,
             origem:"venda_evento", id_evento:ev.id_evento, id_evento_vendedor:v.id_evento_vendedor, registrado_por: emailUsuarioLogado() };
           // lança no caixa PRIMEIRO; só marca acertado se o lançamento deu certo
           if (existe && existe.length>0) await api.patch(`movimento_caixa?id_evento_vendedor=eq.${v.id_evento_vendedor}`, body);
@@ -6771,7 +7252,7 @@ function CrudEventos({ idTime, show, readOnly }) {
 
   // Lançar movimento dentro de um evento detalhado
   function abrirLancar(ev) {
-    setFormMov({ id_evento:ev.id_evento, id_tipo_movimento:"", valor:"", data_movimento:ev.data_evento||new Date().toISOString().split("T")[0], observacao:"" });
+    setFormMov({ id_evento:ev.id_evento, id_tipo_movimento:"", valor:"", data_movimento:ev.data_evento||hojeLocalYMD(), observacao:"" });
     setDetalhe(ev);
   }
   function setM(k,v){ setFormMov(f=>({ ...f, [k]:v })); }
@@ -7209,7 +7690,7 @@ function AdminAppConteudo() {
       }).catch(() => {});
   }, [session]);
 
-  const { data: times }      = useQuery(() => 
+  const { data: times, reload: reloadTimes, error: _errTimes }      = useQuery(() => 
     idTime ? api.get(`time?id_time=eq.${idTime}&select=*&limit=1`) : Promise.resolve([]),
     [session, idTime]
   );
@@ -7217,7 +7698,7 @@ function AdminAppConteudo() {
   // Flag de turma fechada — query simples na tipo_time (sem embedding, evita
   // ambiguidade de FK). Fica aqui junto dos demais hooks, ANTES de returns condicionais.
   const _idTipoTime = times?.[0]?.id_tipo_time;
-  const { data: _tipoDoTime } = useQuery(() =>
+  const { data: _tipoDoTime, error: _errTipoDoTime } = useQuery(() =>
     _idTipoTime ? api.get(`tipo_time?id_tipo_time=eq.${_idTipoTime}&select=eh_turma_fechada&limit=1`) : Promise.resolve([]),
     [_idTipoTime]
   );
@@ -7231,13 +7712,29 @@ function AdminAppConteudo() {
 
   const perms = React.useMemo(() => {
     const mapa = {};
-    ["inicio","app","partidas","jogadores","adversarios","campos","posicoes","temporadas","time","mensalidades","caixa","eventos","tiposmov"]
+    const linhas = permissoesRaw || [];
+    // Quem é o dono/criador? Não há role "dono" no vínculo (todos são "admin"):
+    // o criador é quem recebeu TODOS os módulos liberados (ver+editar) na criação
+    // do time — no autocadastro (Edge Function) ou na aprovação pelo Super.
+    // Times criados antes de um módulo existir (ex.: premiacao/times_internos)
+    // têm linhas parciais: faltam os módulos novos. Tratar "módulo sem linha =
+    // sem acesso" para esse usuário trancava o próprio criador fora da
+    // Premiação/Times Internos (P0-5 da bateria v1.42). Regra:
+    //  - superadmin, nenhuma linha, ou TODAS as linhas ver+editar = dono:
+    //    acesso total, inclusive a módulos sem linha (novos).
+    //  - qualquer linha restrita = admin convidado: valem as linhas, e módulo
+    //    sem linha = sem acesso (fail-closed, P0-8).
+    //  - permissões ainda carregando (null): nada liberado até saber quem é.
+    const ehDono = isSuperadmin || linhas.length === 0 || linhas.every(p => p.pode_ver && p.pode_editar);
+    ["inicio","app","partidas","jogadores","adversarios","campos","posicoes","temporadas","time","mensalidades","caixa","eventos","tiposmov","premiacao","times_internos"]
       .forEach(m => {
-        const p = (permissoesRaw||[]).find(x => x.modulo === m);
-        mapa[m] = { ver: p ? p.pode_ver : true, editar: p ? p.pode_editar : true };
+        if (permissoesRaw === null) { mapa[m] = { ver: false, editar: false }; return; }
+        if (ehDono) { mapa[m] = { ver: true, editar: true }; return; }
+        const p = linhas.find(x => x.modulo === m);
+        mapa[m] = p ? { ver: !!p.pode_ver, editar: !!p.pode_editar } : { ver: false, editar: false };
       });
     return mapa;
-  }, [permissoesRaw]);
+  }, [permissoesRaw, isSuperadmin]);
 
   function canVer(modulo)  { return perms[modulo]?.ver    !== false; }
   function canEdit(modulo) { return perms[modulo]?.editar !== false; }
@@ -7251,38 +7748,49 @@ function AdminAppConteudo() {
     }
   }, [permissoesRaw]);
 
-  const { data: temporadas } = useQuery(() => 
-    idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]),
-    [session, idTime]
-  );
+  const { data: temporadas, reload: reloadTemporadas, error: _errTemporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]), [session, idTime]);
   // Dados para onboarding
   const { data: _cidades }    = useQuery(() => api.get(`cidade?select=id_cidade&limit=1`), [session]);
-  const { data: _campos }     = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _campos, reload: _reloadCampos, error: _errCampos }     = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo&limit=1`) : Promise.resolve([]), [session, idTime]);
   const { data: _posicoes }   = useQuery(() => api.get(`posicao?select=id_posicao&limit=1`), [session]);
-  const { data: _adversarios } = useQuery(() => idTime ? api.get(`adversario?id_time=eq.${idTime}&select=id_adversario&limit=1`) : Promise.resolve([]), [session, idTime]);
-  const { data: _jogadores }  = useQuery(() => idTime ? api.get(`jogador?id_time=eq.${idTime}&id_jogador=gt.0&select=id_jogador&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _adversarios, reload: _reloadAdversarios, error: _errAdversarios } = useQuery(() => idTime ? api.get(`adversario?id_time=eq.${idTime}&select=id_adversario&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _jogadores, reload: _reloadJogadores, error: _errJogadores }  = useQuery(() => idTime ? api.get(`jogador?id_time=eq.${idTime}&id_jogador=gt.0&select=id_jogador&limit=1`) : Promise.resolve([]), [session, idTime]);
   const _idsTemp = (temporadas||[]).map(t=>t.id_temporada).join(",");
   // Dados ricos (com limite defensivo): alimentam tanto o checklist quanto a Home operacional
-  const { data: _partidas, reload: _reloadPartidas }   = useQuery(() => _idsTemp ? api.get(`partida?id_temporada=in.(${_idsTemp})&select=id_partida,data,cancelada,gols_marcados,gols_sofridos,id_adversario,adversario(nome)&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
-  const { data: _timesInternos } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=id_time_interno&limit=1`) : Promise.resolve([]), [session, idTime]);
-  const { data: _encontros, reload: _reloadEncontros }  = useQuery(() => _idsTemp ? api.get(`encontro?id_temporada=in.(${_idsTemp})&select=id_encontro,data,status&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
+  const { data: _partidas, reload: _reloadPartidas, error: _errPartidas }   = useQuery(() => _idsTemp ? api.get(`partida?id_temporada=in.(${_idsTemp})&select=id_partida,data,cancelada,gols_marcados,gols_sofridos,id_adversario,adversario(nome)&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
+  const { data: _timesInternos, reload: _reloadTimesInternos, error: _errTimesInternos } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=id_time_interno&limit=1`) : Promise.resolve([]), [session, idTime]);
+  const { data: _encontros, reload: _reloadEncontros, error: _errEncontros }  = useQuery(() => _idsTemp ? api.get(`encontro?id_temporada=in.(${_idsTemp})&select=id_encontro,data,status&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
   // Ao voltar para o Início, refaz a busca de partidas/encontros — assim o que foi
   // cadastrado durante a sessão aparece na agenda sem precisar relogar.
   useEffect(() => {
-    if (menu === "inicio") {
-      _reloadPartidas && _reloadPartidas();
-      _reloadEncontros && _reloadEncontros();
+    if (menu === "inicio" || menu === "partidas" || menu === "premiacao" || menu === "app") {
+      reloadTemporadas && reloadTemporadas();
+      _reloadCampos && _reloadCampos(); _reloadAdversarios && _reloadAdversarios();
+      _reloadJogadores && _reloadJogadores(); _reloadTimesInternos && _reloadTimesInternos();
+      _reloadPartidas && _reloadPartidas(); _reloadEncontros && _reloadEncontros();
     }
   }, [menu]);
   const [temporadaSel, setTemporadaSel] = useState(null);
+  // Escolha manual vale só para o time em que foi feita. Sem escolha manual,
+  // Partidas/Encontros abrem SEMPRE na temporada ATUAL: reavalia a cada lista
+  // nova (temporada criada/editada, reload ao trocar de menu, troca de time).
+  // Antes, uma seleção antiga ainda "válida" (ex.: 2025) ficava para sempre,
+  // mesmo depois de existir a temporada atual (2026).
+  const [temporadaManual, setTemporadaManual] = useState(null); // {idTime,idTemporada}
+  function selecionarTemporada(t) {
+    setTemporadaManual(t ? { idTime, idTemporada: t.id_temporada } : null);
+    setTemporadaSel(t);
+  }
   useEffect(() => {
     const lista = temporadas || [];
     if (lista.length === 0) { if (temporadaSel) setTemporadaSel(null); return; }
-    const aindaValida = temporadaSel && lista.some(t => t.id_temporada === temporadaSel.id_temporada);
-    if (!aindaValida) setTemporadaSel(lista[0]);
-  }, [temporadas]);
+    const escolhida = temporadaManual && temporadaManual.idTime === idTime
+      ? lista.find(t => t.id_temporada === temporadaManual.idTemporada) : null;
+    setTemporadaSel(escolhida || temporadaPadrao(lista));
+    // eslint-disable-next-line
+  }, [temporadas, temporadaManual, idTime]);
 
-  if (loadManut) return null;
+  if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>⚽ Carregando o Nerd do Campo…</div>;
 
   // Sistema em manutenção — bloqueia tudo, exceto superadmin já logado
   if (emManutencao && !isSuperadmin) {
@@ -7441,11 +7949,14 @@ function AdminAppConteudo() {
         <div className="header-versao" style={{ fontSize:10, color:C.dim, letterSpacing:"0.05em" }}>
           v{APP_VERSION}
         </div>
+        {emailUsuarioLogado()===DEMO_EMAIL && (
+          <div className="header-badge" title="Conta de demonstração compartilhada: não coloque dados reais" style={{ fontSize:10, color:"#0B3D2E", textTransform:"uppercase", letterSpacing:"0.05em", background:C.gold, borderRadius:6, padding:"2px 8px", fontWeight:800 }}>👀 Demonstração</div>
+        )}
         <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:12 }}>
           {isSuperadmin && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
               <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>👑 Super</span>
-              <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
+              <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
                 style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
                 <option value="">— Selecione um time —</option>
                 {(todosTimesSuper||[]).map(t=>{
@@ -7459,7 +7970,7 @@ function AdminAppConteudo() {
           {!isSuperadmin && meusTimes.length > 1 && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
               <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>Meus times</span>
-              <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
+              <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
                 style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
                 <option value="">— Selecione um time —</option>
                 {meusTimes.map(ut=><option key={ut.id_time} value={ut.id_time}>{ut.time?.nome || `Time ${ut.id_time}`}</option>)}
@@ -7572,11 +8083,16 @@ function AdminAppConteudo() {
           )}
           {menu === "inicio" && (
             <PaginaInicio
-              dados={{ cidades:_cidades, campos:_campos, posicoes:_posicoes, adversarios:_adversarios, jogadores:_jogadores, temporadas, partidas:_partidas, ehTurmaFechada, timesInternos:_timesInternos, encontros:_encontros }}
+              key={idTime}
+              dados={{ cidades:_cidades, campos:_campos, posicoes:_posicoes, adversarios:_adversarios, jogadores:_jogadores, temporadas, partidas:_partidas, ehTurmaFechada, timesInternos:_timesInternos, encontros:_encontros,
+                carregando: ([times, temporadas, _campos, _adversarios, _jogadores, _partidas, _timesInternos, _encontros].some(d => d === null)
+                  || (times?.[0]?.id_tipo_time && _tipoDoTime === null))
+                  && ![_errTimes,_errTipoDoTime,_errTemporadas,_errCampos,_errAdversarios,_errJogadores,_errPartidas,_errTimesInternos,_errEncontros].some(Boolean) }}
               onNavegar={setMenu}
               idTime={idTime}
               time={time}
               show={show}
+              onModoGolDefinido={() => reloadTimes && reloadTimes()}
             />)}
           {mostrarTour && <TourBoasVindas ehTurmaFechada={ehTurmaFechada} onFechar={fecharTour} onIr={setMenu} />}
           {menu === "app" && (
@@ -7584,7 +8100,7 @@ function AdminAppConteudo() {
           )}
           {/* Turma fechada: "Partidas" vira "Encontros" */}
           {menu === "partidas" && ehTurmaFechada && (<>{secTitle("Encontros")}
-            <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={setTemporadaSel}/>
+            <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={selecionarTemporada}/>
             <ListaEncontros idTime={idTime} temporada={temporadaSel} show={show} readOnly={!canEdit("partidas")} />
           </>)}
           {menu === "partidas" && !ehTurmaFechada && !temporadaSel && (
@@ -7601,7 +8117,7 @@ function AdminAppConteudo() {
           )}
           {menu === "partidas" && !ehTurmaFechada && !partida && !novaPartida && temporadaSel && (<>
             {secTitle("Partidas")}
-            <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={setTemporadaSel}/>
+            <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={selecionarTemporada}/>
             <ListaPartidasWrapper temporada={temporadaSel} onSelect={p=>{setPartida(p);}} onNova={()=>setNovaPartida(true)} show={show} />
           </>)}
 
@@ -7628,7 +8144,7 @@ function AdminAppConteudo() {
           {menu === "campos"      && (<>{secTitle("Campos")}<CrudCampos idTime={idTime} show={show} readOnly={!canEdit("campos")} /></>)}
           {menu === "posicoes"    && (<>{secTitle("Posições")}<CrudPosicoes idTime={idTime} show={show} readOnly={!canEdit("posicoes")} /></>)}
           {menu === "times_internos" && (<>{secTitle("Times Internos")}<CrudTimesInternos idTime={idTime} show={show} readOnly={!canEdit("times_internos")} /></>)}
-          {menu === "temporadas"  && (<>{secTitle("Temporadas")}<CrudTemporadas idTime={idTime} show={show} readOnly={!canEdit("temporadas")} ehTurmaFechada={ehTurmaFechada} /></>)}
+          {menu === "temporadas"  && (<>{secTitle("Temporadas")}<CrudTemporadas idTime={idTime} show={show} readOnly={!canEdit("temporadas")} ehTurmaFechada={ehTurmaFechada} onMudou={reloadTemporadas} /></>)}
           {menu === "premiacao"   && (<PaginaPremiacao idTime={idTime} temporada={temporadaSel} ehTurmaFechada={ehTurmaFechada} show={show} readOnly={!canEdit("premiacao")} />)}
           {menu === "mensalidades" && (<CrudMensalidades idTime={idTime} show={show} readOnly={!canEdit("mensalidades")}/>)}
           {menu === "caixa"         && (<CrudCaixa idTime={idTime} show={show} readOnly={!canEdit("caixa")}/>)}
@@ -7717,7 +8233,7 @@ function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readO
         {lista.map((j) => {
           const nomeExib = j.apelido || j.nome;
           const nomeForcaJ = NIVEIS_FORCA[j.forca||2] ? t("cadjogadores.forca_nome_" + (j.forca||2)) : "";
-          const posTxt = j.posicao?.nome ? (j.posicao.id_posicao_pai && mapaPosJog[j.posicao.id_posicao_pai] ? `${mapaPosJog[j.posicao.id_posicao_pai]} › ${j.posicao.nome}` : j.posicao.nome) : null;
+          const posTxt = j.posicao?.nome ? (j.posicao.id_posicao_pai && mapaPosJog[j.posicao.id_posicao_pai] ? `${mapaPosJog[j.posicao.id_posicao_pai]} › ${nomePosicaoLimpo(j.posicao.nome)}` : nomePosicaoLimpo(j.posicao.nome)) : null;
           const idade = calcularIdade(j.data_nascimento);
           const fmtData = (d) => { if (!d) return "—"; const s = String(d); return new Date(s.length === 10 ? s + "T12:00:00" : s).toLocaleDateString(localeNerd()); };
           const forcaTxt = `${NIVEIS_FORCA[j.forca||2]?.estrelas || "⭐⭐"} ${nomeForcaJ}`.trim();
@@ -7797,11 +8313,12 @@ function CrudJogadores({ idTime, show, readOnly }) {
   // Todas as posições (para resolver nome do grupo pai no front) e só as do tipo (para o select)
   const { data: todasPosicoes } = useQuery(() => api.get(`posicao?select=id_posicao,nome&order=nome.asc`));
   const mapaPosJog = React.useMemo(() => {
-    const m = {}; (todasPosicoes||[]).forEach(p => { m[p.id_posicao] = p.nome; }); return m;
+    const m = {}; (todasPosicoes||[]).forEach(p => { m[p.id_posicao] = nomePosicaoLimpo(p.nome); }); return m;
   }, [todasPosicoes]);
-  // Posições do tipo de time (inclui planas e filhas; exclui apenas grupos-pai que tenham filhos)
-  const { data: posicoes } = useQuery(() => _tipoTimeJ ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeJ}&select=*&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeJ]);
-  const posicoesLista = posicoes || [];
+  // Posições do tipo de time: só ativas/únicas com nome limpo (mesclada não entra)
+  const { data: _posicoesJog } = useQuery(() => _tipoTimeJ ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeJ}&select=*&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeJ]);
+  const posicoes = posicoesSelecionaveis(_posicoesJog);
+  const posicoesLista = posicoes;
   const [modal, setModal] = useState(null);
   const [form, setForm]   = useState({});
   const [saving, setSaving] = useState(false);
@@ -7811,14 +8328,21 @@ function CrudJogadores({ idTime, show, readOnly }) {
   function abrirEditar(j) { setForm({ ...j, id_posicao: j.id_posicao ? String(j.id_posicao) : "", forca: j.forca || 2 }); setModal(j); }
 
   async function salvar() {
-    if (!form.nome) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (form.telefone && !telefoneValido(form.telefone)) { show("Telefone inválido: informe DDD + número (10 ou 11 dígitos).", "error"); return; }
+    if (form.email && !emailValido(form.email)) { show("E-mail inválido: confira o formato (ex.: nome@exemplo.com).", "error"); return; }
+    if (form.camisa && String(form.camisa).trim()) {
+      const dono=(jogadores||[]).find(j=>!j.data_fim&&String(j.camisa)===String(form.camisa).trim()&&j.id_jogador!==form.id_jogador);
+      if(dono){ show(`A camisa ${form.camisa} já é de ${dono.apelido||dono.nome}. Escolha outro número.`,"error"); return; }
+    }
+    if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show("A data de nascimento não pode estar no futuro.","error"); return; }
     setSaving(true);
     try {
-      const body = { nome: form.nome, apelido: form.apelido||null, camisa: form.camisa||null, id_posicao: form.id_posicao ? Number(form.id_posicao) : null, forca: Number(form.forca)||2, telefone: form.telefone||null, email: form.email||null, data_nascimento: form.data_nascimento||null, data_inicio: form.data_inicio||null, observacoes: form.observacoes||null, foto_url: form.foto_url||null, id_time: idTime||null };
+      const body = { nome: form.nome.trim(), apelido: form.apelido||null, camisa: form.camisa||null, id_posicao: form.id_posicao ? Number(form.id_posicao) : null, forca: Number(form.forca)||2, telefone: form.telefone||null, email: form.email||null, data_nascimento: form.data_nascimento||null, data_inicio: form.data_inicio||null, observacoes: form.observacoes||null, foto_url: form.foto_url||null, id_time: idTime||null };
       if (modal === "novo") await api.post("jogador", body);
       else await api.patch(`jogador?id_jogador=eq.${form.id_jogador}`, body);
       show(modal === "novo" ? t("cadjogadores.criado") : t("cadjogadores.atualizado")); setModal(null); reload();
-    } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
+    } catch (e) { show("Não consegui salvar o jogador. Confira os dados e tente de novo.", "error"); } finally { setSaving(false); }
   }
 
   const [loadingImport, setLoadingImport] = useState(null);
@@ -7832,7 +8356,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
       const id_time_val = idTime || null;
       for (const row of resultadoImport._dados) {
         const pos = (_idTimeJ ? posicoes : posicoes||[]).find ? 
-          (posicoes||[]).find(p => p.nome.toUpperCase() === String(row.posicao||"").trim().toUpperCase()) : null;
+          posicoes.find(p => nomeNormalizado(p.nome) === nomeNormalizado(row.posicao)) : null;
         const body = {
           nome: String(row.nome||"").trim(),
           apelido: row.apelido||null,
@@ -7854,7 +8378,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
 
   async function inativar(j) {
     if (!(await confirmar(t("cadjogadores.inativar_confirma", { nome: j.apelido || j.nome }), { perigoso:true, textoOk:t("comum.inativar") }))) return;
-    try { await api.patch(`jogador?id_jogador=eq.${j.id_jogador}`, { data_fim: new Date().toISOString().split("T")[0] }); show(t("cadjogadores.inativado")); reload(); }
+    try { await api.patch(`jogador?id_jogador=eq.${j.id_jogador}`, { data_fim: hojeLocalYMD() }); show(t("cadjogadores.inativado")); reload(); }
     catch (e) { show(e.message, "error"); }
   }
 
@@ -7878,7 +8402,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
         <BotoesImportExport
           onExportar={() => exportarExcel(
-            (jogadores||[]).filter(j=>!j.data_fim).map(j => ({...j, posicao_nome: j.posicao?.nome||""})),
+            (jogadores||[]).filter(j=>!j.data_fim).map(j => ({...j, posicao_nome: nomePosicaoLimpo(j.posicao?.nome)})),
             [
               { key:"id_jogador",    label:"id",          width:8,  descricao:"NÃO altere. Vazio = novo." },
               { key:"nome",          label:"nome",        width:25, descricao:"Nome completo. OBRIGATÓRIO." },
@@ -7905,12 +8429,14 @@ function CrudJogadores({ idTime, show, readOnly }) {
                 const nome = String(row["nome"]||"").trim();
                 if (!nome) { erros.push({ linha, mensagem: t("comum.campo_nome_obrigatorio") }); return; }
                 const posNome = String(row["posicao"]||"").trim();
-                if (posNome && !posicoesLista.find(p => p.nome.toUpperCase() === posNome.toUpperCase()))
+                if (posNome && !posicoesLista.find(p => nomeNormalizado(p.nome) === nomeNormalizado(posNome)))
                   erros.push({ linha, mensagem: t("cadjogadores.erro_posicao", { pos: posNome }) });
                 const camisa = row["camisa"] ? String(row["camisa"]).trim() : null;
                 if (camisa && !row["id_jogador"] && camisasVistas.has(camisa))
                   erros.push({ linha, mensagem: t("cadjogadores.erro_camisa", { camisa }) });
                 if (camisa && !row["id_jogador"]) camisasVistas.add(camisa);
+                if (row["telefone"] && !telefoneValido(row["telefone"])) erros.push({ linha, mensagem: "Telefone inválido (DDD + número)." });
+                if (row["email"] && !emailValido(row["email"])) erros.push({ linha, mensagem: "E-mail inválido." });
                 if (!erros.find(e => e.linha === linha)) validos.push(row);
               });
               setResultadoImport({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r.id_jogador).length, new: validos.filter(r=>!r.id_jogador).length }, _dados: validos });
@@ -7935,9 +8461,11 @@ function CrudJogadores({ idTime, show, readOnly }) {
         </div>
       )}
       {ativos.length === 0 && inativos.length === 0 && !loading && (
-        <EstadoVazio icone="👟" titulo={t("cadjogadores.vazio_titulo")}
-          texto={t("cadjogadores.vazio_texto")}
-          acaoLabel={!readOnly ? t("cadjogadores.cadastrar_primeiro") : null} onAcao={!readOnly ? abrirNovo : null}/>
+        busca.trim()
+          ? <EstadoVazio icone="🔍" titulo="Nenhum jogador encontrado" texto={`Nada para "${busca}". Confira a escrita ou limpe a busca.`} acaoLabel="Limpar busca" onAcao={()=>setBusca("")}/>
+          : <EstadoVazio icone="👟" titulo={t("cadjogadores.vazio_titulo")}
+              texto={t("cadjogadores.vazio_texto")}
+              acaoLabel={!readOnly ? t("cadjogadores.cadastrar_primeiro") : null} onAcao={!readOnly ? abrirNovo : null}/>
       )}
       {ativos.length > 0 && (
         <TabelaJogadores grupo="Ativos" lista={sortData(ativos, _sk, _asc)}
@@ -7966,8 +8494,8 @@ function CrudJogadores({ idTime, show, readOnly }) {
               <Select label={t("cadjogadores.lbl_posicao")} value={form.id_posicao||""} onChange={e => set("id_posicao", e.target.value)}>
                 <option value="">{t("comum.selecione")}</option>
                 {(() => {
-                  const idsComFilhas = new Set((posicoes||[]).filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
-                  return (posicoes||[])
+                  const idsComFilhas = new Set(posicoes.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
+                  return posicoes
                     .filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao))
                     .map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>);
                 })()}
@@ -7982,7 +8510,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <Input label={t("cadjogadores.data_nascimento")} type="date" value={form.data_nascimento ? String(form.data_nascimento).split("T")[0] : ""} onChange={e => set("data_nascimento", e.target.value)} />
             </div>
-            {(posicoes||[]).length === 0 && (
+            {posicoes.length === 0 && (
               <div style={{ fontSize:12, color:C.gold, marginTop:-4 }}>
                 {t("cadjogadores.sem_posicao")}
               </div>
@@ -8004,9 +8532,29 @@ function CrudJogadores({ idTime, show, readOnly }) {
   );
 }
 
+
+async function excluirCadastro({tabela,idCol,id,nome,show,reload,onMudou,confirmar}) {
+  // Confirmação estilizada (useConfirm), NÃO window.confirm: diálogo nativo é
+  // dispensado em silêncio em webview/navegador automatizado e o botão parecia morto.
+  if (!confirmar) { show("Não consegui abrir a confirmação de exclusão. Recarregue a página e tente de novo.", "error"); return; }
+  const ok = await confirmar(`Excluir "${nome}"? Se houver histórico vinculado, a exclusão é barrada para não apagar o passado.`, { perigoso:true, textoOk:"Excluir" });
+  if (!ok) return;
+  try {
+    exigirLinhas(await api.delete(`${tabela}?${idCol}=eq.${id}`, { prefer:"return=representation" }),
+      `"${nome}" não foi excluído (sem permissão ou já removido).`);
+    show(`"${nome}" excluído.`); reload&&reload(); onMudou&&onMudou();
+  } catch(e){
+    const fk = /23503|foreign key|violates/i.test(e.message||"");
+    show(fk ? `Não dá para excluir "${nome}": ele tem histórico vinculado (jogos/encontros). Mantenha o cadastro para preservar o histórico.`
+            : `Não consegui excluir "${nome}": ${e.message}`, "error");
+    reload&&reload();
+  }
+}
+
 // ── CRUD ADVERSÁRIOS ──────────────────────────────────────────
 function CrudAdversarios({ idTime, show, readOnly }) {
   const { t } = useIdioma();
+  const { confirmar, dialogo } = useConfirm();
   const [busca, setBusca] = useState("");
   const _idTimeA = idTime; // recebido por prop (filtrado pelo usuário logado)
   const { data: adversarios, loading, reload } = useQuery(() => 
@@ -8042,10 +8590,17 @@ function CrudAdversarios({ idTime, show, readOnly }) {
   function abrirEditar(a) { setForm({ ...a, id_campo: a.id_campo?String(a.id_campo):"", id_cidade: a.id_cidade?String(a.id_cidade):"" }); setModal(a); if (a.id_cidade) { api.get(`cidade?id_cidade=eq.${a.id_cidade}&select=estado&limit=1`).then(d => { if (d?.[0]?.estado) setUfAdv(d[0].estado); }).catch(()=>{}); } }
 
   async function salvar() {
-    if (!form.nome) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (form.telefone && !telefoneValido(form.telefone)) { show("Telefone inválido: informe DDD + número (10 ou 11 dígitos).", "error"); return; }
+    if (form.email && !emailValido(form.email)) { show("E-mail inválido: confira o formato (ex.: nome@exemplo.com).", "error"); return; }
+    if (form.camisa && String(form.camisa).trim()) {
+      const dono=(jogadores||[]).find(j=>!j.data_fim&&String(j.camisa)===String(form.camisa).trim()&&j.id_jogador!==form.id_jogador);
+      if(dono){ show(`A camisa ${form.camisa} já é de ${dono.apelido||dono.nome}. Escolha outro número.`,"error"); return; }
+    }
+    if (form.data_nascimento && String(form.data_nascimento).slice(0,10) > hojeLocalYMD()) { show("A data de nascimento não pode estar no futuro.","error"); return; }
     setSaving(true);
     try {
-      const body = { nome: form.nome, id_campo: form.id_campo?Number(form.id_campo):null, id_cidade: form.id_cidade?Number(form.id_cidade):null, contato: form.contato||null, observacoes: form.observacoes||null, id_time: idTime||null };
+      const body = { nome: form.nome.trim(), id_campo: form.id_campo?Number(form.id_campo):null, id_cidade: form.id_cidade?Number(form.id_cidade):null, contato: form.contato||null, observacoes: form.observacoes||null, id_time: idTime||null };
       if (modal === "novo") await api.post("adversario", body);
       else await api.patch(`adversario?id_adversario=eq.${form.id_adversario}`, body);
       show(t("comum.salvo")); setModal(null); reload();
@@ -8056,6 +8611,7 @@ function CrudAdversarios({ idTime, show, readOnly }) {
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+      {dialogo}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
         <BotoesImportExport
           onExportar={() => exportarExcel(
@@ -8121,6 +8677,7 @@ function CrudAdversarios({ idTime, show, readOnly }) {
                   {a.observacoes && <div style={{ fontSize:12, color:C.dim, marginTop:3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={a.observacoes}>{a.observacoes}</div>}
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(a)}>{t("comum.editar")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"adversario",idCol:"id_adversario",id:a.id_adversario,nome:a.nome,show,reload,confirmar})}>Excluir</Btn>}
               </Card>
             );
           })}
@@ -8157,6 +8714,7 @@ function CrudAdversarios({ idTime, show, readOnly }) {
 // ── CRUD CAMPOS ───────────────────────────────────────────────
 function CrudCampos({ idTime, show, readOnly }) {
   const { t } = useIdioma();
+  const { confirmar, dialogo } = useConfirm();
   const [busca, setBusca] = useState("");
   const { data: campos, loading, reload } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=*,cidade(nome,estado)&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const [ufCampo, setUfCampo] = useState("RS");
@@ -8211,6 +8769,7 @@ function CrudCampos({ idTime, show, readOnly }) {
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+      {dialogo}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
         <BotoesImportExport
           onExportar={() => exportarExcel(
@@ -8220,12 +8779,10 @@ function CrudCampos({ idTime, show, readOnly }) {
               { key:"nome",      label:"nome",     width:30, descricao:"Nome do campo. OBRIGATÓRIO." },
               { key:"endereco",  label:"endereco", width:40, descricao:"Endereço do campo." },
               { key:"uf",        label:"uf",       width:8,  descricao:"Sigla do estado (ex: RS). Ajuda a localizar a cidade certa." },
-              { key:"cidade",    label:"cidade",   width:25, descricao:"Nome da cidade. Consulte a aba 'Cidades' para os nomes válidos." },
+              { key:"cidade",    label:"cidade",   width:25, descricao:"Nome oficial da cidade." },
             ],
             "campos",
-            ["- id preenchido = atualiza", "- id vazio = cria novo", "- Consulte a aba 'Cidades' para ver os nomes válidos", "- Preencha UF + cidade para evitar ambiguidade (ex: duas cidades com o mesmo nome em estados diferentes)"],
-            { nome:"Cidades", colunas:["uf","cidade"], larguras:[8,30],
-              dados:(cidadesBR||[]).map(c => [c.estado, c.nome]) }
+            ["- id preenchido = atualiza", "- id vazio = cria novo", "- Preencha UF + cidade com o nome oficial da cidade para evitar ambiguidade (ex: duas cidades com o mesmo nome em estados diferentes)"]
           )}
           onImportar={async (file) => {
             setLoadingImport("campos");
@@ -8282,6 +8839,7 @@ function CrudCampos({ idTime, show, readOnly }) {
                   {c.link_local && <a href={c.link_local} target="_blank" rel="noopener noreferrer" style={{ fontSize:12, color:C.gold, marginTop:4, display:"inline-block", textDecoration:"none" }}>🔗 {t("comum.abrir_mapa")}</a>}
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(c)}>{t("comum.editar")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"campo",idCol:"id_campo",id:c.id_campo,nome:c.nome,show,reload,confirmar})}>Excluir</Btn>}
               </Card>
             );
           })}
@@ -8318,6 +8876,7 @@ function CrudCampos({ idTime, show, readOnly }) {
 // sem data_fim aparecem ao montar um jogo do encontro. Tela isolada,
 // usada apenas quando o time é do tipo turma fechada.
 function CrudTimesInternos({ idTime, show, readOnly }) {
+  const { confirmar, dialogo } = useConfirm();
   const { data: times, loading, reload } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=*&order=data_fim.asc.nullsfirst,nome.asc`) : Promise.resolve([]), [idTime]);
   const [modal, setModal]   = useState(null);
   const [form, setForm]     = useState({});
@@ -8382,6 +8941,7 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
+        {dialogo}
         <div style={{ fontSize:12, color:C.dim }}>Times internos da turma. Só os ativos (sem data de encerramento) aparecem ao montar um jogo.</div>
         <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
           <BotoesImportExport
@@ -8439,11 +8999,13 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
                   </div>
                   <div style={{ fontSize:12, color:C.dim, marginTop:4 }}>
                     {inativo
-                      ? `${t.data_inicio ? new Date(t.data_inicio).toLocaleDateString(localeNerd()) : "—"} — ${new Date(t.data_fim).toLocaleDateString(localeNerd())}`
-                      : (t.data_inicio ? `Desde ${new Date(t.data_inicio).toLocaleDateString(localeNerd())}` : "—")}
+                      ? `${t.data_inicio ? new Date(String(t.data_inicio).slice(0,10)+"T12:00:00Z").toLocaleDateString(localeNerd(),{timeZone:"UTC"}) : "—"} — ${new Date(String(t.data_fim).slice(0,10)+"T12:00:00Z").toLocaleDateString(localeNerd(),{timeZone:"UTC"})}`
+                      : (t.data_inicio ? `Desde ${new Date(String(t.data_inicio).slice(0,10)+"T12:00:00Z").toLocaleDateString(localeNerd(),{timeZone:"UTC"})}` : "—")}
                   </div>
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(t)}>Editar</Btn>}
+                {!readOnly && !t.data_fim && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={async()=>{ if(!(await confirmar(`Encerrar o time interno "${t.nome}"? Ele sai dos sorteios, mas o histórico fica.`, { perigoso:true, textoOk:"Encerrar" })))return; try{ exigirLinhas(await api.patch(`time_interno?id_time_interno=eq.${t.id_time_interno}`,{data_fim:hojeLocalYMD()}), "O time interno não foi encerrado (sem permissão ou já removido)."); show("Time interno encerrado."); reload(); }catch(e){ show("Não consegui encerrar: " + e.message,"error"); } }}>Encerrar</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"time_interno",idCol:"id_time_interno",id:t.id_time_interno,nome:t.nome,show,reload,confirmar})}>Excluir</Btn>}
               </Card>
             );
           })}
@@ -8567,44 +9129,110 @@ function ListaEncontros({ idTime, temporada, show, readOnly }) {
 
 // Gera/exibe o link público de confirmação de presença (encontro/evento/partida).
 // Reutilizável: recebe tipo, idRef, idTime e a data (para definir expiração).
-function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido }) {
+function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, readOnly }) {
+  const { confirmar, dialogo } = useConfirm();
+  // Busca TODOS os links deste item (pode haver duplicado antigo): o vigente é
+  // o mais recente, mas as respostas de qualquer um deles contam na lista.
   const { data: links, reload } = useQuery(
-    () => (tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=*&limit=1`) : Promise.resolve([]),
+    () => (tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=*&order=id_link.desc`) : Promise.resolve([]),
     [tipo, idRef]
   );
   const [gerando, setGerando] = useState(false);
+  const [revogando, setRevogando] = useState(false);
   const link = links?.[0];
+  const idsLinks = (links || []).map(l => l.id_link).filter(Boolean);
   const urlBase = (typeof window !== "undefined") ? `${window.location.origin}/confirmar?t=` : "/confirmar?t=";
 
   async function gerar() {
     setGerando(true);
     try {
       const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)+Math.random().toString(36).slice(2)));
-      const expira = dataRef ? new Date(new Date(dataRef).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
-      await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
+      const expira = dataRef && dataParede(dataRef) ? new Date(dataParede(dataRef).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
+      exigirLinhas(await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), "O link não foi criado. Tente de novo.");
       show("Link de confirmação gerado!"); reload();
-    } catch (e) { show(e.message, "error"); } finally { setGerando(false); }
+    } catch (e) { show("Não consegui gerar o link: " + e.message, "error"); } finally { setGerando(false); }
   }
   function copiar() {
     const url = urlBase + link.token;
-    if (navigator?.clipboard) navigator.clipboard.writeText(url).then(() => show("Link copiado!")).catch(() => {});
+    if (navigator?.clipboard) navigator.clipboard.writeText(url).then(() => show("Link copiado!")).catch(() => show("Não consegui copiar — selecione o link e copie manualmente.","error"));
+    else show("Selecione o link e copie manualmente.","error");
   }
+  async function revogar() {
+    if (!(await confirmar("Revogar este link? Quem tiver o link antigo não consegue mais responder. Um link novo é gerado na hora e as respostas já dadas são mantidas.", { perigoso:true, textoOk:"Revogar link" }))) return;
+    setRevogando(true);
+    try {
+      const novo = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
+      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`, { token:novo }),
+        "O link NÃO foi revogado (sem permissão ou link já removido). O link antigo continua valendo.");
+      show("Link antigo revogado — um novo foi gerado (respostas já dadas foram mantidas).");
+      reload(); reloadConfs();
+    } catch(e) { show("Não consegui revogar o link: " + e.message, "error"); }
+    finally { setRevogando(false); }
+  }
+  // Respostas do link: select=* sem embed/ordenação por coluna incerta e SEM
+  // engolir erro — antes qualquer falha virava [] e a lista sumia em silêncio.
+  const { data: confsLink, error: erroConfs, loading: carregandoConfs, reload: reloadConfs } = useQuery(
+    () => idsLinks.length ? api.get(`confirmacao_presenca?id_link=in.(${idsLinks.join(",")})&select=*`) : Promise.resolve([]),
+    [idsLinks.join(",")]
+  );
+  const idsJogadores = [...new Set((confsLink || []).map(c => c.id_jogador).filter(Boolean))];
+  const { data: jogadoresConfs } = useQuery(
+    () => idsJogadores.length ? api.get(`jogador?id_jogador=in.(${idsJogadores.join(",")})&select=id_jogador,nome,apelido`) : Promise.resolve([]),
+    [idsJogadores.join(",")]
+  );
+  const nomeJogador = (id) => { const j = (jogadoresConfs || []).find(x => String(x.id_jogador) === String(id)); return j?.apelido || j?.nome || null; };
+  // Última resposta de cada pessoa (jogador ou convidado pelo nome).
+  const respostas = (() => {
+    const porPessoa = {};
+    [...(confsLink || [])].sort((a,b) => (a.id_confirmacao||0) - (b.id_confirmacao||0)).forEach(c => {
+      const chave = c.id_jogador ? `j${c.id_jogador}` : `c${String(c.nome_convidado || c.nome || "").trim().toLowerCase()}`;
+      porPessoa[chave] = c;
+    });
+    return Object.values(porPessoa);
+  })();
+  const rotulo = (c) => c.id_jogador
+    ? (nomeJogador(c.id_jogador) || "Jogador")
+    : `${c.nome_convidado || c.nome || "Convidado"} (convidado)`;
+  const grupos = [
+    { status:"vou",     titulo:"✅ Vão",     cor:C.win },
+    { status:"talvez",  titulo:"🤔 Talvez",  cor:C.gold },
+    { status:"nao_vou", titulo:"❌ Não vão", cor:C.loss },
+  ].map(g => ({ ...g, lista: respostas.filter(c => c.status === g.status) }));
 
   const Wrap = embutido ? "div" : Card;
   return (
     <Wrap style={embutido ? {} : { background:C.surf2 }}>
+      {dialogo}
       <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:10 }}>📲 Link de confirmação de presença</div>
       {!link ? (
-        <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
-          <div style={{ fontSize:13, color:C.dim, flex:1, minWidth:180 }}>Gere um link para os jogadores confirmarem presença sem precisar de login. Compartilhe no WhatsApp.</div>
-          <Btn onClick={gerar} disabled={gerando}>{gerando ? "Gerando..." : "Gerar link"}</Btn>
-        </div>
+        readOnly
+          ? <div style={{ fontSize:13, color:C.dim }}>Nenhum link de confirmação gerado para este item.</div>
+          : (
+            <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+              <div style={{ fontSize:13, color:C.dim, flex:1, minWidth:180 }}>Gere um link para os jogadores confirmarem presença sem precisar de login. Compartilhe no WhatsApp.</div>
+              <Btn onClick={gerar} disabled={gerando}>{gerando ? "Gerando..." : "Gerar link"}</Btn>
+            </div>
+          )
       ) : (
         <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-          <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-            <input readOnly value={urlBase + link.token} onFocus={e => e.target.select()}
-              style={{ flex:1, minWidth:200, background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontSize:12, padding:"8px 10px", fontFamily:"monospace" }} />
-            <Btn onClick={copiar}>Copiar</Btn>
+          {!readOnly && (
+            <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+              <input readOnly value={urlBase + link.token} onFocus={e => e.target.select()}
+                style={{ flex:1, minWidth:200, background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontSize:12, padding:"8px 10px", fontFamily:"monospace" }} />
+              <Btn onClick={copiar}>Copiar</Btn>
+              <Btn variant="secondary" style={{color:C.loss}} onClick={revogar} disabled={revogando}>{revogando ? "Revogando..." : "Revogar link"}</Btn>
+            </div>
+          )}
+          {/* Presença confirmada pelo link — sempre visível na ficha */}
+          <div style={{ fontSize:12, color:C.dim, lineHeight:1.7 }}>
+            <b style={{ color:C.cream }}>Presença pelo link ({respostas.length} resposta{respostas.length === 1 ? "" : "s"}):</b><br/>
+            {erroConfs ? (
+              <span role="alert" style={{ color:C.loss }}>❌ Não consegui carregar as respostas ({erroConfs}). <button onClick={reloadConfs} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:12, fontWeight:700, padding:0 }}>Tentar de novo</button></span>
+            ) : carregandoConfs && !confsLink ? "Carregando respostas..."
+            : respostas.length === 0 ? "Nenhuma resposta ainda — compartilhe o link no grupo."
+            : grupos.filter(g => g.lista.length > 0).map(g => (
+                <span key={g.status}><b style={{color:g.cor}}>{g.titulo} ({g.lista.length}):</b> {g.lista.map(rotulo).join(", ")}<br/></span>
+              ))}
           </div>
           <div style={{ fontSize:11, color:C.dim }}>
             {link.expira_em ? `Expira em ${new Date(link.expira_em).toLocaleDateString(localeNerd())} ${new Date(link.expira_em).toLocaleTimeString(localeNerd(),{hour:"2-digit",minute:"2-digit"})}.` : "Sem data de expiração."} Qualquer pessoa com o link pode responder pelos nomes da lista.
@@ -8856,27 +9484,28 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
       ctx.fillText("Testou e gostou? Compartilha com a galera!", W/2, H - 70);
       ctx.fillText("Não gostou? Compartilha também!", W/2, H - 38);
 
-      const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+      const blob = await gerarBlobCard(canvas);
       if (!blob) throw new Error("Falha ao gerar imagem");
-      const arquivo = new File([blob], "times-do-dia.png", { type: "image/png" });
+      let arquivo = null;
+      try { arquivo = new File([blob], "times-do-dia.png", { type: "image/png" }); } catch (e) { arquivo = null; }
       const texto = "⚽ Times do dia — sorteados no Nerd do Campo!";
-      if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-        setProntoShare({ arquivo, texto });
+      if (podeCompartilharArquivo(arquivo)) {
+        setProntoShare({ arquivo, blob, texto });
       } else {
-        const u = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = u; a.download = "times-do-dia.png";
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        URL.revokeObjectURL(u);
+        baixarBlob(blob, "times-do-dia.png");
         show("Imagem dos times baixada!", "success");
       }
-    } catch (e) { show("Erro ao gerar card: " + (e.message||e), "error"); }
+    } catch (e) { show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error"); }
   }
 
   async function compartilharCardAgora() {
     if (!prontoShare) return;
     try { await navigator.share({ files: [prontoShare.arquivo], text: prontoShare.texto }); }
-    catch (e) { /* cancelou: ok */ }
+    catch (e) {
+      if (e && e.name === "AbortError") return; // cancelou: mantém o modal
+      try { if (prontoShare.blob) baixarBlob(prontoShare.blob, "times-do-dia.png"); show("Não consegui abrir o compartilhamento, então baixei a imagem dos times.", "success"); }
+      catch (e2) { show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error"); }
+    }
     setProntoShare(null);
   }
 
@@ -8939,7 +9568,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
                     <select value={posicaoDe(j.id_jogador)||""} onChange={e => setAjustes(a => ({ ...a, [j.id_jogador]: { ...a[j.id_jogador], id_posicao: e.target.value?Number(e.target.value):null } }))}
                       style={{ background:C.bg, color:C.cream, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 6px", fontSize:12, fontFamily:"inherit", maxWidth:120 }}>
                       <option value="">— posição —</option>
-                      {(posicoes||[]).map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
+                      {posicoesSelecionaveis(posicoes).map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
                     </select>
                   </div>
                 ))}
@@ -9033,7 +9662,8 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
   const { data: jogadores } = useQuery(() => idTime ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${idTime}&select=id_jogador,nome,apelido,camisa,id_posicao,forca&order=camisa.asc`) : Promise.resolve([]), [idTime]);
   // Posições do tipo do time (com hierarquia pai) para agrupar GOL/DEF/MEI/ATA no sorteio
   const _tipoEnc = _timeEnc?.[0]?.id_subtipo || _timeEnc?.[0]?.id_tipo_time;
-  const { data: posicoesEnc } = useQuery(() => _tipoEnc ? api.get(`posicao?id_tipo_time=eq.${_tipoEnc}&select=id_posicao,nome,id_posicao_pai,ordem&order=ordem.asc`) : Promise.resolve([]), [_tipoEnc]);
+  const { data: _posicoesEnc } = useQuery(() => _tipoEnc ? api.get(`posicao?id_tipo_time=eq.${_tipoEnc}&select=id_posicao,nome,id_posicao_pai,ordem,data_fim&order=ordem.asc`) : Promise.resolve([]), [_tipoEnc]);
+  const posicoesEnc = posicoesSelecionaveis(_posicoesEnc);
 
   // Jogos e participações do encontro (quando já existe)
   const { data: jogos, reload: reloadJogos } = useQuery(() => idEncontro ? api.get(`encontro_jogo?id_encontro=eq.${idEncontro}&select=*&order=ordem.asc.nullslast,id_encontro_jogo.asc`) : Promise.resolve([]), [idEncontro]);
@@ -9046,7 +9676,7 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
   const [formMovEnc, setFormMovEnc] = useState({});
   const [savingMovEnc, setSavingMovEnc] = useState(false);
   function abrirMovEnc() {
-    setFormMovEnc({ id_tipo_movimento:"", valor:"", data_movimento: (cabecalho.data || new Date().toISOString().split("T")[0]), observacao:"" });
+    setFormMovEnc({ id_tipo_movimento:"", valor:"", data_movimento: (cabecalho.data || hojeLocalYMD()), observacao:"" });
     setModalMovEnc(true);
   }
   async function salvarMovEnc() {
@@ -9126,18 +9756,25 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
 
       {idEncontro && (
         <>
-          {!readOnly && <LinkConfirmacao tipo="encontro" idRef={idEncontro} idTime={idTime} dataRef={cabecalho.data ? `${cabecalho.data}T${cabecalho.hora || "12:00"}` : null} show={show} />}
+          {!readOnly && <LinkConfirmacao tipo="encontro" idRef={idEncontro} idTime={idTime} dataRef={cabecalho.data ? montarDataHoraUTC(cabecalho.data, cabecalho.hora || "12:00") : null} show={show} />}
           {!readOnly && idEncontro && (
             <div style={{ marginTop:14, display:"flex", justifyContent:"flex-end" }}>
-              <CompartilharPresenca tipo="encontro" idRef={idEncontro} idTime={idTime} titulo="" data={cabecalho.data ? `${cabecalho.data}T${cabecalho.hora || "12:00"}` : null} linkLocal={cabecalho.link_local} time={_timeEnc?.[0]} show={show} />
+              <CompartilharPresenca tipo="encontro" idRef={idEncontro} idTime={idTime} titulo="" data={cabecalho.data ? montarDataHoraUTC(cabecalho.data, cabecalho.hora || "12:00") : null} linkLocal={cabecalho.link_local} time={_timeEnc?.[0]} show={show} />
             </div>
           )}
           {/* Ordem do ritual da pelada: 1) quem veio (presença) → 2) sortear os times → 3) lançar os jogos */}
           <PresencaEncontro idEncontro={idEncontro} parts={parts||[]} jogadores={jogadores||[]} timesInternos={timesInternos||[]} mapaTI={mapaTI} reload={reloadParts} show={show} readOnly={readOnly}
             totais={{ totalPlacares, totalGolsJog, totalAssist, totalGolsContra, somaConfere, assistExcede }} statusAtual={encontro?.status} />
+          {!readOnly && idEncontro && (timesInternos||[]).length < 2 && (
+            <Card style={{ padding:16, fontSize:13, color:C.dim, lineHeight:1.6 }}>
+              🎲 <b style={{ color:C.cream }}>Sorteio de times:</b> cadastre pelo menos 2 times internos ativos
+              no menu <b style={{ color:C.cream }}>Times Internos</b> para sortear os times deste encontro.
+              {(timesInternos||[]).length === 1 ? " Hoje só há 1 ativo." : " Hoje não há nenhum ativo."}
+            </Card>
+          )}
           {!readOnly && idEncontro && (timesInternos||[]).length >= 2 && (
             <div style={{ display:"flex", justifyContent:"flex-end", marginBottom:10 }}>
-              <SorteioTimes idEncontro={idEncontro} idTime={idTime} timesInternos={timesInternos||[]} jogadores={jogadores||[]} posicoes={posicoesEnc||[]} parts={parts||[]} reloadParts={reloadParts} encontro={encontro} reloadEncontro={reloadParts} show={show} readOnly={readOnly} />
+              <SorteioTimes idEncontro={idEncontro} idTime={idTime} timesInternos={timesInternos||[]} jogadores={jogadores||[]} posicoes={posicoesEnc} parts={parts||[]} reloadParts={reloadParts} encontro={encontro} reloadEncontro={reloadParts} show={show} readOnly={readOnly} />
             </div>
           )}
           <JogosEncontro idEncontro={idEncontro} jogos={jogos||[]} timesInternos={timesInternos||[]} mapaTI={mapaTI} reload={reloadJogos} show={show} readOnly={readOnly} totalPlacares={totalPlacares} />
@@ -9559,9 +10196,11 @@ function CrudPosicoes({ idTime, show, readOnly }) {
     _tipoTimeP ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeP}&select=*&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeP]
   );
   // Mapa id_posicao → nome, para resolver o grupo pai no front (evita self-join frágil do PostgREST)
+  const posicoesAtivas = posicoesSomenteAtivas(posicoes);
+  const qtdOcultas = (posicoes||[]).length - posicoesAtivas.length;
   const mapaPosicoes = React.useMemo(() => {
     const m = {};
-    (posicoes||[]).forEach(p => { m[p.id_posicao] = p.nome; });
+    (posicoes||[]).forEach(p => { m[p.id_posicao] = nomePosicaoLimpo(p.nome); });
     return m;
   }, [posicoes]);
   const [modal, setModal]   = useState(null);
@@ -9573,12 +10212,24 @@ function CrudPosicoes({ idTime, show, readOnly }) {
   async function confirmarImportPosicoes() {
     setSaving(true);
     try {
+      // Posição só entra se ainda não existir uma com o mesmo nome (normalizado)
+      // neste tipo — reimportar a planilha não duplica. E sempre com id_tipo_time:
+      // sem ele a posição nascia órfã e nunca aparecia para time nenhum.
+      const existentes = new Set(posicoesSelecionaveis(posicoes).map(p => nomeNormalizado(p.nome)));
+      let importadas = 0, puladas = 0;
       for (const row of resultadoImport._dados) {
-        const body = { nome: String(row.nome||"").trim(), id_posicao_pai: row.id_grupo ? Number(row.id_grupo) : null, ordem: row.ordem ? Number(row.ordem) : null, descricao: row.descricao||null };
+        const nome = String(row.nome||"").trim();
+        if (!nome) { puladas++; continue; }
+        if (!row.id_posicao && existentes.has(nomeNormalizado(nome))) { puladas++; continue; }
+        const body = { nome, id_posicao_pai: row.id_grupo ? Number(row.id_grupo) : null, ordem: row.ordem ? Number(row.ordem) : null, descricao: row.descricao||null, id_tipo_time: _tipoTimeP || null };
         if (row.id_posicao) await api.patch(`posicao?id_posicao=eq.${row.id_posicao}`, body);
         else await api.post("posicao", body);
+        existentes.add(nomeNormalizado(nome)); importadas++;
       }
-      show(t("comum.registros_importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload();
+      show(puladas
+        ? `${importadas} posição(ões) importada(s); ${puladas} pulada(s) por já existir(em) com esse nome.`
+        : t("comum.registros_importados", { n: importadas }));
+      setResultadoImport(null); reload();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -9587,10 +10238,13 @@ function CrudPosicoes({ idTime, show, readOnly }) {
   function abrirEditar(p) { setForm({ ...p, id_posicao_pai: p.id_posicao_pai ? String(p.id_posicao_pai) : "" }); setModal(p); }
 
   async function salvar() {
-    if (!form.nome) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
+    // Não duplicar posição no mesmo tipo (nome normalizado), nem ao renomear.
+    const repetida = posicoesAtivas.find(p => nomeNormalizado(p.nome) === nomeNormalizado(form.nome) && p.id_posicao !== form.id_posicao);
+    if (repetida) { show(`Já existe a posição "${repetida.nome}" neste tipo de time.`, "error"); return; }
     setSaving(true);
     try {
-      const body = { nome: form.nome, descricao: form.descricao || null, ordem: form.ordem ? Number(form.ordem) : null, id_posicao_pai: form.id_posicao_pai ? Number(form.id_posicao_pai) : null };
+      const body = { nome: form.nome.trim(), descricao: form.descricao || null, ordem: form.ordem ? Number(form.ordem) : null, id_posicao_pai: form.id_posicao_pai ? Number(form.id_posicao_pai) : null, id_tipo_time: _tipoTimeP || null };
       if (modal === "novo") await api.post("posicao", body);
       else await api.patch(`posicao?id_posicao=eq.${form.id_posicao}`, body);
       show(t("comum.salvo")); setModal(null); reload();
@@ -9600,14 +10254,14 @@ function CrudPosicoes({ idTime, show, readOnly }) {
 
   async function inativar(p) {
     if (!(await confirmar(t("cadposicoes.inativar_confirma", { nome: p.nome }), { perigoso:true, textoOk:t("comum.inativar") }))) return;
-    try { await api.patch(`posicao?id_posicao=eq.${p.id_posicao}`, { data_fim: new Date().toISOString().split("T")[0] }); show(t("comum.inativado")); reload(); }
+    try { await api.patch(`posicao?id_posicao=eq.${p.id_posicao}`, { data_fim: hojeLocalYMD() }); show(t("comum.inativado")); reload(); }
     catch (e) { show(e.message, "error"); }
   }
 
   if (loading) return <Spinner />;
 
-  const grupos = (posicoes||[]).filter(p => !p.id_posicao_pai);
-  const filhas  = (posicoes||[]).filter(p =>  p.id_posicao_pai);
+  const grupos = posicoesAtivas.filter(p => !p.id_posicao_pai);
+  const filhas  = posicoesAtivas.filter(p =>  p.id_posicao_pai);
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
@@ -9615,6 +10269,12 @@ function CrudPosicoes({ idTime, show, readOnly }) {
       <div style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 14px", fontSize:13, color:C.dim }}>
         ℹ️ {t("cadposicoes.info_antes")}{_tipoNomeP ? <> (<b style={{color:C.cream}}>{_tipoNomeP}</b>)</> : ""} {t("cadposicoes.info_depois")}
       </div>
+      {qtdOcultas > 0 && (
+        <div style={{ fontSize:12, color:C.dim }}>ℹ️ {qtdOcultas} posição(ões) duplicada(s)/inativa(s) oculta(s) — elas não aparecem para seleção e o histórico fica preservado.</div>
+      )}
+      {posicoesAtivas.length === 0 && (
+        <div style={{ fontSize:13, color:C.gold, background:C.gold+"18", border:`1px solid ${C.gold}55`, borderRadius:8, padding:"10px 12px" }}>⚠️ Nenhuma posição ativa para este tipo de time. Fale com o suporte para configurar as posições.</div>
+      )}
       {[t("cadposicoes.grupos"), t("cadposicoes.detalhadas")].map((titulo, gi) => {
         const lista = gi === 0 ? grupos : filhas;
         if (!lista.length) return null;
@@ -9654,7 +10314,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
               <Input label={t("cadposicoes.ordem")} type="number" min="1" value={form.ordem||""} onChange={e => set("ordem", e.target.value)} />
               <Select label={t("cadposicoes.grupo_pai")} value={form.id_posicao_pai||""} onChange={e => set("id_posicao_pai", e.target.value)}>
                 <option value="">{t("cadposicoes.e_grupo")}</option>
-                {(posicoes||[]).filter(p => !p.id_posicao_pai).map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
+                {grupos.map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
               </Select>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
@@ -9669,12 +10329,13 @@ function CrudPosicoes({ idTime, show, readOnly }) {
 }
 
 // ── CRUD TEMPORADAS ───────────────────────────────────────────
-function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
+function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
+  const { confirmar, dialogo } = useConfirm();
   const { data: temporadas, loading, reload } = useQuery(() =>
     idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]),
     [idTime]
   );
-  const { data: times } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=*&order=nome.asc`) : Promise.resolve([]), [idTime]);
+  const { data: times, reload: reloadTimesCrud } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=*&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const [_sk, _setSk] = useState("data_inicio"); const [_asc, _setAsc] = useState(false);
   const [modal, setModal]   = useState(null);
   const [form, setForm]     = useState({});
@@ -9691,7 +10352,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
         if (row.id_temporada) await api.patch(`temporada?id_temporada=eq.${row.id_temporada}`, body);
         else await api.post("temporada", body);
       }
-      show(`${resultadoImport._dados.length} temporada(s) importada(s)!`); setResultadoImport(null); reload();
+      show(`${resultadoImport._dados.length} temporada(s) importada(s)!`); setResultadoImport(null); reload(); onMudou && onMudou();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -9716,13 +10377,14 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
 
   async function salvar() {
     if (!form.nome || !form.data_inicio || !form.data_fim) { show("Nome e datas são obrigatórios.", "error"); return; }
+    if (String(form.data_inicio).slice(0,10) > String(form.data_fim).slice(0,10)) { show("A data de início não pode ser depois da data de fim da temporada.", "error"); return; }
     setSaving(true);
     try {
       const body = { nome: form.nome, id_time: idTime || (form.id_time ? Number(form.id_time) : null), data_inicio: form.data_inicio, data_fim: form.data_fim, publico: form.publico !== false, uniforme_1_url: form.uniforme_1_url||null, uniforme_2_url: form.uniforme_2_url||null, uniforme_3_url: form.uniforme_3_url||null, escudo_url: form.escudo_url||null, tecnico: form.tecnico||null, presidente: form.presidente||null, vice_presidente: form.vice_presidente||null, financeiro: form.financeiro||null, vice_financeiro: form.vice_financeiro||null, marca_jogos: form.marca_jogos||null, resp_redes_sociais: form.resp_redes_sociais||null, resp_eventos: form.resp_eventos||null, observacoes: form.observacoes||null };
       if (modal === "novo") await api.post("temporada", body);
       else await api.patch(`temporada?id_temporada=eq.${form.id_temporada}`, body);
-      show("Salvo!"); setModal(null); reload();
-    } catch (e) { show(e.message, "error"); }
+      show("Salvo!"); setModal(null); reload(); onMudou && onMudou();
+    } catch (e) { show("Não consegui salvar a temporada. Confira os dados e tente de novo.", "error"); }
     finally { setSaving(false); }
   }
 
@@ -9732,7 +10394,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       {/* Modo de gols pendente: o admin resolve aqui mesmo antes de criar temporada */}
       {!ehTurmaFechada && times?.[0] && !times[0].modo_gol && !readOnly && (
-        <EscolherModoGol idTime={idTime} time={times[0]} show={show} onDefinido={()=>reload()} compacto />
+        <EscolherModoGol idTime={idTime} time={times[0]} show={show} onDefinido={()=>reloadTimesCrud()} compacto />
       )}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
         <BotoesImportExport
@@ -9774,6 +10436,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
         />
         {!readOnly && <Btn onClick={abrirNovo}>+ Nova Temporada</Btn>}
       </div>
+      {dialogo}
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImportTemporadas} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
         {(temporadas||[]).length === 0 && !loading && (
@@ -9794,11 +10457,11 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
         {/* Lista de temporadas em cards (2 linhas cada) */}
         <div style={{ display:"flex", flexDirection:"column", gap:12, padding:16 }}>
           {(sortData(temporadas, _sk, _asc)||[]).map((t) => {
-            const h = new Date().toISOString().split("T")[0];
+            const h = hojeLocalYMD();
             const ini = t.data_inicio ? String(t.data_inicio).split("T")[0] : null;
             const fim = t.data_fim ? String(t.data_fim).split("T")[0] : null;
             const atual = ini && ini <= h && (!fim || fim >= h);
-            const fmt = (d) => d ? new Date(d).toLocaleDateString(localeNerd()) : "—";
+            const fmt = (d) => d ? new Date(String(d).slice(0,10)+"T12:00:00Z").toLocaleDateString(localeNerd(),{timeZone:"UTC"}) : "—";
             const uniformes = [
               { url: t.uniforme_1_url, label:"Uniforme 1" },
               { url: t.uniforme_2_url, label:"Uniforme 2" },
@@ -9826,6 +10489,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada }) {
                     <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>{fmt(t.data_inicio)} &nbsp;—&nbsp; {fmt(t.data_fim)}</div>
                   </div>
                   {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0 }} onClick={() => abrirEditar(t)}>Editar</Btn>}
+                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"temporada",idCol:"id_temporada",id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar})}>Excluir</Btn>}
                 </div>
 
                 {/* Linha 2 — uniformes em destaque + comissão */}
@@ -9976,6 +10640,7 @@ const MODULOS_ADMIN = [
   { id:"caixa",        label:"💵 Caixa" },
   { id:"eventos",      label:"🎉 Eventos" },
   { id:"tiposmov",     label:"🏷️ Tipos de Movimento" },
+  { id:"times_internos", label:"🆚 Times Internos" },
 ];
 
 // Admin logado solicita um novo administrador para o time (com permissões por módulo).
@@ -9985,7 +10650,7 @@ function ModalSolicitarAdmin({ idTime, onClose, show }) {
   const [telefone, setTelefone] = useState("");
   const [saving, setSaving] = useState(false);
   const [perms, setPerms] = useState(() => {
-    const m = {}; MODULOS_ADMIN.forEach(x => { m[x.id] = { pode_ver: true, pode_editar: true }; }); return m;
+    const m = {}; MODULOS_ADMIN.forEach(x => { m[x.id] = { pode_ver: ["inicio","app","partidas","jogadores","premiacao"].includes(x.id), pode_editar: false }; }); return m;
   });
   function toggle(modulo, campo) {
     setPerms(prev => ({ ...prev, [modulo]: {
@@ -10014,7 +10679,7 @@ function ModalSolicitarAdmin({ idTime, onClose, show }) {
       });
       show("✅ Solicitação enviada! Assim que for aprovada, o novo admin recebe o acesso.");
       onClose();
-    } catch (e) { show("Erro ao enviar solicitação: " + e.message, "error"); }
+    } catch (e) { show("Não consegui enviar a solicitação. Confira e-mail e telefone e tente de novo.", "error"); }
     finally { setSaving(false); }
   }
   const Sw = ({ on, onClick }) => (
@@ -10027,7 +10692,7 @@ function ModalSolicitarAdmin({ idTime, onClose, show }) {
     <Modal title="Solicitar novo administrador" onClose={onClose}>
       <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
         <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>
-          O acesso é criado após a aprovação da nossa equipe. Escolha o que esse admin poderá <b style={{color:C.cream}}>ver</b> e <b style={{color:C.cream}}>editar</b> em cada módulo.
+          Por segurança, ele começa só visualizando os módulos operacionais — nada de editar, nem Financeiro/Meu Time. Marque Editar só onde você quiser. Nenhum e-mail é enviado agora: o acesso é criado após a aprovação da nossa equipe, e aí ele recebe as instruções. Escolha o que esse admin poderá <b style={{color:C.cream}}>ver</b> e <b style={{color:C.cream}}>editar</b> em cada módulo.
         </div>
         <Input label="E-mail do novo admin *" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="email@exemplo.com"/>
         <Input label="Telefone / WhatsApp *" value={telefone} onChange={e=>setTelefone(e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={13} placeholder="51999999999 (só números, com DDD)"/>
@@ -10057,11 +10722,15 @@ function ModalSolicitarAdmin({ idTime, onClose, show }) {
 }
 
 function ConfigTime({ idTime, show, readOnly }) {
+  const { confirmar, dialogo } = useConfirm();
   const { data: times, loading, reload } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=*&limit=1`) : Promise.resolve([]), [idTime]);
   const { data: campos  } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=*&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const [ufSede, setUfSede] = useState("RS");
   const { data: cidades } = useQuery(() => ufSede ? api.get(`cidade?estado=eq.${ufSede}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [ufSede]);
   const { data: tipos   } = useQuery(() => api.get(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
+  // Quantas posições cada tipo tem — entre tipos duplicados ("Futebol de Campo"
+  // x2), o select mostra só o que tem posições, nunca o órfão vazio.
+  const { data: _posPorTipo } = useQuery(() => api.get(`posicao?select=id_tipo_time,nome,data_fim`).catch(() => []));
   const [form, setForm]   = useState(null);
   const [saving, setSaving] = useState(false);
   const [tipoOriginal, setTipoOriginal] = useState("");
@@ -10070,11 +10739,22 @@ function ConfigTime({ idTime, show, readOnly }) {
   const [textoConfirma, setTextoConfirma] = useState("");
   const [dirty, setDirty] = useState(false); // há alterações não salvas?
   const [pedirAdmin, setPedirAdmin] = useState(false); // modal de solicitar novo admin
+  const { data: solicitacoesPend, reload: reloadSolic } = useQuery(() => idTime ? api.get(`solicitacao_admin?id_time=eq.${idTime}&status=eq.pendente&select=id_solicitacao,email,criado_em&order=criado_em.desc`).catch(()=>[]) : Promise.resolve([]), [idTime]);
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setDirty(true); };
   // É turma fechada? (pelo tipo selecionado no form)
   const tipoSelecionado = (tipos||[]).find(t => String(t.id_tipo_time) === String(form?.id_tipo_time));
   const ehTurmaFechada = !!tipoSelecionado?.eh_turma_fechada;
-  const subtiposDisponiveis = (tipos||[]).filter(t => !t.eh_turma_fechada);
+  const _qtdPosPorTipo = {};
+  (_posPorTipo||[]).forEach(p => { if (p.id_tipo_time && !p.data_fim && !posicaoMesclada(p)) _qtdPosPorTipo[p.id_tipo_time] = (_qtdPosPorTipo[p.id_tipo_time]||0) + 1; });
+  const tiposUnicos = tiposSemDuplicar(tipos, _qtdPosPorTipo);
+  // Se o time já está num tipo duplicado/órfão, ele continua na lista (pelo valor
+  // atual) para a troca ser decisão do usuário, não efeito colateral silencioso.
+  const tiposDoSelect = [...tiposUnicos];
+  [form?.id_tipo_time, form?.id_subtipo].forEach(idAtual => {
+    const atual = (tipos||[]).find(t => String(t.id_tipo_time) === String(idAtual));
+    if (atual && !tiposDoSelect.some(t => t.id_tipo_time === atual.id_tipo_time)) tiposDoSelect.push(atual);
+  });
+  const subtiposDisponiveis = tiposDoSelect.filter(t => !t.eh_turma_fechada);
 
   useEffect(() => {
     if (times?.[0] && !form) {
@@ -10105,7 +10785,20 @@ function ConfigTime({ idTime, show, readOnly }) {
   }
 
   async function salvar() {
-    if (!form?.nome) { show("Nome obrigatório.", "error"); return; }
+    if (!form?.nome?.trim()) { show("Informe o nome do time.", "error"); return; }
+    if (form.telefone && !telefoneValido(form.telefone)) { show("Telefone inválido: informe DDD + número (10 ou 11 dígitos).", "error"); return; }
+    if (form.data_fundacao && form.data_fundacao > hojeLocalYMD()) { show("A data de fundação não pode estar no futuro.", "error"); return; }
+    if (form.valor_mensalidade !== "" && form.valor_mensalidade != null && !(Number(form.valor_mensalidade) >= 0)) { show("O valor da mensalidade não pode ser negativo.", "error"); return; }
+    if (form.saldo_inicial !== "" && form.saldo_inicial != null && !(Number(form.saldo_inicial) >= 0)) { show("O saldo inicial não pode ser negativo.", "error"); return; }
+    const _tit=Number(form.numero_titulares), _per=Number(form.quantidade_periodos), _min=Number(form.minutos_padrao_periodo);
+    if (form.numero_titulares && (!Number.isInteger(_tit)||_tit<1||_tit>15)) { show("Nº de titulares deve ficar entre 1 e 15.", "error"); return; }
+    if (form.quantidade_periodos && (!Number.isInteger(_per)||_per<1||_per>4)) { show("Quantidade de períodos deve ficar entre 1 e 4.", "error"); return; }
+    if (form.minutos_padrao_periodo && (!Number.isInteger(_min)||_min<1||_min>90)) { show("Minutos por período deve ficar entre 1 e 90.", "error"); return; }
+    if (form.raio_busca_km && !(Number(form.raio_busca_km)>0&&Number(form.raio_busca_km)<=500)) { show("Raio de busca deve ficar entre 1 e 500 km.", "error"); return; }
+    const _mensOriginal = times?.[0]?.valor_mensalidade;
+    if (_mensOriginal != null && form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(_mensOriginal)) {
+      if (!(await confirmar(`Trocar a mensalidade de ${fmtMoeda(_mensOriginal)} para ${fmtMoeda(form.valor_mensalidade)}? Cobranças já registradas mantêm o valor antigo; quem ainda não foi marcado neste mês passa a dever o valor novo.`, { textoOk:"Trocar mensalidade" }))) return;
+    }
     // Detecta troca de tipo OU de subtipo — ambas zeram posições dos jogadores
     const tipoMudou = tipoOriginal && form.id_tipo_time && String(form.id_tipo_time) !== String(tipoOriginal);
     const subtipoMudou = ehTurmaFechada && form.id_subtipo && String(form.id_subtipo) !== String(subtipoOriginal);
@@ -10172,7 +10865,7 @@ function ConfigTime({ idTime, show, readOnly }) {
           await api.patch(`jogador?id_time=eq.${form.id_time}&id_jogador=gt.0`, { id_posicao: null });
           show("Tipo alterado. As posições dos jogadores foram removidas — recadastre-as.");
         } catch(e) {
-          show("Time salvo, mas houve erro ao limpar posições: " + e.message, "error");
+          show("Time salvo, mas não consegui limpar as posições. Tente salvar de novo.", "error");
         }
       } else {
         show("Configurações salvas!");
@@ -10207,6 +10900,7 @@ function ConfigTime({ idTime, show, readOnly }) {
           .cfg-grid-auto{grid-template-columns:1fr}
         }
       `}</style>
+      {dialogo}
       <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
 
         {/* Identidade do Time */}
@@ -10215,7 +10909,7 @@ function ConfigTime({ idTime, show, readOnly }) {
           <ImageUpload label="Escudo" value={form.escudo_url||""} onUpload={url => set("escudo_url", url)} bucket="escudos" nomeArquivo={`time_${form.id_time}`}/>
           <div className="cfg-grid-2">
             <Input label="Nome do Time *" value={form.nome||""} onChange={e => set("nome", e.target.value)}/>
-            <Input label="Telefone" value={form.telefone||""} onChange={e => set("telefone", e.target.value)}/>
+            <div><Input label="Telefone" value={form.telefone||""} onChange={e => set("telefone", e.target.value)}/>{form.publico!==false&&<div style={{fontSize:11,color:C.gold,marginTop:4}}>⚠️ Com o perfil público, este telefone fica visível na vitrine para outros times entrarem em contato.</div>}</div>
             <Input label="Data de Fundação" type="date" value={form.data_fundacao||""} onChange={e => set("data_fundacao", e.target.value)}/>
             <Select label="Estado (UF)" value={ufSede} onChange={e => { setUfSede(e.target.value); set("id_cidade_sede", ""); }}>
               {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
@@ -10246,7 +10940,7 @@ function ConfigTime({ idTime, show, readOnly }) {
         <div className="cfg-grid-2" style={{ alignItems:"end" }}>
           <Select label="Tipo de Time" value={form.id_tipo_time||""} onChange={e => aplicarTipo(e.target.value)}>
             <option value="">Selecione...</option>
-            {(tipos||[]).map(t => <option key={t.id_tipo_time} value={t.id_tipo_time}>{t.descricao}</option>)}
+            {tiposDoSelect.map(t => <option key={t.id_tipo_time} value={t.id_tipo_time}>{t.descricao}</option>)}
           </Select>
           <div style={{ fontSize:11, color:C.dim, fontStyle:"italic", paddingBottom:4 }}>
             Ao mudar o tipo, as regras abaixo são atualizadas automaticamente
@@ -10362,6 +11056,12 @@ function ConfigTime({ idTime, show, readOnly }) {
             Precisa de mais alguém ajudando a gerir o time? Solicite um novo administrador e escolha o que ele poderá ver e editar em cada módulo. O acesso é liberado após aprovação da nossa equipe.
           </div>
           <Btn onClick={() => setPedirAdmin(true)}>➕ Solicitar novo administrador</Btn>
+          {(solicitacoesPend||[]).map(sol=>(
+            <div key={sol.id_solicitacao} style={{display:"flex",gap:10,alignItems:"center",marginTop:10,fontSize:13,color:C.dim}}>
+              <span>⏳ Solicitação pendente: <b style={{color:C.cream}}>{sol.email}</b></span>
+              <Btn variant="secondary" style={{fontSize:11,padding:"4px 10px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(`Cancelar a solicitação de ${sol.email}?`, { perigoso:true, textoOk:"Cancelar solicitação" })))return; try{ await api.patch(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`,{status:"cancelada"}); show("Solicitação cancelada."); reloadSolic(); }catch(e){ try{ await api.delete(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`); show("Solicitação cancelada."); reloadSolic(); }catch(e2){ show("Não consegui cancelar a solicitação. Tente de novo.","error"); } } }}>Cancelar solicitação</Btn>
+            </div>
+          ))}
         </div>
       )}
       {pedirAdmin && <ModalSolicitarAdmin idTime={idTime} show={show} onClose={() => setPedirAdmin(false)}/>}
@@ -10374,6 +11074,7 @@ function ConfigTime({ idTime, show, readOnly }) {
 // tipo: "partida" | "encontro" · placarPronto: trava (não abre sem placar salvo)
 // ============================================================================
 function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, elegiveis, dataRef, time, subtitulo, onMudou, show, readOnly }) {
+  const { confirmar, dialogo } = useConfirm();
   const [token, setToken] = useState(null);
   const [tally, setTally] = useState(null);
   const [abrindo, setAbrindo] = useState(false);
@@ -10405,7 +11106,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
     const existentes = await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=token&limit=1`);
     if (existentes?.[0]?.token) { setToken(existentes[0].token); return existentes[0].token; }
     const novo = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g, "") : (Math.random().toString(36).slice(2) + Date.now().toString(36)));
-    const expira = dataRef ? new Date(new Date(dataRef).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() : null;
+    const expira = dataRef ? new Date(dataParede(dataRef).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() : null;
     await api.post("link_craque", { token: novo, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
     setToken(novo);
     return novo;
@@ -10464,9 +11165,11 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
   const [gerandoCard, setGerandoCard] = useState(false);
   function carregarFoto(url) {
     return new Promise((resolve) => {
-      if (!url) { resolve(null); return; }
+      if (!url || _cardSemFoto) { resolve(null); return; }
       const img = new Image(); img.crossOrigin = "anonymous";
-      img.onload = () => resolve(img); img.onerror = () => resolve(null);
+      const timer = setTimeout(() => resolve(null), 4000);
+      img.onload = () => { clearTimeout(timer); resolve(img); };
+      img.onerror = () => { clearTimeout(timer); resolve(null); };
       img.src = url;
     });
   }
@@ -10488,7 +11191,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
     ctx.fillStyle = GOLD; ctx.font = "800 44px Arial";
     ctx.fillText(`🏆 CRAQUE ${tipo === "encontro" ? "DO ENCONTRO" : "DA PARTIDA"}`, W/2, 92);
     ctx.fillStyle = DIM; ctx.font = "26px Arial";
-    const dataFmt = dataRef ? new Date(dataRef).toLocaleDateString(localeNerd()) : "";
+    const dataFmt = dataRef ? fmtDataParede(dataRef) : "";
     ctx.fillText([subtitulo, dataFmt].filter(Boolean).join(" · ").slice(0, 48), W/2, 134);
 
     // foto circular com borda dourada
@@ -10542,16 +11245,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
   async function compartilharCard() {
     setGerandoCard(true);
     try {
-      const canvas = await desenharCardCraque();
-      const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
-      if (!blob) throw new Error("Falha ao gerar imagem");
-      const arquivo = new File([blob], "craque-nerd-do-campo.png", { type: "image/png" });
-      if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-        await navigator.share({ files: [arquivo] });
-      } else {
-        const url = URL.createObjectURL(blob); const a = document.createElement("a");
-        a.href = url; a.download = "craque-nerd-do-campo.png"; a.click(); URL.revokeObjectURL(url);
-      }
+      await compartilharCanvas(desenharCardCraque,"craque-nerd-do-campo.png",null,show);
     } catch (e) { if (e?.name !== "AbortError") show("Não consegui gerar o card. Tente novamente.", "error"); }
     finally { setGerandoCard(false); }
   }
@@ -10562,6 +11256,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
 
   return (
     <Card style={{ padding: "20px 24px" }}>
+      {dialogo}
       <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700, marginBottom: 14 }}>
         🏆 Craque {tipo === "encontro" ? "do Encontro" : "da Partida"}
       </div>
@@ -10599,9 +11294,12 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
               ))}
             </div>
           )}
+          {token && <input readOnly value={urlBase+token} onFocus={e=>e.target.select()} style={{width:"100%",boxSizing:"border-box",background:C.bg,border:`1px solid ${C.border}`,borderRadius:6,color:C.cream,fontSize:12,padding:"8px 10px",fontFamily:"monospace",marginBottom:10}}/>}
+          <div style={{fontSize:11,color:C.dim,marginBottom:10}}>Qualquer pessoa com o link pode votar, sem login.</div>
           {!readOnly && (
             <div style={{ display: "flex", gap: 8 }}>
               <Btn variant="secondary" style={{ flex: 1 }} onClick={copiarLink}>🔗 Copiar link</Btn>
+              <Btn variant="secondary" style={{ flex: 1, color:C.loss }} onClick={async()=>{ if(!(await confirmar("Revogar o link de votação? O link antigo para de funcionar e um novo é gerado na hora (votos mantidos).", { perigoso:true, textoOk:"Revogar link" })))return; try{ const novo=(crypto?.randomUUID?crypto.randomUUID().replace(/-/g,""):(Math.random().toString(36).slice(2)+Date.now().toString(36))); exigirLinhas(await api.patch(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}`,{token:novo}), "O link NÃO foi revogado (sem permissão ou link já removido). O link antigo continua valendo."); setToken(novo); show("Link antigo revogado — novo link gerado (votos mantidos)."); }catch(e){ show("Não consegui revogar: " + e.message,"error"); } }}>Revogar link</Btn>
               <Btn style={{ flex: 1 }} onClick={abrirCoroar} disabled={ord.length === 0}>🏆 Encerrar e coroar</Btn>
             </div>
           )}

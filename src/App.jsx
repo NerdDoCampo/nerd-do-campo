@@ -1,10 +1,27 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
 
 // ── Supabase ──────────────────────────────────────────────────
 const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
 const SUPABASE_KEY = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54enRmZnVsbXZvaGR1dnVkYmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODY5ODMsImV4cCI6MjA5NTA2Mjk4M30.CwEmjukApMTJhkbKh1jlp4Q-IYrM26u-5SYx9p20nsg";
+
+// Nome comparável: sem acento/caixa/espaço repetido.
+const nomeNormalizado = (s) => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+const nomePosicaoLimpo = (nome) => { let n = String(nome || "").trim(); const re = /\s*\(duplicad[ao] mesclad[ao] em #\d+\)\s*$/i; while (re.test(n)) n = n.replace(re, "").trim(); return n; };
+// Tipos sem duplicar por nome normalizado; entre duplicados fica o que TEM
+// posições (o órfão sem posições deixava o time novo sem posição nenhuma).
+function tiposSemDuplicar(tipos, qtdPosicoes) {
+  const porChave = new Map();
+  (tipos||[]).forEach(tp => {
+    const chave = nomeNormalizado(tp.descricao) + "|" + (tp.eh_turma_fechada ? "turma" : "normal");
+    const atual = porChave.get(chave);
+    const qtd = (qtdPosicoes||{})[tp.id_tipo_time] || 0;
+    const qtdAtual = atual ? ((qtdPosicoes||{})[atual.id_tipo_time] || 0) : -1;
+    if (!atual || qtd > qtdAtual || (qtd === qtdAtual && tp.id_tipo_time < atual.id_tipo_time)) porChave.set(chave, tp);
+  });
+  return [...porChave.values()].sort((a,b) => String(a.descricao).localeCompare(String(b.descricao), "pt-BR"));
+}
 
 async function sb(path) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
@@ -16,50 +33,16 @@ async function sb(path) {
 
 // ── Paleta ────────────────────────────────────────────────────
 // Conta pública de demonstração — divulgada no login, no /conheca e no app público.
-const DEMO_EMAIL = "vemtestar@nerddocampo.com.br";
-const DEMO_SENHA = "teste2026";
-// Copia um valor solto (e-mail OU senha) para colar direto no campo.
-// Usa a API moderna e cai num fallback que funciona no iOS.
-async function copiarDemo(txt) {
-  try { if (navigator?.clipboard) { await navigator.clipboard.writeText(txt); return true; } } catch (e) { /* cai no fallback */ }
-  try {
-    const ta = document.createElement("textarea");
-    ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(ta);
-    return ok;
-  } catch (e) { return false; }
-}
 
 // Bloco da conta de demonstração (usado no /conheca e no app público)
 function BlocoDemo({ titulo, texto, rodape }) {
-  const [copiado, setCopiado] = useState("");
-  async function copiar(campo, valor) {
-    const ok = await copiarDemo(valor);
-    setCopiado(ok ? campo : "erro");
-    setTimeout(() => setCopiado(""), 2000);
-  }
-  const linha = (campo, rotulo, valor) => (
-    <div style={{ display:"flex", alignItems:"center", gap:8, padding:"5px 0" }}>
-      <span style={{ color:C.dim, fontSize:12, width:48, flexShrink:0 }}>{rotulo}</span>
-      <span style={{ color:C.cream, fontFamily:"monospace", fontSize:12, flex:1, wordBreak:"break-all" }}>{valor}</span>
-      <button onClick={() => copiar(campo, valor)} aria-label={`Copiar ${rotulo.toLowerCase()}`}
-        style={{ background:"transparent", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:6, padding:"4px 9px", fontSize:11, fontWeight:700, cursor:"pointer", fontFamily:"inherit", flexShrink:0, whiteSpace:"nowrap" }}>
-        {copiado === campo ? "✅" : "📋"}
-      </button>
-    </div>
-  );
   return (
     <div style={{ border:`1px dashed ${C.gold}`, background:`${C.gold}12`, borderRadius:12, padding:"14px 16px", margin:"18px auto", maxWidth:520, textAlign:"left" }}>
       <div style={{ fontSize:14, fontWeight:800, color:C.gold, marginBottom:5 }}>{titulo}</div>
       <div style={{ fontSize:12.5, color:C.cream, lineHeight:1.5, marginBottom:10 }}>{texto}</div>
       <div style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 11px", marginBottom:10 }}>
-        {linha("email", "E-mail", DEMO_EMAIL)}
-        <div style={{ borderTop:`1px solid ${C.border}` }} />
-        {linha("senha", "Senha", DEMO_SENHA)}
+        <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>Entre com um toque na tela seguinte — sem digitar e-mail nem senha. É uma conta de demonstração compartilhada: não coloque dados reais nela.</div>
       </div>
-      {copiado === "erro" && <div style={{ fontSize:11, color:C.dim, marginBottom:8 }}>Não deu pra copiar — segure o texto para selecionar.</div>}
       <a href="/admin" style={{ display:"block", background:C.gold, color:"#0B3D2E", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, textAlign:"center", textDecoration:"none" }}>
         Abrir a demonstração
       </a>
@@ -115,7 +98,8 @@ function useQuery(fetcher, deps = []) {
     catch (e) { setError(e.message); }
     finally { setLoading(false); }
   }, deps);
-  useEffect(() => { load(); }, [load]);
+  const _seq = useRef(0);
+  useEffect(() => { setData(null); const seq=++_seq.current; (async()=>{ setLoading(true); try{ const r=await fetcher(); if(_seq.current===seq) setData(r); }catch(e){ if(_seq.current===seq) setError(e.message); }finally{ if(_seq.current===seq) setLoading(false); } })(); }, [load]);
   return { data, loading, error };
 }
 
@@ -126,7 +110,14 @@ function resultado(p) {
   if (p.gols_marcados < p.gols_sofridos) return { label:"Derrota", cor:C.loss };
   return { label:"Empate", cor:C.draw };
 }
-function fmtData(ts) { return ts ? new Date(ts).toLocaleDateString(localeNerd(), { timeZone:"UTC" }) : "—"; }
+function hojeLocalYMD(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
+function temporadaPadrao(lista){const l=(lista||[]).filter(Boolean);if(!l.length)return null;const hoje=hojeLocalYMD();const ini=t=>String(t.data_inicio||"").slice(0,10),fim=t=>String(t.data_fim||"").slice(0,10);const atual=l.find(t=>t.atual===true||t.atual==="S"||t.eh_atual===true);if(atual)return atual;const contem=l.filter(t=>ini(t)&&ini(t)<=hoje&&(!fim(t)||fim(t)>=hoje)).sort((a,b)=>ini(b).localeCompare(ini(a)));if(contem.length)return contem[0];const futuras=l.filter(t=>ini(t)>hoje).sort((a,b)=>ini(a).localeCompare(ini(b)));if(futuras.length)return futuras[0];return [...l].sort((a,b)=>ini(b).localeCompare(ini(a)))[0];}
+// Hora da parede: componentes literais da string, ignorando sufixo de fuso.
+// O banco pode devolver sem fuso ("2026-12-20T14:00:00"); new Date() nisso
+// interpreta como hora local e formatar em UTC somava +3h (P0-4).
+function partesParede(ts){const m=String(ts||"").match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);return m?{ano:+m[1],mes:+m[2],dia:+m[3],hora:+(m[4]||0),minuto:+(m[5]||0)}:null;}
+function dataParede(ts){const p=partesParede(ts);return p?new Date(Date.UTC(p.ano,p.mes-1,p.dia,p.hora,p.minuto)):null;}
+function fmtData(ts) { const d=dataParede(ts); return d ? d.toLocaleDateString(localeNerd(), { timeZone:"UTC" }) : "—"; }
 // distância em km entre duas coordenadas (haversine)
 function distanciaKm(lat1, lon1, lat2, lon2) {
   if ([lat1, lon1, lat2, lon2].some(v => v == null || isNaN(Number(v)))) return null;
@@ -136,7 +127,7 @@ function distanciaKm(lat1, lon1, lat2, lon2) {
   const a = Math.sin(dLat/2)**2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon/2)**2;
   return Math.round(2 * R * Math.asin(Math.sqrt(a)));
 }
-function fmtHora(ts) { return ts ? new Date(ts).toLocaleTimeString(localeNerd(), { hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) : "—"; }
+function fmtHora(ts) { const p=partesParede(ts); return p ? `${String(p.hora).padStart(2,"0")}:${String(p.minuto).padStart(2,"0")}` : "—"; }
 
 // ── SELETOR DE TIMES ──────────────────────────────────────────
 function CardTime({ t: time, onSelect, destaque = false }) {
@@ -217,15 +208,10 @@ function SeletorTimes({ onSelect }) {
   // Tipos únicos POR NOME (evita botões duplicados, ex: dois "Futebol de Campo")
   const tiposUnicos = useMemo(() => {
     const vistos = new Set(); const out = [];
-    (tiposAtivos||[]).forEach(t => { if (!vistos.has(t.descricao)) { vistos.add(t.descricao); out.push(t); } });
+    (tiposAtivos||[]).forEach(t => { const k = nomeNormalizado(t.descricao); if (!vistos.has(k)) { vistos.add(k); out.push(t); } });
     return out;
   }, [tiposAtivos]);
-  // Abre em "Futebol de Campo" se existir; senão, "todos". Compara por NOME (robusto a duplicados).
-  useEffect(() => { if (tiposAtivos?.length && tipoFiltro === null) {
-    const temCampo = (tiposAtivos||[]).some(t => t.descricao.toLowerCase().includes("campo"));
-    const fc = (tiposAtivos||[]).find(t => t.descricao.toLowerCase().includes("campo"));
-    setTipoFiltro(temCampo ? fc.descricao : "todos");
-  } }, [tiposAtivos]);
+  useEffect(() => { if (tipoFiltro === null) setTipoFiltro("todos"); }, [tipoFiltro]);
 
   // Filtrar times (e enriquecer com cidade/campo resolvidos das listas separadas)
   const times = useMemo(() => {
@@ -484,9 +470,15 @@ function SeletorTimes({ onSelect }) {
           <div style={{ fontSize:13, fontWeight:800, color:C.dim, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:16 }}>{t("home.destaque.todos_times")}</div>
         )}
 
+        {times.length===0 ? (
+          <div style={{textAlign:"center",padding:"32px 16px",color:C.dim}}>
+            <div style={{fontSize:15,fontWeight:700,color:C.cream,marginBottom:8}}>Nenhum time encontrado com esses filtros.</div>
+            <button onClick={()=>{setTipoFiltro("todos");}} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>Limpar filtros</button>
+          </div>
+        ) : (
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(260px,1fr))", gap:16 }}>
           {timesNormais.map(tm => <CardTime key={tm.id_time} t={tm} onSelect={onSelect} />)}
-        </div>
+        </div>)}
       </main>
 
       {/* Conta de demonstração */}
@@ -673,7 +665,7 @@ function VisaoGeralTurma({ temporada }) {
               <span style={{ fontWeight:800, color:C.gold }}>{g.placar_a} × {g.placar_b}</span>
               <span>{g.nome_b}</span>
               <span style={{ display:"inline-block", width:11, height:11, borderRadius:"50%", background:g.cor_b||C.dim }} />
-              <span style={{ marginLeft:"auto", fontSize:11, color:C.dim }}>{g.data ? new Date(g.data).toLocaleDateString(localeNerd()) : ""}</span>
+              <span style={{ marginLeft:"auto", fontSize:11, color:C.dim }}>{g.data ? dataParede(g.data).toLocaleDateString(localeNerd(),{timeZone:"UTC"}) : ""}</span>
             </div>
           ))}
         </Card>
@@ -926,7 +918,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                   }
                   <div style={{ minWidth:0 }}>
                     <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                    <div style={{ fontSize:10, color:C.dim }}>{p.posicao?.nome}</div>
+                    <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
                   </div>
                   {p.capitao==="S" && <span title="Capitão" style={{ fontSize:14, marginLeft:"auto" }}>©</span>}
                 </div>
@@ -944,7 +936,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                     <div style={{ width:28, height:28, borderRadius:"50%", background:C.border, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:C.dim, fontSize:11, flexShrink:0 }}>{p.camisa}</div>
                     <div style={{ minWidth:0 }}>
                       <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                      <div style={{ fontSize:10, color:C.dim }}>{p.posicao?.nome}</div>
+                      <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
                     </div>
                   </div>
                 ))}
@@ -1032,10 +1024,10 @@ function Elenco({ time, temporada }) {
   if (loading) return <Spinner />;
   const ativos = (jogadores||[]).filter(j => !j.data_fim);
   // Agrupa por posição, ordenando os grupos pela coluna 'ordem' da posição
-  const grupos = [...new Set(ativos.map(j => j.posicao?.nome).filter(Boolean))]
+  const grupos = [...new Set(ativos.map(j => nomePosicaoLimpo(j.posicao?.nome)).filter(Boolean))]
     .sort((a, b) => {
-      const ordemA = ativos.find(j => j.posicao?.nome === a)?.posicao?.ordem ?? 999;
-      const ordemB = ativos.find(j => j.posicao?.nome === b)?.posicao?.ordem ?? 999;
+      const ordemA = ativos.find(j => nomePosicaoLimpo(j.posicao?.nome) === a)?.posicao?.ordem ?? 999;
+      const ordemB = ativos.find(j => nomePosicaoLimpo(j.posicao?.nome) === b)?.posicao?.ordem ?? 999;
       return ordemA - ordemB;
     });
   const uniformes = [
@@ -1086,7 +1078,7 @@ function Elenco({ time, temporada }) {
         </div>
       </Card>
       {grupos.map(grupo => {
-        const jogs = ativos.filter(j => j.posicao?.nome === grupo)
+        const jogs = ativos.filter(j => nomePosicaoLimpo(j.posicao?.nome) === grupo)
           .sort((a, b) => {
             const na = Number(a.camisa), nb = Number(b.camisa);
             if (!isNaN(na) && !isNaN(nb)) return na - nb;
@@ -1251,7 +1243,15 @@ function TimeApp({ time, onVoltar }) {
     [time.id_time]
   );
   const [temporadaSel, setTemporadaSel] = useState(null);
-  useEffect(() => { if (temporadas?.length && !temporadaSel) setTemporadaSel(temporadas[0]); }, [temporadas]);
+  const [manual, setManual] = useState(null); // {idTime,idTemporada} escolhido à mão
+  useEffect(() => {
+    const lista = temporadas || [];
+    if (!lista.length) { if (temporadaSel) setTemporadaSel(null); return; }
+    const escolhida = manual && manual.idTime === time.id_time
+      ? lista.find(t => t.id_temporada === manual.idTemporada) : null;
+    setTemporadaSel(escolhida || temporadaPadrao(lista)); // sem manual: ATUAL
+    // eslint-disable-next-line
+  }, [temporadas, manual, time.id_time]);
 
   const screens = temporadaSel ? [
     <VisaoGeral   key="vg"    temporada={temporadaSel}/>,
@@ -1272,10 +1272,12 @@ function TimeApp({ time, onVoltar }) {
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:13, fontWeight:800, textTransform:"uppercase", color:C.cream, lineHeight:1.1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{time.nome}</div>
         </div>
+        <button onClick={async()=>{ const url=`${window.location.origin}/?time=${time.id_time}`; try{ if(navigator.share){ await navigator.share({title:time.nome,text:`Acompanhe o ${time.nome} no Nerd do Campo`,url}); } else { await navigator.clipboard.writeText(url); alert("Link do time copiado!"); } }catch(e){} }}
+          style={{flexShrink:0,background:"none",border:`1px solid ${C.gold}`,borderRadius:8,color:C.gold,fontFamily:"inherit",fontWeight:700,fontSize:11,padding:"6px 10px",cursor:"pointer"}}>🔗 Compartilhar</button>
         {(temporadas||[]).length > 0 && (
           <select
             value={temporadaSel?.id_temporada || ""}
-            onChange={e => { const t = (temporadas||[]).find(x => String(x.id_temporada) === e.target.value); if (t) setTemporadaSel(t); }}
+            onChange={e => { const t = (temporadas||[]).find(x => String(x.id_temporada) === e.target.value); if (t) { setManual({ idTime: time.id_time, idTemporada: t.id_temporada }); setTemporadaSel(t); } }}
             style={{ flexShrink:0, maxWidth:170, background:C.gold, color:"#0B3D2E", border:`1px solid ${C.gold}`,
               borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontWeight:800, fontSize:12,
               cursor:"pointer", textTransform:"uppercase", outline:"none" }}>
@@ -1411,10 +1413,14 @@ function ModalSolicitacao({ onClose }) {
   const tsAbertura = useState(() => Date.now())[0];      // anti-bot: tempo mínimo de preenchimento
   const [erro, setErro]     = useState("");
   const { data: tipos } = useQuery(() => sb(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
+  const { data: _posPorTipo } = useQuery(() => sb(`posicao?select=id_tipo_time,nome,data_fim`).catch(() => []));
+  const _qtdPosPorTipo = {};
+  (_posPorTipo||[]).forEach(p => { if (p.id_tipo_time && !p.data_fim && nomePosicaoLimpo(p.nome) === String(p.nome||'').trim()) _qtdPosPorTipo[p.id_tipo_time] = (_qtdPosPorTipo[p.id_tipo_time]||0) + 1; });
+  const tiposUnicos = tiposSemDuplicar(tipos, _qtdPosPorTipo);
   // Cidades da UF selecionada (dropdown encadeado)
   const { data: cidadesUf } = useQuery(() => uf ? sb(`cidade?estado=eq.${uf}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [uf]);
 
-  function set(k, v) { setForm(f => ({ ...f, [k]: v })); }
+  function set(k, v) { setForm(f => ({ ...f, [k]: v })); if (erro) setErro(""); } // corrigiu o campo: erro de validação some na hora
 
   function validar() {
     if (!form.nome_time.trim())          return t("cadastro.erro.nome_time");
@@ -1428,6 +1434,8 @@ function ModalSolicitacao({ onClose }) {
       if (!form.id_tipo_time) return t("cadastro.erro.modalidade");
       const tipoSel = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(form.id_tipo_time));
       if (tipoSel?.eh_turma_fechada && !form.id_subtipo) return t("cadastro.erro.modalidade_turma");
+      if (!form.id_cidade) return "Escolha a cidade do time.";
+      if (form.data_fundacao && form.data_fundacao > hojeLocalYMD()) return "A data de fundação não pode estar no futuro.";
     }
     return "";
   }
@@ -1567,6 +1575,7 @@ function ModalSolicitacao({ onClose }) {
                     return (
                       <button key={op.id} type="button" disabled={desabilitado}
                         onClick={() => {
+                          setErro("");
                           setModoJogo(op.id);
                           if (op.id === "entre_si") { set("id_tipo_time", String(tipoTurma.id_tipo_time)); set("id_subtipo", ""); }
                           else { set("id_tipo_time", ""); set("id_subtipo", ""); }
@@ -1594,7 +1603,7 @@ function ModalSolicitacao({ onClose }) {
                 <select value={form.id_tipo_time} onChange={e => { set("id_tipo_time", e.target.value); set("id_subtipo", ""); }}
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}>
                   <option value="">{t("cadastro.selecione")}</option>
-                  {(tipos||[]).filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
+                  {tiposUnicos.filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
                 </select>
               </div>
             )}
@@ -1606,7 +1615,7 @@ function ModalSolicitacao({ onClose }) {
                 <select value={form.id_subtipo||""} onChange={e => set("id_subtipo", e.target.value)}
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}>
                   <option value="">{t("cadastro.selecione_modalidade")}</option>
-                  {(tipos||[]).filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
+                  {tiposUnicos.filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
                 </select>
                 <div style={{ fontSize:11, color:C.dim, marginTop:4 }}>{t("cadastro.modalidade_turma_ex")}</div>
               </div>
@@ -1615,7 +1624,7 @@ function ModalSolicitacao({ onClose }) {
             <div style={{ display:"grid", gridTemplateColumns:"110px 1fr", gap:12 }}>
               <div>
                 <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.estado")}</div>
-                <select value={uf} onChange={e => { setUf(e.target.value); set("id_cidade", ""); }}
+                <select value={uf} onChange={e => { setErro(""); setUf(e.target.value); set("id_cidade", ""); }}
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}>
                   {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
                 </select>
@@ -1636,12 +1645,21 @@ function ModalSolicitacao({ onClose }) {
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
             </div>
 
-            <button onClick={() => setStep(2)}
-              disabled={!form.nome_time.trim()}
-              style={{ background: form.nome_time.trim() ? C.gold : C.surf2,
-                color: form.nome_time.trim() ? "#0B3D2E" : C.dim,
+            {erro && <div style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:12, color:C.loss }}>{erro}</div>}
+            <button onClick={() => {
+                if(!form.nome_time.trim()){setErro(t("cadastro.erro.nome_time"));return;}
+                if(!modoJogo){setErro(t("cadastro.erro.modo_jogo"));return;}
+                if(!form.id_tipo_time){setErro(t("cadastro.erro.modalidade"));return;}
+                const _ts=(tipos||[]).find(tp=>String(tp.id_tipo_time)===String(form.id_tipo_time));
+                if(_ts?.eh_turma_fechada&&!form.id_subtipo){setErro(t("cadastro.erro.modalidade_turma"));return;}
+                if(!form.id_cidade){setErro("Escolha a cidade do time para continuar.");return;}
+                if(form.data_fundacao&&form.data_fundacao>hojeLocalYMD()){setErro("A data de fundação não pode estar no futuro.");return;}
+                setErro(""); setStep(2);
+              }}
+              style={{ background: C.gold,
+                color: "#0B3D2E",
                 border:"none", borderRadius:10, padding:"13px", fontFamily:"inherit",
-                fontWeight:800, fontSize:14, cursor: form.nome_time.trim() ? "pointer" : "not-allowed",
+                fontWeight:800, fontSize:14, cursor: "pointer",
                 textTransform:"uppercase", marginTop:4 }}>
               {t("cadastro.proximo")}
             </button>
@@ -1708,7 +1726,7 @@ function ModalSolicitacao({ onClose }) {
             {erro && <div style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:12, color:C.loss }}>{erro}</div>}
 
             <div style={{ display:"flex", gap:10 }}>
-              <button onClick={() => setStep(1)}
+              <button onClick={() => { setErro(""); setStep(1); }}
                 style={{ flex:1, background:C.surf2, color:C.dim, border:`1px solid ${C.border}`,
                   borderRadius:10, padding:"13px", fontFamily:"inherit", fontWeight:700,
                   fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>
@@ -1740,11 +1758,21 @@ export default function App() {
 
 function AppConteudo() {
   const [timeSel, setTimeSel] = useState(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("time");
+    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&select=*&limit=1`).then(r=>{ if(r?.[0]) setTimeSel(r[0]); }).catch(()=>{});
+    // eslint-disable-next-line
+  }, []);
+  useEffect(() => {
+    document.title = timeSel ? `${timeSel.nome} — Nerd do Campo` : "Nerd do Campo — organize seu time de futebol amador";
+    const url = timeSel ? `${window.location.pathname}?time=${timeSel.id_time}` : window.location.pathname;
+    window.history.replaceState(null,"",url);
+  }, [timeSel]);
   const { data: manut, loading: loadManut } = useQuery(() =>
     sb(`config_sistema?chave=eq.sistema_manutencao&select=valor&limit=1`)
   );
 
-  if (loadManut) return null;
+  if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>⚽ Carregando o Nerd do Campo…</div>;
   if (["true","1"].includes(String(manut?.[0]?.valor ?? "").trim().toLowerCase())) return <TelaManutencao/>;
 
   if (timeSel) return <TimeApp time={timeSel} onVoltar={() => setTimeSel(null)} />;

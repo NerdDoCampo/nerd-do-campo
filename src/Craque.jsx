@@ -77,7 +77,8 @@ export default function Craque() {
   const jogo = dados?.jogo || {};
   const elegiveis = dados?.elegiveis || [];
   const encerrada = dados?.estado === "encerrada";
-  const dataFmt = jogo.data ? new Date(jogo.data).toLocaleDateString(localeNerd()) : "";
+  const _mData = String(jogo.data||"").match(/^(\d{4})-(\d{2})-(\d{2})/); // data literal (hora da parede)
+  const dataFmt = _mData ? new Date(Date.UTC(+_mData[1],+_mData[2]-1,+_mData[3])).toLocaleDateString(localeNerd(),{timeZone:"UTC"}) : "";
 
   // votação encerrada: mostra o craque coroado
   if (encerrada) {

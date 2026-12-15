@@ -18,6 +18,13 @@ let SESSION_TOKEN = sessionStorage.getItem("ndc_super_token") || null;
 let REFRESH_TOKEN = sessionStorage.getItem("ndc_super_refresh") || null;
 
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
+// Nome comparável: sem acento/caixa/espaço repetido ("Futebol  de Campo" = "futebol de campo").
+const nomeNormalizado = (s) => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+// Duplicada mesclada pelo SQL (inativa + sufixo no nome) não é posição de verdade:
+// some da gestão e das seleções; o histórico continua no banco.
+const RE_POSICAO_MESCLADA = /\s*\(duplicad[ao] mesclad[ao] em #\d+\)\s*$/i;
+const posicaoMesclada = (pos) => RE_POSICAO_MESCLADA.test(String(pos?.nome || ""));
+const posicaoAtivaLimpa = (pos) => !!pos && !pos.data_fim && !posicaoMesclada(pos);
 
 async function sbAuth(path, body) {
   const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
@@ -237,7 +244,8 @@ function useQuery(fetcher, deps=[], opts={}) {
     catch(e) { setError(e.message); }
     finally { setLoading(false); }
   }, deps);
-  useEffect(() => { load(); }, [load]);
+  const _seq = useRef(0);
+  useEffect(() => { setData(null); const seq=++_seq.current; (async()=>{ setLoading(true); try{ const r=await fetcher(); if(_seq.current===seq) setData(r); }catch(e){ if(_seq.current===seq) setError(e.message); }finally{ if(_seq.current===seq) setLoading(false); } })(); }, [load]);
   useEffect(() => {
     if (!opts.refetchInterval) return;
     const id = setInterval(() => { load(); }, opts.refetchInterval);
@@ -1094,6 +1102,8 @@ const MODULOS_ADMIN = [
   { id:"caixa",        label:"💵 Caixa" },
   { id:"eventos",      label:"🎉 Eventos" },
   { id:"tiposmov",     label:"🏷️ Tipos de Movimento" },
+  { id:"premiacao",    label:"🏆 Premiação" },
+  { id:"times_internos", label:"🆚 Times Internos" },
 ];
 
 function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
@@ -1108,11 +1118,17 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
   useEffect(() => {
     if (permissoes !== null) {
       const mapa = {};
+      // Módulo sem linha: o padrão espelha o acesso efetivo no painel — dono
+      // (nenhuma linha, ou todas ver+editar) tem acesso total inclusive a
+      // módulo novo; convidado com alguma restrição não ganha módulo novo
+      // só porque o Super abriu e salvou esta tela.
+      const linhas = permissoes || [];
+      const ehDono = linhas.length === 0 || linhas.every(p => p.pode_ver && p.pode_editar);
       MODULOS_ADMIN.forEach(m => {
-        const p = (permissoes||[]).find(p => p.modulo === m.id);
+        const p = linhas.find(p => p.modulo === m.id);
         mapa[m.id] = {
-          pode_ver:    p ? p.pode_ver    : true,
-          pode_editar: p ? p.pode_editar : true,
+          pode_ver:    p ? p.pode_ver    : ehDono,
+          pode_editar: p ? p.pode_editar : ehDono,
         };
       });
       setPerms(mapa);
@@ -1489,7 +1505,7 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
         const p = permsPedidas.find(x => x.modulo === m.id);
         await api.post(`usuario_permissao`, {
           user_id, id_time, modulo: m.id,
-          pode_ver:    p ? !!p.pode_ver    : true,
+          pode_ver:    p ? !!p.pode_ver    : false,
           pode_editar: p ? !!p.pode_editar : false,
         });
       }
@@ -3219,7 +3235,9 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
   const { data: posicoes, loading, reload } = useQuery(() => api.get(`posicao?id_tipo_time=eq.${tipo.id_tipo_time}&select=*&order=ordem.asc,nome.asc`), [tipo]);
   const [form, setForm] = useState(null); // {nome, ordem, id_posicao_pai, descricao} ou null
   const [saving, setSaving] = useState(false);
-  const lista = posicoes || [];
+  const listaBruta = posicoes || [];
+  const lista = listaBruta.filter(posicaoAtivaLimpa);
+  const qtdOcultas = listaBruta.length - lista.length;
   const grupos = lista.filter(p => !p.id_posicao_pai);
 
   function abrirNovo() { setForm({ nome:"", ordem:"", id_posicao_pai:"", descricao:"" }); }
@@ -3227,6 +3245,13 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
 
   async function salvar() {
     if (!form.nome?.trim()) { show("Informe o nome da posição."); return; }
+    // Não duplicar posição no mesmo tipo (nome normalizado) — confere no banco,
+    // não só na lista em tela, para não passar em corrida/duplo clique.
+    try {
+      const atuais = await api.get(`posicao?id_tipo_time=eq.${tipo.id_tipo_time}&select=id_posicao,nome,data_fim`);
+      const repetida = (atuais||[]).filter(posicaoAtivaLimpa).find(p => nomeNormalizado(p.nome) === nomeNormalizado(form.nome) && p.id_posicao !== form.id_posicao);
+      if (repetida) { show(`Já existe a posição "${repetida.nome}" neste tipo. Nada foi duplicado.`); return; }
+    } catch { /* sem a conferência, segue: o índice único do banco é a última trava */ }
     setSaving(true);
     try {
       const body = {
@@ -3255,6 +3280,7 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
         <div style={{ fontSize:13, color:C.dim }}>
           Defina as posições disponíveis para times do tipo <b style={{color:C.cream}}>{tipo.descricao}</b>.
           Você pode criar posições simples (planas) ou agrupá-las indicando um grupo (posição-pai).
+          {qtdOcultas > 0 && <div style={{ marginTop:6 }}>ℹ️ {qtdOcultas} posição(ões) duplicada(s)/inativa(s) oculta(s) desta lista (histórico preservado no banco).</div>}
         </div>
         {loading ? <Spinner/> : (
           <div style={{ border:`1px solid ${C.border}`, borderRadius:8, overflow:"hidden" }}>
@@ -3321,11 +3347,25 @@ function CrudTipoTime({ show }) {
   }
 
   async function salvar() {
-    if (!form.descricao) { show("Descrição obrigatória"); return; }
+    if (!form.descricao?.trim()) { show("Descrição obrigatória"); return; }
+    // Não duplicar tipo de time: se já existe um com o mesmo nome normalizado
+    // (e mesma natureza turma/normal), usa-se o existente — nada de um segundo
+    // "Futebol de Campo" órfão, sem posições. Confere no banco, não só na tela.
+    try {
+      const atuais = await api.get(`tipo_time?select=id_tipo_time,descricao,status,eh_turma_fechada`);
+      const repetido = (atuais||[]).find(tp =>
+        nomeNormalizado(tp.descricao) === nomeNormalizado(form.descricao) &&
+        !!tp.eh_turma_fechada === !!form.eh_turma_fechada &&
+        (modal === "novo" || tp.id_tipo_time !== modal.id_tipo_time));
+      if (repetido) {
+        show(`Já existe o tipo "${repetido.descricao}" (#${repetido.id_tipo_time}, ${repetido.status}). Edite ele em vez de criar outro — nada foi duplicado.`);
+        return;
+      }
+    } catch { /* sem a conferência, segue: o índice único do banco é a última trava */ }
     setSaving(true);
     try {
       const body = {
-        descricao: form.descricao,
+        descricao: form.descricao.trim(),
         status: form.status || "Ativo",
         numero_titulares: Number(form.numero_titulares) || 11,
         quantidade_periodos: Number(form.quantidade_periodos) || 2,
@@ -3441,7 +3481,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.41.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.2";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
