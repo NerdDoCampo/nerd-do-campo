@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual } from "./i18n";
+import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.45.2";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.46.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -397,10 +397,10 @@ async function compartilharArquivo(blob, nomeArquivo, texto){
 async function compartilharCanvas(canvasOuDesenhar, nomeArquivo, texto, show){
   let blob = null;
   try{ blob = await gerarBlobCard(canvasOuDesenhar); }catch(e){ blob = null; }
-  if(!blob){ show&&show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.","error"); return false; }
+  if(!blob){ show&&show(traduzirSalvo("link.erro_imagem"),"error"); return false; }
   const r = await compartilharArquivo(blob, nomeArquivo, texto);
-  if(r === "download") show&&show("Imagem baixada! É só anexar no grupo.","success");
-  if(!r) show&&show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.","error");
+  if(r === "download") show&&show(traduzirSalvo("comum.imagem_baixada_anexar"),"success");
+  if(!r) show&&show(traduzirSalvo("link.erro_imagem"),"error");
   return r === "share" || r === "download";
 }
 
@@ -448,9 +448,11 @@ async function camisaEmUsoBanco(idPartida, camisa, excluirIdParticipacao){
   const rows=await api.get(`participacao?id_partida=eq.${idPartida}&id_jogador=gt.0&select=id_participacao,id_jogador,camisa,jogador(nome,apelido)`);
   return (rows||[]).find(r=>String(r.id_participacao)!==String(excluirIdParticipacao) && camisaNormalizada(r.camisa)===alvo) || null;
 }
-function mensagemCamisaDuplicada(camisa, dono){
+function mensagemCamisaDuplicada(camisa, dono, tr){
+  const traduz = tr || traduzirSalvo;
   const nome=dono?.jogador?.apelido||dono?.jogador?.nome;
-  return `A camisa ${camisaNormalizada(camisa)||camisa} já está sendo usada${nome?` por ${nome}`:" por outro jogador"} nesta partida. Escolha outra camisa — duas pessoas não podem jogar com o mesmo número.`;
+  const por = nome ? traduz("jogos.camisa_duplicada_por", { nome }) : traduz("jogos.camisa_duplicada_outro");
+  return traduz("jogos.camisa_duplicada", { camisa: camisaNormalizada(camisa)||camisa, por });
 }
 
 // ── REGRA 11: participação do jogador 0 (adversário) garantida ──
@@ -458,7 +460,7 @@ function mensagemCamisaDuplicada(camisa, dono){
 // devolve a existente; se a criação colidir com o trigger/unicidade, relê.
 // Erro de verdade PROPAGA — quem chama avisa, sem perder a partida já criada.
 async function garantirParticipacaoJogadorZero(idPartida){
-  if(!idPartida) throw new Error("Partida sem id para registrar o jogador 0.");
+  if(!idPartida) throw new Error(traduzirSalvo("jogos.jogador_zero_sem_id"));
   const buscar=async()=>(await api.get(`participacao?id_partida=eq.${idPartida}&id_jogador=eq.0&select=*&limit=1`))?.[0]||null;
   const existente=await buscar();
   if(existente) return existente;
@@ -473,7 +475,7 @@ async function garantirParticipacaoJogadorZero(idPartida){
   }
   const relida=await buscar();
   if(relida) return relida;
-  throw new Error("Não foi possível registrar a participação do jogador 0 (adversário).");
+  throw new Error(traduzirSalvo("jogos.jogador_zero_erro"));
 }
 
 // ── REGRA 13: mensalidade coerente com os valores ──
@@ -512,9 +514,10 @@ async function partidaMesmaDataDoTime({ idTime, idTemporada, dataDia, excluirIds
   const excluir=new Set((excluirIds||[]).filter(Boolean).map(String));
   return (rows||[]).find(r=>r.cancelada!=="S" && !excluir.has(String(r.id_partida))) || null;
 }
-function mensagemPartidaMesmaData(ocupante, idTemporadaAtual){
+function mensagemPartidaMesmaData(ocupante, idTemporadaAtual, tr){
+  const traduz = tr || traduzirSalvo;
   const outra=ocupante && idTemporadaAtual && String(ocupante.id_temporada)!==String(idTemporadaAtual);
-  return `Já existe uma partida cadastrada nesta data para este time${outra?" (em outra temporada do mesmo time)":""}. A regra é uma partida por dia por time — escolha outra data ou cancele a outra partida.`;
+  return traduz("jogos.mesma_data", { outra: outra ? traduz("jogos.mesma_data_outra") : "" });
 }
 
 // ── Tratamento de DATA/HORA — "hora da parede" (convenção única) ──
@@ -572,18 +575,18 @@ function fmtDataParede(ts, opcoes) {
   return d ? d.toLocaleDateString(localeNerd(), { ...(opcoes||{}), timeZone:"UTC" }) : "—";
 }
 function fmtHoraParede(ts) {
-  const p = partesParede(ts);
-  return p ? `${String(p.hora).padStart(2,"0")}:${String(p.minuto).padStart(2,"0")}` : "—";
+  const d = dataParede(ts);
+  return d ? d.toLocaleTimeString(localeNerd(), { hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) : "—";
 }
 // Funções auxiliares compartilhadas
 function fmtDataP(ts) { return fmtDataParede(ts); }
 function fmtHoraP(ts) { return fmtHoraParede(ts); }
 function resultadoP(p) {
-  if (p.cancelada === "S") return { label:"Cancelado", cor:C.dim };
-  if (p.gols_marcados === null) return { label:"Aguardando", cor:C.gold };
-  if (p.gols_marcados > p.gols_sofridos) return { label:"Vitória", cor:C.win };
-  if (p.gols_marcados < p.gols_sofridos) return { label:"Derrota", cor:C.loss };
-  return { label:"Empate", cor:C.draw };
+  if (p.cancelada === "S") return { label:traduzirSalvo("jogos.res_cancelado"), cor:C.dim };
+  if (p.gols_marcados === null) return { label:traduzirSalvo("jogos.res_aguardando"), cor:C.gold };
+  if (p.gols_marcados > p.gols_sofridos) return { label:traduzirSalvo("jogos.res_vitoria"), cor:C.win };
+  if (p.gols_marcados < p.gols_sofridos) return { label:traduzirSalvo("jogos.res_derrota"), cor:C.loss };
+  return { label:traduzirSalvo("jogos.res_empate"), cor:C.draw };
 }
 function BadgeP({ label, cor }) {
   return <span style={{ background:cor+"22", color:cor, border:`1px solid ${cor}55`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700, textTransform:"uppercase" }}>{label}</span>;
@@ -620,11 +623,11 @@ function normalizarLink(v) {
 }
 function fmtHoraA(ts) { return fmtHoraParede(ts); }
 function resultadoA(p) {
-  if (p.cancelada === "S") return { label:"Cancelado", cor:C.dim };
-  if (p.gols_marcados === null) return { label:"Aguardando", cor:C.gold };
-  if (p.gols_marcados > p.gols_sofridos) return { label:"Vitória", cor:C.win };
-  if (p.gols_marcados < p.gols_sofridos) return { label:"Derrota", cor:C.loss };
-  return { label:"Empate", cor:C.draw };
+  if (p.cancelada === "S") return { label:traduzirSalvo("jogos.res_cancelado"), cor:C.dim };
+  if (p.gols_marcados === null) return { label:traduzirSalvo("jogos.res_aguardando"), cor:C.gold };
+  if (p.gols_marcados > p.gols_sofridos) return { label:traduzirSalvo("jogos.res_vitoria"), cor:C.win };
+  if (p.gols_marcados < p.gols_sofridos) return { label:traduzirSalvo("jogos.res_derrota"), cor:C.loss };
+  return { label:traduzirSalvo("jogos.res_empate"), cor:C.draw };
 }
 function BadgeA({ label, cor }) {
   return <span style={{ background:cor+"22", color:cor, border:`1px solid ${cor}55`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700, textTransform:"uppercase" }}>{label}</span>;
@@ -793,7 +796,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <button onClick={onVoltar} style={{ background:"none", border:"none", color:C.gold, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textAlign:"left", padding:0, display:"flex", alignItems:"center", gap:6 }}>
-        ← Voltar ao Calendário
+        {tr("jogos.voltar_calendario")}
       </button>
 
       {/* Cabeçalho da partida */}
@@ -1218,6 +1221,7 @@ function Gols({ temporada }) {
 
 
 function VisaoAppPublico({ time, temporadas, onNavegar }) {
+  const { t: tr } = useIdioma();
   const [aba, setAba] = useState(0);
   const [temporadaSel, setTemporadaSel] = useState(null);
   const [manual, setManual] = useState(null); // {idTime,idTemporada} escolhido à mão
@@ -1274,7 +1278,7 @@ function VisaoAppPublico({ time, temporadas, onNavegar }) {
 
         {/* Seletor de temporada — sempre visível */}
         <div style={{ marginBottom:12 }}>
-          <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>Temporada</div>
+          <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>{tr("comum.temporada")}</div>
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
             {(temporadas||[]).map(t => (
               <button key={t.id_temporada}
@@ -1334,7 +1338,7 @@ async function carregarTodasCidades() {
 function exportarExcel(dados, colunas, nomeArquivo, instrucoes, abaReferencia) {
   const XLSX = window.XLSX;
   // alert() proposital: helper global fora da árvore React (sem acesso ao Toast); falha rara de CDN.
-  if (!XLSX) { alert("Recarregue a página para usar esta função."); return; }
+  if (!XLSX) { alert(traduzirSalvo("comum.recarregue_funcao")); return; }
   const wb = XLSX.utils.book_new();
   const header = colunas.map(c => c.label);
   const rows = dados.map(row => colunas.map(c => {
@@ -1345,21 +1349,21 @@ function exportarExcel(dados, colunas, nomeArquivo, instrucoes, abaReferencia) {
   }));
   const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
   ws["!cols"] = colunas.map(c => ({ wch: c.width || 20 }));
-  XLSX.utils.book_append_sheet(wb, ws, "Dados");
+  XLSX.utils.book_append_sheet(wb, ws, traduzirSalvo("comum.aba_dados"));
   if (instrucoes) {
     const wsInst = XLSX.utils.aoa_to_sheet([
-      ["INSTRUÇÕES DE PREENCHIMENTO"], [""],
-      ...instrucoes.map(i => [i]), [""], ["COLUNAS:"],
+      [traduzirSalvo("comum.instrucoes_titulo")], [""],
+      ...instrucoes.map(i => [i]), [""], [traduzirSalvo("comum.colunas_titulo")],
       ...colunas.map(c => [`${c.label}: ${c.descricao||""}`]),
     ]);
     wsInst["!cols"] = [{ wch: 80 }];
-    XLSX.utils.book_append_sheet(wb, wsInst, "Instruções");
+    XLSX.utils.book_append_sheet(wb, wsInst, traduzirSalvo("comum.aba_instrucoes"));
   }
   // Aba de referência opcional (ex: lista de cidades válidas com UF, para consulta)
   if (abaReferencia && abaReferencia.dados && abaReferencia.dados.length) {
     const wsRef = XLSX.utils.aoa_to_sheet([abaReferencia.colunas, ...abaReferencia.dados]);
     wsRef["!cols"] = (abaReferencia.larguras || abaReferencia.colunas.map(()=>25)).map(w => ({ wch: w }));
-    XLSX.utils.book_append_sheet(wb, wsRef, abaReferencia.nome || "Referência");
+    XLSX.utils.book_append_sheet(wb, wsRef, abaReferencia.nome || traduzirSalvo("comum.aba_referencia"));
   }
   XLSX.writeFile(wb, `${nomeArquivo}.xlsx`);
 }
@@ -1367,7 +1371,7 @@ function exportarExcel(dados, colunas, nomeArquivo, instrucoes, abaReferencia) {
 function lerExcel(file) {
   return new Promise((resolve, reject) => {
     const XLSX = window.XLSX;
-    if (!XLSX) { reject(new Error("Biblioteca Excel não disponível")); return; }
+    if (!XLSX) { reject(new Error(traduzirSalvo("comum.excel_indisponivel"))); return; }
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
@@ -1375,14 +1379,14 @@ function lerExcel(file) {
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(ws, { defval: "", raw: false });
         const uteis = (rows||[]).filter(r=>Object.values(r).some(v=>String(v||"").trim()!==""));
-        if(!uteis.length) { reject(new Error("Arquivo vazio ou formato não reconhecido. Nenhum dado foi importado. Baixe o modelo em Exportar e preencha a aba Dados.")); return; }
+        if(!uteis.length) { reject(new Error(traduzirSalvo("comum.arquivo_vazio"))); return; }
         const cabecalhos = Object.keys(uteis[0]||{});
-        if(!cabecalhos.some(c=>["nome","descricao","data"].includes(String(c).trim().toLowerCase()))) { reject(new Error(`Formato não reconhecido: a primeira linha deve ter as colunas do modelo (encontrei: ${cabecalhos.join(", ")||"nenhuma"}). Nenhum dado foi importado.`)); return; }
+        if(!cabecalhos.some(c=>["nome","descricao","data"].includes(String(c).trim().toLowerCase()))) { reject(new Error(traduzirSalvo("comum.formato_nao_reconhecido", { cols: cabecalhos.join(", ")||"—" }))); return; }
         uteis.forEach(r=>{ if(r.id!==undefined&&r.id!==""){ ["id_jogador","id_adversario","id_campo","id_temporada","id_partida","id_time_interno","id_evento"].forEach(k=>{ if(r[k]===undefined||r[k]==="") r[k]=r.id; }); } });
         resolve(uteis);
-      } catch (err) { reject(err?.message?.includes("importado")?err:new Error("Arquivo vazio ou formato não reconhecido. Nenhum dado foi importado. Use o modelo baixado em Exportar (.xlsx).")); }
+      } catch (err) { reject(err?.message?.includes("importado")||err?.message?.includes("imported")||err?.message?.includes("importó")?err:new Error(traduzirSalvo("comum.arquivo_vazio"))); }
     };
-    reader.onerror = () => reject(new Error("Erro ao ler arquivo"));
+    reader.onerror = () => reject(new Error(traduzirSalvo("comum.erro_ler_arquivo")));
     reader.readAsArrayBuffer(file);
   });
 }
@@ -1552,7 +1556,8 @@ function Input({ label, error, style: s = {}, ...p }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0, ...s }}>
       {label && <label htmlFor={id} style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{label}</label>}
       <input id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined}
-        {...(p.type === "date" ? { lang: localeAtual(idiomaInput), title: p.title || trInput("comum.mostrar_seletor_datas"), "aria-label": p["aria-label"] || (label ? `${label} (${trInput("comum.data_dia_mes_ano")})` : trInput("comum.data_dia_mes_ano")) } : {})}
+        {...(p.type === "date" ? { lang: localeAtual(idiomaInput), title: p.title || trInput("comum.mostrar_seletor_datas"), "aria-label": p["aria-label"] || (label ? `${label} (${trInput("comum.data_dia_mes_ano")})` : trInput("comum.data_dia_mes_ano")) }
+          : p.type === "time" ? { lang: localeAtual(idiomaInput), title: p.title || trInput("comum.mostrar_seletor_horas"), "aria-label": p["aria-label"] || (label ? `${label} (${trInput("comum.hora_minuto")})` : trInput("comum.hora_minuto")) } : {})}
         {...p} style={{ background: C.surf2, border: `1px solid ${error ? C.loss : C.border}`, borderRadius: 8, padding: "9px 12px", color: C.cream, fontFamily: "inherit", fontSize: 14, width: "100%", minWidth: 0, boxSizing: "border-box" }} />
       {error && <span id={errId} role="alert" style={{ color: C.loss, fontSize: 12 }}>{error}</span>}
     </div>
@@ -1676,7 +1681,7 @@ function useConfirm() {
   const responder = (ok) => { const e = estado; setEstado(null); e?.resolve(ok); };
 
   const dialogo = estado ? (
-    <Modal title={estado.titulo || t("comum.confirmar")}> onClose={() => responder(false)} size="sm">
+    <Modal title={estado.titulo || t("comum.confirmar")} onClose={() => responder(false)} size="sm">
       <div style={{ fontSize: 14, color: C.cream, whiteSpace: "pre-line", marginBottom: 20, lineHeight: 1.5 }}>
         {estado.msg}
       </div>
@@ -1832,7 +1837,10 @@ const TIPO_MOV_NOME_KEY = {
   "aluguel onibus":"fin.tipo_aluguel_onibus", "aluguel de onibus":"fin.tipo_aluguel_onibus",
   "aluguel do onibus":"fin.tipo_aluguel_onibus",
   "gasolina/transporte":"fin.tipo_gasolina_transporte", "gasolina":"fin.tipo_gasolina_transporte",
-  "transporte":"fin.tipo_gasolina_transporte",
+  "transporte":"fin.tipo_gasolina_transporte", "gasolina e transporte":"fin.tipo_gasolina_transporte",
+  "transporte/gasolina":"fin.tipo_gasolina_transporte", "combustivel":"fin.tipo_gasolina_transporte",
+  "combustivel/transporte":"fin.tipo_gasolina_transporte", "transporte/combustivel":"fin.tipo_gasolina_transporte",
+  "gasolina/combustivel":"fin.tipo_gasolina_transporte",
   "lavagem uniforme":"fin.tipo_lavagem_uniforme", "lavagem de uniforme":"fin.tipo_lavagem_uniforme",
   "lavagem dos uniformes":"fin.tipo_lavagem_uniforme", "lavagem coletes":"fin.tipo_lavagem_uniforme",
   "lavagem de coletes":"fin.tipo_lavagem_uniforme",
@@ -1844,7 +1852,7 @@ const TIPO_MOV_NOME_KEY = {
 };
 function nomeTipoMovExibicao(t, nome) {
   if (!nome) return nome;
-  const chave = TIPO_MOV_NOME_KEY[nomeNormalizado(nome)];
+  const chave = TIPO_MOV_NOME_KEY[nomeNormalizado(nome).replace(/\s*\/\s*/g, "/")];
   return chave ? t(chave) : nome;
 }
 // Nome do mês no idioma atual (longo ou curto), sem mudar a data.
@@ -1903,11 +1911,11 @@ function erroCaixaAmigavel(e, t) {
 function fmtData(ts) { return fmtDataParede(ts); }
 function fmtHora(ts) { return fmtHoraParede(ts); }
 function resultado(p) {
-  if (p.cancelada === "S")      return { label: "Cancelado", cor: C.dim };
-  if (p.gols_marcados === null || p.gols_marcados === undefined) return { label: "Pendente",  cor: C.dim };
-  if (p.gols_marcados > p.gols_sofridos) return { label: "Vitória", cor: C.win };
-  if (p.gols_marcados < p.gols_sofridos) return { label: "Derrota", cor: C.loss };
-  return { label: "Empate", cor: C.draw };
+  if (p.cancelada === "S")      return { label: traduzirSalvo("jogos.res_cancelado"), cor: C.dim };
+  if (p.gols_marcados === null || p.gols_marcados === undefined) return { label: traduzirSalvo("jogos.res_pendente"),  cor: C.dim };
+  if (p.gols_marcados > p.gols_sofridos) return { label: traduzirSalvo("jogos.res_vitoria"), cor: C.win };
+  if (p.gols_marcados < p.gols_sofridos) return { label: traduzirSalvo("jogos.res_derrota"), cor: C.loss };
+  return { label: traduzirSalvo("jogos.res_empate"), cor: C.draw };
 }
 function Badge({ label, cor }) {
   return <span style={{ background: cor+"22", color: cor, border:`1px solid ${cor}55`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700, textTransform:"uppercase" }}>{label}</span>;
@@ -2192,6 +2200,7 @@ function Login({ onLogin, aviso }) {
 
 // ── LISTA DE PARTIDAS ─────────────────────────────────────────
 function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow }) {
+  const { t: tr } = useIdioma();
   const { data: partidas, loading, reload } = useQuery(
     () => api.get(`partida?id_temporada=eq.${temporada.id_temporada}&select=*,adversario(nome),campo:id_campo(nome),participacao(titular,id_jogador,posicao(id_posicao,id_posicao_pai,ordem))&order=data.asc`),
     [temporada.id_temporada]
@@ -2235,7 +2244,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
         if (pt.length !== 3) continue;
         const diaChave = `${pt[2]}-${pt[1].padStart(2,"0")}-${pt[0].padStart(2,"0")}`;
         const ocupante = await partidaMesmaDataDoTime({ idTime: temporada?.id_time, idTemporada: temporada?.id_temporada, dataDia: diaChave, excluirIds: idsLote });
-        if (ocupante) throw new Error(`Importação cancelada: ${mensagemPartidaMesmaData(ocupante, temporada?.id_temporada)} Data da planilha: ${String(row.data).trim()}. Nada foi importado.`);
+        if (ocupante) throw new Error(tr("jogos.import_cancelada_mesma_data", { msg: mensagemPartidaMesmaData(ocupante, temporada?.id_temporada, tr), data: String(row.data).trim() }));
       }
       // REGRA 1 (importação): partida em casa sem campo na planilha usa o
       // campo principal do time (antes pegava o do adversário ou nenhum).
@@ -2282,8 +2291,8 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
         catch (e) { falhasJogadorZero++; }
       }
       onShow && onShow(falhasJogadorZero
-        ? `${resultadoImportPartida._dados.length} partida(s) importada(s), mas ${falhasJogadorZero} ficou(aram) sem a linha do gol contra do adversário (jogador 0). Abra a partida no modo simples e use "+ Adicionar gol contra a nosso favor" para criar.`
-        : `${resultadoImportPartida._dados.length} partida(s) importada(s)!`, falhasJogadorZero ? "error" : undefined);
+        ? tr(resultadoImportPartida._dados.length === 1 ? "jogos.importadas_sem_zero_sing" : "jogos.importadas_sem_zero_plur", { n: resultadoImportPartida._dados.length, falhas: falhasJogadorZero })
+        : tr(resultadoImportPartida._dados.length === 1 ? "jogos.importadas_sing" : "jogos.importadas_plur", { n: resultadoImportPartida._dados.length }), falhasJogadorZero ? "error" : undefined);
       setResultadoImportPartida(null); reload();
     } catch(e) { onShow && onShow(e.message, "error"); }
   }
@@ -2294,7 +2303,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
         <div style={{ display: "flex", gap: 8 }}>
-          {[["pendentes", `Pendentes (${pendentes.length})`], ["jogados", `Jogados (${jogados.length})`], ["todos", `Todos (${all.length})`]].map(([v, l]) => (
+          {[["pendentes", tr("jogos.filtro_pendentes", { n: pendentes.length })], ["jogados", tr("jogos.filtro_jogados", { n: jogados.length })], ["todos", tr("jogos.filtro_todos", { n: all.length })]].map(([v, l]) => (
             <button key={v} onClick={() => setFiltro(v)} style={{ background: filtro === v ? C.gold : C.surf2, color: filtro === v ? "#0B3D2E" : C.dim, border: "none", padding: "6px 14px", borderRadius: 8, fontFamily: "inherit", fontWeight: 700, fontSize: 12, cursor: "pointer", textTransform: "uppercase" }}>{l}</button>
           ))}
         </div>
@@ -2304,7 +2313,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
               (partidas||[]).map(p => ({
                 id_partida: p.id_partida,
                 adversario: p.adversario?.nome||"",
-                data: p.data ? fmtDataParede(p.data) : "", // planilha sempre DD/MM/AAAA literal (o import espera esse formato)
+                data: p.data ? (() => { const pp = partesParede(p.data); return pp ? `${String(pp.dia).padStart(2,"0")}/${String(pp.mes).padStart(2,"0")}/${pp.ano}` : ""; })() : "", // planilha sempre DD/MM/AAAA literal (o import espera esse formato)
                 hora: horaDeTS(p.data),
                 em_casa: p.em_casa==="S"?"SIM":"NAO",
                 cancelada: p.cancelada==="S"?"SIM":"NAO",
@@ -2314,19 +2323,19 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
                 observacoes: p.observacoes||"",
               })),
               [
-                { key:"id_partida",    label:"id",            width:8,  descricao:"NÃO altere. Vazio = nova partida." },
-                { key:"adversario",    label:"adversario",    width:25, descricao:"Nome exato do adversário cadastrado. Deixe vazio se ainda está procurando." },
-                { key:"data",          label:"data",          width:14, descricao:"Data no formato DD/MM/AAAA. OBRIGATÓRIO." },
-                { key:"hora",          label:"hora",          width:8,  descricao:"Hora no formato HH:MM. OBRIGATÓRIO." },
-                { key:"em_casa",       label:"em_casa",       width:8,  descricao:"SIM ou NAO." },
-                { key:"cancelada",     label:"cancelada",     width:8,  descricao:"SIM ou NAO." },
-                { key:"campo",         label:"campo",         width:25, descricao:"Nome exato do campo cadastrado." },
-                { key:"gols_marcados", label:"gols_marcados", width:12, descricao:"Número de gols do time. Deixe vazio se pendente." },
-                { key:"gols_sofridos", label:"gols_sofridos", width:12, descricao:"Número de gols sofridos. Deixe vazio se pendente." },
-                { key:"observacoes",   label:"observacoes",   width:40, descricao:"Observações da partida." },
+                { key:"id_partida",    label:"id",            width:8,  descricao:tr("jogos.planilha_id_desc") },
+                { key:"adversario",    label:"adversario",    width:25, descricao:tr("jogos.planilha_adversario_desc") },
+                { key:"data",          label:"data",          width:14, descricao:tr("jogos.planilha_data_desc") },
+                { key:"hora",          label:"hora",          width:8,  descricao:tr("jogos.planilha_hora_desc") },
+                { key:"em_casa",       label:"em_casa",       width:8,  descricao:tr("jogos.planilha_sim_nao_desc") },
+                { key:"cancelada",     label:"cancelada",     width:8,  descricao:tr("jogos.planilha_sim_nao_desc") },
+                { key:"campo",         label:"campo",         width:25, descricao:tr("jogos.planilha_campo_desc") },
+                { key:"gols_marcados", label:"gols_marcados", width:12, descricao:tr("jogos.planilha_gols_marcados_desc") },
+                { key:"gols_sofridos", label:"gols_sofridos", width:12, descricao:tr("jogos.planilha_gols_sofridos_desc") },
+                { key:"observacoes",   label:"observacoes",   width:40, descricao:tr("jogos.planilha_obs_desc") },
               ],
-              "partidas",
-              ["- id preenchido = atualiza partida existente", "- id vazio = cria nova partida", "- Campo deve estar cadastrado; Adversário é opcional (vazio = procurando jogo)", "- Data: DD/MM/AAAA | Hora: HH:MM"]
+              tr("jogos.arquivo_partidas"),
+              [tr("jogos.planilha_inst1"), tr("jogos.planilha_inst2"), tr("jogos.planilha_inst3"), tr("jogos.planilha_inst4")]
             )}
             onImportar={async (file) => {
               setLoadingImportPartida(true);
@@ -2349,7 +2358,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
                 let partidasDoTime = partidas || [];
                 if (temporada?.id_time) {
                   const tempsDoTime = await api.get(`temporada?id_time=eq.${temporada.id_time}&select=id_temporada`);
-                  const idsTemps = (tempsDoTime||[]).map(t => t.id_temporada).filter(Boolean);
+                  const idsTemps = (tempsDoTime||[]).map(temp => temp.id_temporada).filter(Boolean);
                   if (idsTemps.length) {
                     partidasDoTime = await api.get(`partida?id_temporada=in.(${idsTemps.join(",")})&or=(cancelada.eq.N,cancelada.is.null)&select=id_partida,data,cancelada,id_temporada`) || [];
                   }
@@ -2364,21 +2373,21 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
                   let advOk = null;
                   if (advNome) {
                     advOk = (adversarios||[]).find(a => a.nome.toUpperCase() === advNome.toUpperCase());
-                    if (!advOk) { erros.push({ linha, mensagem: `Adversário '${advNome}' não encontrado.` }); return; }
+                    if (!advOk) { erros.push({ linha, mensagem: tr("jogos.import_adv_nao_encontrado", { nome: advNome }) }); return; }
                   }
-                  if (!String(row["data"]||"").trim()) { erros.push({ linha, mensagem: "Campo 'data' é obrigatório." }); return; }
-                  if (!String(row["hora"]||"").trim()) { erros.push({ linha, mensagem: "Campo 'hora' é obrigatório." }); return; }
+                  if (!String(row["data"]||"").trim()) { erros.push({ linha, mensagem: tr("comum.campo_obrigatorio_nome", { campo: "data" }) }); return; }
+                  if (!String(row["hora"]||"").trim()) { erros.push({ linha, mensagem: tr("comum.campo_obrigatorio_nome", { campo: "hora" }) }); return; }
                   const diaChave = diaDe(row["data"]);
-                  if (!diaChave) { erros.push({ linha, mensagem: "Data inválida. Use o formato DD/MM/AAAA." }); return; }
+                  if (!diaChave) { erros.push({ linha, mensagem: tr("jogos.import_data_invalida") }); return; }
                   if (String(row["cancelada"]||"NAO").toUpperCase() !== "SIM") {
-                    if (ocupadas.has(diaChave)) { erros.push({ linha, mensagem: `Já existe uma partida cadastrada em ${String(row["data"]).trim()} para este time.` }); return; }
-                    if (diasNaPlanilha[diaChave]) { erros.push({ linha, mensagem: `Data repetida na planilha (mesma data da linha ${diasNaPlanilha[diaChave]}).` }); return; }
+                    if (ocupadas.has(diaChave)) { erros.push({ linha, mensagem: tr("jogos.import_ja_existe_data", { data: String(row["data"]).trim() }) }); return; }
+                    if (diasNaPlanilha[diaChave]) { erros.push({ linha, mensagem: tr("jogos.import_data_repetida", { linha: diasNaPlanilha[diaChave] }) }); return; }
                     diasNaPlanilha[diaChave] = linha;
                   }
                   const gm = row["gols_marcados"] !== "" ? Number(row["gols_marcados"]) : null;
                   const gs = row["gols_sofridos"] !== "" ? Number(row["gols_sofridos"]) : null;
-                  if (gm !== null && isNaN(gm)) erros.push({ linha, mensagem: "gols_marcados deve ser número." });
-                  if (gs !== null && isNaN(gs)) erros.push({ linha, mensagem: "gols_sofridos deve ser número." });
+                  if (gm !== null && isNaN(gm)) erros.push({ linha, mensagem: tr("jogos.import_gols_marcados_numero") });
+                  if (gs !== null && isNaN(gs)) erros.push({ linha, mensagem: tr("jogos.import_gols_sofridos_numero") });
                   if (!erros.find(e => e.linha === linha)) validos.push({...row, _adv: advOk});
                 });
                 setResultadoImportPartida({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r.id_partida).length, new: validos.filter(r=>!r.id_partida).length }, _dados: validos });
@@ -2386,7 +2395,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
             }}
             loadingImport={loadingImportPartida}
           />
-          <Btn onClick={onNova}>+ Nova Partida</Btn>
+          <Btn onClick={onNova}>{tr("jogos.nova_partida_btn")}</Btn>
         </div>
       </div>
 
@@ -2400,7 +2409,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
           return (
             <div key={p.id_partida}
               onClick={() => { onSelect(p); }}
-              role="button" tabIndex={0}
+              role="button" tabIndex={0} aria-label={tr("jogos.abrir_partida_aria", { nome: p.adversario?.nome || tr("jogos.procurando_adversario"), data: fmtData(p.data) })}
               onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(p); } }}
               style={{ padding: "16px 20px", display: "flex", alignItems: "center", gap: 16, cursor: "pointer", transition: "background 0.15s", background: procurando ? "rgba(232,160,32,0.10)" : C.surface, borderRadius: 12, border: procurando ? `1px solid ${C.gold}` : `1px solid ${C.border}` }}
               onMouseEnter={e => e.currentTarget.style.background = procurando ? "rgba(232,160,32,0.16)" : C.surf2}
@@ -2410,21 +2419,21 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
                 <div style={{ fontSize: 12, color: C.dim }}>{fmtHora(p.data)}</div>
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 15, color: procurando ? C.gold : C.cream }}>{procurando ? "🔍 Procurando adversário" : (p.adversario?.nome || "A definir")}</div>
-                <div style={{ fontSize: 12, color: C.dim }}>{p.em_casa === "S" ? "🏠 Casa" : "✈️ Fora"}{p.campo?.nome ? ` · ${p.campo.nome}` : ""}</div>
+                <div style={{ fontWeight: 700, fontSize: 15, color: procurando ? C.gold : C.cream }}>{procurando ? tr("jogos.procurando_adversario") : (p.adversario?.nome || tr("comum.a_definir"))}</div>
+                <div style={{ fontSize: 12, color: C.dim }}>{p.em_casa === "S" ? tr("jogos.casa_curto") : tr("jogos.fora")}{p.campo?.nome ? ` · ${p.campo.nome}` : ""}</div>
               </div>
               <div style={{ textAlign: "right", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
                 {p.gols_marcados !== null
                   ? <span style={{ fontSize: 20, fontWeight: 800, color: C.gold }}>{p.gols_marcados} × {p.gols_sofridos}</span>
-                  : <span style={{ fontSize: 13, color: C.gold }}>⏰ Aguardando</span>}
+                  : <span style={{ fontSize: 13, color: C.gold }}>⏰ {tr("jogos.res_aguardando")}</span>}
                 <Badge label={res.label} cor={res.cor} />
-                {esq && <span title="Esquema tático" style={{ fontSize: 11, fontWeight: 800, color: C.gold, letterSpacing: "1px", border: `1px solid ${C.border}`, borderRadius: 5, padding: "1px 7px" }}>{esq}</span>}
+                {esq && <span title={tr("jogos.esquema_tatico")} style={{ fontSize: 11, fontWeight: 800, color: C.gold, letterSpacing: "1px", border: `1px solid ${C.border}`, borderRadius: 5, padding: "1px 7px" }}>{esq}</span>}
               </div>
               <div style={{ color: C.dim, fontSize: 18 }}>›</div>
             </div>
           );
         })}
-        {lista.length === 0 && <div style={{ textAlign: "center", color: C.dim, padding: 40 }}>Nenhuma partida encontrada</div>}
+        {lista.length === 0 && <div style={{ textAlign: "center", color: C.dim, padding: 40 }}>{tr("jogos.nenhuma_partida")}</div>}
       </div>
     </div>
   );
@@ -2439,6 +2448,7 @@ function ListaPartidasWrapper({ temporada, onSelect, onNova, show, readOnly }) {
 
 // ── FORM NOVA PARTIDA ─────────────────────────────────────────
 function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
+  const { t: tr } = useIdioma();
   const { data: adversarios } = useQuery(() => temporada?.id_time ? api.get(`adversario?id_time=eq.${temporada.id_time}&select=*&order=nome.asc`) : Promise.resolve([]), [temporada]);
   const { data: campos }      = useQuery(() => temporada?.id_time ? api.get(`campo?id_time=eq.${temporada.id_time}&select=*&order=nome.asc`) : Promise.resolve([]), [temporada]);
   const { data: time }        = useQuery(() => temporada?.id_time ? api.get(`time?id_time=eq.${temporada.id_time}&select=*&limit=1`) : Promise.resolve([]), [temporada]);
@@ -2459,14 +2469,14 @@ function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
   }, [form.em_casa, form.id_adversario, time, adversarios]);
 
   async function salvar() {
-    if (!form.data || !form.id_campo) { show("Preencha a data e o campo.", "error"); return; }
-    if (!linkLocalValido(form.link_local)) { show(`Link inválido. Recebido: "${String(form.link_local).slice(0,60)}". Cole um link do mapa.`, "error"); return; }
+    if (!form.data || !form.id_campo) { show(tr("jogos.preencha_data_campo"), "error"); return; }
+    if (!linkLocalValido(form.link_local)) { show(tr("comum.link_invalido_recebido", { link: String(form.link_local).slice(0,60) }), "error"); return; }
     // Validar que a data está dentro do intervalo da temporada
     if (temporada?.data_inicio && form.data < temporada.data_inicio.split("T")[0]) {
-      show(`A data não pode ser anterior ao início da temporada (${temporada.data_inicio.split("T")[0].split("-").reverse().join("/")}).`, "error"); return;
+      show(tr("jogos.data_antes_temporada", { data: fmtDataParede(temporada.data_inicio) }), "error"); return;
     }
     if (temporada?.data_fim && form.data > temporada.data_fim.split("T")[0]) {
-      show(`A data não pode ser posterior ao fim da temporada (${temporada.data_fim.split("T")[0].split("-").reverse().join("/")}).`, "error"); return;
+      show(tr("jogos.data_depois_temporada", { data: fmtDataParede(temporada.data_fim) }), "error"); return;
     }
     setSaving(true);
     try {
@@ -2474,7 +2484,7 @@ function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
       // em qualquer temporada dele (cancelada não conta).
       const ocupante = await partidaMesmaDataDoTime({ idTime: temporada?.id_time, idTemporada: temporada?.id_temporada, dataDia: form.data });
       if (ocupante) {
-        show(mensagemPartidaMesmaData(ocupante, temporada?.id_temporada), "error");
+        show(mensagemPartidaMesmaData(ocupante, temporada?.id_temporada, tr), "error");
         setSaving(false); return;
       }
 
@@ -2497,10 +2507,10 @@ function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
       try { await garantirParticipacaoJogadorZero(idPartida); }
       catch (e) { avisoJogadorZero = e; }
       if (avisoJogadorZero) {
-        show("Partida criada, mas não consegui registrar a linha do gol contra do adversário (jogador 0). Abra a partida no modo simples e use \"+ Adicionar gol contra a nosso favor\" para criar.", "error");
+        show(tr("jogos.partida_criada_sem_zero"), "error");
         setTimeout(onSalvo, 3500);
       } else {
-        show(form.id_adversario ? "Partida criada!" : "Partida criada (procurando adversário)!");
+        show(form.id_adversario ? tr("jogos.partida_criada") : tr("jogos.partida_criada_procurando"));
         setTimeout(onSalvo, 800);
       }
     } catch (e) { show(e.message, "error"); }
@@ -2519,26 +2529,26 @@ function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <Toast {...(toast || { msg: null })} onClose={close} />
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Input label="Data *" type="date" value={form.data} onChange={e => set("data", e.target.value)} />
-        <Input label="Horário *" type="time" value={form.horario} onChange={e => set("horario", e.target.value)} />
+        <Input label={tr("jogos.data_obrigatoria_label")} type="date" value={form.data} onChange={e => set("data", e.target.value)} />
+        <Input label={tr("jogos.horario_obrigatorio_label")} type="time" value={form.horario} onChange={e => set("horario", e.target.value)} />
       </div>
-      <Select label="Adversário (deixe em branco se ainda está procurando)" value={form.id_adversario} onChange={e => set("id_adversario", e.target.value)}>
-        <option value="">🔍 Procurando adversário</option>
+      <Select label={tr("jogos.adversario_opcional_label")} value={form.id_adversario} onChange={e => set("id_adversario", e.target.value)}>
+        <option value="">{tr("jogos.procurando_adversario")}</option>
         {(adversarios || []).map(a => <option key={a.id_adversario} value={a.id_adversario}>{a.nome}</option>)}
       </Select>
-      <Select label="Local" value={form.em_casa} onChange={e => set("em_casa", e.target.value)}>
-        <option value="S">🏠 Em Casa</option>
-        <option value="N">✈️ Fora</option>
+      <Select label={tr("jogos.local_label")} value={form.em_casa} onChange={e => set("em_casa", e.target.value)}>
+        <option value="S">{tr("jogos.em_casa")}</option>
+        <option value="N">{tr("jogos.fora")}</option>
       </Select>
-      <Select label="Campo *" value={form.id_campo} onChange={e => selecionarCampo(e.target.value)}>
-        <option value="">Selecione...</option>
+      <Select label={tr("jogos.campo_obrigatorio_label")} value={form.id_campo} onChange={e => selecionarCampo(e.target.value)}>
+        <option value="">{tr("comum.selecione")}</option>
         {(campos || []).map(c => <option key={c.id_campo} value={c.id_campo}>{c.nome}</option>)}
       </Select>
-      <Input label="Observações" value={form.observacoes} onChange={e => set("observacoes", e.target.value)} placeholder="Amistoso, campeonato, etc..." />
-      <Input label="Link de localização (opcional)" value={form.link_local} onChange={e => set("link_local", e.target.value)} placeholder="https://maps.google.com/..." />
+      <Input label={tr("comum.observacoes")} value={form.observacoes} onChange={e => set("observacoes", e.target.value)} placeholder={tr("jogos.obs_placeholder")} />
+      <Input label={tr("comum.link_local_opcional")} value={form.link_local} onChange={e => set("link_local", e.target.value)} placeholder="https://maps.google.com/..." />
       <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 8 }}>
-        <Btn variant="secondary" onClick={onCancelar}>Cancelar</Btn>
-        <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? "Salvando..." : readOnly ? "Somente Leitura" : "Criar Partida"}</Btn>
+        <Btn variant="secondary" onClick={onCancelar}>{tr("comum.cancelar")}</Btn>
+        <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? tr("comum.salvando") : readOnly ? tr("comum.somente_leitura") : tr("jogos.criar_partida")}</Btn>
       </div>
     </div>
   );
@@ -2628,7 +2638,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
     desenharLogoCard(ctx, _logoCache, PAD+58, y+58, 58, "⚽");
     ctx.textAlign = "left";
     ctx.fillStyle = CREAM; ctx.font = "800 44px Arial";
-    ctx.fillText((time?.nome || "MEU TIME").toUpperCase().slice(0,22), PAD+140, y+50);
+    ctx.fillText((time?.nome || tr("comum.meu_time_caps")).toUpperCase().slice(0,22), PAD+140, y+50);
     ctx.fillStyle = DIM; ctx.font = "22px Arial";
     const cidade = time?.cidade?.nome ? `${time.cidade.nome} — ${time.cidade.estado||""}` : "";
     ctx.fillText(`${cidade}${cidade?" · ":""}${temporada?.nome||""}`.slice(0,46), PAD+140, y+92);
@@ -2636,8 +2646,8 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
 
     // bloco resultado
     const emCasa = partida.em_casa === "S";
-    const nomeTime = time?.nome || "Meu Time";
-    const nomeAdv = partida.adversario?.nome || "Adversário";
+    const nomeTime = time?.nome || tr("comum.meu_time");
+    const nomeAdv = partida.adversario?.nome || tr("comum.adversario");
     const mandante = emCasa ? nomeTime : nomeAdv;
     const visitante = emCasa ? nomeAdv : nomeTime;
     const golsCasa = emCasa ? partida.gols_marcados : partida.gols_sofridos;
@@ -2650,7 +2660,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
     // tag
     ctx.fillStyle = GOLD; rr(PAD+34, y+30, 330, 50, 25); ctx.fill();
     ctx.fillStyle = "#0B3D2E"; ctx.font = "800 22px Arial"; ctx.textAlign = "center";
-    ctx.fillText("⚽ RESULTADO DA PARTIDA", PAD+34+165, y+63);
+    ctx.fillText(tr("jogos.card_resultado_titulo"), PAD+34+165, y+63);
 
     // placar
     const cy = y + 150;
@@ -2667,8 +2677,8 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
     ctx.fillText(caberNome(mandante, 32, 300), W*0.23, cy-10);
     ctx.fillText(caberNome(visitante, 32, 300), W*0.77, cy-10);
     ctx.fillStyle = DIM; ctx.font = "18px Arial";
-    ctx.fillText("mandante", W*0.23, cy+22);
-    ctx.fillText("visitante", W*0.77, cy+22);
+    ctx.fillText(tr("jogos.card_mandante"), W*0.23, cy+22);
+    ctx.fillText(tr("jogos.card_visitante"), W*0.77, cy+22);
     const dataFmt = partida.data ? fmtDataParede(partida.data,{day:"2-digit",month:"2-digit"}) : "";
     ctx.fillText(`${dataFmt}${partida.campo?.nome ? " · "+partida.campo.nome : ""}`.slice(0,40), W/2, cy+62);
 
@@ -2678,7 +2688,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
     // Sem emoji nas duas linhas: o measureText não é confiável com emoji (🅰️ vaza no iPhone).
     function linhaRotulada(rotulo, valor, base, cyy) {
       let s = base;
-      const larg = (t) => { ctx.font = `${s}px Arial`; return ctx.measureText(t).width; };
+      const larg = (txt) => { ctx.font = `${s}px Arial`; return ctx.measureText(txt).width; };
       while (s > 13 && larg(`${rotulo} ${valor}`) > maxLinha) s--;
       let v = valor;
       if (larg(`${rotulo} ${v}`) > maxLinha) {
@@ -2695,18 +2705,18 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
       ctx.fillStyle = CREAM; ctx.font = `${s}px Arial`; ctx.fillText(v, x0 + rotW, cyy);
     }
     const g = listaGols(); const a = listaAssist();
-    if (g) linhaRotulada("⚽ Gols:", g, 22, y+blocoH-46);
-    if (a) linhaRotulada("Assist.:", a, 22, y+blocoH-16);
+    if (g) linhaRotulada(tr("jogos.card_gols"), g, 22, y+blocoH-46);
+    if (a) linhaRotulada(tr("jogos.card_assist"), a, 22, y+blocoH-16);
     ctx.textAlign = "center";
     y += blocoH + 28;
 
     // título temporada
     ctx.fillStyle = GOLD; ctx.font = "800 22px Arial"; ctx.textAlign = "center";
-    ctx.fillText("— COMO VAI A TEMPORADA —", W/2, y+8); y += 38;
+    ctx.fillText(tr("jogos.card_temporada_titulo"), W/2, y+8); y += 38;
 
     // 4 contadores
     const sw = (W-PAD*2-48)/4;
-    const stats = [["JOGOS",J,GOLD],["VITÓRIAS",V,WIN],["EMPATES",E,GOLD],["DERROTAS",D,LOSS]];
+    const stats = [[tr("jogos.card_jogos"),J,GOLD],[tr("jogos.card_vitorias"),V,WIN],[tr("jogos.card_empates"),E,GOLD],[tr("jogos.card_derrotas"),D,LOSS]];
     stats.forEach((s,i) => {
       const sx = PAD + i*(sw+16);
       ctx.fillStyle = SURF; rr(sx, y, sw, 130, 18); ctx.fill();
@@ -2720,7 +2730,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
     // aproveitamento
     ctx.fillStyle = SURF; rr(PAD, y, W-PAD*2, 130, 18); ctx.fill();
     ctx.fillStyle = DIM; ctx.font = "18px Arial"; ctx.textAlign = "left";
-    ctx.fillText("APROVEITAMENTO NA TEMPORADA", PAD+28, y+34);
+    ctx.fillText(tr("jogos.card_aproveitamento"), PAD+28, y+34);
     // barra
     const barX = PAD+28, barY = y+52, barW = W-PAD*2-56, barH = 22;
     ctx.fillStyle = "#0B3D2E"; rr(barX, barY, barW, barH, 11); ctx.fill();
@@ -2736,7 +2746,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
     const artH = 60 + (artilheiros?.length||0)*54;
     ctx.fillStyle = SURF; rr(PAD, y, W-PAD*2, artH, 18); ctx.fill();
     ctx.fillStyle = DIM; ctx.font = "20px Arial"; ctx.textAlign = "left";
-    ctx.fillText("🏆 ARTILHEIROS DA TEMPORADA", PAD+32, y+38);
+    ctx.fillText(tr("jogos.card_artilheiros"), PAD+32, y+38);
     let ay = y + 78;
     (artilheiros||[]).slice(0,3).forEach((art,i) => {
       ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(PAD+50, ay-8, 19, 0, Math.PI*2); ctx.fill();
@@ -2748,9 +2758,9 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
       const rotuloArt = art.camisa ? `${nomeArt} (#${art.camisa})` : nomeArt;
       ctx.fillText(rotuloArt.slice(0,24), PAD+85, ay);
       ctx.fillStyle = GOLD; ctx.font = "800 24px Arial"; ctx.textAlign = "right";
-      ctx.fillText(`${art.gols_marcados||0} gols`, W-PAD-130, ay);
+      ctx.fillText(tr((art.gols_marcados||0) === 1 ? "jogos.card_gols_n_sing" : "jogos.card_gols_n_plur", { n: art.gols_marcados||0 }), W-PAD-130, ay);
       ctx.fillStyle = DIM; ctx.font = "18px Arial";
-      ctx.fillText(`· ${art.assistencias||0} assist.`, W-PAD-32, ay);
+      ctx.fillText(tr("jogos.card_assist_n", { n: art.assistencias||0 }), W-PAD-32, ay);
       ay += 54;
     });
 
@@ -2766,7 +2776,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
   async function compartilhar() {
     setGerando(true);
     try {
-      await compartilharCanvas(desenharCard,"resultado-nerd-do-campo.png",null,show);
+      await compartilharCanvas(desenharCard,`${tr("jogos.arquivo_resultado")}.png`,null,show);
     } catch (e) {
       if (e.name !== "AbortError") show && show(tr("link.erro_imagem"), "error");
     } finally { setGerando(false); }
@@ -2777,7 +2787,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
 
   return (
     <Btn onClick={compartilhar} disabled={gerando} style={{ fontSize:13, padding:"8px 16px" }}>
-      {gerando ? "Gerando..." : "📲 Compartilhar resultado"}
+      {gerando ? tr("comum.gerando") : tr("jogos.compartilhar_resultado")}
     </Btn>
   );
 }
@@ -2844,15 +2854,15 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     // chamada
     ctx.textAlign = "center";
     ctx.fillStyle = GOLD; rr(W/2-180, y, 360, 56, 28); ctx.fill();
-    ctx.fillStyle = "#0B3D2E"; ctx.font = "800 24px Arial"; ctx.fillText("📣 PRÓXIMO JOGO", W/2, y+37);
+    ctx.fillStyle = "#0B3D2E"; ctx.font = "800 24px Arial"; ctx.fillText(tr("jogos.card_proximo_jogo"), W/2, y+37);
     y += 100;
-    ctx.fillStyle = CREAM; ctx.font = "800 60px Arial"; ctx.fillText("É dia de BOLA!", W/2, y+20);
+    ctx.fillStyle = CREAM; ctx.font = "800 60px Arial"; ctx.fillText(tr("jogos.card_dia_de_bola"), W/2, y+20);
     y += 90;
 
     // confronto
     const emCasa = partida.em_casa === "S";
-    const nomeTime = time?.nome || "Meu Time";
-    const nomeAdv = partida.adversario?.nome || "Adversário";
+    const nomeTime = time?.nome || tr("comum.meu_time");
+    const nomeAdv = partida.adversario?.nome || tr("comum.adversario");
     const mandante = emCasa ? nomeTime : nomeAdv;
     const visitante = emCasa ? nomeAdv : nomeTime;
     const blocoH = 230;
@@ -2870,8 +2880,8 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     ctx.fillText(caber(visitante, 38, 340, "800 "), W*0.73, y+105);
     ctx.fillStyle = GOLD; ctx.font = "800 54px Arial"; ctx.fillText("×", W/2, y+118);
     ctx.fillStyle = DIM; ctx.font = "20px Arial";
-    ctx.fillText(emCasa?"🏠 mandante":"visitante", W*0.27, y+150);
-    ctx.fillText(emCasa?"visitante":"🏠 mandante", W*0.73, y+150);
+    ctx.fillText(emCasa?tr("jogos.card_mandante_casa"):tr("jogos.card_visitante"), W*0.27, y+150);
+    ctx.fillText(emCasa?tr("jogos.card_visitante"):tr("jogos.card_mandante_casa"), W*0.73, y+150);
     y += blocoH + 34;
 
     // infos: data, horário, local
@@ -2879,9 +2889,10 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     const diaSemana = dt ? new Intl.DateTimeFormat(localeAtual(idioma), { weekday:"long", timeZone:"UTC" }).format(dt) : "";
     const dias = [diaSemana];
     const dataTxt = dt ? `${dias[0].charAt(0).toUpperCase()+dias[0].slice(1)}, ${dt.toLocaleDateString(localeAtual(idioma),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : tr("link.card_a_definir");
-    const horaTxt = dt ? dt.toLocaleTimeString(localeNerd(),{hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).replace(":","h") : "A definir";
-    const localTxt = partida.campo?.nome || (emCasa ? (cidade||"A definir") : "Fora");
-    const infos = [["📅","DATA",dataTxt],["⏰","HORÁRIO",horaTxt],["📍","LOCAL",localTxt]];
+    const horaBase = dt ? dt.toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit",timeZone:"UTC"}) : "";
+    const horaTxt = dt ? (idioma === "pt" ? horaBase.replace(":","h") : horaBase) : tr("link.card_a_definir");
+    const localTxt = partida.campo?.nome || (emCasa ? (cidade||tr("link.card_a_definir")) : tr("jogos.card_fora"));
+    const infos = [["📅",tr("link.card_data"),dataTxt],["⏰",tr("link.card_horario"),horaTxt],["📍",tr("link.card_local"),localTxt]];
     infos.forEach(([ic,lbl,val]) => {
       ctx.fillStyle = SURF; rr(PAD, y, W-PAD*2, 96, 18); ctx.fill();
       ctx.fillStyle = "#0B3D2E"; ctx.beginPath(); ctx.arc(PAD+58, y+48, 32, 0, Math.PI*2); ctx.fill();
@@ -2898,8 +2909,8 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     ctx.fillStyle = SURF; rr(PAD, y, W-PAD*2, 130, 18); ctx.fill();
     ctx.strokeStyle = GOLD; ctx.lineWidth = 2; rr(PAD, y, W-PAD*2, 130, 18); ctx.stroke();
     ctx.textAlign = "center";
-    ctx.fillStyle = GOLD; ctx.font = "800 38px Arial"; ctx.fillText("✅ Você vai?", W/2, y+58);
-    ctx.fillStyle = CREAM; ctx.font = "22px Arial"; ctx.fillText("Confirme sua presença no link da mensagem 👇", W/2, y+96);
+    ctx.fillStyle = GOLD; ctx.font = "800 38px Arial"; ctx.fillText(tr("link.card_voce_vai"), W/2, y+58);
+    ctx.fillStyle = CREAM; ctx.font = "22px Arial"; ctx.fillText(tr("link.card_confirme"), W/2, y+96);
 
     // rodapé
     ctx.fillStyle = CREAM; ctx.font = "800 30px Arial"; ctx.fillText("⚽ NERD DO CAMPO", W/2, H-72);
@@ -2915,8 +2926,8 @@ function ConvocarPartida({ partida, time, idTime, show }) {
       const blob = await gerarBlobCard(desenharCard);
       if (!blob) throw new Error(tr("link.erro_imagem"));
       let arquivo = null;
-      try { arquivo = new File([blob], "convocacao-nerd-do-campo.png", { type: "image/png" }); } catch (e) { arquivo = null; }
-      const texto = `📣 Confirme sua presença no próximo jogo:\n${url}` + (partida.link_local && partida.link_local.trim() ? `\n\n📍 Local: ${partida.link_local.trim()}` : "");
+      try { arquivo = new File([blob], `${tr("jogos.arquivo_convocacao")}.png`, { type: "image/png" }); } catch (e) { arquivo = null; }
+      const texto = tr("jogos.convocar_texto", { url }) + (partida.link_local && partida.link_local.trim() ? tr("jogos.convocar_texto_local", { local: partida.link_local.trim() }) : "");
 
       const podeShare = podeCompartilharArquivo(arquivo);
       if (podeShare) {
@@ -2927,7 +2938,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
         setPronto({ arquivo, blob, texto, url, copiou });
       } else {
         // fallback: baixa a imagem e copia o link
-        baixarBlob(blob, "convocacao-nerd-do-campo.png");
+        baixarBlob(blob, `${tr("jogos.arquivo_convocacao")}.png`);
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
         show && show(tr("link.imagem_baixada"), "success");
       }
@@ -2951,7 +2962,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     } catch (e) {
       if (e && e.name === "AbortError") return; // cancelou: mantém o modal p/ tentar de novo
       // share falhou de verdade: baixa a imagem em vez de sumir em silêncio
-      try { if (pronto.blob) baixarBlob(pronto.blob, "convite-nerd-do-campo.png"); } catch (e2) { /* segue p/ aviso */ }
+      try { if (pronto.blob) baixarBlob(pronto.blob, `${tr("jogos.arquivo_convite")}.png`); } catch (e2) { /* segue p/ aviso */ }
       setPronto(null);
       show && show(tr("link.sem_compartilhar"), "success");
       return;
@@ -2969,7 +2980,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
   return (
     <>
       <Btn onClick={convocar} disabled={gerando} style={{ fontSize:13, padding:"8px 16px" }}>
-        {gerando ? "Gerando..." : "📣 Convocar para o jogo"}
+        {gerando ? tr("comum.gerando") : tr("jogos.convocar_btn")}
       </Btn>
       {pronto && (
         <Modal title={tr("link.convite_pronto")} onClose={() => setPronto(null)}>
@@ -3048,7 +3059,7 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     // header
     desenharLogoCard(ctx, _logoCache, PAD+58, y+58, 58, ehEvento?"🎉":"⚽");
     ctx.textAlign = "left"; ctx.fillStyle = CREAM; ctx.font = "800 44px Arial";
-    ctx.fillText((time?.nome||"MEU TIME").toUpperCase().slice(0,22), PAD+140, y+50);
+    ctx.fillText((time?.nome||tr("link.card_meu_time")).toUpperCase().slice(0,22), PAD+140, y+50);
     ctx.fillStyle = DIM; ctx.font = "22px Arial";
     const cidade = time?.cidade?.nome ? `${time.cidade.nome} — ${time.cidade.estado||""}` : "";
     ctx.fillText(cidade.slice(0,46), PAD+140, y+92);
@@ -3072,11 +3083,11 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
 
     // infos: data, (hora), (local)
     const dt = dataParede(data); // hora da parede (ver convenção no topo)
-    const dias = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
     const temHora = data && String(data).length > 10; // TIMESTAMPTZ tem hora; DATE não
-    const dataTxt = dt ? `${dias[dt.getUTCDay()]}, ${dt.toLocaleDateString(localeNerd(),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : "A definir";
+    const diaSemana = dt ? new Intl.DateTimeFormat(localeAtual(idioma), { weekday:"long", timeZone:"UTC" }).format(dt) : "";
+    const dataTxt = dt ? `${diaSemana.charAt(0).toUpperCase()+diaSemana.slice(1)}, ${dt.toLocaleDateString(localeAtual(idioma),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : tr("link.card_a_definir");
     const infos = [["📅",tr("link.card_data"),dataTxt]];
-    if (temHora && dt) infos.push(["⏰",tr("link.card_horario"), dt.toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).replace(":","h")]);
+    if (temHora && dt) { const hb = dt.toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit",timeZone:"UTC"}); infos.push(["⏰",tr("link.card_horario"), idioma === "pt" ? hb.replace(":","h") : hb]); }
     if (local && local.trim()) infos.push(["📍",tr("link.card_local"), local.trim()]);
 
     const caber = (txt, base, maxW, weight="") => {
@@ -3116,7 +3127,7 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
       const token = await garantirLink();
       const url = urlBase + token;
       const blob = await gerarBlobCard(desenharCard);
-      if (!blob) throw new Error("Falha ao gerar imagem");
+      if (!blob) throw new Error(tr("link.erro_imagem"));
       let arquivo = null;
       try { arquivo = new File([blob], "convite-nerd-do-campo.png", { type: "image/png" }); } catch (e) { arquivo = null; }
       const texto = `${tr("link.texto_compartilhar")}\n${url}` + (linkLocal && linkLocal.trim() ? `\n\n${tr("link.texto_local", { local: linkLocal.trim() })}` : "");
@@ -3149,7 +3160,7 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     } catch (e) {
       if (e && e.name === "AbortError") return; // cancelou: mantém o modal p/ tentar de novo
       // share falhou de verdade: baixa a imagem em vez de sumir em silêncio
-      try { if (pronto.blob) baixarBlob(pronto.blob, "convite-nerd-do-campo.png"); } catch (e2) { /* segue p/ aviso */ }
+      try { if (pronto.blob) baixarBlob(pronto.blob, `${tr("jogos.arquivo_convite")}.png`); } catch (e2) { /* segue p/ aviso */ }
       setPronto(null);
       show && show(tr("link.sem_compartilhar"), "success");
       return;
@@ -3202,6 +3213,7 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
 // Edita participacao.gols / .assistencias por jogador; jogador 0 só edita
 // gols_contra (sem período/minuto neste modo — REGRA 7 vale no detalhado).
 function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudou }) {
+  const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const [salvandoId, setSalvandoId] = useState(null);
   // a participação do jogador 0 não vem na query de escalação (que filtra
@@ -3225,7 +3237,7 @@ function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudo
 
   function nomeDe(p) {
     const j = mapaJog[p.id_jogador];
-    return j ? (j.apelido || j.nome) : `Jogador ${p.id_jogador}`;
+    return j ? (j.apelido || j.nome) : tr("comum.jogador_n", { n: p.id_jogador });
   }
 
   async function salvarCampo(p, campo, valor) {
@@ -3234,7 +3246,7 @@ function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudo
       await api.patch(`participacao?id_participacao=eq.${p.id_participacao}`, { [campo]: Number(valor)||0 });
       if (onMudou) onMudou();
       reloadZero();
-    } catch (e) { show("Erro ao salvar: " + e.message, "error"); }
+    } catch (e) { show(tr("comum.erro_salvar_detalhe", { msg: e.message }), "error"); }
     finally { setSalvandoId(null); }
   }
 
@@ -3248,22 +3260,22 @@ function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudo
       await garantirParticipacaoJogadorZero(partida.id_partida);
       await reloadZero();
       setMostrarZero(true);
-    } catch (e) { show("Não consegui criar a linha de gol contra do adversário: " + e.message, "error"); }
+    } catch (e) { show(tr("jogos.erro_criar_linha_gol_contra", { msg: e.message }), "error"); }
     finally { setCriandoZero(false); }
   }
   async function removerGolContra() {
     if (!partZero) return;
-    if (!(await confirmar("Zerar e ocultar a linha de gol contra a nosso favor?", { perigoso:true, textoOk:"Zerar" }))) return;
+    if (!(await confirmar(tr("jogos.zerar_gol_contra_confirma"), { perigoso:true, textoOk:tr("jogos.zerar") }))) return;
     try {
       await api.patch(`participacao?id_participacao=eq.${partZero.id_participacao}`, { gols_contra: 0 });
       setMostrarZero(false);
       reloadZero();
       if (onMudou) onMudou();
-    } catch (e) { show("Erro: " + e.message, "error"); }
+    } catch (e) { show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
   }
 
-  const NumInput = ({ p, campo, valor }) => (
-    <input type="number" min="0" step="1" disabled={readOnly} defaultValue={valor || 0}
+  const NumInput = ({ p, campo, valor, rotulo }) => (
+    <input type="number" min="0" step="1" disabled={readOnly} defaultValue={valor || 0} aria-label={rotulo}
       key={`${p.id_participacao}-${campo}-${valor}`}
       onBlur={e => { const n = Number(e.target.value)||0; if (n !== (Number(valor)||0)) salvarCampo(p, campo, n); }}
       style={{ width:54, textAlign:"center", background: readOnly?C.bg:C.surf2, border:`1px solid ${C.border}`,
@@ -3275,24 +3287,24 @@ function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudo
       {dialogo}
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16, flexWrap:"wrap", gap:8 }}>
         <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700 }}>
-          Gols e assistências
+          {tr("jogos.gols_assist_titulo")}
         </div>
         {!readOnly && !mostrarZero && (
           <Btn variant="secondary" onClick={adicionarGolContra} disabled={criandoZero} style={{ fontSize:12 }}>
-            {criandoZero ? "Criando linha..." : "+ Adicionar gol contra a nosso favor"}
+            {criandoZero ? tr("jogos.criando_linha") : tr("jogos.add_gol_contra_favor")}
           </Btn>
         )}
       </div>
 
       {reais.length === 0 && !(partZero && mostrarZero) ? (
-        <div style={{ color:C.dim, fontSize:13 }}>Escale os jogadores acima para lançar gols e assistências.</div>
+        <div style={{ color:C.dim, fontSize:13 }}>{tr("jogos.gols_simples_vazio")}</div>
       ) : (
         <div style={{ overflowX:"auto" }}>
           <table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              <th style={{ padding:"8px 12px", textAlign:"left", fontSize:11, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>Jogador</th>
-              <th style={{ padding:"8px 12px", textAlign:"center", fontSize:11, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>Gols</th>
-              <th style={{ padding:"8px 12px", textAlign:"center", fontSize:11, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>Assist.</th>
+              <th style={{ padding:"8px 12px", textAlign:"left", fontSize:11, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.jogador")}</th>
+              <th style={{ padding:"8px 12px", textAlign:"center", fontSize:11, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.gols")}</th>
+              <th style={{ padding:"8px 12px", textAlign:"center", fontSize:11, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.assist_curta")}</th>
             </tr></thead>
             <tbody>
               {reais.map((p, i) => (
@@ -3300,18 +3312,18 @@ function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudo
                   <td style={{ padding:"8px 12px", color:C.cream, fontWeight:600 }}>
                     {nomeDe(p)}{mapaJog[p.id_jogador]?.camisa ? <span style={{ color:C.dim, fontWeight:400 }}> · #{mapaJog[p.id_jogador].camisa}</span> : ""}
                   </td>
-                  <td style={{ padding:"8px 12px", textAlign:"center" }}><NumInput p={p} campo="gols" valor={p.gols} /></td>
-                  <td style={{ padding:"8px 12px", textAlign:"center" }}><NumInput p={p} campo="assistencias" valor={p.assistencias} /></td>
+                  <td style={{ padding:"8px 12px", textAlign:"center" }}><NumInput p={p} campo="gols" valor={p.gols} rotulo={tr("jogos.gols_de_aria", { nome: nomeDe(p) })} /></td>
+                  <td style={{ padding:"8px 12px", textAlign:"center" }}><NumInput p={p} campo="assistencias" valor={p.assistencias} rotulo={tr("jogos.assist_de_aria", { nome: nomeDe(p) })} /></td>
                 </tr>
               ))}
               {/* Linha do gol contra a nosso favor (jogador 0), só a coluna de gol contra */}
               {partZero && mostrarZero && (
                 <tr style={{ background: C.gold+"11" }}>
                   <td style={{ padding:"8px 12px", color:C.win, fontWeight:700 }}>
-                    Gol contra a nosso favor
-                    {!readOnly && <button onClick={removerGolContra} style={{ marginLeft:8, background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:13 }}>✕</button>}
+                    {tr("jogos.gol_contra_favor")}
+                    {!readOnly && <button onClick={removerGolContra} aria-label={tr("jogos.remover_linha_gol_contra_aria")} style={{ marginLeft:8, background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:13 }}>✕</button>}
                   </td>
-                  <td style={{ padding:"8px 12px", textAlign:"center" }}><NumInput p={partZero} campo="gols_contra" valor={partZero.gols_contra} /></td>
+                  <td style={{ padding:"8px 12px", textAlign:"center" }}><NumInput p={partZero} campo="gols_contra" valor={partZero.gols_contra} rotulo={tr("jogos.gol_contra_favor_aria")} /></td>
                   <td style={{ padding:"8px 12px", textAlign:"center", color:C.dim }}>—</td>
                 </tr>
               )}
@@ -3320,7 +3332,7 @@ function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudo
         </div>
       )}
       <div style={{ fontSize:11, color:C.dim, marginTop:10 }}>
-        O total digitado aqui alimenta a artilharia e o ranking de assistências. O placar do jogo é informado à parte, acima.
+        {tr("jogos.gols_simples_nota")}
       </div>
     </Card>
   );
@@ -3328,13 +3340,13 @@ function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudo
 
 
 function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
-  const { t: tr } = useIdioma();
+  const { t: tr, idioma } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const [partida, setPartida] = useState(p0);
   const [editDados, setEditDados] = useState(null); // {data, hora, id_campo, link_local} quando editando
   async function salvarDadosPartida() {
-    if (!editDados.data) { show("Informe a data.", "error"); return; }
-    if (!linkLocalValido(editDados.link_local)) { show(`Link inválido. Recebido: "${String(editDados.link_local).slice(0,60)}". Cole um link do mapa.`, "error"); return; }
+    if (!editDados.data) { show(tr("jogos.informe_data"), "error"); return; }
+    if (!linkLocalValido(editDados.link_local)) { show(tr("comum.link_invalido_recebido", { link: String(editDados.link_local).slice(0,60) }), "error"); return; }
     try {
       // REGRA 10 (também na edição): não colidir com outra partida do TIME
       // (qualquer temporada) na mesma data. Exclui a própria partida; se
@@ -3342,7 +3354,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       if (partida.cancelada !== "S") {
         const ocupante = await partidaMesmaDataDoTime({ idTime, idTemporada: partida.id_temporada, dataDia: editDados.data, excluirIds: [partida.id_partida] });
         if (ocupante) {
-          show(mensagemPartidaMesmaData(ocupante, partida.id_temporada), "error");
+          show(mensagemPartidaMesmaData(ocupante, partida.id_temporada, tr), "error");
           return;
         }
       }
@@ -3355,7 +3367,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       await api.patch(`partida?id_partida=eq.${partida.id_partida}`, body);
       setPartida(u => ({ ...u, ...body }));
       setEditDados(null);
-      show("Dados do jogo atualizados!");
+      show(tr("jogos.dados_atualizados"));
     } catch (e) { show(e.message, "error"); }
   }
   const { toast, show, close } = useToast();
@@ -3428,9 +3440,9 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
     // empate com confirmação explícita; um lado só vazio é erro de digitação.
     const gmVazio = placar.gols_marcados === "" || placar.gols_marcados === null || placar.gols_marcados === undefined;
     const gsVazio = placar.gols_sofridos === "" || placar.gols_sofridos === null || placar.gols_sofridos === undefined;
-    if (gmVazio !== gsVazio) { show("Preencha os dois lados do placar (use 0 se o time não fez gol) — ou deixe os dois vazios para manter a partida pendente.", "error"); return; }
+    if (gmVazio !== gsVazio) { show(tr("jogos.placar_um_lado"), "error"); return; }
     if (gmVazio && gsVazio) {
-      if (!(await confirmar("O placar está vazio. Salvar esta partida como EMPATE de 0 x 0? Se o jogo ainda não aconteceu ou o placar não foi lançado, cancele e ela continua pendente.", { textoOk: "Salvar empate 0 x 0" }))) return;
+      if (!(await confirmar(tr("jogos.placar_vazio_empate_confirma"), { textoOk: tr("jogos.salvar_empate_00") }))) return;
     }
     // REGRA 9 (parte 2): MENOS titulares que o parametrizado — inclusive
     // ZERO — só salva o placar com confirmação explícita.
@@ -3438,21 +3450,21 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
     if (numeroTitulares) {
       const titularesEscalados = (participacoes || []).filter(p => p.titular === "S" && p.id_jogador > 0).length;
       if (titularesEscalados > numeroTitulares) {
-        if (!(await confirmar(`A escalação tem ${titularesEscalados} titulares, mas este time joga com ${numeroTitulares}. Salvar o placar mesmo assim? (Ajuste a escalação para corrigir.)`, { textoOk:"Salvar assim mesmo" }))) return;
+        if (!(await confirmar(tr("jogos.titulares_mais_confirma", { atuais: titularesEscalados, limite: numeroTitulares }), { textoOk:tr("jogos.salvar_assim_mesmo") }))) return;
       }
       if (titularesEscalados < numeroTitulares) {
         const texto = titularesEscalados === 0
-          ? `Nenhum titular foi escalado, mas o time joga com ${numeroTitulares}. Salvar o placar sem escalação mesmo assim?`
-          : `A escalação tem ${titularesEscalados} titulares, mas o time joga com ${numeroTitulares}. Confirmar mesmo assim? (Ex: faltaram jogadores no dia.)`;
-        if (!(await confirmar(texto, { textoOk:"Salvar assim mesmo" }))) return;
+          ? tr("jogos.titulares_zero_confirma", { limite: numeroTitulares })
+          : tr("jogos.titulares_menos_confirma", { atuais: titularesEscalados, limite: numeroTitulares });
+        if (!(await confirmar(texto, { textoOk:tr("jogos.salvar_assim_mesmo") }))) return;
       }
     }
     const gm=gmVazio?0:Number(placar.gols_marcados), gs=gsVazio?0:Number(placar.gols_sofridos);
-    if(!Number.isInteger(gm)||!Number.isInteger(gs)||gm<0||gs<0){show("Placar precisa ser número inteiro maior ou igual a zero.","error");return;}
+    if(!Number.isInteger(gm)||!Number.isInteger(gs)||gm<0||gs<0){show(tr("jogos.placar_inteiro"),"error");return;}
     const somaGols=(participacoes||[]).reduce((sum,x)=>sum+(x.gols||0),0)+(gols||[]).length;
     const somaContra=(participacoes||[]).reduce((sum,x)=>sum+(x.gols_contra||0),0);
     if((somaGols>0&&somaGols!==gm)||(somaContra>0&&somaContra!==gs)){
-      if(!(await confirmar(`O placar (${gm} x ${gs}) não bate com os gols lançados (${somaGols} a favor${somaContra?`, ${somaContra} contra`:""}). Salvar mesmo assim?`,{textoOk:"Salvar assim mesmo"}))) return;
+      if(!(await confirmar(tr("jogos.placar_nao_bate_confirma", { gm, gs, soma: somaGols, contra: somaContra ? tr("jogos.placar_nao_bate_contra", { n: somaContra }) : "" }),{textoOk:tr("jogos.salvar_assim_mesmo")}))) return;
     }
     setSavingPlacar(true);
     try {
@@ -3462,17 +3474,17 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       });
       setPlacar({ gols_marcados: gm, gols_sofridos: gs });
       setPartida(u => ({ ...u, gols_marcados: gm, gols_sofridos: gs }));
-      show("Placar salvo!");
+      show(tr("jogos.placar_salvo"));
     } catch (e) { show(e.message, "error"); }
     finally { setSavingPlacar(false); }
   }
 
   async function cancelarPartida() {
-    if (!(await confirmar("Cancelar esta partida?", { perigoso:true, textoOk:"Sim, cancelar" }))) return;
+    if (!(await confirmar(tr("jogos.cancelar_partida_confirma"), { perigoso:true, textoOk:tr("jogos.sim_cancelar") }))) return;
     try {
       await api.patch(`partida?id_partida=eq.${partida.id_partida}`, { cancelada: "S" });
       setPartida(u => ({ ...u, cancelada: "S" }));
-      show("Partida cancelada.");
+      show(tr("jogos.partida_cancelada_msg"));
     } catch (e) { show(e.message, "error"); }
   }
 
@@ -3481,7 +3493,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
     const temPlacar = (partida.gols_marcados !== null && partida.gols_marcados !== undefined);
     // Ao remover adversário de partida com placar/gols, avisar que tudo será apagado
     if (!novoId && temPlacar) {
-      if (!(await confirmar("Esta partida já tem placar e gols lançados. Ao remover o adversário, o resultado, os gols e a escalação desta partida serão APAGADOS. Deseja continuar?", { perigoso:true, textoOk:"Apagar e continuar" }))) return;
+      if (!(await confirmar(tr("jogos.remover_adv_com_placar_confirma"), { perigoso:true, textoOk:tr("jogos.apagar_continuar") }))) return;
     }
     setSavingAdv(true);
     try {
@@ -3490,7 +3502,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
         await api.patch(`partida?id_partida=eq.${partida.id_partida}`, { id_adversario: novoId });
         const adv = (advsFicha || []).find(a => String(a.id_adversario) === String(advSel));
         setPartida(u => ({ ...u, id_adversario: novoId, adversario: adv ? { nome: adv.nome } : u.adversario }));
-        show("Adversário definido!");
+        show(tr("jogos.adversario_definido"));
       } else {
         // Remover adversário: apaga gols + participações + zera placar e remove o campo
         const parts = await api.get(`participacao?id_partida=eq.${partida.id_partida}&select=id_participacao`);
@@ -3507,7 +3519,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
         });
         setPartida(u => ({ ...u, id_adversario: null, adversario: null, id_campo: null, gols_marcados: null, gols_sofridos: null, link_local: null }));
         setPlacar({ gols_marcados: "", gols_sofridos: "" });
-        show("Adversário removido — partida procurando jogo.");
+        show(tr("jogos.adversario_removido"));
       }
       setModalAdv(false); setAdvSel("");
     } catch (e) { show(e.message, "error"); }
@@ -3515,10 +3527,10 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   }
 
   async function removerGol(id_gol) {
-    if (!(await confirmar("Remover este gol?", { perigoso:true, textoOk:"Remover" }))) return;
+    if (!(await confirmar(tr("jogos.remover_gol_confirma"), { perigoso:true, textoOk:tr("comum.remover") }))) return;
     try {
       await api.delete(`gol?id_gol=eq.${id_gol}`);
-      show("Gol removido."); reloadGols();
+      show(tr("jogos.gol_removido")); reloadGols();
     } catch (e) { show(e.message, "error"); }
   }
 
@@ -3527,9 +3539,9 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
     setModalMovP(true);
   }
   async function salvarMovP() {
-    const tipo = (tiposMovP||[]).find(t => String(t.id_tipo_movimento)===String(formMovP.id_tipo_movimento));
-    if (!tipo) { show("Selecione o tipo.", "error"); return; }
-    if (!formMovP.valor || Number(formMovP.valor)<=0) { show("Informe um valor válido.", "error"); return; }
+    const tipo = (tiposMovP||[]).find(tp => String(tp.id_tipo_movimento)===String(formMovP.id_tipo_movimento));
+    if (!tipo) { show(tr("eventos.selecione_tipo"), "error"); return; }
+    if (!formMovP.valor || Number(formMovP.valor)<=0) { show(tr("eventos.valor_valido"), "error"); return; }
     setSavingMovP(true);
     try {
       await api.post(`movimento_caixa`, {
@@ -3538,21 +3550,21 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
         observacao: formMovP.observacao||null, origem:"partida", id_partida: partida.id_partida,
         registrado_por: emailUsuarioLogado(),
       });
-      show("Lançamento adicionado!"); setModalMovP(false); reloadMovsP();
-    } catch(e){ show("Erro: "+e.message, "error"); }
+      show(tr("eventos.lancamento_adicionado")); setModalMovP(false); reloadMovsP();
+    } catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
     finally { setSavingMovP(false); }
   }
   async function removerMovP(m) {
-    if (!(await confirmar("Remover este lançamento?", { perigoso:true, textoOk:"Remover" }))) return;
-    try { await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`); show("Removido."); reloadMovsP(); }
-    catch(e){ show("Erro: "+e.message, "error"); }
+    if (!(await confirmar(tr("eventos.remover_lancamento_confirma"), { perigoso:true, textoOk:tr("comum.remover") }))) return;
+    try { await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`); show(tr("comum.removido")); reloadMovsP(); }
+    catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
   }
 
   async function removerParticipacao(id) {
-    if (!(await confirmar("Remover jogador da partida?", { perigoso:true, textoOk:"Remover" }))) return;
+    if (!(await confirmar(tr("jogos.remover_jogador_partida_confirma"), { perigoso:true, textoOk:tr("comum.remover") }))) return;
     try {
       await api.delete(`participacao?id_participacao=eq.${id}`);
-      show("Jogador removido."); reloadPart();
+      show(tr("jogos.jogador_removido")); reloadPart();
     } catch (e) { show(e.message, "error"); }
   }
 
@@ -3568,16 +3580,16 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       <Card style={{ padding: "20px 24px" }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 12, color: C.dim, marginBottom: 4 }}>{fmtData(partida.data)} · {fmtHora(partida.data)} · {partida.em_casa === "S" ? "🏠 Em Casa" : "✈️ Fora"}</div>
+            <div style={{ fontSize: 12, color: C.dim, marginBottom: 4 }}>{fmtData(partida.data)} · {fmtHora(partida.data)} · {partida.em_casa === "S" ? tr("jogos.em_casa") : tr("jogos.fora")}</div>
             {partida.id_adversario ? (
               <div style={{ fontSize: 24, fontWeight: 800, marginBottom: 6, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                {partida.adversario?.nome || "Adversário"}
-                {!readOnly && <button onClick={() => { setAdvSel(String(partida.id_adversario || "")); setModalAdv(true); }} title="Trocar ou remover adversário" style={{ background: "none", border: `1px solid ${C.border}`, color: C.dim, borderRadius: 6, padding: "2px 8px", fontFamily: "inherit", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>✏️ alterar</button>}
+                {partida.adversario?.nome || tr("comum.adversario")}
+                {!readOnly && <button onClick={() => { setAdvSel(String(partida.id_adversario || "")); setModalAdv(true); }} title={tr("jogos.trocar_remover_adv_title")} style={{ background: "none", border: `1px solid ${C.border}`, color: C.dim, borderRadius: 6, padding: "2px 8px", fontFamily: "inherit", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>{tr("jogos.alterar")}</button>}
               </div>
             ) : (
               <div style={{ marginBottom: 6 }}>
-                <div style={{ fontSize: 20, fontWeight: 800, color: C.gold }}>🔍 Procurando adversário</div>
-                {!readOnly && <button onClick={() => { setAdvSel(""); setModalAdv(true); }} style={{ marginTop: 6, background: "none", border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 8, padding: "4px 12px", fontFamily: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Definir adversário</button>}
+                <div style={{ fontSize: 20, fontWeight: 800, color: C.gold }}>{tr("jogos.procurando_adversario")}</div>
+                {!readOnly && <button onClick={() => { setAdvSel(""); setModalAdv(true); }} style={{ marginTop: 6, background: "none", border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 8, padding: "4px 12px", fontFamily: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{tr("jogos.definir_adversario_btn")}</button>}
               </div>
             )}
             <div style={{ fontSize: 13, color: C.dim }}>🏟️ {partida.campo?.nome || (partida.id_campo ? p0.campo?.nome : "")}</div>
@@ -3586,7 +3598,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 10 }}>
             <Badge label={res.label} cor={res.cor} />
             {esquemaTatico && (
-              <div title="Esquema tático dos titulares (sem o goleiro)" style={{ background: C.surf2, border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 8, padding: "4px 12px", fontSize: 14, fontWeight: 800, letterSpacing: "2px" }}>
+              <div title={tr("jogos.esquema_title")} style={{ background: C.surf2, border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 8, padding: "4px 12px", fontSize: 14, fontWeight: 800, letterSpacing: "2px" }}>
                 {esquemaTatico}
               </div>
             )}
@@ -3594,7 +3606,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
               <CompartilharResultado partida={partida} gols={gols} jogadores={jogadores} time={meuTimeData?.[0]} temporada={temporada} idTime={idTime} show={show}/>
             )}
             {!cancelada && !readOnly && (
-              <Btn variant="secondary" style={{ fontSize: 11, padding: "6px 12px" }} onClick={()=>setEditDados({ data: dataDeTS(partida.data), hora: horaDeTS(partida.data), id_campo: partida.id_campo ? String(partida.id_campo) : "", link_local: partida.link_local || "" })}>📅 Editar dados</Btn>
+              <Btn variant="secondary" style={{ fontSize: 11, padding: "6px 12px" }} onClick={()=>setEditDados({ data: dataDeTS(partida.data), hora: horaDeTS(partida.data), id_campo: partida.id_campo ? String(partida.id_campo) : "", link_local: partida.link_local || "" })}>{tr("jogos.editar_dados_btn")}</Btn>
             )}
           </div>
         </div>
@@ -3604,7 +3616,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       {!cancelada && !semAdversario && dataPartida && (
         <button onClick={() => setVerProcurando(v => !v)}
           style={{ alignSelf: "flex-start", background: verProcurando ? C.surf2 : "none", border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 8, padding: "8px 14px", fontFamily: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
-          🔍 {verProcurando ? "Ocultar" : "Ver"} times procurando jogo nesta data
+          {verProcurando ? tr("jogos.ocultar_times_procurando") : tr("jogos.ver_times_procurando")}
         </button>
       )}
 
@@ -3619,15 +3631,15 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       {/* Placar */}
       {!cancelada && (
         <Card style={{ padding: "20px 24px" }}>
-          <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700, marginBottom: 16 }}>Placar Final</div>
+          <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700, marginBottom: 16 }}>{tr("jogos.placar_final")}</div>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
-            <Input label="Gols Marcados" type="number" min="0" value={placar.gols_marcados}
+            <Input label={tr("jogos.gols_marcados_label")} type="number" min="0" value={placar.gols_marcados}
               onChange={e => setPlacar(p => ({ ...p, gols_marcados: e.target.value }))} style={{ width: 140 }} />
             <div style={{ fontSize: 28, fontWeight: 800, color: C.dim, marginBottom: 2 }}>×</div>
-            <Input label="Gols Sofridos" type="number" min="0" value={placar.gols_sofridos}
+            <Input label={tr("jogos.gols_sofridos_label")} type="number" min="0" value={placar.gols_sofridos}
               onChange={e => setPlacar(p => ({ ...p, gols_sofridos: e.target.value }))} style={{ width: 140 }} />
             <Btn onClick={salvarPlacar} disabled={savingPlacar}>
-              {savingPlacar ? "Salvando..." : "Salvar Placar"}
+              {savingPlacar ? tr("comum.salvando") : tr("jogos.salvar_placar")}
             </Btn>
           </div>
         </Card>
@@ -3638,19 +3650,19 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
         <Card style={{ padding: "20px 24px" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
             <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>
-              Escalação ({(participacoes || []).length} jogadores)
+              {tr((participacoes || []).length === 1 ? "jogos.escalacao_titulo_sing" : "jogos.escalacao_titulo_plur", { n: (participacoes || []).length })}
             </div>
-            <Btn onClick={() => setModalEscalacao(true)}>+ Adicionar Jogador</Btn>
+            <Btn onClick={() => setModalEscalacao(true)}>{tr("jogos.add_jogador_btn")}</Btn>
           </div>
           {(participacoes || []).length === 0
-            ? <div style={{ color: C.dim, fontSize: 13 }}>Nenhum jogador adicionado ainda.</div>
+            ? <div style={{ color: C.dim, fontSize: 13 }}>{tr("jogos.nenhum_jogador_add")}</div>
             : (
               <div style={{ overflowX: "auto" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
                   <thead>
                     <tr style={{ background: C.surf2 }}>
-                      {["#", "Jogador", "Posição", "Titular", "Capitão", "🟨", "🟥", "GC", ""].map(h => (
-                        <th key={h} style={{ padding: "10px 12px", textAlign: "left", fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>{h}</th>
+                      {[["#", null], [tr("comum.jogador"), null], [tr("jogos.col_posicao"), null], [tr("jogos.col_titular"), null], [tr("jogos.col_capitao"), null], ["🟨", tr("jogos.col_amarelo_title")], ["🟥", tr("jogos.col_vermelho_title")], [tr("jogos.badge_gc"), tr("jogos.col_gc_title")], ["", null]].map(([h, tit], hi) => (
+                        <th key={hi} title={tit || undefined} style={{ padding: "10px 12px", textAlign: "left", fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -3666,7 +3678,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
                         <td style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_vermelho" reload={reloadPart} show={show} /></td>
                         <td style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="gols_contra" reload={reloadPart} show={show} /></td>
                         <td style={{ padding: "10px 12px" }}>
-                          <button onClick={() => !readOnly && removerParticipacao(pa.id_participacao)} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>
+                          <button onClick={() => !readOnly && removerParticipacao(pa.id_participacao)} aria-label={tr("jogos.remover_jogador_aria")} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>
                         </td>
                       </tr>
                     ))}
@@ -3700,31 +3712,31 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
         <Card style={{ padding: "20px 24px" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
             <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>
-              Gols ({(gols || []).length})
+              {tr("jogos.gols_titulo", { n: (gols || []).length })}
             </div>
-            <Btn onClick={() => { setEditGol(null); setModalGol(true); }}>+ Registrar Gol</Btn>
+            <Btn onClick={() => { setEditGol(null); setModalGol(true); }}>{tr("jogos.registrar_gol_btn")}</Btn>
           </div>
           {(gols || []).length === 0
-            ? <div style={{ color: C.dim, fontSize: 13 }}>Nenhum gol registrado ainda.</div>
+            ? <div style={{ color: C.dim, fontSize: 13 }}>{tr("jogos.nenhum_gol")}</div>
             : (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {(gols || []).map(g => {
                   const j = g.participacao?.jogador;
                   const ehAdv = g.participacao?.id_jogador === 0;
-                  const nome = ehAdv ? "Adversário" : (j?.apelido || j?.nome || "?");
+                  const nome = ehAdv ? tr("comum.adversario") : (j?.apelido || j?.nome || "?");
                   const assist = g.jogador;
                   return (
                     <div key={g.id_gol} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", background: C.surf2, borderRadius: 8 }}>
                       <span style={{ fontSize: 18 }}>⚽</span>
                       <div style={{ flex: 1 }}>
                         <span style={{ fontWeight: 700, color: C.gold }}>{nome}</span>
-                        {ehAdv ? <Badge label="Gol contra a nosso favor" cor={C.win} style={{ marginLeft: 6 }} />
-                               : g.gol_contra === "S" && <Badge label="GC" cor={C.loss} style={{ marginLeft: 6 }} />}
-                        {!ehAdv && g.penalti === "S" && <Badge label="Pen" cor={C.draw} style={{ marginLeft: 6 }} />}
+                        {ehAdv ? <Badge label={tr("jogos.gol_contra_favor")} cor={C.win} style={{ marginLeft: 6 }} />
+                               : g.gol_contra === "S" && <Badge label={tr("jogos.badge_gc")} cor={C.loss} style={{ marginLeft: 6 }} />}
+                        {!ehAdv && g.penalti === "S" && <Badge label={tr("jogos.badge_pen")} cor={C.draw} style={{ marginLeft: 6 }} />}
                         {assist && <span style={{ color: C.win, fontSize: 13, marginLeft: 8 }}>🅰️ {assist.apelido || assist.nome}</span>}
                       </div>
-                      <span style={{ color: C.dim, fontSize: 13 }}>{g.periodo}° · {g.minuto}'</span>
-                      <button onClick={() => !readOnly && removerGol(g.id_gol)} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>
+                      <span style={{ color: C.dim, fontSize: 13 }}>{tr("jogos.periodo_minuto", { periodo: g.periodo, minuto: g.minuto })}</span>
+                      <button onClick={() => !readOnly && removerGol(g.id_gol)} aria-label={tr("jogos.remover_gol_aria")} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>
                     </div>
                   );
                 })}
@@ -3744,22 +3756,22 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
         const vistos = new Set();
         let times = [];
         for (const pt of (disponiveis || [])) {
-          const t = pt.temporada?.time;
-          if (!t) continue;
-          if (t.id_time === idTime) continue;
-          if (t.publico === false) continue;
-          if (meuTipoTime && t.id_tipo_time !== meuTipoTime) continue;
-          if (vistos.has(t.id_time)) continue;
-          vistos.add(t.id_time);
-          const dist = temCoordenadas ? distanciaKm(minhaCidade.latitude, minhaCidade.longitude, t.cidade?.latitude, t.cidade?.longitude) : null;
-          times.push({ ...t, _dist: dist });
+          const disp = pt.temporada?.time;
+          if (!disp) continue;
+          if (disp.id_time === idTime) continue;
+          if (disp.publico === false) continue;
+          if (meuTipoTime && disp.id_tipo_time !== meuTipoTime) continue;
+          if (vistos.has(disp.id_time)) continue;
+          vistos.add(disp.id_time);
+          const dist = temCoordenadas ? distanciaKm(minhaCidade.latitude, minhaCidade.longitude, disp.cidade?.latitude, disp.cidade?.longitude) : null;
+          times.push({ ...disp, _dist: dist });
         }
         // Se sei calcular distância, filtra pelo raio. Times sem coordenada calculável
         // (sem cidade-sede definida) são ocultados, pois não dá para saber se estão no raio.
         let semLocalizacao = 0;
         if (temCoordenadas) {
-          semLocalizacao = times.filter(t => t._dist == null).length;
-          times = times.filter(t => t._dist != null && t._dist <= raioAtual);
+          semLocalizacao = times.filter(disp => disp._dist == null).length;
+          times = times.filter(disp => disp._dist != null && disp._dist <= raioAtual);
           // Destaque primeiro; depois por distância
           times.sort((a, b) => (b.destaque === true) - (a.destaque === true) || a._dist - b._dist);
         } else {
@@ -3769,47 +3781,47 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
         return (
           <Card style={{ padding: "20px 24px", marginTop: 16 }}>
             <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700, marginBottom: 4 }}>
-              🤝 Times disponíveis nesta data
+              {tr("jogos.times_disponiveis_titulo")}
             </div>
             <div style={{ fontSize: 12, color: C.dim, marginBottom: 12 }}>
-              Outros times do mesmo tipo que também têm {fmtData(partida.data)} livre. Entre em contato para combinar o jogo.
+              {tr("jogos.times_disponiveis_desc", { data: fmtData(partida.data) })}
             </div>
             {!temCoordenadas && (
               <div style={{ fontSize: 12, color: C.gold, background: C.gold + "18", border: `1px solid ${C.gold}55`, borderRadius: 8, padding: "8px 12px", marginBottom: 12 }}>
-                ⚠️ Defina a Cidade Sede do seu time (em Meu Time) para filtrar adversários por distância. Mostrando todos por enquanto.
+                {tr("jogos.sem_cidade_sede_aviso")}
               </div>
             )}
             {temCoordenadas && (
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
-                <span style={{ fontSize: 12, color: C.dim }}>Raio de busca:</span>
-                <input type="number" min="1" step="5" value={raioAtual} onChange={e => setRaioKm(Number(e.target.value) || 1)}
+                <span style={{ fontSize: 12, color: C.dim }}>{tr("jogos.raio_busca")}</span>
+                <input type="number" min="1" step="5" value={raioAtual} aria-label={tr("jogos.raio_aria")} onChange={e => setRaioKm(Number(e.target.value) || 1)}
                   style={{ width: 80, background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 8, color: C.cream, fontFamily: "inherit", fontSize: 13, padding: "6px 10px" }} />
-                <span style={{ fontSize: 12, color: C.dim }}>km a partir de {minhaCidade.nome}</span>
+                <span style={{ fontSize: 12, color: C.dim }}>{tr("jogos.km_a_partir_de", { cidade: minhaCidade.nome })}</span>
               </div>
             )}
             {temCoordenadas && semLocalizacao > 0 && (
               <div style={{ fontSize: 11, color: C.dim, marginBottom: 12, fontStyle: "italic" }}>
-                {semLocalizacao} {semLocalizacao === 1 ? "time disponível foi ocultado" : "times disponíveis foram ocultados"} por não ter cidade sede definida.
+                {tr(semLocalizacao === 1 ? "jogos.ocultos_sem_cidade_sing" : "jogos.ocultos_sem_cidade_plur", { n: semLocalizacao })}
               </div>
             )}
             {loadingDisp ? <Spinner /> : times.length === 0 ? (
-              <div style={{ color: C.dim, fontSize: 13 }}>{temCoordenadas ? `Nenhum time disponível nesta data dentro de ${raioAtual} km. Tente aumentar o raio.` : "Nenhum time disponível nesta data por enquanto."}</div>
+              <div style={{ color: C.dim, fontSize: 13 }}>{temCoordenadas ? tr("jogos.nenhum_time_raio", { raio: raioAtual }) : tr("jogos.nenhum_time_data")}</div>
             ) : (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px,1fr))", gap: 12 }}>
-                {times.map(t => (
-                  <div key={t.id_time} style={{ background: C.surface, borderRadius: 12, padding: "18px 16px", border: `1px solid ${C.border}`, textAlign: "center" }}>
-                    {t.escudo_url
-                      ? <img src={t.escudo_url} alt={t.nome} style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover", border: `2px solid ${C.gold}`, margin: "0 auto 10px", display: "block" }} />
+                {times.map(disp => (
+                  <div key={disp.id_time} style={{ background: C.surface, borderRadius: 12, padding: "18px 16px", border: `1px solid ${C.border}`, textAlign: "center" }}>
+                    {disp.escudo_url
+                      ? <img src={disp.escudo_url} alt={tr("jogos.escudo_de_alt", { nome: disp.nome })} style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover", border: `2px solid ${C.gold}`, margin: "0 auto 10px", display: "block" }} />
                       : <div style={{ width: 56, height: 56, borderRadius: "50%", background: C.surf2, border: `2px solid ${C.gold}`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 10px", fontSize: 22 }}>⚽</div>
                     }
-                    <div style={{ fontSize: 15, fontWeight: 800, textTransform: "uppercase", marginBottom: 6 }}>{t.nome}</div>
-                    {t._dist != null && <div style={{ fontSize: 12, color: C.gold, fontWeight: 700, marginBottom: 4 }}>📏 ~{t._dist} km</div>}
-                    {t.cidade && <div style={{ fontSize: 12, color: C.dim, marginBottom: 3 }}>📍 <span style={{ color: C.cream }}>{t.cidade.nome}{t.cidade.estado ? ` — ${t.cidade.estado}` : ""}</span></div>}
-                    {t.campo && <div style={{ fontSize: 12, color: C.dim, marginBottom: 3 }}>🏟️ <span style={{ color: C.cream }}>{t.campo.nome}</span></div>}
-                    {t.marca_jogos && <div style={{ fontSize: 12, color: C.dim, marginBottom: 3 }}>📋 <span style={{ color: C.cream }}>{t.marca_jogos}</span></div>}
-                    {t.telefone && <div style={{ fontSize: 13, color: C.dim, marginBottom: 2 }}>📞 <span style={{ color: C.cream, fontWeight: 700 }}>{t.telefone}</span></div>}
-                    {t.resp_redes_sociais && <div style={{ fontSize: 12, color: C.dim }}>📱 <span style={{ color: C.cream }}>{t.resp_redes_sociais}</span></div>}
-                    {!t.telefone && !t.resp_redes_sociais && <div style={{ fontSize: 11, color: C.dim, fontStyle: "italic" }}>Sem contato cadastrado</div>}
+                    <div style={{ fontSize: 15, fontWeight: 800, textTransform: "uppercase", marginBottom: 6 }}>{disp.nome}</div>
+                    {disp._dist != null && <div style={{ fontSize: 12, color: C.gold, fontWeight: 700, marginBottom: 4 }}>📏 ~{disp._dist} km</div>}
+                    {disp.cidade && <div style={{ fontSize: 12, color: C.dim, marginBottom: 3 }}>📍 <span style={{ color: C.cream }}>{disp.cidade.nome}{disp.cidade.estado ? ` — ${disp.cidade.estado}` : ""}</span></div>}
+                    {disp.campo && <div style={{ fontSize: 12, color: C.dim, marginBottom: 3 }}>🏟️ <span style={{ color: C.cream }}>{disp.campo.nome}</span></div>}
+                    {disp.marca_jogos && <div style={{ fontSize: 12, color: C.dim, marginBottom: 3 }}>📋 <span style={{ color: C.cream }}>{disp.marca_jogos}</span></div>}
+                    {disp.telefone && <div style={{ fontSize: 13, color: C.dim, marginBottom: 2 }}>📞 <span style={{ color: C.cream, fontWeight: 700 }}>{disp.telefone}</span></div>}
+                    {disp.resp_redes_sociais && <div style={{ fontSize: 12, color: C.dim }}>📱 <span style={{ color: C.cream }}>{disp.resp_redes_sociais}</span></div>}
+                    {!disp.telefone && !disp.resp_redes_sociais && <div style={{ fontSize: 11, color: C.dim, fontStyle: "italic" }}>{tr("jogos.sem_contato")}</div>}
                   </div>
                 ))}
               </div>
@@ -3827,12 +3839,12 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
           <Card style={{ padding:"20px 24px", marginTop:16 }}>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16, flexWrap:"wrap", gap:8 }}>
               <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700 }}>
-                💵 Financeiro da Partida
+                {tr("jogos.fin_partida_titulo")}
               </div>
-              {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={abrirMovP}>+ Lançar receita/despesa</Btn>}
+              {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={abrirMovP}>{tr("jogos.lancar_receita_despesa")}</Btn>}
             </div>
             {(movsPartida||[]).length === 0 ? (
-              <div style={{ color:C.dim, fontSize:13 }}>Nenhum lançamento financeiro nesta partida.</div>
+              <div style={{ color:C.dim, fontSize:13 }}>{tr("jogos.nenhum_lancamento_partida")}</div>
             ) : (
               <>
                 <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:14 }}>
@@ -3840,16 +3852,16 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
                     <div key={m.id_movimento} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"6px 0", borderBottom:`1px solid ${C.border}`, fontSize:13 }}>
                       <span style={{ color:C.cream }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao)}{m.observacao?<span style={{ color:C.dim }}> — {m.observacao}</span>:""}</span>
                       <span style={{ display:"flex", gap:12, alignItems:"center" }}>
-                        <span style={{ color: m.natureza==="receita"?C.win:C.loss, fontWeight:700 }}>{m.natureza==="receita"?"+":"−"} {fmtMoeda(m.valor)}</span>
-                        {!readOnly && <button onClick={()=>removerMovP(m)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:14 }}>✕</button>}
+                        <span style={{ color: m.natureza==="receita"?C.win:C.loss, fontWeight:700 }}>{m.natureza==="receita"?"+":"−"} {fmtMoeda(m.valor, idioma)}</span>
+                        {!readOnly && <button onClick={()=>removerMovP(m)} aria-label={tr("jogos.remover_lancamento_aria")} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:14 }}>✕</button>}
                       </span>
                     </div>
                   ))}
                 </div>
                 <div style={{ display:"flex", gap:16, justifyContent:"flex-end", fontSize:13 }}>
-                  <span style={{ color:C.win }}>Receitas: {fmtMoeda(receitas)}</span>
-                  <span style={{ color:C.loss }}>Despesas: {fmtMoeda(despesas)}</span>
-                  <span style={{ fontWeight:800, color: saldo>=0?C.gold:C.loss }}>Saldo: {fmtMoeda(saldo)}</span>
+                  <span style={{ color:C.win }}>{tr("jogos.receitas_valor", { valor: fmtMoeda(receitas, idioma) })}</span>
+                  <span style={{ color:C.loss }}>{tr("jogos.despesas_valor", { valor: fmtMoeda(despesas, idioma) })}</span>
+                  <span style={{ fontWeight:800, color: saldo>=0?C.gold:C.loss }}>{tr("jogos.saldo_valor", { valor: fmtMoeda(saldo, idioma) })}</span>
                 </div>
               </>
             )}
@@ -3870,7 +3882,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
         <BlocoCraque tipo="partida" idRef={partida.id_partida} idTime={idTime}
           placarPronto={partida.gols_marcados !== null && partida.gols_marcados !== undefined}
           estado={partida.votacao_craque} idCraque={partida.id_craque}
-          time={meuTimeData?.[0]} subtitulo={partida.adversario?.nome ? `vs ${partida.adversario.nome}` : "Partida"}
+          time={meuTimeData?.[0]} subtitulo={partida.adversario?.nome ? tr("jogos.subtitulo_vs", { nome: partida.adversario.nome }) : tr("jogos.subtitulo_partida")}
           elegiveis={(participacoes||[]).map(pt => ({ id_jogador: pt.id_jogador, nome: pt.jogador?.nome, apelido: pt.jogador?.apelido, camisa: pt.camisa ?? pt.jogador?.camisa, foto_url: pt.jogador?.foto_url, posicao: nomePosicaoLimpo(pt.posicao?.nome) }))}
           dataRef={partida.data} show={show} readOnly={readOnly}
           onMudou={async () => { try { const r = await api.get(`partida?id_partida=eq.${partida.id_partida}&select=votacao_craque,id_craque&limit=1`); if (r?.[0]) setPartida(u => ({ ...u, ...r[0] })); } catch {} }} />
@@ -3879,120 +3891,120 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       {/* Status especial + substituições */}
       {!readOnly && (
         <Card style={{padding:"16px 20px"}}>
-          <div style={{fontSize:13,color:C.gold,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:700,marginBottom:10}}>Status da partida e substituições</div>
+          <div style={{fontSize:13,color:C.gold,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:700,marginBottom:10}}>{tr("jogos.status_subst_titulo")}</div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
             {cancelada ? (
-              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{cancelada:"N"}); setPartida(u=>({...u,cancelada:"N"})); show("Cancelamento desfeito."); }catch(e){ show("Não consegui desfazer. Tente de novo.","error"); } }}>↺ Desfazer cancelamento</Btn>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{cancelada:"N"}); setPartida(u=>({...u,cancelada:"N"})); show(tr("jogos.cancelamento_desfeito")); }catch(e){ show(tr("jogos.erro_desfazer"),"error"); } }}>{tr("jogos.desfazer_cancelamento")}</Btn>
             ) : (<>
-              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ if(!(await confirmar("Registrar WO a favor? Placar fica 3 x 0 e a observação marca WO.",{textoOk:"Registrar WO"})))return; const obs=`[WO] ${partida.observacoes||""}`.trim(); try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{gols_marcados:3,gols_sofridos:0,observacoes:obs}); setPartida(u=>({...u,gols_marcados:3,gols_sofridos:0,observacoes:obs})); setPlacar({gols_marcados:3,gols_sofridos:0}); show("WO registrado (3 x 0)."); }catch(e){ show("Não consegui registrar o WO.","error"); } }}>🏳️ WO a favor (3x0)</Btn>
-              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ const obs=`[ADIADA] ${partida.observacoes||""}`.trim(); try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}); setPartida(u=>({...u,observacoes:obs})); show("Partida marcada como adiada. Edite a data em Editar dados quando remarcar."); }catch(e){ show("Não consegui marcar como adiada.","error"); } }}>📅 Marcar adiada</Btn>
-              <Btn variant="secondary" style={{fontSize:11}} onClick={()=>setModalSubst({ sai:"", entra:"", minuto:"", erro:"", salvando:false })}>🔄 Registrar substituição</Btn>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ if(!(await confirmar(tr("jogos.wo_confirma"),{textoOk:tr("jogos.registrar_wo")})))return; const obs=`[WO] ${partida.observacoes||""}`.trim(); try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{gols_marcados:3,gols_sofridos:0,observacoes:obs}); setPartida(u=>({...u,gols_marcados:3,gols_sofridos:0,observacoes:obs})); setPlacar({gols_marcados:3,gols_sofridos:0}); show(tr("jogos.wo_registrado")); }catch(e){ show(tr("jogos.wo_erro"),"error"); } }}>{tr("jogos.wo_btn")}</Btn>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ const obs=`[ADIADA] ${partida.observacoes||""}`.trim(); try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}); setPartida(u=>({...u,observacoes:obs})); show(tr("jogos.adiada_msg")); }catch(e){ show(tr("jogos.adiada_erro"),"error"); } }}>{tr("jogos.adiada_btn")}</Btn>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={()=>setModalSubst({ sai:"", entra:"", minuto:"", erro:"", salvando:false })}>{tr("jogos.subst_btn")}</Btn>
             </>)}
           </div>
           {partida.observacoes && <div style={{fontSize:12,color:C.dim}}>📝 {partida.observacoes}</div>}
-          <div style={{fontSize:11,color:C.dim,marginTop:6}}>Comissão técnica (técnico, presidente etc.) fica em Meu Time → Comissão Atual.</div>
+          <div style={{fontSize:11,color:C.dim,marginTop:6}}>{tr("jogos.comissao_nota")}</div>
         </Card>
       )}
       {!cancelada && !readOnly && (
         <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8, paddingTop:16, borderTop:`1px solid ${C.border}` }}>
-          <Btn variant="danger" style={{ fontSize: 11, padding: "8px 16px" }} onClick={cancelarPartida}>Cancelar Partida</Btn>
+          <Btn variant="danger" style={{ fontSize: 11, padding: "8px 16px" }} onClick={cancelarPartida}>{tr("jogos.cancelar_partida_btn")}</Btn>
         </div>
       )}
 
       {/* Modais */}
       {modalSubst && (
-        <Modal title="Registrar substituição" onClose={() => setModalSubst(null)} size="sm">
+        <Modal title={tr("jogos.subst_modal_titulo")} onClose={() => setModalSubst(null)} size="sm">
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-            <Select label="Quem saiu" value={modalSubst.sai} onChange={e=>setModalSubst(m=>({...m, sai:e.target.value, erro:""}))}>
-              <option value="">Selecione...</option>
+            <Select label={tr("jogos.quem_saiu")} value={modalSubst.sai} onChange={e=>setModalSubst(m=>({...m, sai:e.target.value, erro:""}))}>
+              <option value="">{tr("comum.selecione")}</option>
               {(participacoes||[]).map(pt => <option key={pt.id_participacao} value={pt.jogador?.apelido || pt.jogador?.nome || ""}>{pt.jogador?.apelido || pt.jogador?.nome}</option>)}
             </Select>
-            <Input label="Quem saiu (se não estiver na lista)" value={modalSubst.sai} onChange={e=>setModalSubst(m=>({...m, sai:e.target.value, erro:""}))} placeholder="Nome de quem saiu"/>
-            <Select label="Quem entrou" value={modalSubst.entra} onChange={e=>setModalSubst(m=>({...m, entra:e.target.value, erro:""}))}>
-              <option value="">Selecione...</option>
+            <Input label={tr("jogos.quem_saiu_fora_lista")} value={modalSubst.sai} onChange={e=>setModalSubst(m=>({...m, sai:e.target.value, erro:""}))} placeholder={tr("jogos.nome_quem_saiu_ph")}/>
+            <Select label={tr("jogos.quem_entrou")} value={modalSubst.entra} onChange={e=>setModalSubst(m=>({...m, entra:e.target.value, erro:""}))}>
+              <option value="">{tr("comum.selecione")}</option>
               {(jogadores||[]).map(j => <option key={j.id_jogador} value={j.apelido || j.nome}>{j.apelido || j.nome}</option>)}
             </Select>
-            <Input label="Quem entrou (se não estiver na lista)" value={modalSubst.entra} onChange={e=>setModalSubst(m=>({...m, entra:e.target.value, erro:""}))} placeholder="Nome de quem entrou"/>
-            <Input label="Minuto (opcional)" type="number" min="0" value={modalSubst.minuto} onChange={e=>setModalSubst(m=>({...m, minuto:e.target.value}))}/>
+            <Input label={tr("jogos.quem_entrou_fora_lista")} value={modalSubst.entra} onChange={e=>setModalSubst(m=>({...m, entra:e.target.value, erro:""}))} placeholder={tr("jogos.nome_quem_entrou_ph")}/>
+            <Input label={tr("jogos.minuto_opcional")} type="number" min="0" value={modalSubst.minuto} onChange={e=>setModalSubst(m=>({...m, minuto:e.target.value}))}/>
             {modalSubst.erro && <div role="alert" style={{fontSize:13,color:C.loss,background:C.loss+"18",border:`1px solid ${C.loss}55`,borderRadius:8,padding:"8px 10px"}}>❌ {modalSubst.erro}</div>}
             <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
-              <Btn variant="secondary" onClick={()=>setModalSubst(null)}>Cancelar</Btn>
+              <Btn variant="secondary" onClick={()=>setModalSubst(null)}>{tr("comum.cancelar")}</Btn>
               <Btn disabled={modalSubst.salvando} onClick={async()=>{
                 const sai=modalSubst.sai.trim(), entra=modalSubst.entra.trim(), min=modalSubst.minuto.trim();
-                if(!sai || !entra){ setModalSubst(m=>({...m, erro:"Informe quem saiu e quem entrou."})); return; }
-                if(sai.toLowerCase()===entra.toLowerCase()){ setModalSubst(m=>({...m, erro:"Quem saiu e quem entrou não podem ser a mesma pessoa."})); return; }
+                if(!sai || !entra){ setModalSubst(m=>({...m, erro:tr("jogos.subst_informe")})); return; }
+                if(sai.toLowerCase()===entra.toLowerCase()){ setModalSubst(m=>({...m, erro:tr("jogos.subst_mesma_pessoa")})); return; }
                 const linha=`Substituição${min?` ${min}'`:""}: saiu ${sai}, entrou ${entra}.`;
                 const obs=[partida.observacoes,linha].filter(Boolean).join(" ");
                 setModalSubst(m=>({...m, salvando:true, erro:""}));
                 try{
-                  exigirLinhas(await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}), "A substituição não foi registrada (sem permissão ou partida removida).");
-                  setPartida(u=>({...u,observacoes:obs})); setModalSubst(null); show("Substituição registrada nas observações.");
-                }catch(e){ setModalSubst(m=>({...m, salvando:false, erro:"Não consegui registrar: " + e.message})); show("Não consegui registrar a substituição.","error"); }
-              }}>{modalSubst.salvando ? "Registrando..." : "Registrar"}</Btn>
+                  exigirLinhas(await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}), tr("jogos.subst_nao_registrada"));
+                  setPartida(u=>({...u,observacoes:obs})); setModalSubst(null); show(tr("jogos.subst_registrada"));
+                }catch(e){ setModalSubst(m=>({...m, salvando:false, erro:tr("jogos.subst_erro_registrar", { msg: e.message })})); show(tr("jogos.subst_erro"),"error"); }
+              }}>{modalSubst.salvando ? tr("comum.registrando") : tr("comum.registrar")}</Btn>
             </div>
           </div>
         </Modal>
       )}
       {editDados && (
-        <Modal title="Editar dados do jogo" onClose={() => setEditDados(null)}>
+        <Modal title={tr("jogos.editar_dados_titulo")} onClose={() => setEditDados(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label="Data" type="date" value={editDados.data} onChange={e=>setEditDados(d=>({...d, data:e.target.value}))}/>
-              <Input label="Horário" type="time" value={editDados.hora} onChange={e=>setEditDados(d=>({...d, hora:e.target.value}))}/>
+              <Input label={tr("comum.data")} type="date" value={editDados.data} onChange={e=>setEditDados(d=>({...d, data:e.target.value}))}/>
+              <Input label={tr("comum.horario")} type="time" value={editDados.hora} onChange={e=>setEditDados(d=>({...d, hora:e.target.value}))}/>
             </div>
-            <Select label="Campo" value={editDados.id_campo} onChange={e=>{ const c=(camposFicha||[]).find(x=>String(x.id_campo)===String(e.target.value)); setEditDados(d=>({...d, id_campo:e.target.value, link_local: c?.link_local || ""})); }}>
-              <option value="">Sem campo definido</option>
+            <Select label={tr("comum.campo")} value={editDados.id_campo} onChange={e=>{ const c=(camposFicha||[]).find(x=>String(x.id_campo)===String(e.target.value)); setEditDados(d=>({...d, id_campo:e.target.value, link_local: c?.link_local || ""})); }}>
+              <option value="">{tr("jogos.sem_campo_definido")}</option>
               {(camposFicha||[]).map(c=><option key={c.id_campo} value={c.id_campo}>{c.nome}</option>)}
             </Select>
-            <Input label="Link de localização (opcional)" placeholder="https://maps.google.com/..." value={editDados.link_local} onChange={e=>setEditDados(d=>({...d, link_local:e.target.value}))}/>
+            <Input label={tr("comum.link_local_opcional")} placeholder="https://maps.google.com/..." value={editDados.link_local} onChange={e=>setEditDados(d=>({...d, link_local:e.target.value}))}/>
             <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
-              <Btn variant="secondary" onClick={()=>setEditDados(null)}>Cancelar</Btn>
-              <Btn onClick={salvarDadosPartida}>Salvar</Btn>
+              <Btn variant="secondary" onClick={()=>setEditDados(null)}>{tr("comum.cancelar")}</Btn>
+              <Btn onClick={salvarDadosPartida}>{tr("comum.salvar")}</Btn>
             </div>
           </div>
         </Modal>
       )}
       {modalAdv && (
-        <Modal title={partida.id_adversario || p0.id_adversario ? "Trocar ou Remover Adversário" : "Definir Adversário"} onClose={() => setModalAdv(false)}>
+        <Modal title={partida.id_adversario || p0.id_adversario ? tr("jogos.trocar_remover_adv_titulo") : tr("jogos.definir_adv_titulo")} onClose={() => setModalAdv(false)}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <Select label="Adversário" value={advSel} onChange={e => setAdvSel(e.target.value)}>
-              <option value="">🔍 Procurando adversário (deixar em branco)</option>
+            <Select label={tr("comum.adversario")} value={advSel} onChange={e => setAdvSel(e.target.value)}>
+              <option value="">{tr("jogos.procurando_adv_opcao")}</option>
               {(advsFicha || []).map(a => <option key={a.id_adversario} value={a.id_adversario}>{a.nome}</option>)}
             </Select>
-            <div style={{ fontSize: 12, color: C.dim }}>Deixe em branco para liberar a data e procurar outro time. Não encontrou o adversário? Cadastre-o primeiro em Adversários.</div>
+            <div style={{ fontSize: 12, color: C.dim }}>{tr("jogos.adv_modal_dica")}</div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-              <Btn variant="secondary" onClick={() => setModalAdv(false)}>Cancelar</Btn>
-              <Btn onClick={definirAdversario} disabled={savingAdv}>{savingAdv ? "Salvando..." : "Salvar"}</Btn>
+              <Btn variant="secondary" onClick={() => setModalAdv(false)}>{tr("comum.cancelar")}</Btn>
+              <Btn onClick={definirAdversario} disabled={savingAdv}>{savingAdv ? tr("comum.salvando") : tr("comum.salvar")}</Btn>
             </div>
           </div>
         </Modal>
       )}
       {modalMovP && (
-        <Modal title="Lançar Movimento — Partida" onClose={() => setModalMovP(false)}>
+        <Modal title={tr("jogos.lancar_mov_partida_titulo")} onClose={() => setModalMovP(false)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <Select label="Tipo (receita/despesa)" value={formMovP.id_tipo_movimento} onChange={e=>setFormMovP(f=>({...f,id_tipo_movimento:e.target.value}))}>
-              <option value="">Selecione...</option>
-              <optgroup label="Receitas">
+            <Select label={tr("jogos.tipo_receita_despesa_label")} value={formMovP.id_tipo_movimento} onChange={e=>setFormMovP(f=>({...f,id_tipo_movimento:e.target.value}))}>
+              <option value="">{tr("comum.selecione")}</option>
+              <optgroup label={tr("comum.receitas")}>
                 {(tiposMovP||[]).filter(tp=>tp.natureza==="receita").map(tp=><option key={tp.id_tipo_movimento} value={tp.id_tipo_movimento}>{nomeTipoMovExibicao(tr, tp.descricao)}</option>)}
               </optgroup>
-              <optgroup label="Despesas">
+              <optgroup label={tr("comum.despesas")}>
                 {(tiposMovP||[]).filter(tp=>tp.natureza==="despesa").map(tp=><option key={tp.id_tipo_movimento} value={tp.id_tipo_movimento}>{nomeTipoMovExibicao(tr, tp.descricao)}</option>)}
               </optgroup>
             </Select>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label="Valor (R$)" type="number" min="0" step="0.01" value={formMovP.valor||""} onChange={e=>setFormMovP(f=>({...f,valor:e.target.value}))}/>
-              <Input label="Data" type="date" value={formMovP.data_movimento||""} onChange={e=>setFormMovP(f=>({...f,data_movimento:e.target.value}))}/>
+              <Input label={tr("comum.valor_rs")} type="number" min="0" step="0.01" value={formMovP.valor||""} onChange={e=>setFormMovP(f=>({...f,valor:e.target.value}))}/>
+              <Input label={tr("comum.data")} type="date" value={formMovP.data_movimento||""} onChange={e=>setFormMovP(f=>({...f,data_movimento:e.target.value}))}/>
             </div>
-            <Input label="Observação" value={formMovP.observacao||""} onChange={e=>setFormMovP(f=>({...f,observacao:e.target.value}))}/>
+            <Input label={tr("comum.observacao")} value={formMovP.observacao||""} onChange={e=>setFormMovP(f=>({...f,observacao:e.target.value}))}/>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-              <Btn variant="secondary" onClick={()=>setModalMovP(false)}>Cancelar</Btn>
-              <Btn onClick={salvarMovP} disabled={savingMovP}>{savingMovP?"Salvando...":"Adicionar"}</Btn>
+              <Btn variant="secondary" onClick={()=>setModalMovP(false)}>{tr("comum.cancelar")}</Btn>
+              <Btn onClick={salvarMovP} disabled={savingMovP}>{savingMovP?tr("comum.salvando"):tr("comum.adicionar")}</Btn>
             </div>
           </div>
         </Modal>
       )}
       {modalEscalacao && (
-        <Modal title="Adicionar Jogador" onClose={() => setModalEscalacao(false)}>
+        <Modal title={tr("jogos.add_jogador_titulo")} onClose={() => setModalEscalacao(false)}>
           <FormEscalacao
             partida={partida}
             jogadores={jogadores || []}
@@ -4000,19 +4012,19 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
             participacoes={participacoes || []}
             meuTime={meuTime ? { ...meuTime, numero_titulares: limiteTitularesFicha } : meuTime}
             idTime={idTime}
-            onSalvo={() => { setModalEscalacao(false); reloadPart(); show("Jogador adicionado!"); }}
+            onSalvo={() => { setModalEscalacao(false); reloadPart(); show(tr("jogos.jogador_adicionado")); }}
             show={show}
             readOnly={readOnly}
           />
         </Modal>
       )}
       {modalGol && (
-        <Modal title="Registrar Gol" onClose={() => setModalGol(false)}>
+        <Modal title={tr("jogos.registrar_gol_titulo")} onClose={() => setModalGol(false)}>
           <FormGol
             partida={partida}
             participacoes={participacoes || []}
             meuTime={meuTime}
-            onSalvo={() => { setModalGol(false); reloadGols(); show("Gol registrado!"); }}
+            onSalvo={() => { setModalGol(false); reloadGols(); show(tr("jogos.gol_registrado")); }}
             show={show}
             readOnly={readOnly}
           />
@@ -4024,6 +4036,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
 
 // ── Células editáveis da escalação ────────────────────────────
 function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteTitulares=null, titularesAtuais=0, idTime=null }) {
+  const { t: tr } = useIdioma();
   const [val, setVal]     = useState(pa[field]);
   const [saving, setSaving] = useState(false);
   // sem isso, um toggle "exclusivo" (capitão) não refletiria nas OUTRAS linhas
@@ -4043,7 +4056,7 @@ function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteTitulare
           let atuais = titularesAtuais;
           try { atuais = await contarTitularesBanco(pa.id_partida, pa.id_participacao); } catch (e) { /* usa a contagem da tela */ }
           if (atuais >= limite) {
-            show(`Este time joga com ${limite} titulares e a escalação já está completa (${atuais} de ${limite}). Tire um titular antes de promover outro.`, "error");
+            show(tr("jogos.titulares_completo_toggle", { limite, atuais }), "error");
             setSaving(false); reload && reload(); return;
           }
         }
@@ -4059,12 +4072,13 @@ function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteTitulare
     finally { setSaving(false); }
   }
   return (
-    <button onClick={toggle} disabled={saving} style={{ background: val === "S" ? C.win + "33" : C.surf2, border: `1px solid ${val === "S" ? C.win : C.border}`, borderRadius: 6, padding: "3px 10px", color: val === "S" ? C.win : C.dim, fontFamily: "inherit", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
-      {val === "S" ? "Sim" : "Não"}
+    <button onClick={toggle} disabled={saving} aria-pressed={val === "S"} aria-label={field === "titular" ? tr("jogos.col_titular") : tr("jogos.col_capitao")} style={{ background: val === "S" ? C.win + "33" : C.surf2, border: `1px solid ${val === "S" ? C.win : C.border}`, borderRadius: 6, padding: "3px 10px", color: val === "S" ? C.win : C.dim, fontFamily: "inherit", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
+      {val === "S" ? tr("comum.sim") : tr("comum.nao")}
     </button>
   );
 }
 function NumCell({ pa, field, reload, show }) {
+  const { t: tr } = useIdioma();
   const [val, setVal]     = useState(pa[field] || 0);
   const [saving, setSaving] = useState(false);
   // Sem isto, o vermelho gravado pelo 2º amarelo só aparecia ao reabrir a
@@ -4077,15 +4091,15 @@ function NumCell({ pa, field, reload, show }) {
     try {
       const extra = field==="cartao_amarelo"&&novo>=2 ? {cartao_vermelho: Math.max(1,pa.cartao_vermelho||0)} : {};
       await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { [field]: novo, ...extra });
-      setVal(novo); if(extra.cartao_vermelho) { show("Segundo amarelo: cartão vermelho registrado."); reload&&reload(); }
+      setVal(novo); if(extra.cartao_vermelho) { show(tr("jogos.segundo_amarelo")); reload&&reload(); }
     } catch (e) { show(e.message, "error"); }
     finally { setSaving(false); }
   }
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-      <button onClick={() => change(val - 1)} disabled={val <= 0 || saving} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>−</button>
+      <button onClick={() => change(val - 1)} disabled={val <= 0 || saving} aria-label={tr("jogos.diminuir_aria")} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>−</button>
       <span style={{ minWidth: 16, textAlign: "center", fontWeight: 700, color: val > 0 ? C.cream : C.dim }}>{val}</span>
-      <button onClick={() => change(val + 1)} disabled={saving} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>+</button>
+      <button onClick={() => change(val + 1)} disabled={saving} aria-label={tr("jogos.aumentar_aria")} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>+</button>
     </div>
   );
 }
@@ -4093,6 +4107,7 @@ function NumCell({ pa, field, reload, show }) {
 // ── FORM ESCALAÇÃO ────────────────────────────────────────────
 // Célula editável de camisa (input inline)
 function CamisaCell({ pa, reload, show, readOnly }) {
+  const { t: tr } = useIdioma();
   const [val, setVal] = useState(pa.camisa || "");
   const [editando, setEditando] = useState(false);
   useEffect(() => { if (!editando) setVal(pa.camisa || ""); }, [pa.camisa, editando]);
@@ -4104,16 +4119,16 @@ function CamisaCell({ pa, reload, show, readOnly }) {
       // REGRA 2 (edição inline): mesma trava do adicionar — camisa vazia não
       // bloqueia; repetida volta para o valor antigo com mensagem clara.
       const dono = await camisaEmUsoBanco(pa.id_partida, nova, pa.id_participacao);
-      if (dono) { show(mensagemCamisaDuplicada(nova, dono), "error"); setVal(pa.camisa || ""); reload && reload(); return; }
-      exigirLinhas(await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { camisa: nova }), "Não consegui trocar a camisa (sem permissão ou registro removido).");
+      if (dono) { show(mensagemCamisaDuplicada(nova, dono, tr), "error"); setVal(pa.camisa || ""); reload && reload(); return; }
+      exigirLinhas(await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { camisa: nova }), tr("jogos.camisa_erro_trocar"));
       reload();
-    } catch (e) { show("Não consegui conferir/salvar a camisa: " + e.message, "error"); setVal(pa.camisa || ""); reload && reload(); }
+    } catch (e) { show(tr("jogos.camisa_erro_conferir", { msg: e.message }), "error"); setVal(pa.camisa || ""); reload && reload(); }
   }
   if (readOnly) return <span style={{ fontWeight:800, color:C.gold }}>{pa.camisa}</span>;
   return editando
-    ? <input autoFocus value={val} onChange={e => setVal(e.target.value)} onBlur={salvar} onKeyDown={e => e.key==="Enter" && salvar()}
+    ? <input autoFocus value={val} aria-label={tr("jogos.camisa_editar_aria")} onChange={e => setVal(e.target.value)} onBlur={salvar} onKeyDown={e => e.key==="Enter" && salvar()}
         style={{ width:42, background:C.bg, border:`1px solid ${C.gold}`, borderRadius:4, color:C.cream, fontSize:13, padding:"4px 6px", fontFamily:"inherit", textAlign:"center" }} />
-    : <span onClick={() => setEditando(true)} style={{ fontWeight:800, color:C.gold, cursor:"pointer", borderBottom:`1px dotted ${C.gold}66` }}>{pa.camisa || "—"}</span>;
+    : <span onClick={() => setEditando(true)} role="button" tabIndex={0} aria-label={tr("jogos.camisa_editar_aria")} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditando(true); } }} style={{ fontWeight:800, color:C.gold, cursor:"pointer", borderBottom:`1px dotted ${C.gold}66` }}>{pa.camisa || "—"}</span>;
 }
 // REGRA 3: posição padrão do cadastro, editável inline (select)
 function PosicaoCell({ pa, posicoes, reload, show, readOnly }) {
@@ -4129,12 +4144,12 @@ function PosicaoCell({ pa, posicoes, reload, show, readOnly }) {
   const idsComFilhas = new Set(selecionaveis.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
   const opcoes = selecionaveis.filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao));
   return editando
-    ? <select autoFocus defaultValue={pa.id_posicao || ""} onChange={e => muda(e.target.value)} onBlur={() => setEditando(false)}
+    ? <select autoFocus defaultValue={pa.id_posicao || ""} aria-label={tr("jogos.posicao_selecionar_aria")} onChange={e => muda(e.target.value)} onBlur={() => setEditando(false)}
         style={{ background:C.bg, border:`1px solid ${C.gold}`, borderRadius:4, color:C.cream, fontSize:12, padding:"4px 6px", fontFamily:"inherit" }}>
         <option value="">—</option>
         {opcoes.map(p => <option key={p.id_posicao} value={p.id_posicao}>{nomePosicaoExibicao(tr, p.nome)}</option>)}
       </select>
-    : <span onClick={() => setEditando(true)} style={{ color:C.dim, fontSize:13, cursor:"pointer", borderBottom:`1px dotted ${C.dim}66` }}>{nomePosicaoExibicao(tr, pa.posicao?.nome) || "—"}</span>;
+    : <span onClick={() => setEditando(true)} role="button" tabIndex={0} aria-label={tr("jogos.posicao_editar_aria")} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditando(true); } }} style={{ color:C.dim, fontSize:13, cursor:"pointer", borderBottom:`1px dotted ${C.dim}66` }}>{nomePosicaoExibicao(tr, pa.posicao?.nome) || "—"}</span>;
 }
 
 function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, onSalvo, show, readOnly = false, idTime = null }) {
@@ -4156,7 +4171,7 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
     setSaving(true);
     try {
       const links = await api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=id_link&limit=1`);
-      if (!links?.[0]) { show("Nenhum link de confirmação foi gerado para esta partida.", "error"); setSaving(false); return; }
+      if (!links?.[0]) { show(tr("jogos.sem_link_partida"), "error"); setSaving(false); return; }
       const confs = await api.get(`confirmacao_presenca?id_link=eq.${links[0].id_link}&status=eq.vou&id_jogador=not.is.null&select=id_jogador`);
       let escaladosAgora = jaEscalados;
       // REGRA 2 (trazer confirmados em lote): camisas já usadas na partida,
@@ -4171,7 +4186,7 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
       const aAdicionar = (confs||[]).filter(c => !escaladosAgora.has(c.id_jogador));
       const convidados = await api.get(`confirmacao_presenca?id_link=eq.${links[0].id_link}&status=eq.vou&id_jogador=is.null&select=id_confirmacao`);
       if (aAdicionar.length === 0) {
-        show((convidados||[]).length > 0 ? `Todos os jogadores confirmados já estão escalados. ${convidados.length} convidado(s) ignorados.` : "Nenhum jogador novo confirmado para trazer.");
+        show((convidados||[]).length > 0 ? tr("jogos.confirmados_ja_escalados_convidados", { n: convidados.length }) : tr("jogos.nenhum_confirmado_novo"));
         setSaving(false); return;
       }
       const semCamisa = [];
@@ -4181,7 +4196,7 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
         if (camisa && camisasUsadas.has(camisa)) {
           // Não perde o confirmado por causa do número: entra SEM camisa
           // (vazia não bloqueia) e o aviso diz quem precisa de número novo.
-          semCamisa.push(`${jog?.apelido || jog?.nome || "Jogador"} (camisa ${camisa} já em uso)`);
+          semCamisa.push(tr("jogos.sem_camisa_item", { nome: jog?.apelido || jog?.nome || tr("comum.jogador"), camisa }));
           camisa = null;
         } else if (camisa) camisasUsadas.add(camisa);
         await api.post("participacao", {
@@ -4190,9 +4205,9 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
           titular: "N", capitao: "N", cartao_amarelo: 0, cartao_vermelho: 0, gols_contra: 0,
         });
       }
-      const aviso = (convidados||[]).length > 0 ? ` (${convidados.length} convidado(s) ignorado(s))` : "";
-      const avisoCamisa = semCamisa.length ? ` Entraram sem camisa porque o número já estava em uso nesta partida: ${semCamisa.join(", ")}. Edite a camisa na escalação.` : "";
-      show(`${aAdicionar.length} confirmado(s) adicionado(s) como reserva — promova a titular conforme necessário.${aviso}${avisoCamisa}`, semCamisa.length ? "error" : undefined);
+      const aviso = (convidados||[]).length > 0 ? tr("jogos.convidados_ignorados_sufixo", { n: convidados.length }) : "";
+      const avisoCamisa = semCamisa.length ? tr("jogos.sem_camisa_aviso", { lista: semCamisa.join(", ") }) : "";
+      show(tr(aAdicionar.length === 1 ? "jogos.confirmados_add_sing" : "jogos.confirmados_add_plur", { n: aAdicionar.length }) + aviso + avisoCamisa, semCamisa.length ? "error" : undefined);
       onSalvo();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
@@ -4206,23 +4221,23 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
   }, [form.id_jogador]);
 
   async function salvar() {
-    if (!form.id_jogador) { show("Selecione um jogador.", "error"); return; }
+    if (!form.id_jogador) { show(tr("jogos.selecione_jogador"), "error"); return; }
 
     // REGRA 12: não escalar em partida cancelada
-    if (partida.cancelada === "S") { show("Esta partida está cancelada. Não é possível adicionar jogadores.", "error"); return; }
+    if (partida.cancelada === "S") { show(tr("jogos.partida_cancelada_sem_jogadores"), "error"); return; }
 
     // REGRA 2: camisa não pode repetir na mesma partida (vazia não bloqueia)
     const camisaNova = camisaNormalizada(form.camisa);
     if (camisaNova) {
       const donoTela = (participacoes || []).find(p => p.id_jogador > 0 && camisaNormalizada(p.camisa) === camisaNova);
-      if (donoTela) { show(mensagemCamisaDuplicada(camisaNova, donoTela), "error"); return; }
+      if (donoTela) { show(mensagemCamisaDuplicada(camisaNova, donoTela, tr), "error"); return; }
     }
 
     setSaving(true);
     try {
       if (camisaNova) {
         const dono = await camisaEmUsoBanco(partida.id_partida, camisaNova, null);
-        if (dono) { show(mensagemCamisaDuplicada(camisaNova, dono), "error"); setSaving(false); return; }
+        if (dono) { show(mensagemCamisaDuplicada(camisaNova, dono, tr), "error"); setSaving(false); return; }
       }
       // REGRA 9: número de titulares do time/modalidade, contagem fresca no banco
       if (form.titular === "S") {
@@ -4231,7 +4246,7 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
           let atuais = titularesAtuais;
           try { atuais = await contarTitularesBanco(partida.id_partida, null); } catch (e) { /* usa a contagem da tela */ }
           if (atuais >= limite) {
-            show(`Este time joga com ${limite} titulares e a escalação já está completa (${atuais} de ${limite}). Adicione como reserva ou tire um titular antes.`, "error");
+            show(tr("jogos.titulares_completo_add", { limite, atuais }), "error");
             setSaving(false); return;
           }
         }
@@ -4254,17 +4269,17 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {numeroTitulares && (
         <div style={{ fontSize: 12, color: escalacaoCompleta ? C.gold : C.dim, background: C.surf2, borderRadius: 8, padding: "8px 12px" }}>
-          Titulares: {titularesAtuais} de {numeroTitulares}{escalacaoCompleta ? " — escalação completa, novos jogadores entram como reserva." : ""}
+          {tr("jogos.titulares_contador", { atuais: titularesAtuais, limite: numeroTitulares })}{escalacaoCompleta ? tr("jogos.titulares_completa_nota") : ""}
         </div>
       )}
-      <Select label="Jogador *" value={form.id_jogador} onChange={e => set("id_jogador", e.target.value)}>
-        <option value="">Selecione...</option>
+      <Select label={tr("jogos.jogador_obrigatorio_label")} value={form.id_jogador} onChange={e => set("id_jogador", e.target.value)}>
+        <option value="">{tr("comum.selecione")}</option>
         {disponiveis.map(j => <option key={j.id_jogador} value={j.id_jogador}>#{j.camisa} — {j.apelido || j.nome}</option>)}
       </Select>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Input label="Camisa" value={form.camisa} onChange={e => set("camisa", e.target.value)} />
-        <Select label="Posição" value={form.id_posicao} onChange={e => set("id_posicao", e.target.value)}>
-          <option value="">Selecione...</option>
+        <Input label={tr("jogos.camisa_label")} value={form.camisa} onChange={e => set("camisa", e.target.value)} />
+        <Select label={tr("jogos.col_posicao")} value={form.id_posicao} onChange={e => set("id_posicao", e.target.value)}>
+          <option value="">{tr("comum.selecione")}</option>
           {(() => {
             // IDs que são grupos-pai (têm filhas) — esses não são selecionáveis, só organizam.
             const selecionaveis = posicoesSelecionaveis(posicoes);
@@ -4277,16 +4292,16 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
         </Select>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Select label="Titular" value={form.titular} onChange={e => set("titular", e.target.value)}>
-          <option value="S" disabled={escalacaoCompleta}>Sim{escalacaoCompleta ? " (completo)" : ""}</option><option value="N">Não</option>
+        <Select label={tr("jogos.col_titular")} value={form.titular} onChange={e => set("titular", e.target.value)}>
+          <option value="S" disabled={escalacaoCompleta}>{escalacaoCompleta ? tr("jogos.sim_completo") : tr("comum.sim")}</option><option value="N">{tr("comum.nao")}</option>
         </Select>
-        <Select label="Capitão" value={form.capitao} onChange={e => set("capitao", e.target.value)}>
-          <option value="N">Não</option><option value="S">Sim</option>
+        <Select label={tr("jogos.col_capitao")} value={form.capitao} onChange={e => set("capitao", e.target.value)}>
+          <option value="N">{tr("comum.nao")}</option><option value="S">{tr("comum.sim")}</option>
         </Select>
       </div>
       <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 8 }}>
-        <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? "Salvando..." : readOnly ? "Somente Leitura" : "Adicionar"}</Btn>
-        {!readOnly && <Btn variant="secondary" onClick={trazerConfirmados} disabled={saving}>📲 Trazer confirmados</Btn>}
+        <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? tr("comum.salvando") : readOnly ? tr("comum.somente_leitura") : tr("comum.adicionar")}</Btn>
+        {!readOnly && <Btn variant="secondary" onClick={trazerConfirmados} disabled={saving}>{tr("comum.trazer_confirmados")}</Btn>}
       </div>
     </div>
   );
@@ -4294,6 +4309,7 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
 
 // ── FORM GOL ──────────────────────────────────────────────────
 function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOnly = false }) {
+  const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const [form, setForm] = useState({ id_participacao: "", periodo: "1", minuto: "", penalti: "N", gol_contra: "N", id_assistente: "" });
   const [saving, setSaving] = useState(false);
@@ -4313,26 +4329,26 @@ function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOnly = fa
 
   async function salvar() {
     const ehAdversario = form.id_participacao === "ADVERSARIO";
-    if ((!form.id_participacao) || !form.minuto) { show("Selecione quem fez o gol e o minuto.", "error"); return; }
+    if ((!form.id_participacao) || !form.minuto) { show(tr("jogos.selecione_autor_minuto"), "error"); return; }
 
     // REGRA 12: não registrar em partida cancelada
-    if (partida.cancelada === "S") { show("Esta partida está cancelada. Não é possível registrar gols.", "error"); return; }
+    if (partida.cancelada === "S") { show(tr("jogos.partida_cancelada_sem_gols"), "error"); return; }
 
     const periodo = Number(form.periodo);
     const minuto  = Number(form.minuto);
 
     // REGRA 6: período não pode passar do número de períodos do time
     if (periodo > qtdPeriodos) {
-      show(`Este time joga com ${qtdPeriodos} período(s). O período ${periodo} é inválido.`, "error"); return;
+      show(tr("jogos.periodo_invalido_qtd", { qtd: qtdPeriodos, periodo }), "error"); return;
     }
-    if (periodo < 1) { show("Período inválido.", "error"); return; }
+    if (periodo < 1) { show(tr("jogos.periodo_invalido"), "error"); return; }
 
     // REGRA 4: acréscimos — gol após o tempo padrão do período
     if (minuto > minPorPeriodo) {
       if (!permiteAcres) {
-        show(`Este time não permite acréscimos. O minuto não pode passar de ${minPorPeriodo} (tempo padrão do período).`, "error"); return;
+        show(tr("jogos.sem_acrescimos", { min: minPorPeriodo }), "error"); return;
       } else {
-        if (!(await confirmar(`O minuto ${minuto} é maior que o tempo padrão do período (${minPorPeriodo} min). Registrar como acréscimo?`, { textoOk:"Registrar" }))) return;
+        if (!(await confirmar(tr("jogos.acrescimo_confirma", { minuto, min: minPorPeriodo }), { textoOk:tr("comum.registrar") }))) return;
       }
     }
 
@@ -4341,7 +4357,7 @@ function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOnly = fa
       let idParticipacao;
       if (ehAdversario) {
         idParticipacao = await obterParticipacaoAdversario();
-        if (!idParticipacao) throw new Error("Não foi possível registrar o gol do adversário.");
+        if (!idParticipacao) throw new Error(tr("jogos.erro_gol_adversario"));
       } else {
         idParticipacao = Number(form.id_participacao);
       }
@@ -4368,7 +4384,7 @@ function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOnly = fa
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {dialogo}
-      <Select label="Quem fez o gol *" value={form.id_participacao}
+      <Select label={tr("jogos.quem_fez_gol_label")} value={form.id_participacao}
         onChange={e => {
           const v = e.target.value;
           // se o novo autor era o assistente escolhido, limpa a assistência
@@ -4376,46 +4392,46 @@ function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOnly = fa
           setForm(f => ({ ...f, id_participacao: v,
             id_assistente: (novoAutor && String(f.id_assistente) === String(novoAutor)) ? "" : f.id_assistente }));
         }}>
-        <option value="">Selecione...</option>
+        <option value="">{tr("comum.selecione")}</option>
         {participacoes.map(pa => <option key={pa.id_participacao} value={pa.id_participacao}>#{pa.camisa} — {pa.jogador?.apelido || pa.jogador?.nome}</option>)}
-        <option value="ADVERSARIO">⚽ Gol contra do adversário (a nosso favor)</option>
+        <option value="ADVERSARIO">{tr("jogos.gol_contra_adv_opcao")}</option>
       </Select>
       {ehAdversario && (
         <div style={{ fontSize: 12, color: C.dim, background: C.surf2, borderRadius: 8, padding: "8px 12px" }}>
-          Este gol conta no placar a favor do seu time e não é atribuído a nenhum jogador do seu elenco. Informe apenas o período e o minuto.
+          {tr("jogos.gol_adv_nota")}
         </div>
       )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Select label="Período *" value={form.periodo} onChange={e => set("periodo", e.target.value)}>
-          {Array.from({ length: qtdPeriodos }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}º período</option>)}
+        <Select label={tr("jogos.periodo_label")} value={form.periodo} onChange={e => set("periodo", e.target.value)}>
+          {Array.from({ length: qtdPeriodos }, (_, i) => i + 1).map(n => <option key={n} value={n}>{tr("jogos.periodo_n", { n })}</option>)}
         </Select>
-        <Input label={`Minuto * (padrão até ${minPorPeriodo})`} type="number" min="1" value={form.minuto} onChange={e => set("minuto", e.target.value)} />
+        <Input label={tr("jogos.minuto_padrao_label", { min: minPorPeriodo })} type="number" min="1" value={form.minuto} onChange={e => set("minuto", e.target.value)} />
       </div>
       {!ehAdversario && (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           {form.gol_contra !== "S" && (
-            <Select label="Pênalti?" value={form.penalti} onChange={e => set("penalti", e.target.value)}>
-              <option value="N">Não</option><option value="S">Sim</option>
+            <Select label={tr("jogos.penalti_label")} value={form.penalti} onChange={e => set("penalti", e.target.value)}>
+              <option value="N">{tr("comum.nao")}</option><option value="S">{tr("comum.sim")}</option>
             </Select>
           )}
-          <Select label="Gol Contra?" value={form.gol_contra}
+          <Select label={tr("jogos.gol_contra_label")} value={form.gol_contra}
             onChange={e => {
               const v = e.target.value;
               // gol contra não é pênalti nem tem assistência: limpa os dois
               setForm(f => ({ ...f, gol_contra: v, penalti: v === "S" ? "N" : f.penalti, id_assistente: v === "S" ? "" : f.id_assistente }));
             }}>
-            <option value="N">Não</option><option value="S">Sim</option>
+            <option value="N">{tr("comum.nao")}</option><option value="S">{tr("comum.sim")}</option>
           </Select>
         </div>
       )}
       {!ehAdversario && form.gol_contra !== "S" && (
-        <Select label="Assistência (opcional)" value={form.id_assistente} onChange={e => set("id_assistente", e.target.value)}>
-          <option value="">Sem assistência</option>
+        <Select label={tr("jogos.assistencia_opcional_label")} value={form.id_assistente} onChange={e => set("id_assistente", e.target.value)}>
+          <option value="">{tr("jogos.sem_assistencia")}</option>
           {assistentesElegiveis.map(pa => <option key={pa.id_participacao} value={pa.id_jogador}>#{pa.camisa} — {pa.jogador?.apelido || pa.jogador?.nome}</option>)}
         </Select>
       )}
       <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 8 }}>
-        <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? "Salvando..." : readOnly ? "Somente Leitura" : "Registrar Gol"}</Btn>
+        <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? tr("comum.salvando") : readOnly ? tr("comum.somente_leitura") : tr("jogos.registrar_gol_titulo")}</Btn>
       </div>
     </div>
   );
@@ -4509,6 +4525,7 @@ function TourBoasVindas({ ehTurmaFechada, onFechar, onIr }) {
 // Aparece quando o time ainda não definiu o modo (modo_gol nulo).
 // Neutro entre as opções; avisa que pode ser alterado depois.
 function EscolherModoGol({ idTime, time, show, onDefinido, compacto }) {
+  const { t: tr } = useIdioma();
   const [salvando, setSalvando] = useState(false);
   const [definido, setDefinido] = useState(null);
   // Some na hora ao escolher: quem renderiza decide por time.modo_gol, que é
@@ -4519,10 +4536,10 @@ function EscolherModoGol({ idTime, time, show, onDefinido, compacto }) {
     try {
       await api.patch(`time?id_time=eq.${idTime}`, { modo_gol: modo });
       setDefinido(modo);
-      show(`Modo de registro definido: ${modo === "simples" ? "Simples" : "Detalhado"}.`);
+      show(tr("jogos.modo_definido", { modo: modo === "simples" ? tr("jogos.modo_simples") : tr("jogos.modo_detalhado") }));
       if (onDefinido) onDefinido(modo);
     } catch (e) {
-      show("Não foi possível salvar agora. Tente de novo.", "error");
+      show(tr("jogos.modo_erro_salvar"), "error");
     } finally { setSalvando(false); }
   }
 
@@ -4542,10 +4559,10 @@ function EscolherModoGol({ idTime, time, show, onDefinido, compacto }) {
   // Ilustração do modo SIMPLES: uma mini tabela de totais por jogador
   const linhasSimples = [["Dudu","2","1"],["Pedrinho","1","—"],["Sidnei","1","2"]];
   const arteSimples = (
-    <svg viewBox="0 0 300 172" width="100%" style={{ display:"block", borderRadius:8 }} role="img" aria-label="Exemplo do modo simples: total de gols e assistências por jogador">
+    <svg viewBox="0 0 300 172" width="100%" style={{ display:"block", borderRadius:8 }} role="img" aria-label={tr("jogos.modo_simples_aria")}>
       <rect x="0" y="0" width="300" height="172" rx="10" fill={C.bg}/>
       <rect x="10" y="10" width="280" height="30" rx="6" fill={C.surf2}/>
-      <text x="22" y="30" fill={C.dim} fontSize="12" fontWeight="700" fontFamily="Arial">JOGADOR</text>
+      <text x="22" y="30" fill={C.dim} fontSize="12" fontWeight="700" fontFamily="Arial">{tr("jogos.modo_simples_arte_jogador")}</text>
       <text x="212" y="30" fill={C.gold} fontSize="14" fontFamily="Arial" textAnchor="middle">⚽</text>
       <text x="262" y="30" fill={C.gold} fontSize="12" fontWeight="700" fontFamily="Arial" textAnchor="middle">🅰️</text>
       {linhasSimples.map((r,i) => {
@@ -4559,25 +4576,25 @@ function EscolherModoGol({ idTime, time, show, onDefinido, compacto }) {
           </g>
         );
       })}
-      <text x="150" y="164" fill={C.gold} fontSize="11" fontWeight="700" fontFamily="Arial" textAnchor="middle">Só o total de cada um no jogo</text>
+      <text x="150" y="164" fill={C.gold} fontSize="11" fontWeight="700" fontFamily="Arial" textAnchor="middle">{tr("jogos.modo_simples_arte_nota")}</text>
     </svg>
   );
 
   // Ilustração do modo DETALHADO: linha do tempo de cada gol
   const golsDet = [
-    { t:"1º", min:"12'", nome:"Dudu", tag:"assist. Pedrinho" },
-    { t:"1º", min:"33'", nome:"Sidnei", tag:"" },
-    { t:"2º", min:"25'", nome:"Dudu", tag:"pênalti" },
+    { t:1, min:"12'", nome:"Dudu", tag:tr("jogos.modo_assist_de", { nome: "Pedrinho" }) },
+    { t:1, min:"33'", nome:"Sidnei", tag:"" },
+    { t:2, min:"25'", nome:"Dudu", tag:tr("jogos.modo_penalti_tag") },
   ];
   const arteDetalhado = (
-    <svg viewBox="0 0 300 172" width="100%" style={{ display:"block", borderRadius:8 }} role="img" aria-label="Exemplo do modo detalhado: cada gol com minuto, período e assistência">
+    <svg viewBox="0 0 300 172" width="100%" style={{ display:"block", borderRadius:8 }} role="img" aria-label={tr("jogos.modo_detalhado_aria")}>
       <rect x="0" y="0" width="300" height="172" rx="10" fill={C.bg}/>
       {(() => {
         let y = 24; const nodes = []; let tempoAtual = "";
         golsDet.forEach((g,i) => {
           if (g.t !== tempoAtual) {
             tempoAtual = g.t;
-            nodes.push(<text key={"h"+i} x="16" y={y} fill={C.gold} fontSize="10" fontWeight="700" fontFamily="Arial" letterSpacing="0.5">{g.t} TEMPO</text>);
+            nodes.push(<text key={"h"+i} x="16" y={y} fill={C.gold} fontSize="10" fontWeight="700" fontFamily="Arial" letterSpacing="0.5">{tr("jogos.modo_tempo_n", { n: g.t })}</text>);
             y += 20;
           }
           nodes.push(
@@ -4592,23 +4609,23 @@ function EscolherModoGol({ idTime, time, show, onDefinido, compacto }) {
         });
         return nodes;
       })()}
-      <text x="150" y="164" fill={C.gold} fontSize="11" fontWeight="700" fontFamily="Arial" textAnchor="middle">Cada gol, com minuto e detalhes</text>
+      <text x="150" y="164" fill={C.gold} fontSize="11" fontWeight="700" fontFamily="Arial" textAnchor="middle">{tr("jogos.modo_detalhado_arte_nota")}</text>
     </svg>
   );
 
   return (
     <Card style={{ padding: compacto?18:24, marginBottom:20, border:`1px solid ${C.gold}55` }}>
       <div style={{ fontSize: compacto?15:17, fontWeight:800, color:C.cream, marginBottom:6 }}>
-        ⚽ Antes de começar: como seu time vai registrar os gols?
+        {tr("jogos.modo_titulo")}
       </div>
       <div style={{ fontSize:13, color:C.dim, marginBottom:16, lineHeight:1.5 }}>
-        Escolha como prefere lançar gols e assistências. Veja no exemplo de cada opção como fica na prática. Você pode mudar isso depois a qualquer momento, sem perder nem afetar as estatísticas já registradas.
+        {tr("jogos.modo_desc")}
       </div>
       <div style={{ display:"flex", gap:12, flexWrap:"wrap" }}>
-        <Opcao modo="simples" titulo="Simples" arte={arteSimples}
-          desc="Informe o total de gols e assistências de cada jogador por jogo. Mais rápido de preencher." />
-        <Opcao modo="detalhado" titulo="Detalhado" arte={arteDetalhado}
-          desc="Registre cada gol com minuto, período, pênalti e assistência. Mais informação por jogo." />
+        <Opcao modo="simples" titulo={tr("jogos.modo_simples")} arte={arteSimples}
+          desc={tr("jogos.modo_simples_desc")} />
+        <Opcao modo="detalhado" titulo={tr("jogos.modo_detalhado")} arte={arteDetalhado}
+          desc={tr("jogos.modo_detalhado_desc")} />
       </div>
     </Card>
   );
@@ -6118,44 +6135,43 @@ function PaginaAjuda() {
       <Card style={{ padding:32, textAlign:"center" }}>
         <div style={{ fontSize:48, marginBottom:16 }}>📖</div>
         <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:8, textTransform:"uppercase", letterSpacing:"0.06em" }}>
-          Manual do Usuário
+          {t("ajuda.manual_titulo")}
         </div>
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
-          O manual contém o guia completo do sistema — desde o cadastro inicial
-          até o controle de mensalidades. Atualizado para a versão atual.
+          {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.45.2" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.46.1" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
             fontSize:14, textDecoration:"none", textTransform:"uppercase",
             letterSpacing:"0.06em", cursor:"pointer" }}>
-          📥 Baixar Manual (PDF)
+          {t("ajuda.baixar_manual")}
         </a>
       </Card>
 
       <Card style={{ padding:24 }}>
         <div style={{ fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase",
           letterSpacing:"0.08em", marginBottom:16, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>
-          Dúvidas frequentes
+          {t("ajuda.faq_titulo")}
         </div>
         {[
-          ["Como inativar um jogador?", "Vá em Jogadores → clique em Inativar ao lado do jogador. Ele vai para a lista de inativos mas o histórico é mantido. Para reativar, clique em Reativar."],
-          ["Como tornar a temporada pública?", "Vá em Temporadas → edite a temporada → ative o toggle 🌐 Temporada Pública."],
-          ["Como registrar um gol?", "Vá em Partidas → clique na partida → role até Gols → clique em + Gol."],
-          ["Como controlar mensalidades?", "Vá em Financeiro → Mensalidades → selecione o mês → clique em ✅ Pago para cada jogador."],
-          ["Esqueci a senha. O que faço?", "Na tela de login, clique em 'Esqueci minha senha', informe seu e-mail e siga o link que enviaremos para criar uma nova senha."],
-        ].map(([p, r], i) => (
+          [t("ajuda.faq1_p"), t("ajuda.faq1_r")],
+          [t("ajuda.faq2_p"), t("ajuda.faq2_r")],
+          [t("ajuda.faq3_p"), t("ajuda.faq3_r")],
+          [t("ajuda.faq4_p"), t("ajuda.faq4_r")],
+          [t("ajuda.faq5_p"), t("ajuda.faq5_r")],
+        ].map(([p, resp], i) => (
           <div key={i} style={{ borderBottom:`1px solid ${C.border}`, paddingBottom:12, marginBottom:12 }}>
             <div style={{ fontSize:13, fontWeight:700, color:C.cream, marginBottom:4 }}>❓ {p}</div>
-            <div style={{ fontSize:12, color:C.dim, lineHeight:1.6 }}>{r}</div>
+            <div style={{ fontSize:12, color:C.dim, lineHeight:1.6 }}>{resp}</div>
           </div>
         ))}
       </Card>
 
       <Card style={{ padding:20, textAlign:"center" }}>
         <div style={{ fontSize:12, color:C.dim }}>
-          Ainda com dúvidas? Entre em contato:
+          {t("ajuda.ainda_duvidas")}
         </div>
         <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginTop:6 }}>
           nerddocampo10@gmail.com
@@ -8433,7 +8449,7 @@ function AdminAppConteudo() {
           {menu === "partidas" && !ehTurmaFechada && novaPartida && temporadaSel && (<>
             <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
               {secTitle(t("tela.nova_partida"))}
-              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setNovaPartida(false)}>← Voltar</Btn>
+              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setNovaPartida(false)}>{t("comum.voltar")}</Btn>
             </div>
             <Card style={{ padding:24 }}>
               <FormNovaPartida temporada={temporadaSel} onSalvo={()=>setNovaPartida(false)} onCancelar={()=>setNovaPartida(false)} readOnly={!canEdit("partidas")} />
@@ -8443,7 +8459,7 @@ function AdminAppConteudo() {
           {menu === "partidas" && !ehTurmaFechada && partida && !novaPartida && (<>
             <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
               {secTitle(t("tela.ficha_partida"))}
-              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setPartida(null)}>← Voltar</Btn>
+              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setPartida(null)}>{t("comum.voltar")}</Btn>
             </div>
             <FichaPartida partida={partida} onVoltar={()=>setPartida(null)} readOnly={!canEdit("partidas")} idTime={idTime} temporada={temporadaSel}/>
           </>)}
@@ -8503,18 +8519,19 @@ function _iniciais(nome) {
 // Seletor de temporada usado dentro das telas que dependem dela (Partidas/Encontros).
 // Regra: até 4 temporadas mostra pílulas; acima disso, dropdown compacto.
 function SeletorTemporada({ temporadas, temporadaSel, onSelect }) {
+  const { t: tr } = useIdioma();
   const lista = temporadas || [];
   if (lista.length === 0) return null;
   if (lista.length <= 4) {
     return (
       <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:16 }}>
-        <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>Temporada:</span>
-        {lista.map(t => {
-          const on = temporadaSel?.id_temporada === t.id_temporada;
+        <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>{tr("comum.temporada")}:</span>
+        {lista.map(tp => {
+          const on = temporadaSel?.id_temporada === tp.id_temporada;
           return (
-            <button key={t.id_temporada} onClick={() => onSelect(t)} aria-current={on ? "true" : undefined}
+            <button key={tp.id_temporada} onClick={() => onSelect(tp)} aria-current={on ? "true" : undefined}
               style={{ background: on?C.gold:C.surf2, color: on?"#0B3D2E":C.cream, border:`1px solid ${on?C.gold:C.border}`, borderRadius:20, padding:"7px 16px", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", gap:6 }}>
-              {t.publico !== false ? "🌐" : "🔒"} {t.nome}
+              {tp.publico !== false ? "🌐" : "🔒"} {tp.nome}
             </button>
           );
         })}
@@ -8523,10 +8540,10 @@ function SeletorTemporada({ temporadas, temporadaSel, onSelect }) {
   }
   return (
     <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:16, flexWrap:"wrap" }}>
-      <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>Temporada:</span>
-      <select value={temporadaSel?.id_temporada||""} onChange={e => onSelect(lista.find(t=>t.id_temporada===Number(e.target.value)))} aria-label="Selecionar temporada"
+      <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{tr("comum.temporada")}:</span>
+      <select value={temporadaSel?.id_temporada||""} onChange={e => onSelect(lista.find(t=>t.id_temporada===Number(e.target.value)))} aria-label={tr("comum.selecionar_temporada")}
         style={{ background:C.surf2, color:C.cream, border:`1px solid ${C.gold}`, borderRadius:10, padding:"8px 14px", fontFamily:"inherit", fontSize:14, fontWeight:700 }}>
-        {lista.map(t => <option key={t.id_temporada} value={t.id_temporada}>{t.nome}</option>)}
+        {lista.map(tp => <option key={tp.id_temporada} value={tp.id_temporada}>{tp.nome}</option>)}
       </select>
     </div>
   );
@@ -9210,19 +9227,19 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
 
 
   function abrirNovo() { setForm({ nome:"", cor:"#E8A020", data_inicio:"", data_fim:"", observacao:"" }); setModal("novo"); }
-  function abrirEditar(t) {
+  function abrirEditar(ti) {
     setForm({
-      ...t,
-      data_inicio: t.data_inicio ? String(t.data_inicio).split("T")[0] : "",
-      data_fim:    t.data_fim ? String(t.data_fim).split("T")[0] : "",
-      cor: t.cor || "#E8A020",
-      observacao: t.observacao || "",
+      ...ti,
+      data_inicio: ti.data_inicio ? String(ti.data_inicio).split("T")[0] : "",
+      data_fim:    ti.data_fim ? String(ti.data_fim).split("T")[0] : "",
+      cor: ti.cor || "#E8A020",
+      observacao: ti.observacao || "",
     });
-    setModal(t);
+    setModal(ti);
   }
 
   async function salvar() {
-    if (!form.nome || !form.nome.trim()) { show("Nome obrigatório.", "error"); return; }
+    if (!form.nome || !form.nome.trim()) { show(tr("comum.nome_obrigatorio"), "error"); return; }
     setSaving(true);
     try {
       const body = {
@@ -9235,7 +9252,7 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
       };
       if (modal === "novo") await api.post("time_interno", body);
       else await api.patch(`time_interno?id_time_interno=eq.${form.id_time_interno}`, body);
-      show("Salvo!"); setModal(null); reload();
+      show(tr("comum.salvo")); setModal(null); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
@@ -9245,21 +9262,21 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
         {dialogo}
-        <div style={{ fontSize:12, color:C.dim }}>Times internos da turma. Só os ativos (sem data de encerramento) aparecem ao montar um jogo.</div>
+        <div style={{ fontSize:12, color:C.dim }}>{tr("timesint.descricao")}</div>
         <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
           <BotoesImportExport
             onExportar={() => exportarExcel(
               (times||[]),
               [
-                { key:"id_time_interno", label:"id",          width:8,  descricao:"NÃO altere. Vazio = novo." },
-                { key:"nome",            label:"nome",        width:25, descricao:"Nome do time interno. OBRIGATÓRIO." },
-                { key:"cor",             label:"cor",         width:12, descricao:"Cor em hex, ex: #E8A020." },
-                { key:"data_inicio",     label:"data_inicio", width:14, descricao:"Data de início (AAAA-MM-DD)." },
-                { key:"data_fim",        label:"data_fim",    width:14, descricao:"Data de encerramento (vazio = ativo)." },
-                { key:"observacao",      label:"observacao",  width:30, descricao:"Observações." },
+                { key:"id_time_interno", label:"id",          width:8,  descricao:tr("timesint.planilha_id_desc") },
+                { key:"nome",            label:"nome",        width:25, descricao:tr("timesint.planilha_nome_desc") },
+                { key:"cor",             label:"cor",         width:12, descricao:tr("timesint.planilha_cor_desc") },
+                { key:"data_inicio",     label:"data_inicio", width:14, descricao:tr("timesint.planilha_inicio_desc") },
+                { key:"data_fim",        label:"data_fim",    width:14, descricao:tr("timesint.planilha_fim_desc") },
+                { key:"observacao",      label:"observacao",  width:30, descricao:tr("timesint.planilha_obs_desc") },
               ],
-              "times_internos",
-              ["- id preenchido = atualiza", "- id vazio = cria novo", "- nome é obrigatório"]
+              tr("timesint.arquivo"),
+              [tr("timesint.planilha_inst1"), tr("timesint.planilha_inst2"), tr("timesint.planilha_inst3")]
             )}
             onImportar={async (file) => {
               setLoadingImport("ti");
@@ -9268,7 +9285,7 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
                 const erros = []; const validos = [];
                 rows.forEach((row, i) => {
                   const linha = i + 2;
-                  if (!String(row["nome"]||"").trim()) { erros.push({ linha, mensagem: "Campo 'nome' é obrigatório." }); return; }
+                  if (!String(row["nome"]||"").trim()) { erros.push({ linha, mensagem: tr("comum.campo_nome_obrigatorio") }); return; }
                   validos.push(row);
                 });
                 setResultadoImport({ erros, validos: validos.length, resumo: { upd: validos.filter(r=>r["id"]).length, new: validos.filter(r=>!r["id"]).length }, _dados: validos });
@@ -9276,61 +9293,61 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
             }}
             loadingImport={loadingImport==="ti"}
           />
-          {!readOnly && <Btn onClick={abrirNovo}>+ Novo Time Interno</Btn>}
+          {!readOnly && <Btn onClick={abrirNovo}>{tr("timesint.novo_btn")}</Btn>}
         </div>
       </div>
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
         {(times||[]).length === 0 && !loading && (
-          <EstadoVazio icone="🎽" titulo="Nenhum time interno cadastrado"
-            texto="Os times internos são os grupos fixos que se enfrentam nos encontros da turma (ex: Laranja, Preto, Branco). Cadastre-os para montar os jogos."
-            acaoLabel={!readOnly ? "+ Cadastrar time interno" : null} onAcao={!readOnly ? abrirNovo : null}/>
+          <EstadoVazio icone="🎽" titulo={tr("timesint.vazio_titulo")}
+            texto={tr("timesint.vazio_texto")}
+            acaoLabel={!readOnly ? tr("timesint.cadastrar_btn") : null} onAcao={!readOnly ? abrirNovo : null}/>
         )}
         <div style={{ display:"flex", flexDirection:"column", gap:10, padding:(times||[]).length?14:0 }}>
-          {(times||[]).map((t) => {
-            const inativo = !!t.data_fim;
+          {(times||[]).map((ti) => {
+            const inativo = !!ti.data_fim;
             return (
-              <Card key={t.id_time_interno} style={{ padding:12, display:"flex", alignItems:"center", gap:13, opacity: inativo ? 0.6 : 1 }}>
+              <Card key={ti.id_time_interno} style={{ padding:12, display:"flex", alignItems:"center", gap:13, opacity: inativo ? 0.6 : 1 }}>
                 {/* Avatar na cor real do time interno */}
-                <div style={{ width:48, height:48, borderRadius:"50%", background:t.cor||C.surf2, border:`2px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:22, flexShrink:0 }}>🎽</div>
+                <div style={{ width:48, height:48, borderRadius:"50%", background:ti.cor||C.surf2, border:`2px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:22, flexShrink:0 }}>🎽</div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-                    <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{t.nome}</span>
+                    <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{ti.nome}</span>
                     {inativo
-                      ? <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>Encerrado</span>
-                      : <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.win+"22", color:C.win, border:`1px solid ${C.win}` }}>Ativo</span>}
+                      ? <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{tr("timesint.encerrado")}</span>
+                      : <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.win+"22", color:C.win, border:`1px solid ${C.win}` }}>{tr("comum.ativo")}</span>}
                   </div>
                   <div style={{ fontSize:12, color:C.dim, marginTop:4 }}>
                     {inativo
-                      ? `${t.data_inicio ? new Date(String(t.data_inicio).slice(0,10)+"T12:00:00Z").toLocaleDateString(localeNerd(),{timeZone:"UTC"}) : "—"} — ${new Date(String(t.data_fim).slice(0,10)+"T12:00:00Z").toLocaleDateString(localeNerd(),{timeZone:"UTC"})}`
-                      : (t.data_inicio ? `Desde ${new Date(String(t.data_inicio).slice(0,10)+"T12:00:00Z").toLocaleDateString(localeNerd(),{timeZone:"UTC"})}` : "—")}
+                      ? `${ti.data_inicio ? fmtDataParede(ti.data_inicio) : "—"} — ${fmtDataParede(ti.data_fim)}`
+                      : (ti.data_inicio ? tr("timesint.desde_data", { data: fmtDataParede(ti.data_inicio) }) : "—")}
                   </div>
                 </div>
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(t)}>Editar</Btn>}
-                {!readOnly && !t.data_fim && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={async()=>{ if(!(await confirmar(`Encerrar o time interno "${t.nome}"? Ele sai dos sorteios, mas o histórico fica.`, { perigoso:true, textoOk:"Encerrar" })))return; try{ exigirLinhas(await api.patch(`time_interno?id_time_interno=eq.${t.id_time_interno}`,{data_fim:hojeLocalYMD()}), "O time interno não foi encerrado (sem permissão ou já removido)."); show("Time interno encerrado."); reload(); }catch(e){ show("Não consegui encerrar: " + e.message,"error"); } }}>Encerrar</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"time_interno",idCol:"id_time_interno",id:t.id_time_interno,nome:t.nome,show,reload,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(ti)}>{tr("comum.editar")}</Btn>}
+                {!readOnly && !ti.data_fim && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={async()=>{ if(!(await confirmar(tr("timesint.encerrar_confirma", { nome: ti.nome }), { perigoso:true, textoOk:tr("timesint.encerrar") })))return; try{ exigirLinhas(await api.patch(`time_interno?id_time_interno=eq.${ti.id_time_interno}`,{data_fim:hojeLocalYMD()}), tr("timesint.encerrar_erro_sem_permissao")); show(tr("timesint.encerrado_msg")); reload(); }catch(e){ show(tr("timesint.encerrar_erro", { msg: e.message }),"error"); } }}>{tr("timesint.encerrar")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"time_interno",idCol:"id_time_interno",id:ti.id_time_interno,nome:ti.nome,show,reload,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
               </Card>
             );
           })}
         </div>
       </Card>
       {modal && (
-        <Modal title={modal === "novo" ? "Novo Time Interno" : "Editar Time Interno"} onClose={() => setModal(null)}>
+        <Modal title={modal === "novo" ? tr("timesint.modal_novo") : tr("timesint.modal_editar")} onClose={() => setModal(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <Input label="Nome *" value={form.nome||""} onChange={e => set("nome", e.target.value)} placeholder="Ex: Laranja" />
+            <Input label={tr("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} placeholder={tr("timesint.nome_placeholder")} />
             <div>
-              <label style={{ display:"block", fontSize:12, color:C.dim, marginBottom:6 }}>Cor</label>
+              <label style={{ display:"block", fontSize:12, color:C.dim, marginBottom:6 }}>{tr("timesint.cor")}</label>
               <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                <input type="color" value={form.cor||"#E8A020"} onChange={e => set("cor", e.target.value)} style={{ width:48, height:38, border:`1px solid ${C.border}`, borderRadius:8, background:C.surf2, cursor:"pointer" }} />
+                <input type="color" aria-label={tr("timesint.cor_aria")} value={form.cor||"#E8A020"} onChange={e => set("cor", e.target.value)} style={{ width:48, height:38, border:`1px solid ${C.border}`, borderRadius:8, background:C.surf2, cursor:"pointer" }} />
                 <Input value={form.cor||""} onChange={e => set("cor", e.target.value)} placeholder="#E8A020" style={{ flex:1 }} />
               </div>
             </div>
-            <Input label="Data de início" type="date" value={form.data_inicio||""} onChange={e => set("data_inicio", e.target.value)} />
-            <Input label="Encerrado em (deixe vazio se ativo)" type="date" value={form.data_fim||""} onChange={e => set("data_fim", e.target.value)} />
-            <Input label="Observação" value={form.observacao||""} onChange={e => set("observacao", e.target.value)} />
+            <Input label={tr("timesint.data_inicio")} type="date" value={form.data_inicio||""} onChange={e => set("data_inicio", e.target.value)} />
+            <Input label={tr("timesint.encerrado_em_label")} type="date" value={form.data_fim||""} onChange={e => set("data_fim", e.target.value)} />
+            <Input label={tr("comum.observacao")} value={form.observacao||""} onChange={e => set("observacao", e.target.value)} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>Cancelar</Btn>
-              <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? "Salvando..." : readOnly ? "Somente Leitura" : "Salvar"}</Btn>
+              <Btn variant="secondary" onClick={() => setModal(null)}>{tr("comum.cancelar")}</Btn>
+              <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? tr("comum.salvando") : readOnly ? tr("comum.somente_leitura") : tr("comum.salvar")}</Btn>
             </div>
           </div>
         </Modal>
@@ -9344,6 +9361,7 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
 // A ficha tem: jogos do rodízio (placar entre times internos) +
 // estatísticas agregadas por jogador no dia + validações.
 function ListaEncontros({ idTime, temporada, show, readOnly }) {
+  const { t: tr } = useIdioma();
   const [encontroSel, setEncontroSel] = useState(null);
   const [novo, setNovo] = useState(false);
   const { data: encontros, loading, reload } = useQuery(
@@ -9367,7 +9385,7 @@ function ListaEncontros({ idTime, temporada, show, readOnly }) {
     return j ? (j.apelido || j.nome) : null;
   };
 
-  if (!temporada) return <Card><div style={{ padding:20, color:C.dim }}>Crie uma temporada primeiro para registrar encontros.</div></Card>;
+  if (!temporada) return <Card><div style={{ padding:20, color:C.dim }}>{tr("encontro.sem_temporada")}</div></Card>;
   if (encontroSel || novo) {
     return <FichaEncontro idTime={idTime} temporada={temporada} encontro={encontroSel} show={show} readOnly={readOnly}
              onVoltar={() => { setEncontroSel(null); setNovo(false); reload(); }} />;
@@ -9377,31 +9395,31 @@ function ListaEncontros({ idTime, temporada, show, readOnly }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
-        <div style={{ fontSize:12, color:C.dim }}>Encontros da temporada {temporada.nome || ""}. Clique para abrir o dia.</div>
-        {!readOnly && <Btn onClick={() => setNovo(true)}>+ Novo Encontro</Btn>}
+        <div style={{ fontSize:12, color:C.dim }}>{tr("encontro.lista_desc", { temporada: temporada.nome || "" })}</div>
+        {!readOnly && <Btn onClick={() => setNovo(true)}>{tr("encontro.novo_btn")}</Btn>}
       </div>
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
-            {["Data","Local","Jogos","🧺 Lavagem","Situação",""].map(h => <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
+            {[tr("comum.data"),tr("comum.local"),tr("encontro.col_jogos"),tr("encontro.col_lavagem"),tr("encontro.col_situacao"),""].map((h,hi) => <th key={hi} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
           </tr></thead>
           <tbody>
             {(encontros||[]).map((e,i) => (
-              <tr key={e.id_encontro} style={{ background: i%2===0?C.surface:C.bg, cursor:"pointer" }} onClick={() => setEncontroSel(e)}>
+              <tr key={e.id_encontro} style={{ background: i%2===0?C.surface:C.bg, cursor:"pointer" }} onClick={() => setEncontroSel(e)} tabIndex={0} aria-label={tr("encontro.abrir_aria", { data: fmtData(e.data) })} onKeyDown={ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setEncontroSel(e); } }}>
                 <td style={{ padding:"11px 14px", fontWeight:700, whiteSpace:"nowrap" }}>{fmtData(e.data)} {fmtHora(e.data)}</td>
                 <td style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{e.campo?.nome || "—"}</td>
                 <td style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{e._njogos != null ? e._njogos : ""}</td>
                 <td style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{nomeResponsavel(e.id_responsavel_lavagem) || "—"}</td>
                 <td style={{ padding:"11px 14px", fontSize:12 }}>
                   {e.status === "pendente_conferencia"
-                    ? <span style={{ background:C.gold+"22", color:C.gold, fontWeight:700, padding:"2px 8px", borderRadius:5, fontSize:11 }}>Pendente conferência</span>
+                    ? <span style={{ background:C.gold+"22", color:C.gold, fontWeight:700, padding:"2px 8px", borderRadius:5, fontSize:11 }}>{tr("encontro.pendente_conferencia")}</span>
                     : <span style={{ color:C.win }}>OK</span>}
                 </td>
-                <td style={{ padding:"11px 14px" }}><Btn variant="secondary" style={{ fontSize:11, padding:"5px 10px" }} onClick={(ev) => { ev.stopPropagation(); setEncontroSel(e); }}>Abrir</Btn></td>
+                <td style={{ padding:"11px 14px" }}><Btn variant="secondary" style={{ fontSize:11, padding:"5px 10px" }} onClick={(ev) => { ev.stopPropagation(); setEncontroSel(e); }}>{tr("encontro.abrir")}</Btn></td>
               </tr>
             ))}
             {(encontros||[]).length === 0 && (
-              <tr><td colSpan={5} style={{ padding:"20px 14px", textAlign:"center", color:C.dim, fontSize:13 }}>Nenhum encontro registrado nesta temporada.</td></tr>
+              <tr><td colSpan={6} style={{ padding:"20px 14px", textAlign:"center", color:C.dim, fontSize:13 }}>{tr("encontro.nenhum")}</td></tr>
             )}
           </tbody>
         </table></div>
@@ -9409,10 +9427,10 @@ function ListaEncontros({ idTime, temporada, show, readOnly }) {
 
       {(lavagens||[]).length > 0 && (
         <Card style={{ padding:0, overflow:"hidden" }}>
-          <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase", letterSpacing:"0.06em" }}>🧺 Ranking de lavagens do fardamento</div>
+          <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase", letterSpacing:"0.06em" }}>{tr("encontro.ranking_lavagens")}</div>
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {["#","Jogador","Lavagens"].map((h,i) => <th key={i} style={{ padding:"8px 12px", textAlign:i===0?"center":"left", fontSize:10, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
+              {["#",tr("comum.jogador"),tr("encontro.col_lavagens")].map((h,i) => <th key={i} style={{ padding:"8px 12px", textAlign:i===0?"center":"left", fontSize:10, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {(lavagens||[]).map((j,i) => (
@@ -9584,7 +9602,7 @@ function sortearTimes(jogadores, nTimes) {
   }
   // ajuste fino: trocas que reduzem a diferença de força mantendo a posição
   for (let iter = 0; iter < 50; iter++) {
-    const forcas = times.map(t => t.reduce((s, x) => s + x.forca, 0));
+    const forcas = times.map(eq => eq.reduce((s, x) => s + x.forca, 0));
     let maxi = 0, mini = 0;
     forcas.forEach((f, i) => { if (f > forcas[maxi]) maxi = i; if (f < forcas[mini]) mini = i; });
     if (forcas[maxi] - forcas[mini] <= 1) break;
@@ -9618,7 +9636,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
 
   const mapaPos = useMemo(() => { const m = {}; (posicoes||[]).forEach(p => { m[p.id_posicao] = p; }); return m; }, [posicoes]);
   const mapaJog = useMemo(() => { const m = {}; (jogadores||[]).forEach(j => { m[j.id_jogador] = j; }); return m; }, [jogadores]);
-  const mapaTI = useMemo(() => { const m = {}; (timesInternos||[]).forEach(t => { m[t.id_time_interno] = t; }); return m; }, [timesInternos]);
+  const mapaTI = useMemo(() => { const m = {}; (timesInternos||[]).forEach(ti => { m[ti.id_time_interno] = ti; }); return m; }, [timesInternos]);
 
   // jogadores candidatos conforme a fonte
   const candidatos = useMemo(() => {
@@ -9633,7 +9651,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
     const sel = {};
     candidatos.forEach(j => { sel[j.id_jogador] = true; });
     setSelecionados(sel);
-    setTimesEscolhidos((timesInternos || []).slice(0, 2).map(t => t.id_time_interno));
+    setTimesEscolhidos((timesInternos || []).slice(0, 2).map(ti => ti.id_time_interno));
     setAjustes({});
     setResultado(null);
     setPasso("config");
@@ -9651,8 +9669,8 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
 
   function executarSorteio() {
     const ativos = candidatos.filter(j => selecionados[j.id_jogador]);
-    if (ativos.length < timesEscolhidos.length) { show("Poucos jogadores para a quantidade de times.", "error"); return; }
-    if (timesEscolhidos.length < 2) { show("Escolha pelo menos 2 times.", "error"); return; }
+    if (ativos.length < timesEscolhidos.length) { show(tr("encontro.sorteio_poucos_jogadores"), "error"); return; }
+    if (timesEscolhidos.length < 2) { show(tr("encontro.sorteio_min_times"), "error"); return; }
     const prep = ativos.map(j => {
       const idPos = posicaoDe(j.id_jogador);
       const g = grupoDaPosicao(idPos, mapaPos);
@@ -9667,10 +9685,10 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
   // troca manual: move um jogador de um time para outro (marca como ajustado)
   function moverJogador(idJog, deTI, paraTI) {
     setAjustadoManual(true);
-    setResultado(prev => prev.map(t => {
-      if (t.id_time_interno === deTI) return { ...t, jogadores: t.jogadores.filter(j => j.id_jogador !== idJog) };
-      if (t.id_time_interno === paraTI) { const j = prev.find(x => x.id_time_interno === deTI).jogadores.find(x => x.id_jogador === idJog); return { ...t, jogadores: [...t.jogadores, j] }; }
-      return t;
+    setResultado(prev => prev.map(eq => {
+      if (eq.id_time_interno === deTI) return { ...eq, jogadores: eq.jogadores.filter(j => j.id_jogador !== idJog) };
+      if (eq.id_time_interno === paraTI) { const j = prev.find(x => x.id_time_interno === deTI).jogadores.find(x => x.id_jogador === idJog); return { ...eq, jogadores: [...eq.jogadores, j] }; }
+      return eq;
     }));
   }
 
@@ -9690,11 +9708,11 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
         }
       }
       await api.patch(`encontro?id_encontro=eq.${idEncontro}`, { times_ajustados_manual: !!ajustadoManual });
-      show(ajustadoManual ? "Times salvos (com ajuste manual)." : "Times sorteados e salvos!", "success");
+      show(ajustadoManual ? tr("encontro.sorteio_salvo_manual") : tr("encontro.sorteio_salvo"), "success");
       reloadParts && reloadParts();
       reloadEncontro && reloadEncontro();
       setAberto(false);
-    } catch (e) { show("Erro ao salvar times: " + (e.message||e), "error"); }
+    } catch (e) { show(tr("encontro.sorteio_erro_salvar", { msg: e.message||e }), "error"); }
     finally { setSalvando(false); }
   }
 
@@ -9708,7 +9726,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
       const fdia = p.forca_dia != null ? p.forca_dia : (mapaJog[p.id_jogador]?.forca || 2);
       (porTime[p.id_time_interno] = porTime[p.id_time_interno] || []).push({
         id_jogador: p.id_jogador,
-        nome: p.jogador?.apelido || p.jogador?.nome || "Jogador",
+        nome: p.jogador?.apelido || p.jogador?.nome || tr("comum.jogador"),
         forca: fdia,
       });
     });
@@ -9732,9 +9750,9 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
       desenharLogoCard(ctx, _logoCache, W/2, 110, 64, "⚽");
       ctx.textAlign = "center";
       ctx.fillStyle = GOLD; ctx.font = "900 60px Arial";
-      ctx.fillText("⚽ TIMES DO DIA", W/2, 245);
+      ctx.fillText(tr("encontro.card_times_dia"), W/2, 245);
       ctx.fillStyle = DIM; ctx.font = "28px Arial";
-      ctx.fillText("Sorteio Nerd do Campo", W/2, 288);
+      ctx.fillText(tr("encontro.card_sorteio_sub"), W/2, 288);
       // colunas dos times (até 2 lado a lado; se 3+, empilha)
       const times = timesParaCard || resultado || [];
       const nCols = Math.min(times.length, 2);
@@ -9760,7 +9778,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
         };
         // nome do time (cabe na caixa)
         ctx.fillStyle = ti?.cor || GOLD; ctx.textAlign = "center";
-        ctx.fillText(caber(ti?.nome || "Time", 40, bw - 30, "800 "), x + bw/2, y + 56);
+        ctx.fillText(caber(ti?.nome || tr("encontro.card_time"), 40, bw - 30, "800 "), x + bw/2, y + 56);
         // jogadores (apelido de preferência; nome truncado pra não vazar)
         ctx.fillStyle = CREAM; ctx.textAlign = "left";
         const cabemNaCaixa = Math.floor((470 - 110) / 42); // quantos cabem antes de estourar a caixa
@@ -9775,32 +9793,32 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
         const cabemReal = cabemNaCaixa - (time.jogadores.length > cabemNaCaixa ? 1 : 0);
         if (time.jogadores.length > cabemReal) {
           ctx.fillStyle = DIM; ctx.font = "italic 26px Arial"; ctx.textAlign = "left";
-          ctx.fillText(`+${time.jogadores.length - cabemReal} jogador(es)`, x + 30, y + 110 + cabemReal * 42);
+          ctx.fillText(tr(time.jogadores.length - cabemReal === 1 ? "encontro.card_mais_jogadores_sing" : "encontro.card_mais_jogadores_plur", { n: time.jogadores.length - cabemReal }), x + 30, y + 110 + cabemReal * 42);
         }
       });
       // selo de ajuste manual (causa intriga)
       const mostrarSelo = ajustadoManual || (timesParaCard && encontro?.times_ajustados_manual);
       if (mostrarSelo) {
         ctx.fillStyle = GOLD; ctx.font = "italic 26px Arial"; ctx.textAlign = "center";
-        ctx.fillText("⚠️ times ajustados manualmente", W/2, H - 120);
+        ctx.fillText(tr("encontro.card_ajustados_manual"), W/2, H - 120);
       }
       // rodapé
       ctx.fillStyle = DIM; ctx.font = "26px Arial"; ctx.textAlign = "center";
-      ctx.fillText("Testou e gostou? Compartilha com a galera!", W/2, H - 70);
-      ctx.fillText("Não gostou? Compartilha também!", W/2, H - 38);
+      ctx.fillText(tr("encontro.card_gostou"), W/2, H - 70);
+      ctx.fillText(tr("encontro.card_nao_gostou"), W/2, H - 38);
 
       const blob = await gerarBlobCard(canvas);
-      if (!blob) throw new Error("Falha ao gerar imagem");
+      if (!blob) throw new Error(tr("link.erro_imagem"));
       let arquivo = null;
-      try { arquivo = new File([blob], "times-do-dia.png", { type: "image/png" }); } catch (e) { arquivo = null; }
-      const texto = "⚽ Times do dia — sorteados no Nerd do Campo!";
+      try { arquivo = new File([blob], `${tr("encontro.arquivo_times_dia")}.png`, { type: "image/png" }); } catch (e) { arquivo = null; }
+      const texto = tr("encontro.card_texto_compartilhar");
       if (podeCompartilharArquivo(arquivo)) {
         setProntoShare({ arquivo, blob, texto });
       } else {
-        baixarBlob(blob, "times-do-dia.png");
-        show("Imagem dos times baixada!", "success");
+        baixarBlob(blob, `${tr("encontro.arquivo_times_dia")}.png`);
+        show(tr("encontro.card_imagem_baixada"), "success");
       }
-    } catch (e) { show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error"); }
+    } catch (e) { show(tr("link.erro_imagem"), "error"); }
   }
 
   async function compartilharCardAgora() {
@@ -9808,8 +9826,8 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
     try { await navigator.share({ files: [prontoShare.arquivo], text: prontoShare.texto }); }
     catch (e) {
       if (e && e.name === "AbortError") return; // cancelou: mantém o modal
-      try { if (prontoShare.blob) baixarBlob(prontoShare.blob, "times-do-dia.png"); show("Não consegui abrir o compartilhamento, então baixei a imagem dos times.", "success"); }
-      catch (e2) { show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error"); }
+      try { if (prontoShare.blob) baixarBlob(prontoShare.blob, `${tr("encontro.arquivo_times_dia")}.png`); show(tr("encontro.card_sem_compartilhar"), "success"); }
+      catch (e2) { show(tr("link.erro_imagem"), "error"); }
     }
     setProntoShare(null);
   }
@@ -9819,68 +9837,68 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
   return (
     <>
       <div style={{ display:"flex", gap:8, flexWrap:"wrap", justifyContent:"flex-end" }}>
-        {timesSalvos && <Btn variant="secondary" onClick={() => prepararCard(timesSalvos)} style={{ fontSize:13, padding:"8px 16px", borderColor:"#25D366", color:"#25D366" }}>📲 Reenviar times no WhatsApp</Btn>}
-        <Btn onClick={abrir} disabled={!(timesInternos||[]).length} style={{ fontSize:13, padding:"8px 16px" }}>🎲 Sortear times</Btn>
+        {timesSalvos && <Btn variant="secondary" onClick={() => prepararCard(timesSalvos)} style={{ fontSize:13, padding:"8px 16px", borderColor:"#25D366", color:"#25D366" }}>{tr("encontro.reenviar_whatsapp")}</Btn>}
+        <Btn onClick={abrir} disabled={!(timesInternos||[]).length} style={{ fontSize:13, padding:"8px 16px" }}>{tr("encontro.sortear_times_btn")}</Btn>
       </div>
       {aberto && (
-        <Modal title="🎲 Sortear times" onClose={() => setAberto(false)}>
+        <Modal title={tr("encontro.sortear_times_btn")} onClose={() => setAberto(false)}>
           {passo === "config" && (
             <div>
-              <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:8 }}>De onde vêm os jogadores?</div>
+              <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:8 }}>{tr("encontro.sorteio_de_onde")}</div>
               <div style={{ display:"flex", gap:8, marginBottom:18 }}>
-                <Btn variant={fonte==="presenca"?"primary":"secondary"} onClick={() => { setFonte("presenca"); }} style={{ flex:1, fontSize:13 }}>Lista de presença</Btn>
-                <Btn variant={fonte==="todos"?"primary":"secondary"} onClick={() => { setFonte("todos"); }} style={{ flex:1, fontSize:13 }}>Todos os jogadores</Btn>
+                <Btn variant={fonte==="presenca"?"primary":"secondary"} onClick={() => { setFonte("presenca"); }} style={{ flex:1, fontSize:13 }}>{tr("encontro.fonte_presenca")}</Btn>
+                <Btn variant={fonte==="todos"?"primary":"secondary"} onClick={() => { setFonte("todos"); }} style={{ flex:1, fontSize:13 }}>{tr("encontro.fonte_todos")}</Btn>
               </div>
 
-              <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:8 }}>Quais times vão jogar?</div>
+              <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:8 }}>{tr("encontro.quais_times")}</div>
               <div style={{ display:"flex", flexWrap:"wrap", gap:8, marginBottom:18 }}>
-                {(timesInternos||[]).map(t => {
-                  const on = timesEscolhidos.includes(t.id_time_interno);
-                  return <button key={t.id_time_interno} onClick={() => setTimesEscolhidos(prev => on ? prev.filter(x=>x!==t.id_time_interno) : [...prev, t.id_time_interno])}
-                    style={{ padding:"8px 14px", borderRadius:8, border:`2px solid ${on?(t.cor||C.gold):C.border}`, background: on?(t.cor||C.gold):"transparent", color: on?"#0B3D2E":C.dim, fontWeight:700, fontSize:13, cursor:"pointer", fontFamily:"inherit" }}>{t.nome}</button>;
+                {(timesInternos||[]).map(ti => {
+                  const on = timesEscolhidos.includes(ti.id_time_interno);
+                  return <button key={ti.id_time_interno} aria-pressed={on} onClick={() => setTimesEscolhidos(prev => on ? prev.filter(x=>x!==ti.id_time_interno) : [...prev, ti.id_time_interno])}
+                    style={{ padding:"8px 14px", borderRadius:8, border:`2px solid ${on?(ti.cor||C.gold):C.border}`, background: on?(ti.cor||C.gold):"transparent", color: on?"#0B3D2E":C.dim, fontWeight:700, fontSize:13, cursor:"pointer", fontFamily:"inherit" }}>{ti.nome}</button>;
                 })}
               </div>
 
-              <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:8 }}>Quem entra ({candidatos.filter(j=>selecionados[j.id_jogador]).length}/{candidatos.length})</div>
+              <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:8 }}>{tr("encontro.quem_entra", { sel: candidatos.filter(j=>selecionados[j.id_jogador]).length, total: candidatos.length })}</div>
               <div style={{ maxHeight:220, overflowY:"auto", border:`1px solid ${C.border}`, borderRadius:8, padding:8, marginBottom:16 }}>
-                {candidatos.length === 0 && <div style={{ color:C.dim, fontSize:13, padding:8 }}>Nenhum jogador {fonte==="presenca"?"na lista de presença":"cadastrado"}.</div>}
+                {candidatos.length === 0 && <div style={{ color:C.dim, fontSize:13, padding:8 }}>{fonte==="presenca"?tr("encontro.nenhum_na_presenca"):tr("encontro.nenhum_cadastrado")}</div>}
                 {candidatos.map(j => (
                   <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:8, padding:"6px 4px", borderBottom:`1px solid ${C.border}33` }}>
-                    <input type="checkbox" checked={!!selecionados[j.id_jogador]} onChange={e => setSelecionados(s => ({ ...s, [j.id_jogador]: e.target.checked }))} />
+                    <input type="checkbox" aria-label={tr("encontro.incluir_jogador_aria", { nome: j.apelido || j.nome })} checked={!!selecionados[j.id_jogador]} onChange={e => setSelecionados(s => ({ ...s, [j.id_jogador]: e.target.checked }))} />
                     <span style={{ flex:1, fontSize:13, color:C.cream }}>{j.apelido || j.nome}</span>
                     <span style={{ fontSize:12, color:C.dim }}>{NIVEIS_FORCA[forcaDe(j.id_jogador)]?.estrelas}</span>
                   </div>
                 ))}
               </div>
               <div style={{ display:"flex", gap:10 }}>
-                <Btn variant="secondary" onClick={() => setPasso("ajuste")} style={{ flex:1, fontSize:13 }}>Ajustar força/posição</Btn>
-                <Btn onClick={executarSorteio} style={{ flex:1 }}>🎲 Sortear</Btn>
+                <Btn variant="secondary" onClick={() => setPasso("ajuste")} style={{ flex:1, fontSize:13 }}>{tr("encontro.ajustar_forca_posicao")}</Btn>
+                <Btn onClick={executarSorteio} style={{ flex:1 }}>{tr("encontro.sortear_btn")}</Btn>
               </div>
             </div>
           )}
 
           {passo === "ajuste" && (
             <div>
-              <div style={{ fontSize:13, color:C.dim, marginBottom:12, lineHeight:1.5 }}>Ajuste força e posição <b>só para este encontro</b>. Não altera o cadastro do jogador.</div>
+              <div style={{ fontSize:13, color:C.dim, marginBottom:12, lineHeight:1.5 }}>{tr("encontro.ajuste_desc_antes")}<b>{tr("encontro.ajuste_desc_negrito")}</b>{tr("encontro.ajuste_desc_depois")}</div>
               <div style={{ maxHeight:340, overflowY:"auto" }}>
                 {candidatos.filter(j=>selecionados[j.id_jogador]).map(j => (
                   <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 4px", borderBottom:`1px solid ${C.border}33` }}>
                     <span style={{ flex:1, fontSize:13, color:C.cream }}>{j.apelido || j.nome}</span>
-                    <select value={forcaDe(j.id_jogador)} onChange={e => setAjustes(a => ({ ...a, [j.id_jogador]: { ...a[j.id_jogador], forca: Number(e.target.value) } }))}
+                    <select value={forcaDe(j.id_jogador)} aria-label={tr("encontro.forca_aria", { nome: j.apelido || j.nome })} onChange={e => setAjustes(a => ({ ...a, [j.id_jogador]: { ...a[j.id_jogador], forca: Number(e.target.value) } }))}
                       style={{ background:C.bg, color:C.cream, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 6px", fontSize:12, fontFamily:"inherit" }}>
-                      {[1,2,3,4].map(n => <option key={n} value={n}>{NIVEIS_FORCA[n].nome}</option>)}
+                      {[1,2,3,4].map(n => <option key={n} value={n}>{tr("cadjogadores.forca_nome_" + n)}</option>)}
                     </select>
-                    <select value={posicaoDe(j.id_jogador)||""} onChange={e => setAjustes(a => ({ ...a, [j.id_jogador]: { ...a[j.id_jogador], id_posicao: e.target.value?Number(e.target.value):null } }))}
+                    <select value={posicaoDe(j.id_jogador)||""} aria-label={tr("encontro.posicao_aria", { nome: j.apelido || j.nome })} onChange={e => setAjustes(a => ({ ...a, [j.id_jogador]: { ...a[j.id_jogador], id_posicao: e.target.value?Number(e.target.value):null } }))}
                       style={{ background:C.bg, color:C.cream, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 6px", fontSize:12, fontFamily:"inherit", maxWidth:120 }}>
-                      <option value="">— posição —</option>
+                      <option value="">{tr("encontro.posicao_placeholder")}</option>
                       {posicoesSelecionaveis(posicoes).map(p => <option key={p.id_posicao} value={p.id_posicao}>{nomePosicaoExibicao(tr, p.nome)}</option>)}
                     </select>
                   </div>
                 ))}
               </div>
               <div style={{ display:"flex", gap:10, marginTop:14 }}>
-                <Btn variant="secondary" onClick={() => setPasso("config")} style={{ flex:1, fontSize:13 }}>Voltar</Btn>
-                <Btn onClick={executarSorteio} style={{ flex:1 }}>🎲 Sortear</Btn>
+                <Btn variant="secondary" onClick={() => setPasso("config")} style={{ flex:1, fontSize:13 }}>{tr("comum.voltar")}</Btn>
+                <Btn onClick={executarSorteio} style={{ flex:1 }}>{tr("encontro.sortear_btn")}</Btn>
               </div>
             </div>
           )}
@@ -9889,7 +9907,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
             <div>
               {ajustadoManual && (
                 <div style={{ background:`${C.gold}22`, border:`1px solid ${C.gold}`, borderRadius:8, padding:"8px 12px", marginBottom:12, fontSize:12, color:C.gold, fontWeight:700, textAlign:"center" }}>
-                  ⚠️ times ajustados manualmente
+                  {tr("encontro.card_ajustados_manual")}
                 </div>
               )}
               <div style={{ display:"grid", gridTemplateColumns:`repeat(${Math.min(resultado.length,2)}, 1fr)`, gap:12, marginBottom:14 }}>
@@ -9898,7 +9916,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
                   const somaForca = time.jogadores.reduce((s,j)=>s+(j.forca||2),0);
                   return (
                     <div key={time.id_time_interno} style={{ background:C.surf2, border:`2px solid ${ti?.cor||C.border}`, borderRadius:10, padding:12 }}>
-                      <div style={{ fontWeight:800, color:ti?.cor||C.gold, fontSize:15, marginBottom:8, textAlign:"center" }}>{ti?.nome || "Time"}</div>
+                      <div style={{ fontWeight:800, color:ti?.cor||C.gold, fontSize:15, marginBottom:8, textAlign:"center" }}>{ti?.nome || tr("encontro.card_time")}</div>
                       {time.jogadores.map(j => (
                         <div key={j.id_jogador} style={{ fontSize:13, color:C.cream, padding:"3px 0", display:"flex", justifyContent:"space-between", alignItems:"center", gap:6 }}>
                           <span style={{ flex:1 }}>{j.nome}</span>
@@ -9906,39 +9924,39 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
                           {/* mover para outro time */}
                           {resultado.length > 1 && (
                             <select value="" onChange={e => { if (e.target.value) moverJogador(j.id_jogador, time.id_time_interno, Number(e.target.value)); }}
-                              title="Mover para outro time"
+                              title={tr("encontro.mover_time_title")} aria-label={tr("encontro.mover_time_aria", { nome: j.nome })}
                               style={{ background:C.bg, color:C.dim, border:`1px solid ${C.border}`, borderRadius:5, fontSize:11, padding:"2px 4px", cursor:"pointer", fontFamily:"inherit" }}>
                               <option value="">↔</option>
-                              {resultado.filter(t => t.id_time_interno !== time.id_time_interno).map(t => (
-                                <option key={t.id_time_interno} value={t.id_time_interno}>→ {mapaTI[t.id_time_interno]?.nome}</option>
+                              {resultado.filter(eq => eq.id_time_interno !== time.id_time_interno).map(eq => (
+                                <option key={eq.id_time_interno} value={eq.id_time_interno}>→ {mapaTI[eq.id_time_interno]?.nome}</option>
                               ))}
                             </select>
                           )}
                         </div>
                       ))}
-                      <div style={{ fontSize:11, color:C.dim, marginTop:8, textAlign:"center", borderTop:`1px solid ${C.border}`, paddingTop:6 }}>{time.jogadores.length} jogadores · força {somaForca}</div>
+                      <div style={{ fontSize:11, color:C.dim, marginTop:8, textAlign:"center", borderTop:`1px solid ${C.border}`, paddingTop:6 }}>{tr(time.jogadores.length === 1 ? "encontro.jogadores_forca_sing" : "encontro.jogadores_forca_plur", { n: time.jogadores.length, forca: somaForca })}</div>
                     </div>
                   );
                 })}
               </div>
               <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:8 }}>
-                <Btn variant="secondary" onClick={executarSorteio} style={{ flex:1, fontSize:13 }}>🎲 Sortear de novo</Btn>
+                <Btn variant="secondary" onClick={executarSorteio} style={{ flex:1, fontSize:13 }}>{tr("encontro.sortear_de_novo")}</Btn>
               </div>
-              <Btn onClick={prepararCard} style={{ width:"100%", marginBottom:8, background:"#25D366", color:"#0B3D2E" }}>📲 Enviar times no WhatsApp</Btn>
-              <Btn variant="secondary" onClick={() => salvar()} disabled={salvando} style={{ width:"100%" }}>{salvando?"Salvando...":"✓ Confirmar e salvar times"}</Btn>
-              <div style={{ fontSize:11, color:C.dim, marginTop:10, textAlign:"center", lineHeight:1.5 }}>Mande os times no grupo antes de confirmar. 👆<br/>Use o ↔ ao lado do jogador para trocá-lo de time na mão.</div>
+              <Btn onClick={prepararCard} style={{ width:"100%", marginBottom:8, background:"#25D366", color:"#0B3D2E" }}>{tr("encontro.enviar_whatsapp")}</Btn>
+              <Btn variant="secondary" onClick={() => salvar()} disabled={salvando} style={{ width:"100%" }}>{salvando?tr("comum.salvando"):tr("encontro.confirmar_salvar_times")}</Btn>
+              <div style={{ fontSize:11, color:C.dim, marginTop:10, textAlign:"center", lineHeight:1.5 }}>{tr("encontro.sorteio_nota")}<br/>{tr("encontro.sorteio_nota2")}</div>
             </div>
           )}
         </Modal>
       )}
       {prontoShare && (
-        <Modal title="Card pronto!" onClose={() => setProntoShare(null)}>
+        <Modal title={tr("encontro.card_pronto_titulo")} onClose={() => setProntoShare(null)}>
           <div style={{ fontSize:14, color:C.cream, lineHeight:1.6, marginBottom:18 }}>
-            A imagem dos times está pronta. Toque em compartilhar para mandar no grupo. 👇
+            {tr("encontro.card_pronto_desc")}
           </div>
           <div style={{ display:"flex", gap:10 }}>
-            <Btn variant="secondary" onClick={() => setProntoShare(null)} style={{ flex:1 }}>Cancelar</Btn>
-            <Btn onClick={compartilharCardAgora} style={{ flex:2 }}>📲 Compartilhar agora</Btn>
+            <Btn variant="secondary" onClick={() => setProntoShare(null)} style={{ flex:1 }}>{tr("comum.cancelar")}</Btn>
+            <Btn onClick={compartilharCardAgora} style={{ flex:2 }}>{tr("link.compartilhar_agora")}</Btn>
           </div>
         </Modal>
       )}
@@ -9947,7 +9965,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
 }
 
 function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }) {
-  const { t: tr } = useIdioma();
+  const { t: tr, idioma } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const ehNovo = !encontro;
   const [idEncontro, setIdEncontro] = useState(encontro?.id_encontro || null);
@@ -9987,9 +10005,9 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
     setModalMovEnc(true);
   }
   async function salvarMovEnc() {
-    const tipo = (tiposMovEnc||[]).find(t => String(t.id_tipo_movimento)===String(formMovEnc.id_tipo_movimento));
-    if (!tipo) { show("Selecione o tipo.", "error"); return; }
-    if (!formMovEnc.valor || Number(formMovEnc.valor)<=0) { show("Informe um valor válido.", "error"); return; }
+    const tipo = (tiposMovEnc||[]).find(tp => String(tp.id_tipo_movimento)===String(formMovEnc.id_tipo_movimento));
+    if (!tipo) { show(tr("eventos.selecione_tipo"), "error"); return; }
+    if (!formMovEnc.valor || Number(formMovEnc.valor)<=0) { show(tr("eventos.valor_valido"), "error"); return; }
     setSavingMovEnc(true);
     try {
       await api.post(`movimento_caixa`, {
@@ -9998,31 +10016,31 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
         observacao: formMovEnc.observacao||null, origem:"encontro", id_encontro: idEncontro,
         registrado_por: emailUsuarioLogado(),
       });
-      show("Lançamento adicionado!"); setModalMovEnc(false); reloadMovsEnc();
-    } catch(e){ show("Erro: "+e.message, "error"); }
+      show(tr("eventos.lancamento_adicionado")); setModalMovEnc(false); reloadMovsEnc();
+    } catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
     finally { setSavingMovEnc(false); }
   }
   async function removerMovEnc(m) {
-    if (!(await confirmar("Remover este lançamento?", { perigoso:true, textoOk:"Remover" }))) return;
-    try { await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`); show("Removido."); reloadMovsEnc(); }
-    catch(e){ show("Erro: "+e.message, "error"); }
+    if (!(await confirmar(tr("eventos.remover_lancamento_confirma"), { perigoso:true, textoOk:tr("comum.remover") }))) return;
+    try { await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`); show(tr("comum.removido")); reloadMovsEnc(); }
+    catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
   }
 
-  const mapaTI = {}; (timesInternos||[]).forEach(t => { mapaTI[t.id_time_interno] = t; });
+  const mapaTI = {}; (timesInternos||[]).forEach(ti => { mapaTI[ti.id_time_interno] = ti; });
 
   // ── Salvar cabeçalho (cria o encontro) ──
   async function salvarCabecalho() {
-    if (!cabecalho.data) { show("Informe a data do encontro.", "error"); return; }
-    if (!linkLocalValido(cabecalho.link_local)) { show(`Link inválido. Recebido: "${String(cabecalho.link_local).slice(0,60)}". Cole um link do mapa.`, "error"); return; }
+    if (!cabecalho.data) { show(tr("encontro.informe_data"), "error"); return; }
+    if (!linkLocalValido(cabecalho.link_local)) { show(tr("comum.link_invalido_recebido", { link: String(cabecalho.link_local).slice(0,60) }), "error"); return; }
     setSavingCab(true);
     try {
       const _dataHora = montarDataHoraUTC(cabecalho.data, cabecalho.hora || "12:00");
       const body = { id_temporada: temporada.id_temporada, data: _dataHora, id_campo: cabecalho.id_campo ? Number(cabecalho.id_campo) : null, observacao: cabecalho.observacao || null, id_responsavel_lavagem: cabecalho.id_responsavel_lavagem ? Number(cabecalho.id_responsavel_lavagem) : null, link_local: normalizarLink(cabecalho.link_local) };
-      if (idEncontro) { await api.patch(`encontro?id_encontro=eq.${idEncontro}`, body); show("Encontro atualizado."); }
+      if (idEncontro) { await api.patch(`encontro?id_encontro=eq.${idEncontro}`, body); show(tr("encontro.atualizado")); }
       else {
         const r = await api.post("encontro", body);
         const novoId = Array.isArray(r) ? r[0]?.id_encontro : r?.id_encontro;
-        setIdEncontro(novoId); show("Encontro criado. Agora adicione os jogos e a presença.");
+        setIdEncontro(novoId); show(tr("encontro.criado_msg"));
       }
     } catch (e) { show(e.message, "error"); } finally { setSavingCab(false); }
   }
@@ -10038,29 +10056,29 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       {dialogo}
-      <Btn variant="secondary" onClick={onVoltar} style={{ alignSelf:"flex-start" }}>← Voltar</Btn>
+      <Btn variant="secondary" onClick={onVoltar} style={{ alignSelf:"flex-start" }}>{tr("comum.voltar")}</Btn>
 
       {/* Cabeçalho do encontro */}
       <Card>
-        <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14 }}>Dados do encontro</div>
+        <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14 }}>{tr("encontro.dados_titulo")}</div>
         <div className="campos-encontro">
-          <Input label="Data *" type="date" value={cabecalho.data} onChange={e => setCabecalho(c => ({ ...c, data: e.target.value }))} />
-          <Input label="Hora" type="time" value={cabecalho.hora} onChange={e => setCabecalho(c => ({ ...c, hora: e.target.value }))} />
-          <Select label="Local" value={cabecalho.id_campo} onChange={e => { const cp=(campos||[]).find(x=>String(x.id_campo)===String(e.target.value)); setCabecalho(c => ({ ...c, id_campo: e.target.value, link_local: cp?.link_local || "" })); }}>
+          <Input label={tr("jogos.data_obrigatoria_label")} type="date" value={cabecalho.data} onChange={e => setCabecalho(c => ({ ...c, data: e.target.value }))} />
+          <Input label={tr("encontro.hora_label")} type="time" value={cabecalho.hora} onChange={e => setCabecalho(c => ({ ...c, hora: e.target.value }))} />
+          <Select label={tr("comum.local")} value={cabecalho.id_campo} onChange={e => { const cp=(campos||[]).find(x=>String(x.id_campo)===String(e.target.value)); setCabecalho(c => ({ ...c, id_campo: e.target.value, link_local: cp?.link_local || "" })); }}>
             <option value="">—</option>
             {(campos||[]).map(c => <option key={c.id_campo} value={c.id_campo}>{c.nome}</option>)}
           </Select>
-          <Input label="Observação" value={cabecalho.observacao} onChange={e => setCabecalho(c => ({ ...c, observacao: e.target.value }))} />
-          <Input label="Link de localização (opcional)" placeholder="https://maps.google.com/..." value={cabecalho.link_local} onChange={e => setCabecalho(c => ({ ...c, link_local: e.target.value }))} />
-          <Select label="🧺 Responsável pela lavagem" value={cabecalho.id_responsavel_lavagem} onChange={e => setCabecalho(c => ({ ...c, id_responsavel_lavagem: e.target.value }))}>
+          <Input label={tr("comum.observacao")} value={cabecalho.observacao} onChange={e => setCabecalho(c => ({ ...c, observacao: e.target.value }))} />
+          <Input label={tr("comum.link_local_opcional")} placeholder="https://maps.google.com/..." value={cabecalho.link_local} onChange={e => setCabecalho(c => ({ ...c, link_local: e.target.value }))} />
+          <Select label={tr("encontro.responsavel_lavagem_label")} value={cabecalho.id_responsavel_lavagem} onChange={e => setCabecalho(c => ({ ...c, id_responsavel_lavagem: e.target.value }))}>
             <option value="">—</option>
             {(jogadores||[]).map(j => <option key={j.id_jogador} value={j.id_jogador}>{j.apelido || j.nome}</option>)}
           </Select>
         </div>
-        {!readOnly && <div style={{ marginTop:12 }}><Btn onClick={salvarCabecalho} disabled={savingCab}>{savingCab ? "Salvando..." : idEncontro ? "Atualizar dados" : "Criar encontro"}</Btn></div>}
+        {!readOnly && <div style={{ marginTop:12 }}><Btn onClick={salvarCabecalho} disabled={savingCab}>{savingCab ? tr("comum.salvando") : idEncontro ? tr("encontro.atualizar_dados") : tr("encontro.criar_encontro")}</Btn></div>}
       </Card>
 
-      {!idEncontro && <Card><div style={{ padding:16, color:C.dim, fontSize:13 }}>Salve os dados do encontro para liberar o cadastro de jogos e presença.</div></Card>}
+      {!idEncontro && <Card><div style={{ padding:16, color:C.dim, fontSize:13 }}>{tr("encontro.salve_para_liberar")}</div></Card>}
 
       {idEncontro && (
         <>
@@ -10075,9 +10093,9 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
             totais={{ totalPlacares, totalGolsJog, totalAssist, totalGolsContra, somaConfere, assistExcede }} statusAtual={encontro?.status} />
           {!readOnly && idEncontro && (timesInternos||[]).length < 2 && (
             <Card style={{ padding:16, fontSize:13, color:C.dim, lineHeight:1.6 }}>
-              🎲 <b style={{ color:C.cream }}>Sorteio de times:</b> cadastre pelo menos 2 times internos ativos
-              no menu <b style={{ color:C.cream }}>Times Internos</b> para sortear os times deste encontro.
-              {(timesInternos||[]).length === 1 ? " Hoje só há 1 ativo." : " Hoje não há nenhum ativo."}
+              {tr("encontro.sorteio_sem_times_antes")}<b style={{ color:C.cream }}>{tr("encontro.sorteio_sem_times_negrito")}</b>{tr("encontro.sorteio_sem_times_meio")}
+              <b style={{ color:C.cream }}>{tr("encontro.sorteio_sem_times_menu")}</b>{tr("encontro.sorteio_sem_times_fim")}
+              {(timesInternos||[]).length === 1 ? tr("encontro.sorteio_um_ativo") : tr("encontro.sorteio_nenhum_ativo")}
             </Card>
           )}
           {!readOnly && idEncontro && (timesInternos||[]).length >= 2 && (
@@ -10096,12 +10114,12 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
               <Card style={{ padding:"20px 24px" }}>
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16, flexWrap:"wrap", gap:8 }}>
                   <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700 }}>
-                    💵 Financeiro do Encontro
+                    {tr("jogos.fin_encontro_titulo")}
                   </div>
-                  {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={abrirMovEnc}>+ Lançar receita/despesa</Btn>}
+                  {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={abrirMovEnc}>{tr("jogos.lancar_receita_despesa")}</Btn>}
                 </div>
                 {(movsEnc||[]).length === 0 ? (
-                  <div style={{ color:C.dim, fontSize:13 }}>Nenhum lançamento financeiro neste encontro. Use para aluguel da quadra, juiz, material ou o rateio da galera.</div>
+                  <div style={{ color:C.dim, fontSize:13 }}>{tr("jogos.nenhum_lancamento_encontro")}</div>
                 ) : (
                   <>
                     <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:14 }}>
@@ -10109,16 +10127,16 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
                         <div key={m.id_movimento} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"6px 0", borderBottom:`1px solid ${C.border}`, fontSize:13 }}>
                           <span style={{ color:C.cream }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao)}{m.observacao?<span style={{ color:C.dim }}> — {m.observacao}</span>:""}</span>
                           <span style={{ display:"flex", gap:12, alignItems:"center" }}>
-                            <span style={{ color: m.natureza==="receita"?C.win:C.loss, fontWeight:700 }}>{m.natureza==="receita"?"+":"−"} {fmtMoeda(m.valor)}</span>
-                            {!readOnly && <button onClick={()=>removerMovEnc(m)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:14 }}>✕</button>}
+                            <span style={{ color: m.natureza==="receita"?C.win:C.loss, fontWeight:700 }}>{m.natureza==="receita"?"+":"−"} {fmtMoeda(m.valor, idioma)}</span>
+                            {!readOnly && <button onClick={()=>removerMovEnc(m)} aria-label={tr("jogos.remover_lancamento_aria")} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:14 }}>✕</button>}
                           </span>
                         </div>
                       ))}
                     </div>
                     <div style={{ display:"flex", gap:16, justifyContent:"flex-end", fontSize:13 }}>
-                      <span style={{ color:C.win }}>Receitas: {fmtMoeda(receitas)}</span>
-                      <span style={{ color:C.loss }}>Despesas: {fmtMoeda(despesas)}</span>
-                      <span style={{ fontWeight:800, color: saldo>=0?C.gold:C.loss }}>Saldo: {fmtMoeda(saldo)}</span>
+                      <span style={{ color:C.win }}>{tr("jogos.receitas_valor", { valor: fmtMoeda(receitas, idioma) })}</span>
+                      <span style={{ color:C.loss }}>{tr("jogos.despesas_valor", { valor: fmtMoeda(despesas, idioma) })}</span>
+                      <span style={{ fontWeight:800, color: saldo>=0?C.gold:C.loss }}>{tr("jogos.saldo_valor", { valor: fmtMoeda(saldo, idioma) })}</span>
                     </div>
                   </>
                 )}
@@ -10127,18 +10145,18 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
           })()}
 
           {modalMovEnc && (
-            <Modal title="Lançar no financeiro do encontro" onClose={() => setModalMovEnc(false)}>
+            <Modal title={tr("encontro.lancar_fin_titulo")} onClose={() => setModalMovEnc(false)}>
               <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-                <Select label="Tipo *" value={formMovEnc.id_tipo_movimento} onChange={e => setFormMovEnc(f => ({ ...f, id_tipo_movimento: e.target.value }))}>
-                  <option value="">Selecione...</option>
+                <Select label={tr("encontro.tipo_obrigatorio_label")} value={formMovEnc.id_tipo_movimento} onChange={e => setFormMovEnc(f => ({ ...f, id_tipo_movimento: e.target.value }))}>
+                  <option value="">{tr("comum.selecione")}</option>
                   {(tiposMovEnc||[]).map(tp => <option key={tp.id_tipo_movimento} value={tp.id_tipo_movimento}>{nomeTipoMovExibicao(tr, tp.descricao)} ({tp.natureza === "receita" ? tr("comum.receita") : tr("comum.despesa")})</option>)}
                 </Select>
-                <Input label="Valor (R$) *" type="number" inputMode="decimal" value={formMovEnc.valor} onChange={e => setFormMovEnc(f => ({ ...f, valor: e.target.value }))} placeholder="0,00" />
-                <Input label="Data" type="date" value={formMovEnc.data_movimento} onChange={e => setFormMovEnc(f => ({ ...f, data_movimento: e.target.value }))} />
-                <Input label="Observação" value={formMovEnc.observacao} onChange={e => setFormMovEnc(f => ({ ...f, observacao: e.target.value }))} placeholder="Ex: aluguel da quadra, juiz do dia..." />
+                <Input label={tr("encontro.valor_obrigatorio_label")} type="number" inputMode="decimal" value={formMovEnc.valor} onChange={e => setFormMovEnc(f => ({ ...f, valor: e.target.value }))} placeholder={tr("encontro.valor_placeholder")} />
+                <Input label={tr("comum.data")} type="date" value={formMovEnc.data_movimento} onChange={e => setFormMovEnc(f => ({ ...f, data_movimento: e.target.value }))} />
+                <Input label={tr("comum.observacao")} value={formMovEnc.observacao} onChange={e => setFormMovEnc(f => ({ ...f, observacao: e.target.value }))} placeholder={tr("encontro.obs_fin_placeholder")} />
                 <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
-                  <Btn variant="secondary" onClick={() => setModalMovEnc(false)}>Cancelar</Btn>
-                  <Btn onClick={salvarMovEnc} disabled={savingMovEnc}>{savingMovEnc ? "Salvando..." : "Lançar"}</Btn>
+                  <Btn variant="secondary" onClick={() => setModalMovEnc(false)}>{tr("comum.cancelar")}</Btn>
+                  <Btn onClick={salvarMovEnc} disabled={savingMovEnc}>{savingMovEnc ? tr("comum.salvando") : tr("encontro.lancar_btn")}</Btn>
                 </div>
               </div>
             </Modal>
@@ -10148,7 +10166,7 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
           <BlocoCraque tipo="encontro" idRef={idEncontro} idTime={idTime}
             placarPronto={totalPlacares > 0}
             estado={craqueEnc.votacao_craque} idCraque={craqueEnc.id_craque}
-            time={{ nome: _timeEnc?.[0]?.nome || "Meu Time" }} subtitulo={cabecalho.local || "Encontro"}
+            time={{ nome: _timeEnc?.[0]?.nome || tr("comum.meu_time") }} subtitulo={cabecalho.local || tr("encontro.subtitulo_padrao")}
             elegiveis={(parts||[]).map(pt => ({ id_jogador: pt.id_jogador, nome: pt.jogador?.nome, apelido: pt.jogador?.apelido, camisa: pt.camisa ?? pt.jogador?.camisa, foto_url: pt.jogador?.foto_url }))}
             dataRef={cabecalho.data} show={show} readOnly={readOnly}
             onMudou={async () => { try { const r = await api.get(`encontro?id_encontro=eq.${idEncontro}&select=votacao_craque,id_craque&limit=1`); if (r?.[0]) setCraqueEnc(r[0]); } catch {} }} />
@@ -10160,6 +10178,7 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
 
 // Jogos do rodízio (placar entre times internos)
 function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload, show, readOnly, totalPlacares }) {
+  const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const [form, setForm] = useState({ a:"", b:"", pa:"0", pb:"0" });
   const [saving, setSaving] = useState(false);
@@ -10174,16 +10193,15 @@ function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload, show,
       ordem: j.ordem||"", observacao: j.observacao||"",
     }));
     exportarExcel(dados, [
-      { key:"id_encontro_jogo", label:"id",       width:8,  descricao:"NÃO altere. Vazio = novo jogo." },
-      { key:"time_a",   label:"time_a",   width:16, descricao:"Nome exato do time interno A." },
-      { key:"placar_a", label:"placar_a", width:10, descricao:"Gols do time A." },
-      { key:"placar_b", label:"placar_b", width:10, descricao:"Gols do time B." },
-      { key:"time_b",   label:"time_b",   width:16, descricao:"Nome exato do time interno B." },
-      { key:"ordem",    label:"ordem",    width:8,  descricao:"Ordem do jogo no dia (opcional)." },
-      { key:"observacao", label:"observacao", width:30, descricao:"Observações." },
-    ], "jogos_encontro",
-    ["- time_a e time_b devem ser nomes exatos de times internos ativos.",
-     "- id preenchido atualiza; vazio cria novo jogo.", "- placares são números."]);
+      { key:"id_encontro_jogo", label:"id",       width:8,  descricao:tr("encontro.planilha_jogo_id_desc") },
+      { key:"time_a",   label:"time_a",   width:16, descricao:tr("encontro.planilha_time_a_desc") },
+      { key:"placar_a", label:"placar_a", width:10, descricao:tr("encontro.planilha_placar_a_desc") },
+      { key:"placar_b", label:"placar_b", width:10, descricao:tr("encontro.planilha_placar_b_desc") },
+      { key:"time_b",   label:"time_b",   width:16, descricao:tr("encontro.planilha_time_b_desc") },
+      { key:"ordem",    label:"ordem",    width:8,  descricao:tr("encontro.planilha_ordem_desc") },
+      { key:"observacao", label:"observacao", width:30, descricao:tr("encontro.planilha_obs_desc") },
+    ], tr("encontro.arquivo_jogos"),
+    [tr("encontro.planilha_jogos_inst1"), tr("encontro.planilha_jogos_inst2"), tr("encontro.planilha_jogos_inst3")]);
   }
 
   async function confirmarImport() {
@@ -10193,8 +10211,8 @@ function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload, show,
       for (const row of dados) {
         const na = String(row["time_a"]||"").trim().toUpperCase();
         const nb = String(row["time_b"]||"").trim().toUpperCase();
-        const ta = (timesInternos||[]).find(t => t.nome.toUpperCase() === na);
-        const tb = (timesInternos||[]).find(t => t.nome.toUpperCase() === nb);
+        const ta = (timesInternos||[]).find(ti => ti.nome.toUpperCase() === na);
+        const tb = (timesInternos||[]).find(ti => ti.nome.toUpperCase() === nb);
         if (!ta || !tb) continue;
         const body = {
           id_encontro: idEncontro, id_time_interno_a: ta.id_time_interno, id_time_interno_b: tb.id_time_interno,
@@ -10204,22 +10222,22 @@ function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload, show,
         if (row["id"]) await api.patch(`encontro_jogo?id_encontro_jogo=eq.${row["id"]}`, body);
         else await api.post("encontro_jogo", body);
       }
-      show("Jogos importados!"); setResultadoImport(null); reload();
+      show(tr("encontro.jogos_importados")); setResultadoImport(null); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
   async function addJogo() {
-    if (!form.a || !form.b) { show("Selecione os dois times internos.", "error"); return; }
-    if (form.a === form.b) { show("Os dois times devem ser diferentes.", "error"); return; }
+    if (!form.a || !form.b) { show(tr("encontro.selecione_dois_times"), "error"); return; }
+    if (form.a === form.b) { show(tr("encontro.times_diferentes"), "error"); return; }
     setSaving(true);
     try {
       await api.post("encontro_jogo", { id_encontro: idEncontro, id_time_interno_a: Number(form.a), id_time_interno_b: Number(form.b), placar_a: Number(form.pa)||0, placar_b: Number(form.pb)||0, ordem: (jogos.length+1) });
-      setForm({ a:"", b:"", pa:"0", pb:"0" }); show("Jogo adicionado."); reload();
+      setForm({ a:"", b:"", pa:"0", pb:"0" }); show(tr("encontro.jogo_adicionado")); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
   async function removerJogo(id) {
-    if (!(await confirmar("Remover este jogo?", { perigoso:true, textoOk:"Remover" }))) return;
-    try { await api.delete(`encontro_jogo?id_encontro_jogo=eq.${id}`); show("Jogo removido."); reload(); }
+    if (!(await confirmar(tr("encontro.remover_jogo_confirma"), { perigoso:true, textoOk:tr("comum.remover") }))) return;
+    try { await api.delete(`encontro_jogo?id_encontro_jogo=eq.${id}`); show(tr("encontro.jogo_removido")); reload(); }
     catch (e) { show(e.message, "error"); }
   }
 
@@ -10227,7 +10245,7 @@ function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload, show,
     <Card>
       {dialogo}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8, marginBottom:14 }}>
-        <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>Jogos do dia (rodízio)</div>
+        <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{tr("encontro.jogos_dia_titulo")}</div>
         {!readOnly && (
           <BotoesImportExport
             onExportar={exportarJogosFn}
@@ -10236,18 +10254,18 @@ function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload, show,
               try {
                 const rows = await lerExcel(file);
                 const erros = []; let validos = 0;
-                const tiNomes = new Set((timesInternos||[]).map(t => t.nome.toUpperCase()));
+                const tiNomes = new Set((timesInternos||[]).map(ti => ti.nome.toUpperCase()));
                 rows.forEach((row, i) => {
                   const linha = i + 2;
                   const na = String(row["time_a"]||"").trim().toUpperCase();
                   const nb = String(row["time_b"]||"").trim().toUpperCase();
-                  if (!na || !nb) { erros.push({ linha, mensagem: "time_a e time_b são obrigatórios." }); return; }
-                  if (!tiNomes.has(na)) { erros.push({ linha, mensagem: `Time '${row["time_a"]}' não encontrado.` }); return; }
-                  if (!tiNomes.has(nb)) { erros.push({ linha, mensagem: `Time '${row["time_b"]}' não encontrado.` }); return; }
-                  if (na === nb) { erros.push({ linha, mensagem: "Os dois times devem ser diferentes." }); return; }
+                  if (!na || !nb) { erros.push({ linha, mensagem: tr("encontro.import_times_obrigatorios") }); return; }
+                  if (!tiNomes.has(na)) { erros.push({ linha, mensagem: tr("encontro.import_time_nao_encontrado", { nome: row["time_a"] }) }); return; }
+                  if (!tiNomes.has(nb)) { erros.push({ linha, mensagem: tr("encontro.import_time_nao_encontrado", { nome: row["time_b"] }) }); return; }
+                  if (na === nb) { erros.push({ linha, mensagem: tr("encontro.times_diferentes") }); return; }
                   validos++;
                 });
-                setResultadoImport({ erros, validos, mensagem: `${validos} jogo(s) a importar.`, _dados: rows });
+                setResultadoImport({ erros, validos, mensagem: tr(validos === 1 ? "encontro.import_jogos_msg_sing" : "encontro.import_jogos_msg_plur", { n: validos }), _dados: rows });
               } catch(e) { show(e.message, "error"); } finally { setLoadingImport(null); }
             }}
             loadingImport={loadingImport==="jogos"}
@@ -10264,30 +10282,31 @@ function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload, show,
           <span style={{ fontWeight:800, color:C.gold, fontSize:15 }}>{j.placar_b}</span>
           <span style={{ fontSize:13 }}>{mapaTI[j.id_time_interno_b]?.nome || "?"}</span>
           <span style={{ display:"inline-block", width:12, height:12, borderRadius:"50%", background:mapaTI[j.id_time_interno_b]?.cor||C.dim }} />
-          {!readOnly && <Btn variant="secondary" style={{ marginLeft:"auto", fontSize:11, padding:"4px 8px" }} onClick={() => removerJogo(j.id_encontro_jogo)}>✕</Btn>}
+          {!readOnly && <button aria-label={tr("encontro.remover_jogo_aria")} style={{ marginLeft:"auto", background:C.surf2, border:"none", borderRadius:8, color:C.cream, fontFamily:"inherit", fontWeight:700, fontSize:11, padding:"4px 8px", cursor:"pointer" }} onClick={() => removerJogo(j.id_encontro_jogo)}>✕</button>}
         </div>
       ))}
-      {jogos.length === 0 && <div style={{ color:C.dim, fontSize:13, marginBottom:8 }}>Nenhum jogo ainda.</div>}
+      {jogos.length === 0 && <div style={{ color:C.dim, fontSize:13, marginBottom:8 }}>{tr("encontro.nenhum_jogo")}</div>}
       {!readOnly && (
         <div style={{ display:"flex", gap:8, alignItems:"flex-end", marginTop:8, flexWrap:"wrap" }}>
-          <Select label="Time A" value={form.a} onChange={e => setForm(f => ({ ...f, a:e.target.value }))} style={{ minWidth:120 }}>
-            <option value="">—</option>{timesInternos.map(t => <option key={t.id_time_interno} value={t.id_time_interno}>{t.nome}</option>)}
+          <Select label={tr("encontro.time_a_label")} value={form.a} onChange={e => setForm(f => ({ ...f, a:e.target.value }))} style={{ minWidth:120 }}>
+            <option value="">—</option>{timesInternos.map(ti => <option key={ti.id_time_interno} value={ti.id_time_interno}>{ti.nome}</option>)}
           </Select>
-          <Input label="Placar" type="number" min="0" value={form.pa} onChange={e => setForm(f => ({ ...f, pa:e.target.value }))} style={{ width:70 }} />
-          <Input label="Placar" type="number" min="0" value={form.pb} onChange={e => setForm(f => ({ ...f, pb:e.target.value }))} style={{ width:70 }} />
-          <Select label="Time B" value={form.b} onChange={e => setForm(f => ({ ...f, b:e.target.value }))} style={{ minWidth:120 }}>
-            <option value="">—</option>{timesInternos.map(t => <option key={t.id_time_interno} value={t.id_time_interno}>{t.nome}</option>)}
+          <Input label={tr("comum.placar")} type="number" min="0" value={form.pa} onChange={e => setForm(f => ({ ...f, pa:e.target.value }))} style={{ width:70 }} />
+          <Input label={tr("comum.placar")} type="number" min="0" value={form.pb} onChange={e => setForm(f => ({ ...f, pb:e.target.value }))} style={{ width:70 }} />
+          <Select label={tr("encontro.time_b_label")} value={form.b} onChange={e => setForm(f => ({ ...f, b:e.target.value }))} style={{ minWidth:120 }}>
+            <option value="">—</option>{timesInternos.map(ti => <option key={ti.id_time_interno} value={ti.id_time_interno}>{ti.nome}</option>)}
           </Select>
-          <Btn onClick={addJogo} disabled={saving}>+ Jogo</Btn>
+          <Btn onClick={addJogo} disabled={saving}>{tr("encontro.add_jogo_btn")}</Btn>
         </div>
       )}
-      <div style={{ fontSize:12, color:C.dim, marginTop:10 }}>Total de gols nos placares do dia: <b style={{ color:C.gold }}>{totalPlacares}</b></div>
+      <div style={{ fontSize:12, color:C.dim, marginTop:10 }}>{tr("encontro.total_gols_placares")} <b style={{ color:C.gold }}>{totalPlacares}</b></div>
     </Card>
   );
 }
 
 // Presença + estatísticas agregadas do jogador no dia
 function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI, reload, show, readOnly, totais, statusAtual }) {
+  const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const [addJog, setAddJog] = useState("");
   const [saving, setSaving] = useState(false);
@@ -10307,20 +10326,18 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
       amarelos: p.cartao_amarelo||0, vermelhos: p.cartao_vermelho||0, observacao: p.observacao||"",
     }));
     exportarExcel(dados, [
-      { key:"id_jogador",   label:"id_jogador",   width:10, descricao:"NÃO altere. Identifica o jogador." },
-      { key:"jogador",      label:"jogador",      width:22, descricao:"Nome (referência; não altere)." },
-      { key:"camisa",       label:"camisa",       width:8,  descricao:"Camisa (referência)." },
-      { key:"time_interno", label:"time_interno", width:16, descricao:"Nome EXATO do time interno do jogador no dia." },
-      { key:"gols",         label:"gols",         width:8,  descricao:"Gols no dia." },
-      { key:"assistencias", label:"assistencias", width:12, descricao:"Assistências no dia." },
-      { key:"gols_contra",  label:"gols_contra",  width:12, descricao:"Gols contra no dia." },
-      { key:"amarelos",     label:"amarelos",     width:10, descricao:"Cartões amarelos." },
-      { key:"vermelhos",    label:"vermelhos",    width:10, descricao:"Cartões vermelhos." },
-      { key:"observacao",   label:"observacao",   width:30, descricao:"Observações." },
-    ], "estatisticas_encontro",
-    ["- Exporte com os presentes já adicionados, preencha os números e reimporte.",
-     "- 'time_interno' deve ser o nome exato de um time interno ativo.",
-     "- Linhas com id_jogador em branco são ignoradas."]);
+      { key:"id_jogador",   label:"id_jogador",   width:10, descricao:tr("encontro.planilha_stats_id_desc") },
+      { key:"jogador",      label:"jogador",      width:22, descricao:tr("encontro.planilha_jogador_desc") },
+      { key:"camisa",       label:"camisa",       width:8,  descricao:tr("encontro.planilha_camisa_desc") },
+      { key:"time_interno", label:"time_interno", width:16, descricao:tr("encontro.planilha_ti_desc") },
+      { key:"gols",         label:"gols",         width:8,  descricao:tr("encontro.planilha_gols_dia_desc") },
+      { key:"assistencias", label:"assistencias", width:12, descricao:tr("encontro.planilha_assist_dia_desc") },
+      { key:"gols_contra",  label:"gols_contra",  width:12, descricao:tr("encontro.planilha_gc_dia_desc") },
+      { key:"amarelos",     label:"amarelos",     width:10, descricao:tr("encontro.planilha_amarelos_desc") },
+      { key:"vermelhos",    label:"vermelhos",    width:10, descricao:tr("encontro.planilha_vermelhos_desc") },
+      { key:"observacao",   label:"observacao",   width:30, descricao:tr("encontro.planilha_obs_desc") },
+    ], tr("encontro.arquivo_stats"),
+    [tr("encontro.planilha_stats_inst1"), tr("encontro.planilha_stats_inst2"), tr("encontro.planilha_stats_inst3")]);
   }
 
   async function confirmarImport() {
@@ -10330,7 +10347,7 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
       for (const row of dados) {
         const idJog = Number(row["id_jogador"]); if (!idJog) continue;
         const tiNome = String(row["time_interno"]||"").trim().toUpperCase();
-        const ti = (timesInternos||[]).find(t => t.nome.toUpperCase() === tiNome);
+        const ti = (timesInternos||[]).find(ti2 => ti2.nome.toUpperCase() === tiNome);
         const existente = (parts||[]).find(p => p.id_jogador === idJog);
         const body = {
           id_encontro: idEncontro, id_jogador: idJog,
@@ -10342,7 +10359,7 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
         if (existente) await api.patch(`encontro_participacao?id_encontro_part=eq.${existente.id_encontro_part}`, body);
         else await api.post("encontro_participacao", body);
       }
-      show("Estatísticas importadas!"); setResultadoImport(null); reload();
+      show(tr("encontro.stats_importadas")); setResultadoImport(null); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
 
@@ -10352,7 +10369,7 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
     setSaving(true);
     try {
       await api.post("encontro_participacao", { id_encontro: idEncontro, id_jogador: Number(addJog), id_time_interno: null, gols:0, assistencias:0, gols_contra:0, cartao_amarelo:0, cartao_vermelho:0 });
-      setAddJog(""); show("Presença registrada."); reload();
+      setAddJog(""); show(tr("encontro.presenca_registrada")); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
   // Traz os confirmados "Vou" (jogadores cadastrados) como presença. Convidados são ignorados.
@@ -10360,20 +10377,20 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
     setSaving(true);
     try {
       const links = await api.get(`link_confirmacao?tipo=eq.encontro&id_ref=eq.${idEncontro}&select=id_link&limit=1`);
-      if (!links?.[0]) { show("Nenhum link de confirmação foi gerado para este encontro.", "error"); setSaving(false); return; }
+      if (!links?.[0]) { show(tr("encontro.sem_link_encontro"), "error"); setSaving(false); return; }
       const confs = await api.get(`confirmacao_presenca?id_link=eq.${links[0].id_link}&status=eq.vou&id_jogador=not.is.null&select=id_jogador`);
       const jaPresentesSet = new Set((parts||[]).map(p => p.id_jogador));
       const aAdicionar = (confs||[]).filter(c => !jaPresentesSet.has(c.id_jogador));
       const convidados = await api.get(`confirmacao_presenca?id_link=eq.${links[0].id_link}&status=eq.vou&id_jogador=is.null&select=id_confirmacao`);
       if (aAdicionar.length === 0) {
-        show((convidados||[]).length > 0 ? `Todos os jogadores confirmados já estão na lista. ${convidados.length} convidado(s) foram ignorados.` : "Nenhum jogador novo confirmado para trazer.");
+        show((convidados||[]).length > 0 ? tr("encontro.confirmados_ja_lista_convidados", { n: convidados.length }) : tr("jogos.nenhum_confirmado_novo"));
         setSaving(false); return;
       }
       for (const c of aAdicionar) {
         await api.post("encontro_participacao", { id_encontro: idEncontro, id_jogador: c.id_jogador, id_time_interno: null, gols:0, assistencias:0, gols_contra:0, cartao_amarelo:0, cartao_vermelho:0 });
       }
-      const aviso = (convidados||[]).length > 0 ? ` (${convidados.length} convidado(s) ignorado(s) — cadastre-os como jogador se quiser incluí-los)` : "";
-      show(`${aAdicionar.length} jogador(es) confirmado(s) adicionado(s)!${aviso}`); reload();
+      const aviso = (convidados||[]).length > 0 ? tr("encontro.convidados_ignorados_cadastro_sufixo", { n: convidados.length }) : "";
+      show(tr(aAdicionar.length === 1 ? "encontro.confirmados_add_sing" : "encontro.confirmados_add_plur", { n: aAdicionar.length }) + aviso); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
   async function atualizarCampo(p, campo, valor) {
@@ -10381,20 +10398,20 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
     catch (e) { show(e.message, "error"); }
   }
   async function removerPresenca(id) {
-    if (!(await confirmar("Remover este jogador do encontro?", { perigoso:true, textoOk:"Remover" }))) return;
-    try { await api.delete(`encontro_participacao?id_encontro_part=eq.${id}`); show("Removido."); reload(); }
+    if (!(await confirmar(tr("encontro.remover_jogador_encontro_confirma"), { perigoso:true, textoOk:tr("comum.remover") }))) return;
+    try { await api.delete(`encontro_participacao?id_encontro_part=eq.${id}`); show(tr("comum.removido")); reload(); }
     catch (e) { show(e.message, "error"); }
   }
 
   // Salvar status (conferência): aplica regra de bloqueio e marca pendência
   const [salvandoStatus, setSalvandoStatus] = useState(false);
   async function salvarConferencia() {
-    if (totais.assistExcede) { show("Assistências do dia não podem passar os gols do dia. Ajuste antes de salvar.", "error"); return; }
+    if (totais.assistExcede) { show(tr("encontro.assist_excede_erro"), "error"); return; }
     setSalvandoStatus(true);
     try {
       const novoStatus = totais.somaConfere ? "ok" : "pendente_conferencia";
       await api.patch(`encontro?id_encontro=eq.${idEncontro}`, { status: novoStatus });
-      show(totais.somaConfere ? "Encontro conferido e salvo (OK)." : "Salvo como pendente de conferência (a soma não fechou).");
+      show(totais.somaConfere ? tr("encontro.conferido_ok") : tr("encontro.pendente_salvo"));
     } catch (e) { show(e.message, "error"); } finally { setSalvandoStatus(false); }
   }
 
@@ -10402,7 +10419,7 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
     <Card>
       {dialogo}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8, marginBottom:14 }}>
-        <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>Presença e estatísticas do dia</div>
+        <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{tr("encontro.presenca_stats_titulo")}</div>
         {!readOnly && (
           <BotoesImportExport
             onExportar={exportarStats}
@@ -10411,15 +10428,15 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
               try {
                 const rows = await lerExcel(file);
                 const erros = []; let validos = 0;
-                const tiNomes = new Set((timesInternos||[]).map(t => t.nome.toUpperCase()));
+                const tiNomes = new Set((timesInternos||[]).map(ti => ti.nome.toUpperCase()));
                 rows.forEach((row, i) => {
                   const linha = i + 2;
                   if (!Number(row["id_jogador"])) return; // ignora linha sem jogador
                   const ti = String(row["time_interno"]||"").trim().toUpperCase();
-                  if (ti && !tiNomes.has(ti)) { erros.push({ linha, mensagem: `Time interno '${row["time_interno"]}' não encontrado.` }); return; }
+                  if (ti && !tiNomes.has(ti)) { erros.push({ linha, mensagem: tr("encontro.import_ti_nao_encontrado", { nome: row["time_interno"] }) }); return; }
                   validos++;
                 });
-                setResultadoImport({ erros, validos, mensagem: `${validos} jogador(es) com estatísticas a importar.`, _dados: rows.filter(r => Number(r["id_jogador"])) });
+                setResultadoImport({ erros, validos, mensagem: tr(validos === 1 ? "encontro.import_stats_msg_sing" : "encontro.import_stats_msg_plur", { n: validos }), _dados: rows.filter(row2 => Number(row2["id_jogador"])) });
               } catch(e) { show(e.message, "error"); } finally { setLoadingImport(null); }
             }}
             loadingImport={loadingImport==="stats"}
@@ -10429,61 +10446,61 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
         <thead><tr style={{ background:C.surf2 }}>
-          {["Jogador","Time interno","Gols","Assist.","G.Contra","🟨","🟥",""].map(h => <th key={h} style={{ padding:"7px 8px", textAlign:"left", fontSize:10, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
+          {[[tr("comum.jogador"),null],[tr("encontro.col_time_interno"),null],[tr("comum.gols"),null],[tr("comum.assist_curta"),null],[tr("encontro.col_g_contra"),tr("jogos.col_gc_title")],["🟨",tr("jogos.col_amarelo_title")],["🟥",tr("jogos.col_vermelho_title")],["",null]].map(([h,tit],hi) => <th key={hi} title={tit || undefined} style={{ padding:"7px 8px", textAlign:"left", fontSize:10, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
         </tr></thead>
         <tbody>
           {(parts||[]).map(p => (
             <tr key={p.id_encontro_part} style={{ borderBottom:`1px solid ${C.border}` }}>
               <td style={{ padding:"6px 8px", fontWeight:700, whiteSpace:"nowrap" }}>{p.jogador?.apelido || p.jogador?.nome || "?"}</td>
               <td style={{ padding:"6px 8px" }}>
-                <select disabled={readOnly} value={p.id_time_interno||""} onChange={e => atualizarCampo(p, "id_time_interno", e.target.value)} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:12 }}>
-                  <option value="">—</option>{timesInternos.map(t => <option key={t.id_time_interno} value={t.id_time_interno}>{t.nome}</option>)}
+                <select disabled={readOnly} value={p.id_time_interno||""} aria-label={tr("encontro.time_interno_de_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} onChange={e => atualizarCampo(p, "id_time_interno", e.target.value)} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:12 }}>
+                  <option value="">—</option>{timesInternos.map(ti => <option key={ti.id_time_interno} value={ti.id_time_interno}>{ti.nome}</option>)}
                 </select>
               </td>
               {["gols","assistencias","gols_contra","cartao_amarelo","cartao_vermelho"].map(campo => (
                 <td key={campo} style={{ padding:"6px 8px" }}>
-                  <input disabled={readOnly} type="number" min="0" defaultValue={p[campo]||0} onBlur={e => atualizarCampo(p, campo, e.target.value)} style={{ width:46, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:12 }} />
+                  <input disabled={readOnly} type="number" min="0" defaultValue={p[campo]||0} aria-label={tr("encontro.campo_de_aria", { campo: { gols: tr("comum.gols"), assistencias: tr("comum.assistencias"), gols_contra: tr("jogos.col_gc_title"), cartao_amarelo: tr("jogos.col_amarelo_title"), cartao_vermelho: tr("jogos.col_vermelho_title") }[campo] || campo, nome: p.jogador?.apelido || p.jogador?.nome || "" })} onBlur={e => atualizarCampo(p, campo, e.target.value)} style={{ width:46, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:12 }} />
                 </td>
               ))}
-              <td style={{ padding:"6px 8px" }}>{!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"3px 7px" }} onClick={() => removerPresenca(p.id_encontro_part)}>✕</Btn>}</td>
+              <td style={{ padding:"6px 8px" }}>{!readOnly && <button aria-label={tr("encontro.remover_presenca_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} style={{ background:C.surf2, border:"none", borderRadius:8, color:C.cream, fontFamily:"inherit", fontWeight:700, fontSize:11, padding:"3px 7px", cursor:"pointer" }} onClick={() => removerPresenca(p.id_encontro_part)}>✕</button>}</td>
             </tr>
           ))}
-          {(parts||[]).length === 0 && <tr><td colSpan={8} style={{ padding:"14px 8px", textAlign:"center", color:C.dim, fontSize:13 }}>Ninguém registrado ainda. Adicione os presentes abaixo.</td></tr>}
+          {(parts||[]).length === 0 && <tr><td colSpan={8} style={{ padding:"14px 8px", textAlign:"center", color:C.dim, fontSize:13 }}>{tr("encontro.ninguem_registrado")}</td></tr>}
         </tbody>
       </table></div>
 
       {!readOnly && (
         <div className="presenca-acoes" style={{ display:"flex", gap:8, alignItems:"flex-end", marginTop:10, flexWrap:"wrap" }}>
-          <Select label="Adicionar presente" value={addJog} onChange={e => setAddJog(e.target.value)} style={{ minWidth:200, flex:1 }}>
-            <option value="">Selecione um jogador...</option>
+          <Select label={tr("encontro.add_presente_label")} value={addJog} onChange={e => setAddJog(e.target.value)} style={{ minWidth:200, flex:1 }}>
+            <option value="">{tr("encontro.selecione_jogador_ph")}</option>
             {disponiveis.map(j => <option key={j.id_jogador} value={j.id_jogador}>#{j.camisa} — {j.apelido || j.nome}</option>)}
           </Select>
-          <Btn onClick={adicionarPresenca} disabled={saving || !addJog}>+ Presença</Btn>
-          <Btn variant="secondary" onClick={trazerConfirmados} disabled={saving}>📲 Trazer confirmados</Btn>
+          <Btn onClick={adicionarPresenca} disabled={saving || !addJog}>{tr("encontro.presenca_btn")}</Btn>
+          <Btn variant="secondary" onClick={trazerConfirmados} disabled={saving}>{tr("comum.trazer_confirmados")}</Btn>
         </div>
       )}
-      <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>Para marcar presença, basta adicionar o jogador (mesmo com tudo zero).</div>
+      <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>{tr("encontro.presenca_nota")}</div>
 
       {/* Validações */}
       <div style={{ marginTop:16, display:"flex", flexDirection:"column", gap:8 }}>
         <div style={{ fontSize:12, color:C.dim }}>
-          Placares: <b style={{ color:C.gold }}>{totais.totalPlacares}</b> · Jogadores: <b style={{ color:C.gold }}>{totais.totalGolsJog}</b> gols + <b style={{ color:C.gold }}>{totais.totalGolsContra}</b> gol(s) contra = <b style={{ color:C.gold }}>{totais.totalGolsJog + totais.totalGolsContra}</b> · Assistências: <b style={{ color:C.gold }}>{totais.totalAssist}</b>
+          {tr("encontro.totais_linha")} <b style={{ color:C.gold }}>{totais.totalPlacares}</b> · {tr("encontro.totais_jogadores")} <b style={{ color:C.gold }}>{totais.totalGolsJog}</b> {tr("encontro.totais_gols")} <b style={{ color:C.gold }}>{totais.totalGolsContra}</b> {tr(totais.totalGolsContra === 1 ? "encontro.totais_gol_contra_sing" : "encontro.totais_gol_contra_plur")} <b style={{ color:C.gold }}>{totais.totalGolsJog + totais.totalGolsContra}</b> · {tr("encontro.totais_assist")} <b style={{ color:C.gold }}>{totais.totalAssist}</b>
         </div>
         {totais.assistExcede && (
           <div style={{ background:C.loss+"18", border:`1px solid ${C.loss}`, borderRadius:7, padding:"10px 12px", fontSize:12, color:"#ff8a87" }}>
-            🚫 Assistências ({totais.totalAssist}) não podem passar os gols dos jogadores ({totais.totalGolsJog}). Ajuste antes de salvar.
+            {tr("encontro.assist_excede_aviso", { assist: totais.totalAssist, gols: totais.totalGolsJog })}
           </div>
         )}
         {!totais.somaConfere && !totais.assistExcede && (
           <div style={{ background:C.gold+"18", border:`1px solid ${C.gold}`, borderRadius:7, padding:"10px 12px", fontSize:12, color:C.gold }}>
-            ⚠️ A soma dos placares ({totais.totalPlacares}) não fecha com gols + gols contra ({totais.totalGolsJog + totais.totalGolsContra}). Você pode salvar mesmo assim — o encontro ficará pendente de conferência.
+            {tr("encontro.soma_nao_fecha_aviso", { placares: totais.totalPlacares, soma: totais.totalGolsJog + totais.totalGolsContra })}
           </div>
         )}
         {totais.somaConfere && !totais.assistExcede && (
-          <div style={{ background:C.win+"18", border:`1px solid ${C.win}`, borderRadius:7, padding:"10px 12px", fontSize:12, color:C.win }}>✅ A conta fecha: placares = gols + gols contra.</div>
+          <div style={{ background:C.win+"18", border:`1px solid ${C.win}`, borderRadius:7, padding:"10px 12px", fontSize:12, color:C.win }}>{tr("encontro.conta_fecha")}</div>
         )}
         {!readOnly && (
-          <div><Btn onClick={salvarConferencia} disabled={salvandoStatus || totais.assistExcede}>{salvandoStatus ? "Salvando..." : "Salvar conferência"}</Btn></div>
+          <div><Btn onClick={salvarConferencia} disabled={salvandoStatus || totais.assistExcede}>{salvandoStatus ? tr("comum.salvando") : tr("encontro.salvar_conferencia")}</Btn></div>
         )}
       </div>
     </Card>
@@ -11390,6 +11407,7 @@ function ConfigTime({ idTime, show, readOnly }) {
 // tipo: "partida" | "encontro" · placarPronto: trava (não abre sem placar salvo)
 // ============================================================================
 function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, elegiveis, dataRef, time, subtitulo, onMudou, show, readOnly }) {
+  const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const [token, setToken] = useState(null);
   const [tally, setTally] = useState(null);
@@ -11409,9 +11427,9 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
 
   // apuração (quando aberta/encerrada)
   async function apurar(tk) {
-    const t = tk || token; if (!t) return;
+    const tkUso = tk || token; if (!tkUso) return;
     try {
-      const r = await api.post("rpc/craque_apurar", { p_token: t });
+      const r = await api.post("rpc/craque_apurar", { p_token: tkUso });
       if (!r?.erro) setTally(r.resultado || []);
     } catch { /* best-effort */ }
   }
@@ -11435,9 +11453,9 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
       const tabela = tipo === "partida" ? "partida" : "encontro";
       const idCol = tipo === "partida" ? "id_partida" : "id_encontro";
       await api.patch(`${tabela}?${idCol}=eq.${idRef}`, { votacao_craque: "aberta", id_craque: null });
-      show("Votação aberta! Compartilhe o link com a galera.");
+      show(tr("craque.votacao_aberta_msg"));
       onMudou && onMudou();
-    } catch (e) { show("Erro ao abrir: " + e.message, "error"); }
+    } catch (e) { show(tr("craque.erro_abrir", { msg: e.message }), "error"); }
     finally { setAbrindo(false); }
   }
 
@@ -11446,8 +11464,8 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
       const tabela = tipo === "partida" ? "partida" : "encontro";
       const idCol = tipo === "partida" ? "id_partida" : "id_encontro";
       await api.patch(`${tabela}?${idCol}=eq.${idRef}`, { votacao_craque: "aberta", id_craque: null });
-      show("Votação reaberta."); onMudou && onMudou();
-    } catch (e) { show("Erro: " + e.message, "error"); }
+      show(tr("craque.votacao_reaberta")); onMudou && onMudou();
+    } catch (e) { show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
   }
 
   function abrirCoroar() {
@@ -11457,21 +11475,21 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
   }
 
   async function coroar() {
-    if (!escolhaCraque) { show("Escolha o craque.", "error"); return; }
+    if (!escolhaCraque) { show(tr("craque.escolha_craque"), "error"); return; }
     try {
       const tabela = tipo === "partida" ? "partida" : "encontro";
       const idCol = tipo === "partida" ? "id_partida" : "id_encontro";
       await api.patch(`${tabela}?${idCol}=eq.${idRef}`, { votacao_craque: "encerrada", id_craque: escolhaCraque });
-      show("Craque coroado! 🏆"); setModalCoroar(false); onMudou && onMudou();
-    } catch (e) { show("Erro: " + e.message, "error"); }
+      show(tr("craque.coroado_msg")); setModalCoroar(false); onMudou && onMudou();
+    } catch (e) { show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
   }
 
   async function copiarLink() {
     try {
       const tk = await garantirToken();
       await navigator.clipboard.writeText(urlBase + tk);
-      show("Link copiado! Cole no grupo pra galera votar.");
-    } catch { show("Não consegui copiar — tente novamente.", "error"); }
+      show(tr("craque.link_copiado"));
+    } catch { show(tr("craque.erro_copiar"), "error"); }
   }
 
   const inic = (j) => ((j.apelido || j.nome || "?").trim().slice(0, 2)).toUpperCase();
@@ -11505,7 +11523,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
 
     // cabeçalho
     ctx.fillStyle = GOLD; ctx.font = "800 44px Arial";
-    ctx.fillText(`🏆 CRAQUE ${tipo === "encontro" ? "DO ENCONTRO" : "DA PARTIDA"}`, W/2, 92);
+    ctx.fillText(tr(tipo === "encontro" ? "craque.card_titulo_encontro" : "craque.card_titulo_partida"), W/2, 92);
     ctx.fillStyle = DIM; ctx.font = "26px Arial";
     const dataFmt = dataRef ? fmtDataParede(dataRef) : "";
     ctx.fillText([subtitulo, dataFmt].filter(Boolean).join(" · ").slice(0, 48), W/2, 134);
@@ -11533,12 +11551,12 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
     ctx.fillStyle = CREAM; ctx.font = "800 80px Arial"; ctx.textAlign = "center";
     ctx.fillText((craque ? (craque.apelido || craque.nome) : "—").toUpperCase().slice(0, 18), W/2, 620);
     ctx.fillStyle = DIM; ctx.font = "30px Arial";
-    const sub = [craque?.posicao, craque?.camisa != null ? `Camisa ${craque.camisa}` : null].filter(Boolean).join(" · ");
+    const sub = [craque?.posicao ? nomePosicaoExibicao(tr, craque.posicao) : null, craque?.camisa != null ? tr("craque.camisa_n", { n: craque.camisa }) : null].filter(Boolean).join(" · ");
     if (sub) ctx.fillText(sub, W/2, 664);
 
     // selo de votos
     ctx.font = "700 34px Arial";
-    const txt = `⭐ Eleito pela galera com ${votos} voto${votos === 1 ? "" : "s"}`;
+    const txt = tr(votos === 1 ? "craque.card_votos_sing" : "craque.card_votos_plur", { n: votos });
     const tw = ctx.measureText(txt).width + 76;
     ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
     const bx = W/2 - tw/2, by = 716, bh = 74;
@@ -11548,7 +11566,7 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
 
     // frase
     ctx.fillStyle = DIM; ctx.font = "28px Arial";
-    ctx.fillText("A torcida escolheu. O craque da rodada é ele!", W/2, 860);
+    ctx.fillText(tr("craque.card_frase"), W/2, 860);
 
     // rodapé marca
     desenharLogoCard(ctx, _logoCache, 90, H-92, 40, "⚽");
@@ -11561,8 +11579,8 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
   async function compartilharCard() {
     setGerandoCard(true);
     try {
-      await compartilharCanvas(desenharCardCraque,"craque-nerd-do-campo.png",null,show);
-    } catch (e) { if (e?.name !== "AbortError") show("Não consegui gerar o card. Tente novamente.", "error"); }
+      await compartilharCanvas(desenharCardCraque,`${tr("craque.arquivo_card")}.png`,null,show);
+    } catch (e) { if (e?.name !== "AbortError") show(tr("craque.card_erro"), "error"); }
     finally { setGerandoCard(false); }
   }
 
@@ -11574,23 +11592,23 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
     <Card style={{ padding: "20px 24px" }}>
       {dialogo}
       <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700, marginBottom: 14 }}>
-        🏆 Craque {tipo === "encontro" ? "do Encontro" : "da Partida"}
+        {tr(tipo === "encontro" ? "craque.titulo_encontro" : "craque.titulo_partida")}
       </div>
 
       {/* Sem placar: trava */}
       {!placarPronto && (estado == null || estado === undefined) ? (
         <div style={{ color: C.dim, fontSize: 13 }}>
-          A votação do craque libera <b style={{ color: C.cream }}>depois que o placar do jogo estiver salvo</b>. Registre o resultado primeiro.
+          {tr("craque.travado_antes")}<b style={{ color: C.cream }}>{tr("craque.travado_negrito")}</b>{tr("craque.travado_depois")}
         </div>
       ) : estado == null || estado === undefined ? (
         <>
-          <div style={{ color: C.dim, fontSize: 13, marginBottom: 14 }}>Abra a votação e mande o link no grupo — a galera escolhe o craque, sem precisar de login.</div>
-          {!readOnly && <Btn onClick={abrirVotacao} disabled={abrindo}>{abrindo ? "Abrindo..." : "🏆 Abrir votação do craque"}</Btn>}
+          <div style={{ color: C.dim, fontSize: 13, marginBottom: 14 }}>{tr("craque.abrir_desc")}</div>
+          {!readOnly && <Btn onClick={abrirVotacao} disabled={abrindo}>{abrindo ? tr("craque.abrindo") : tr("craque.abrir_btn")}</Btn>}
         </>
       ) : estado === "aberta" ? (
         <>
           <div style={{ background: C.surf2, borderRadius: 8, padding: "10px 12px", fontSize: 12, color: C.dim, marginBottom: 14 }}>
-            🟢 Votação <b style={{ color: C.win }}>aberta</b> · {(tally || []).reduce((s, x) => s + Number(x.votos), 0)} voto(s) · compartilhe o link no grupo.
+            {tr("craque.aberta_status_antes")}<b style={{ color: C.win }}>{tr("craque.aberta_negrito")}</b>{tr((tally || []).reduce((s, x) => s + Number(x.votos), 0) === 1 ? "craque.aberta_votos_sing" : "craque.aberta_votos_plur", { n: (tally || []).reduce((s, x) => s + Number(x.votos), 0) })}
           </div>
           {ord.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
@@ -11610,13 +11628,13 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
               ))}
             </div>
           )}
-          {token && <input readOnly value={urlBase+token} onFocus={e=>e.target.select()} style={{width:"100%",boxSizing:"border-box",background:C.bg,border:`1px solid ${C.border}`,borderRadius:6,color:C.cream,fontSize:12,padding:"8px 10px",fontFamily:"monospace",marginBottom:10}}/>}
-          <div style={{fontSize:11,color:C.dim,marginBottom:10}}>Qualquer pessoa com o link pode votar, sem login.</div>
+          {token && <input readOnly value={urlBase+token} aria-label={tr("craque.link_aria")} onFocus={e=>e.target.select()} style={{width:"100%",boxSizing:"border-box",background:C.bg,border:`1px solid ${C.border}`,borderRadius:6,color:C.cream,fontSize:12,padding:"8px 10px",fontFamily:"monospace",marginBottom:10}}/>}
+          <div style={{fontSize:11,color:C.dim,marginBottom:10}}>{tr("craque.qualquer_pessoa_vota")}</div>
           {!readOnly && (
             <div style={{ display: "flex", gap: 8 }}>
-              <Btn variant="secondary" style={{ flex: 1 }} onClick={copiarLink}>🔗 Copiar link</Btn>
-              <Btn variant="secondary" style={{ flex: 1, color:C.loss }} onClick={async()=>{ if(!(await confirmar("Revogar o link de votação? O link antigo para de funcionar e um novo é gerado na hora (votos mantidos).", { perigoso:true, textoOk:"Revogar link" })))return; try{ const novo=(crypto?.randomUUID?crypto.randomUUID().replace(/-/g,""):(Math.random().toString(36).slice(2)+Date.now().toString(36))); exigirLinhas(await api.patch(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}`,{token:novo}), "O link NÃO foi revogado (sem permissão ou link já removido). O link antigo continua valendo."); setToken(novo); show("Link antigo revogado — novo link gerado (votos mantidos)."); }catch(e){ show("Não consegui revogar: " + e.message,"error"); } }}>Revogar link</Btn>
-              <Btn style={{ flex: 1 }} onClick={abrirCoroar} disabled={ord.length === 0}>🏆 Encerrar e coroar</Btn>
+              <Btn variant="secondary" style={{ flex: 1 }} onClick={copiarLink}>{tr("craque.copiar_link_btn")}</Btn>
+              <Btn variant="secondary" style={{ flex: 1, color:C.loss }} onClick={async()=>{ if(!(await confirmar(tr("craque.revogar_confirma"), { perigoso:true, textoOk:tr("craque.revogar_btn") })))return; try{ const novo=(crypto?.randomUUID?crypto.randomUUID().replace(/-/g,""):(Math.random().toString(36).slice(2)+Date.now().toString(36))); exigirLinhas(await api.patch(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}`,{token:novo}), tr("craque.revogar_sem_permissao")); setToken(novo); show(tr("craque.revogado_msg")); }catch(e){ show(tr("craque.revogar_erro", { msg: e.message }),"error"); } }}>{tr("craque.revogar_btn")}</Btn>
+              <Btn style={{ flex: 1 }} onClick={abrirCoroar} disabled={ord.length === 0}>{tr("craque.encerrar_coroar_btn")}</Btn>
             </div>
           )}
         </>
@@ -11625,38 +11643,38 @@ function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraque, eleg
           {/* encerrada */}
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
             {craqueObj?.foto_url
-              ? <img src={craqueObj.foto_url} alt="" style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover", border: `2px solid ${C.gold}` }} />
+              ? <img src={craqueObj.foto_url} alt={tr("craque.foto_alt", { nome: craqueObj.apelido || craqueObj.nome || "" })} style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover", border: `2px solid ${C.gold}` }} />
               : <span style={{ width: 52, height: 52, borderRadius: "50%", background: C.surf2, border: `2px solid ${C.gold}`, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800 }}>{craqueObj ? inic(craqueObj) : "🏆"}</span>}
             <div>
-              <div style={{ fontSize: 11, color: C.gold, fontWeight: 700, textTransform: "uppercase" }}>Craque eleito</div>
+              <div style={{ fontSize: 11, color: C.gold, fontWeight: 700, textTransform: "uppercase" }}>{tr("craque.eleito_label")}</div>
               <div style={{ fontSize: 18, fontWeight: 900, color: C.cream }}>{craqueObj ? (craqueObj.apelido || craqueObj.nome) : "—"}</div>
             </div>
           </div>
           {!readOnly && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Btn style={{ flex: 1, minWidth: 160 }} onClick={compartilharCard} disabled={gerandoCard}>{gerandoCard ? "Gerando..." : "📸 Compartilhar card"}</Btn>
-              <Btn variant="secondary" style={{ flex: 1, minWidth: 120 }} onClick={reabrir}>↺ Reabrir</Btn>
-              <Btn variant="secondary" style={{ flex: 1, minWidth: 120 }} onClick={copiarLink}>🔗 Link</Btn>
+              <Btn style={{ flex: 1, minWidth: 160 }} onClick={compartilharCard} disabled={gerandoCard}>{gerandoCard ? tr("comum.gerando") : tr("craque.compartilhar_card_btn")}</Btn>
+              <Btn variant="secondary" style={{ flex: 1, minWidth: 120 }} onClick={reabrir}>{tr("craque.reabrir_btn")}</Btn>
+              <Btn variant="secondary" style={{ flex: 1, minWidth: 120 }} onClick={copiarLink}>{tr("craque.link_btn")}</Btn>
             </div>
           )}
         </>
       )}
 
       {modalCoroar && (
-        <Modal title="Encerrar e coroar o craque" onClose={() => setModalCoroar(false)}>
+        <Modal title={tr("craque.modal_coroar_titulo")} onClose={() => setModalCoroar(false)}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {empatados.length > 1 && (
               <div style={{ background: C.surf2, borderRadius: 8, padding: "10px 12px", fontSize: 12, color: C.gold }}>
-                ⚖️ Empate com {maxVotos} voto(s)! Escolha quem será o craque:
+                {tr(maxVotos === 1 ? "craque.empate_sing" : "craque.empate_plur", { n: maxVotos })}
               </div>
             )}
-            <Select label="Craque" value={escolhaCraque || ""} onChange={e => setEscolhaCraque(Number(e.target.value))}>
-              <option value="">Selecione...</option>
-              {ord.map(x => <option key={x.id_jogador} value={x.id_jogador}>{x.apelido || x.nome} — {x.votos} voto(s)</option>)}
+            <Select label={tr("craque.craque_label")} value={escolhaCraque || ""} onChange={e => setEscolhaCraque(Number(e.target.value))}>
+              <option value="">{tr("comum.selecione")}</option>
+              {ord.map(x => <option key={x.id_jogador} value={x.id_jogador}>{tr(x.votos === 1 ? "craque.opcao_votos_sing" : "craque.opcao_votos_plur", { nome: x.apelido || x.nome, n: x.votos })}</option>)}
             </Select>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <Btn variant="secondary" onClick={() => setModalCoroar(false)}>Cancelar</Btn>
-              <Btn onClick={coroar}>🏆 Coroar</Btn>
+              <Btn variant="secondary" onClick={() => setModalCoroar(false)}>{tr("comum.cancelar")}</Btn>
+              <Btn onClick={coroar}>{tr("craque.coroar_btn")}</Btn>
             </div>
           </div>
         </Modal>
