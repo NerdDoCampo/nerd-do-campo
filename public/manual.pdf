@@ -1,511 +1,493 @@
 %PDF-1.4
 1 0 obj
-<< /Type /Catalog /Pages 2 0 R >>
-endobj
-2 0 obj
-<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R 21 0 R 23 0 R 25 0 R 27 0 R] /Count 12 >>
-endobj
-3 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
 endobj
-4 0 obj
-<< /Length 3067 >>
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+3 0 obj
+<< /Length 3800 >>
 stream
-BT /F1 20 Tf 45 800 Td (Manual do Usuário) Tj ET
-BT /F1 11 Tf 45 764 Td (Guia completo para administradores de times) Tj ET
-BT /F1 11 Tf 45 737 Td (Versão 1.45.2 · 2026) Tj ET
-BT /F1 15 Tf 45 710 Td (Novidades desta versão) Tj ET
-BT /F1 11 Tf 45 679 Td (• v1.45.2: correção urgente — a tela Ajuda voltou a abrir normalmente; também foram) Tj ET
-BT /F1 11 Tf 45 663 Td (corrigidos outros pontos que poderiam travar convocação, importação de times internos,) Tj ET
-BT /F1 11 Tf 45 647 Td (financeiro do encontro, configurações do time e apuração do Craque.) Tj ET
-BT /F1 11 Tf 45 620 Td (• v1.45.1: polimento do Financeiro traduzido — nomes dos tipos padrão de movimentação) Tj ET
-BT /F1 11 Tf 45 604 Td (\(Doação, Patrocínio, Rifa, Aluguel campo/ônibus, Pagamento juiz e outros\) agora aparecem) Tj ET
-BT /F1 11 Tf 45 588 Td (em inglês/espanhol na lista, no caixa, nos filtros e no relatório; o modal do link de) Tj ET
-BT /F1 11 Tf 45 572 Td (confirmação de presença de evento/encontro também foi traduzido por completo. Tipos) Tj ET
-BT /F1 11 Tf 45 556 Td (criados pelo time continuam com o nome que você cadastrou.) Tj ET
-BT /F1 11 Tf 45 529 Td (• v1.45.1: Financeiro completo em inglês e espanhol — Mensalidades \(controle mensal,) Tj ET
-BT /F1 11 Tf 45 513 Td (inadimplentes e relatório por mês\), Tipos de Movimentação, Caixa \(extrato, filtros,) Tj ET
-BT /F1 11 Tf 45 497 Td (lançamento manual e exportações Excel/CSV/PDF\), Relatório Financeiro e Eventos) Tj ET
-BT /F1 11 Tf 45 481 Td (\(vendedores, relatório de vendas e metas\). Valores continuam em reais \(R$\), só a) Tj ET
-BT /F1 11 Tf 45 465 Td (formatação de moeda, datas e meses segue o idioma escolhido nas bandeiras.) Tj ET
-BT /F1 11 Tf 45 438 Td (• v1.44.1: títulos das telas de Cadastros, botões, cabeçalho, rodapé, dicas do menu e) Tj ET
-BT /F1 11 Tf 45 422 Td (nomes de posições traduzidos em inglês e espanhol, sem textos em português vazando.) Tj ET
-BT /F1 11 Tf 45 395 Td (• Cadastros \(Campos, Posições, Adversários, Jogadores e Premiação\) e importação por) Tj ET
-BT /F1 11 Tf 45 379 Td (planilha traduzidos para inglês e espanhol; troque o idioma pelas bandeiras no topo do) Tj ET
-BT /F1 11 Tf 45 363 Td (painel.) Tj ET
-BT /F1 11 Tf 45 336 Td (• Regras reforçadas: camisa única na partida em todos os caminhos, uma partida por dia) Tj ET
-BT /F1 11 Tf 45 320 Td (por time, gol contra do adversário sempre registrável e mensalidade paga a menor aparece) Tj ET
-BT /F1 11 Tf 45 304 Td (como parcial.) Tj ET
-BT /F1 11 Tf 45 277 Td (• Correções de confiança: temporada atual abre por padrão, horário igual em todas as) Tj ET
-BT /F1 11 Tf 45 261 Td (telas, compartilhar imagem funcionando, caixa manual e marcar todos como pagos.) Tj ET
-BT /F1 11 Tf 45 234 Td (• Administrador novo começa só visualizando; o gestor libera editar módulo a módulo.) Tj ET
-BT /F1 15 Tf 45 207 Td (Sumário) Tj ET
-BT /F1 11 Tf 45 176 Td (1) Tj ET
-BT /F1 11 Tf 45 149 Td (O que é o Nerd do Campo?) Tj ET
-BT /F1 11 Tf 45 122 Td (2) Tj ET
-BT /F1 11 Tf 45 95 Td (Como acessar o sistema) Tj ET
-BT /F1 11 Tf 45 68 Td (3) Tj ET
+BT /F2 20 Tf 48 788 Td (Manual do Usuário) Tj ET
+BT /F1 10.5 Tf 48 752 Td (Guia completo para administradores de times) Tj ET
+BT /F1 10.5 Tf 48 732 Td (Versão 1.46.0 · 2026) Tj ET
+BT /F2 14 Tf 48 706 Td (Novidades desta versão) Tj ET
+BT /F1 10.5 Tf 48 676 Td (- v1.46.0: Jogos completo em inglês e espanhol - Partidas \(lista, ficha, escalação, gols) Tj ET
+BT /F1 10.5 Tf 48 661 Td (simples e detalhados, cartões, substituições, WO/adiada, presença, convocação e cards de) Tj ET
+BT /F1 10.5 Tf 48 646 Td (compartilhamento\), Encontros da turma fechada \(presença, sorteio, jogos do rodízio, lavagem) Tj ET
+BT /F1 10.5 Tf 48 631 Td (e conferência\), Times Internos e votação/apuração do Craque na ficha. A Ajuda \(perguntas) Tj ET
+BT /F1 10.5 Tf 48 616 Td (frequentes\) também foi traduzida. Datas e horários seguem o idioma escolhido nas bandeiras;) Tj ET
+BT /F1 10.5 Tf 48 601 Td (nomes cadastrados pelo time continuam como estão.) Tj ET
+BT /F1 10.5 Tf 48 581 Td (- v1.45.2: correção urgente - a tela Ajuda voltou a abrir normalmente; também foram) Tj ET
+BT /F1 10.5 Tf 48 566 Td (corrigidos outros pontos que poderiam travar convocação, importação de times internos,) Tj ET
+BT /F1 10.5 Tf 48 551 Td (financeiro do encontro, configurações do time e apuração do Craque.) Tj ET
+BT /F1 10.5 Tf 48 531 Td (- v1.45.1: polimento do Financeiro traduzido - nomes dos tipos padrão de movimentação) Tj ET
+BT /F1 10.5 Tf 48 516 Td (\(Doação, Patrocínio, Rifa, Aluguel campo/ônibus, Pagamento juiz e outros\) agora aparecem em) Tj ET
+BT /F1 10.5 Tf 48 501 Td (inglês/espanhol na lista, no caixa, nos filtros e no relatório; o modal do link de) Tj ET
+BT /F1 10.5 Tf 48 486 Td (confirmação de presença de evento/encontro também foi traduzido por completo. Tipos criados) Tj ET
+BT /F1 10.5 Tf 48 471 Td (pelo time continuam com o nome que você cadastrou.) Tj ET
+BT /F1 10.5 Tf 48 451 Td (- v1.45.1: Financeiro completo em inglês e espanhol - Mensalidades \(controle mensal,) Tj ET
+BT /F1 10.5 Tf 48 436 Td (inadimplentes e relatório por mês\), Tipos de Movimentação, Caixa \(extrato, filtros,) Tj ET
+BT /F1 10.5 Tf 48 421 Td (lançamento manual e exportações Excel/CSV/PDF\), Relatório Financeiro e Eventos \(vendedores,) Tj ET
+BT /F1 10.5 Tf 48 406 Td (relatório de vendas e metas\). Valores continuam em reais \(R$\), só a formatação de moeda,) Tj ET
+BT /F1 10.5 Tf 48 391 Td (datas e meses segue o idioma escolhido nas bandeiras.) Tj ET
+BT /F1 10.5 Tf 48 371 Td (- v1.44.1: títulos das telas de Cadastros, botões, cabeçalho, rodapé, dicas do menu e nomes) Tj ET
+BT /F1 10.5 Tf 48 356 Td (de posições traduzidos em inglês e espanhol, sem textos em português vazando.) Tj ET
+BT /F1 10.5 Tf 48 336 Td (- Cadastros \(Campos, Posições, Adversários, Jogadores e Premiação\) e importação por) Tj ET
+BT /F1 10.5 Tf 48 321 Td (planilha traduzidos para inglês e espanhol; troque o idioma pelas bandeiras no topo do) Tj ET
+BT /F1 10.5 Tf 48 306 Td (painel.) Tj ET
+BT /F1 10.5 Tf 48 286 Td (- Regras reforçadas: camisa única na partida em todos os caminhos, uma partida por dia por) Tj ET
+BT /F1 10.5 Tf 48 271 Td (time, gol contra do adversário sempre registrável e mensalidade paga a menor aparece como) Tj ET
+BT /F1 10.5 Tf 48 256 Td (parcial.) Tj ET
+BT /F1 10.5 Tf 48 236 Td (- Correções de confiança: temporada atual abre por padrão, horário igual em todas as telas,) Tj ET
+BT /F1 10.5 Tf 48 221 Td (compartilhar imagem funcionando, caixa manual e marcar todos como pagos.) Tj ET
+BT /F1 10.5 Tf 48 201 Td (- Administrador novo começa só visualizando; o gestor libera editar módulo a módulo.) Tj ET
+BT /F2 14 Tf 48 175 Td (Sumário) Tj ET
+BT /F1 10.5 Tf 48 145 Td (1) Tj ET
+BT /F1 10.5 Tf 48 125 Td (O que é o Nerd do Campo?) Tj ET
+BT /F1 10.5 Tf 48 105 Td (2) Tj ET
+BT /F1 10.5 Tf 48 85 Td (Como acessar o sistema) Tj ET
 endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 23 0 R /MediaBox [0 0 595 842] /Contents 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
 endobj
 5 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+<< /Length 2581 >>
+stream
+BT /F1 10.5 Tf 48 794 Td (3) Tj ET
+BT /F1 10.5 Tf 48 774 Td (App Público - para torcedores \(e cadastrar meu time\)) Tj ET
+BT /F1 10.5 Tf 48 754 Td (4) Tj ET
+BT /F1 10.5 Tf 48 734 Td (Painel Admin - navegação no celular e no computador) Tj ET
+BT /F1 10.5 Tf 48 714 Td (5) Tj ET
+BT /F1 10.5 Tf 48 694 Td (Meu Time, Temporadas e Cadastros \(em cards\)) Tj ET
+BT /F1 10.5 Tf 48 674 Td (6) Tj ET
+BT /F1 10.5 Tf 48 654 Td (Partidas e seletor de temporada) Tj ET
+BT /F1 10.5 Tf 48 634 Td (7) Tj ET
+BT /F1 10.5 Tf 48 614 Td (Turma Fechada, Encontros e Sorteio de Times) Tj ET
+BT /F1 10.5 Tf 48 594 Td (8) Tj ET
+BT /F1 10.5 Tf 48 574 Td (Eventos, Confirmação de presença e Financeiro) Tj ET
+BT /F1 10.5 Tf 48 554 Td (9) Tj ET
+BT /F1 10.5 Tf 48 534 Td (Craque da Partida e do Encontro \(votação da galera\)) Tj ET
+BT /F1 10.5 Tf 48 514 Td (10 Premiação - Lenda do Ano e craques de cada categoria) Tj ET
+BT /F1 10.5 Tf 48 494 Td (11 Compartilhar imagens no grupo) Tj ET
+BT /F1 10.5 Tf 48 474 Td (12 Administradores do time \(solicitar novo admin\)) Tj ET
+BT /F1 10.5 Tf 48 454 Td (13 Acesso, senha e privacidade) Tj ET
+BT /F1 10.5 Tf 48 434 Td (14 Feedback e dúvidas frequentes) Tj ET
+BT /F2 14 Tf 48 408 Td (1 · O que é o Nerd do Campo?) Tj ET
+BT /F1 10.5 Tf 48 378 Td (Sistema online para times de futebol amador gerenciarem estatísticas, escalações, partidas,) Tj ET
+BT /F1 10.5 Tf 48 363 Td (resultados e) Tj ET
+BT /F1 10.5 Tf 48 343 Td (finanças - tudo num só lugar, no celular ou no computador. O App Público mostra) Tj ET
+BT /F1 10.5 Tf 48 328 Td (estatísticas a qualquer) Tj ET
+BT /F1 10.5 Tf 48 308 Td (pessoa e permite que times solicitem cadastro. O Painel Admin é exclusivo do gestor:) Tj ET
+BT /F1 10.5 Tf 48 293 Td (cadastra jogadores,) Tj ET
+BT /F1 10.5 Tf 48 273 Td (lança partidas, registra gols e controla finanças.) Tj ET
+BT /F1 10.5 Tf 48 253 Td (Use só o que fizer sentido. A plataforma é completa, mas você não precisa usar todos os) Tj ET
+BT /F1 10.5 Tf 48 238 Td (módulos.) Tj ET
+BT /F1 10.5 Tf 48 218 Td (Monte o controle do jeito do seu time: só o calendário, só presença, só mensalidade, ou o) Tj ET
+BT /F1 10.5 Tf 48 203 Td (financeiro) Tj ET
+BT /F1 10.5 Tf 48 183 Td (completo. Comece pequeno e vá ativando o que precisar.) Tj ET
+BT /F2 14 Tf 48 157 Td (2 · Como acessar o sistema) Tj ET
+BT /F1 10.5 Tf 48 127 Td (Acesse nerddocampo.com.br \(App público\) e nerddocampo.com.br/admin \(Painel\). Funciona no) Tj ET
+BT /F1 10.5 Tf 48 107 Td (Chrome, Firefox, Safari e Edge - sem instalar nada.) Tj ET
+BT /F2 14 Tf 48 81 Td (3 · App Público - para torcedores) Tj ET
+endstream
 endobj
 6 0 obj
-<< /Length 2022 >>
-stream
-BT /F1 11 Tf 45 789 Td (App Público — para torcedores \(e cadastrar meu time\)) Tj ET
-BT /F1 11 Tf 45 762 Td (4) Tj ET
-BT /F1 11 Tf 45 735 Td (Painel Admin — navegação no celular e no computador) Tj ET
-BT /F1 11 Tf 45 708 Td (5) Tj ET
-BT /F1 11 Tf 45 681 Td (Meu Time, Temporadas e Cadastros \(em cards\)) Tj ET
-BT /F1 11 Tf 45 654 Td (6) Tj ET
-BT /F1 11 Tf 45 627 Td (Partidas e seletor de temporada) Tj ET
-BT /F1 11 Tf 45 600 Td (7) Tj ET
-BT /F1 11 Tf 45 573 Td (Turma Fechada, Encontros e Sorteio de Times) Tj ET
-BT /F1 11 Tf 45 546 Td (8) Tj ET
-BT /F1 11 Tf 45 519 Td (Eventos, Confirmação de presença e Financeiro) Tj ET
-BT /F1 11 Tf 45 492 Td (9) Tj ET
-BT /F1 11 Tf 45 465 Td (Craque da Partida e do Encontro \(votação da galera\)) Tj ET
-BT /F1 11 Tf 45 438 Td (10 Premiação — Lenda do Ano e craques de cada categoria) Tj ET
-BT /F1 11 Tf 45 411 Td (11 Compartilhar imagens no grupo) Tj ET
-BT /F1 11 Tf 45 384 Td (12 Administradores do time \(solicitar novo admin\)) Tj ET
-BT /F1 11 Tf 45 357 Td (13 Acesso, senha e privacidade) Tj ET
-BT /F1 11 Tf 45 330 Td (14 Feedback e dúvidas frequentes) Tj ET
-BT /F1 15 Tf 45 303 Td (1 · O que é o Nerd do Campo?) Tj ET
-BT /F1 11 Tf 45 272 Td (Sistema online para times de futebol amador gerenciarem estatísticas, escalações,) Tj ET
-BT /F1 11 Tf 45 256 Td (partidas, resultados e) Tj ET
-BT /F1 11 Tf 45 229 Td (finanças — tudo num só lugar, no celular ou no computador. O App Público mostra) Tj ET
-BT /F1 11 Tf 45 213 Td (estatísticas a qualquer) Tj ET
-BT /F1 11 Tf 45 186 Td (pessoa e permite que times solicitem cadastro. O Painel Admin é exclusivo do gestor:) Tj ET
-BT /F1 11 Tf 45 170 Td (cadastra jogadores,) Tj ET
-BT /F1 11 Tf 45 143 Td (lança partidas, registra gols e controla finanças.) Tj ET
-BT /F1 11 Tf 45 116 Td (Use só o que fizer sentido. A plataforma é completa, mas você não precisa usar todos os) Tj ET
-BT /F1 11 Tf 45 100 Td (módulos.) Tj ET
-BT /F1 11 Tf 45 73 Td (Monte o controle do jeito do seu time: só o calendário, só presença, só mensalidade, ou) Tj ET
-endstream
+<< /Type /Page /Parent 23 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
 endobj
 7 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+<< /Length 3263 >>
+stream
+BT /F1 10.5 Tf 48 794 Td (Qualquer pessoa vê as estatísticas dos times públicos, com filtro por tipo de time e data.) Tj ET
+BT /F1 10.5 Tf 48 779 Td (Um time pode) Tj ET
+BT /F1 10.5 Tf 48 759 Td (aparecer em destaque no topo. Abas: Visão Geral \(vitórias, gols, artilheiros, escudo,) Tj ET
+BT /F1 10.5 Tf 48 744 Td (uniformes\), Calendário,) Tj ET
+BT /F1 10.5 Tf 48 724 Td (Elenco, Estatísticas e Gols.) Tj ET
+BT /F1 10.5 Tf 48 704 Td (3.1 Cadastrar meu time - acesso na hora!) Tj ET
+BT /F1 10.5 Tf 48 684 Td (NOVO · O cadastro agora é instantâneo: toque em Cadastrar meu Time, responda como o time) Tj ET
+BT /F1 10.5 Tf 48 669 Td (joga,) Tj ET
+BT /F1 10.5 Tf 48 649 Td (preencha os dados, crie a sua senha - e pronto: você entra direto no painel, sem esperar) Tj ET
+BT /F1 10.5 Tf 48 634 Td (aprovação) Tj ET
+BT /F1 10.5 Tf 48 614 Td (e sem e-mail de credenciais. Seu login é o e-mail informado, com a senha que você criou.) Tj ET
+BT /F1 10.5 Tf 48 594 Td (O campo Telefone aceita apenas números \(com DDD\). Se você já tiver uma conta no Nerd do) Tj ET
+BT /F1 10.5 Tf 48 579 Td (Campo e) Tj ET
+BT /F1 10.5 Tf 48 559 Td (quiser criar um segundo time, use o mesmo e-mail e a mesma senha da sua conta - o time novo) Tj ET
+BT /F1 10.5 Tf 48 544 Td (entra) Tj ET
+BT /F1 10.5 Tf 48 524 Td (no seu acesso e os dois aparecem no seletor "Meus times".) Tj ET
+BT /F1 10.5 Tf 48 504 Td (Em situações específicas \(alto volume de cadastros, por exemplo\), o pedido pode cair em) Tj ET
+BT /F1 10.5 Tf 48 489 Td (análise) Tj ET
+BT /F1 10.5 Tf 48 469 Td (manual - nesse caso a tela avisa e o retorno vai por e-mail. Se acontecer, vale conferir a) Tj ET
+BT /F1 10.5 Tf 48 454 Td (caixa de) Tj ET
+BT /F1 10.5 Tf 48 434 Td (spam procurando por "Nerd do Campo".) Tj ET
+BT /F2 14 Tf 48 408 Td (4 · Painel Admin - navegação) Tj ET
+BT /F1 10.5 Tf 48 378 Td (O menu segue a ordem de configuração: Configurar \(Meu Time, Temporadas\), Cadastros \(Campos,) Tj ET
+BT /F1 10.5 Tf 48 358 Td (Posições, Adversários, Jogadores, Premiação\), Jogos \(Partidas\), Financeiro e Acompanhar) Tj ET
+BT /F1 10.5 Tf 48 343 Td (\(Visão App,) Tj ET
+BT /F1 10.5 Tf 48 323 Td (Dicas e Ajuda\).) Tj ET
+BT /F1 10.5 Tf 48 303 Td (NOVO · No celular, o menu abre pelo botão  no topo, como uma gaveta que desliza da lateral:) Tj ET
+BT /F1 10.5 Tf 48 288 Td (toque) Tj ET
+BT /F1 10.5 Tf 48 268 Td (no item e ela fecha sozinha, já navegando. O Sair fica no rodapé da gaveta. No computador,) Tj ET
+BT /F1 10.5 Tf 48 253 Td (o menu) Tj ET
+BT /F1 10.5 Tf 48 233 Td (continua fixo à esquerda. O cabeçalho fica fixo no topo, então dá pra trocar de módulo sem) Tj ET
+BT /F1 10.5 Tf 48 218 Td (voltar ao) Tj ET
+BT /F1 10.5 Tf 48 198 Td (início da página.) Tj ET
+BT /F1 10.5 Tf 48 178 Td (4.1 Tela inicial e onboarding) Tj ET
+BT /F1 10.5 Tf 48 158 Td (Na primeira vez, um guia orienta a configuração na ordem ideal e um tour apresenta o) Tj ET
+BT /F1 10.5 Tf 48 143 Td (sistema. A barra de) Tj ET
+BT /F1 10.5 Tf 48 123 Td (progresso avança conforme você cria jogadores, partidas e temporadas. Telas vazias trazem) Tj ET
+BT /F1 10.5 Tf 48 108 Td (um convite) Tj ET
+BT /F1 10.5 Tf 48 88 Td (para cadastrar o primeiro item. Com a data de nascimento preenchida, a tela inicial mostra) Tj ET
+BT /F1 10.5 Tf 48 73 Td (os) Tj ET
+endstream
 endobj
 8 0 obj
-<< /Length 2549 >>
-stream
-BT /F1 11 Tf 45 800 Td (o financeiro) Tj ET
-BT /F1 11 Tf 45 773 Td (completo. Comece pequeno e vá ativando o que precisar.) Tj ET
-BT /F1 15 Tf 45 746 Td (2 · Como acessar o sistema) Tj ET
-BT /F1 11 Tf 45 715 Td (Acesse nerddocampo.com.br \(App público\) e nerddocampo.com.br/admin \(Painel\). Funciona no) Tj ET
-BT /F1 11 Tf 45 688 Td (Chrome, Firefox, Safari e Edge — sem instalar nada.) Tj ET
-BT /F1 15 Tf 45 661 Td (3 · App Público — para torcedores) Tj ET
-BT /F1 11 Tf 45 630 Td (Qualquer pessoa vê as estatísticas dos times públicos, com filtro por tipo de time e) Tj ET
-BT /F1 11 Tf 45 614 Td (data. Um time pode) Tj ET
-BT /F1 11 Tf 45 587 Td (aparecer em destaque no topo. Abas: Visão Geral \(vitórias, gols, artilheiros, escudo,) Tj ET
-BT /F1 11 Tf 45 571 Td (uniformes\), Calendário,) Tj ET
-BT /F1 11 Tf 45 544 Td (Elenco, Estatísticas e Gols.) Tj ET
-BT /F1 11 Tf 45 517 Td (3.1 Cadastrar meu time — acesso na hora!) Tj ET
-BT /F1 11 Tf 45 490 Td (NOVO · O cadastro agora é instantâneo: toque em Cadastrar meu Time, responda como o time) Tj ET
-BT /F1 11 Tf 45 474 Td (joga,) Tj ET
-BT /F1 11 Tf 45 447 Td (preencha os dados, crie a sua senha — e pronto: você entra direto no painel, sem esperar) Tj ET
-BT /F1 11 Tf 45 431 Td (aprovação) Tj ET
-BT /F1 11 Tf 45 404 Td (e sem e-mail de credenciais. Seu login é o e-mail informado, com a senha que você criou.) Tj ET
-BT /F1 11 Tf 45 377 Td (O campo Telefone aceita apenas números \(com DDD\). Se você já tiver uma conta no Nerd do) Tj ET
-BT /F1 11 Tf 45 361 Td (Campo e) Tj ET
-BT /F1 11 Tf 45 334 Td (quiser criar um segundo time, use o mesmo e-mail e a mesma senha da sua conta — o time) Tj ET
-BT /F1 11 Tf 45 318 Td (novo entra) Tj ET
-BT /F1 11 Tf 45 291 Td (no seu acesso e os dois aparecem no seletor "Meus times".) Tj ET
-BT /F1 11 Tf 45 264 Td (Em situações específicas \(alto volume de cadastros, por exemplo\), o pedido pode cair em) Tj ET
-BT /F1 11 Tf 45 248 Td (análise) Tj ET
-BT /F1 11 Tf 45 221 Td (manual — nesse caso a tela avisa e o retorno vai por e-mail. Se acontecer, vale conferir) Tj ET
-BT /F1 11 Tf 45 205 Td (a caixa de) Tj ET
-BT /F1 11 Tf 45 178 Td (spam procurando por "Nerd do Campo".) Tj ET
-BT /F1 15 Tf 45 151 Td (4 · Painel Admin — navegação) Tj ET
-BT /F1 11 Tf 45 120 Td (O menu segue a ordem de configuração: Configurar \(Meu Time, Temporadas\), Cadastros) Tj ET
-BT /F1 11 Tf 45 104 Td (\(Campos,) Tj ET
-BT /F1 11 Tf 45 77 Td (Posições, Adversários, Jogadores, Premiação\), Jogos \(Partidas\), Financeiro e Acompanhar) Tj ET
-BT /F1 11 Tf 45 61 Td (\(Visão App,) Tj ET
-endstream
+<< /Type /Page /Parent 23 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
 endobj
 9 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+<< /Length 3103 >>
+stream
+BT /F1 10.5 Tf 48 794 Td (aniversariantes do mês.) Tj ET
+BT /F1 10.5 Tf 48 774 Td (Em Acompanhar -> Dicas você encontra os "segredinhos" do sistema: recursos explicados em) Tj ET
+BT /F1 10.5 Tf 48 754 Td (poucas palavras, incluindo os mais novos. Vale uma passada de olho de vez em quando.) Tj ET
+BT /F2 14 Tf 48 728 Td (5 · Meu Time, Temporadas e Cadastros) Tj ET
+BT /F1 10.5 Tf 48 698 Td (5.1 Meu Time) Tj ET
+BT /F1 10.5 Tf 48 678 Td (Defina nome, escudo, telefone, redes sociais, Cidade Sede, raio de busca, Valor da) Tj ET
+BT /F1 10.5 Tf 48 663 Td (Mensalidade, Saldo) Tj ET
+BT /F1 10.5 Tf 48 643 Td (Inicial do Caixa e regras do jogo.) Tj ET
+BT /F1 10.5 Tf 48 623 Td ( Trocar o Tipo de Time é delicado: a posição de TODOS os jogadores é removida e precisa ser) Tj ET
+BT /F1 10.5 Tf 48 603 Td (recadastrada. O sistema pede confirmação digitando "TROCAR". O histórico das partidas é) Tj ET
+BT /F1 10.5 Tf 48 583 Td (preservado.) Tj ET
+BT /F1 10.5 Tf 48 563 Td (5.2 Temporadas) Tj ET
+BT /F1 10.5 Tf 48 543 Td (Cada temporada é um período de jogos: escudo, uniformes, comissão e visibilidade) Tj ET
+BT /F1 10.5 Tf 48 528 Td (\(pública/privada\). Ao) Tj ET
+BT /F1 10.5 Tf 48 508 Td (criar uma nova, escudo e uniformes da anterior já vêm preenchidos. As datas limitam o) Tj ET
+BT /F1 10.5 Tf 48 493 Td (cadastro de) Tj ET
+BT /F1 10.5 Tf 48 473 Td (partidas. Em time novo, antes da primeira temporada, escolha o modo de registro de gols) Tj ET
+BT /F1 10.5 Tf 48 458 Td (\(Simples ou) Tj ET
+BT /F1 10.5 Tf 48 438 Td (Detalhado\) - a tela mostra um exemplo visual de cada opção para ajudar na decisão, e dá pra) Tj ET
+BT /F1 10.5 Tf 48 423 Td (mudar) Tj ET
+BT /F1 10.5 Tf 48 403 Td (depois em Configurações.) Tj ET
+BT /F1 10.5 Tf 48 383 Td (5.3 Cadastros em cards) Tj ET
+BT /F1 10.5 Tf 48 363 Td (NOVO · As telas de Jogadores, Adversários, Campos, Posições e Times Internos foram) Tj ET
+BT /F1 10.5 Tf 48 348 Td (redesenhadas) Tj ET
+BT /F1 10.5 Tf 48 328 Td (em cards \(não mais tabelas que rolam de lado\). No card do jogador aparecem a foto \(ou) Tj ET
+BT /F1 10.5 Tf 48 313 Td (iniciais) Tj ET
+BT /F1 10.5 Tf 48 293 Td (coloridas\), a camisa como selo, a posição, as estrelas de força e todos os dados do) Tj ET
+BT /F1 10.5 Tf 48 278 Td (cadastro, sempre) Tj ET
+BT /F1 10.5 Tf 48 258 Td (visíveis - independente da ordenação escolhida \(Camisa, Nome, Idade ou Força\). Em Campos, o) Tj ET
+BT /F1 10.5 Tf 48 238 Td (endereço aparece por inteiro e há link "Abrir no mapa"; em Times Internos, o avatar usa a) Tj ET
+BT /F1 10.5 Tf 48 223 Td (cor real do) Tj ET
+BT /F1 10.5 Tf 48 203 Td (time.) Tj ET
+BT /F1 10.5 Tf 48 183 Td (Jogadores: nome, apelido, camisa, posição, nascimento e foto; a idade é calculada sozinha.) Tj ET
+BT /F1 10.5 Tf 48 168 Td (Inative com) Tj ET
+BT /F1 10.5 Tf 48 148 Td (data de saída; reative na lista de inativos. O campo Força \(Iniciante, Mediano, Bom,) Tj ET
+BT /F1 10.5 Tf 48 133 Td (Craque\) serve só ao) Tj ET
+BT /F1 10.5 Tf 48 113 Td (sorteio da turma fechada e é particular do administrador. Adversários e Campos são) Tj ET
+BT /F1 10.5 Tf 48 98 Td (cadastros de apoio) Tj ET
+endstream
 endobj
 10 0 obj
-<< /Length 2405 >>
-stream
-BT /F1 11 Tf 45 789 Td (Dicas e Ajuda\).) Tj ET
-BT /F1 11 Tf 45 762 Td (NOVO · No celular, o menu abre pelo botão ? no topo, como uma gaveta que desliza da) Tj ET
-BT /F1 11 Tf 45 746 Td (lateral: toque) Tj ET
-BT /F1 11 Tf 45 719 Td (no item e ela fecha sozinha, já navegando. O Sair fica no rodapé da gaveta. No) Tj ET
-BT /F1 11 Tf 45 703 Td (computador, o menu) Tj ET
-BT /F1 11 Tf 45 676 Td (continua fixo à esquerda. O cabeçalho fica fixo no topo, então dá pra trocar de módulo) Tj ET
-BT /F1 11 Tf 45 660 Td (sem voltar ao) Tj ET
-BT /F1 11 Tf 45 633 Td (início da página.) Tj ET
-BT /F1 11 Tf 45 606 Td (4.1 Tela inicial e onboarding) Tj ET
-BT /F1 11 Tf 45 579 Td (Na primeira vez, um guia orienta a configuração na ordem ideal e um tour apresenta o) Tj ET
-BT /F1 11 Tf 45 563 Td (sistema. A barra de) Tj ET
-BT /F1 11 Tf 45 536 Td (progresso avança conforme você cria jogadores, partidas e temporadas. Telas vazias) Tj ET
-BT /F1 11 Tf 45 520 Td (trazem um convite) Tj ET
-BT /F1 11 Tf 45 493 Td (para cadastrar o primeiro item. Com a data de nascimento preenchida, a tela inicial) Tj ET
-BT /F1 11 Tf 45 477 Td (mostra os) Tj ET
-BT /F1 11 Tf 45 450 Td (aniversariantes do mês.) Tj ET
-BT /F1 11 Tf 45 423 Td (Em Acompanhar ? Dicas você encontra os "segredinhos" do sistema: recursos explicados em) Tj ET
-BT /F1 11 Tf 45 396 Td (poucas palavras, incluindo os mais novos. Vale uma passada de olho de vez em quando.) Tj ET
-BT /F1 15 Tf 45 369 Td (5 · Meu Time, Temporadas e Cadastros) Tj ET
-BT /F1 11 Tf 45 338 Td (5.1 Meu Time) Tj ET
-BT /F1 11 Tf 45 311 Td (Defina nome, escudo, telefone, redes sociais, Cidade Sede, raio de busca, Valor da) Tj ET
-BT /F1 11 Tf 45 295 Td (Mensalidade, Saldo) Tj ET
-BT /F1 11 Tf 45 268 Td (Inicial do Caixa e regras do jogo.) Tj ET
-BT /F1 11 Tf 45 241 Td (? Trocar o Tipo de Time é delicado: a posição de TODOS os jogadores é removida e precisa) Tj ET
-BT /F1 11 Tf 45 225 Td (ser) Tj ET
-BT /F1 11 Tf 45 198 Td (recadastrada. O sistema pede confirmação digitando "TROCAR". O histórico das partidas é) Tj ET
-BT /F1 11 Tf 45 171 Td (preservado.) Tj ET
-BT /F1 11 Tf 45 144 Td (5.2 Temporadas) Tj ET
-BT /F1 11 Tf 45 117 Td (Cada temporada é um período de jogos: escudo, uniformes, comissão e visibilidade) Tj ET
-BT /F1 11 Tf 45 101 Td (\(pública/privada\). Ao) Tj ET
-BT /F1 11 Tf 45 74 Td (criar uma nova, escudo e uniformes da anterior já vêm preenchidos. As datas limitam o) Tj ET
-endstream
+<< /Type /Page /Parent 23 0 R /MediaBox [0 0 595 842] /Contents 9 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
 endobj
 11 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 10 0 R >>
+<< /Length 3203 >>
+stream
+BT /F1 10.5 Tf 48 794 Td (\(ordem recomendada: Campos -> Adversários; cidades já vêm prontas\). Posições são definidas) Tj ET
+BT /F1 10.5 Tf 48 779 Td (pelo tipo) Tj ET
+BT /F1 10.5 Tf 48 759 Td (do time e servem para consulta, exibidas na ordem correta.) Tj ET
+BT /F2 14 Tf 48 733 Td (6 · Partidas e Procurar Adversário) Tj ET
+BT /F1 10.5 Tf 48 703 Td (Registre partidas com adversário, data, campo e placar. Lance escalação, gols \(com) Tj ET
+BT /F1 10.5 Tf 48 688 Td (assistências\) e) Tj ET
+BT /F1 10.5 Tf 48 668 Td (cartões. Deixe o adversário em branco para a partida ficar como "Procurando adversário" - o) Tj ET
+BT /F1 10.5 Tf 48 653 Td (sistema) Tj ET
+BT /F1 10.5 Tf 48 633 Td (mostra times disponíveis na data \(mesmo tipo, públicos, dentro do raio\).) Tj ET
+BT /F1 10.5 Tf 48 613 Td (NOVO · O seletor de temporada saiu do topo e agora fica dentro da tela de Partidas, logo) Tj ET
+BT /F1 10.5 Tf 48 598 Td (abaixo do) Tj ET
+BT /F1 10.5 Tf 48 578 Td (título: em pílulas \(quando o time tem até 4 temporadas\) ou em lista suspensa \(acima disso\).) Tj ET
+BT /F1 10.5 Tf 48 563 Td (Assim) Tj ET
+BT /F1 10.5 Tf 48 543 Td (você troca de temporada bem onde os jogos aparecem.) Tj ET
+BT /F1 10.5 Tf 48 523 Td (Modo de registro de gols: Detalhado \(cada gol com período, minuto, pênalti e assistência\)) Tj ET
+BT /F1 10.5 Tf 48 508 Td (ou Simples) Tj ET
+BT /F1 10.5 Tf 48 488 Td (\(total de gols e assistências por jogador\) - troque sem afetar estatísticas. Ao escalar, o) Tj ET
+BT /F1 10.5 Tf 48 473 Td (sistema mostra o) Tj ET
+BT /F1 10.5 Tf 48 453 Td (esquema tático \(ex: 4-4-2\). O link de localização colado na partida acompanha a convocação) Tj ET
+BT /F1 10.5 Tf 48 438 Td (\(vale também) Tj ET
+BT /F1 10.5 Tf 48 418 Td (em encontros e eventos\).) Tj ET
+BT /F2 14 Tf 48 392 Td (7 · Turma Fechada, Encontros e Sorteio) Tj ET
+BT /F1 10.5 Tf 48 362 Td (Se o time for do tipo Turma Fechada \(grupo que joga entre si\), o painel se adapta: somem) Tj ET
+BT /F1 10.5 Tf 48 347 Td (Adversários e a) Tj ET
+BT /F1 10.5 Tf 48 327 Td (busca por jogos, Partidas vira Encontros e surge o cadastro de Times Internos \(times fixos,) Tj ET
+BT /F1 10.5 Tf 48 312 Td (com nome,) Tj ET
+BT /F1 10.5 Tf 48 292 Td (cor e datas\).) Tj ET
+BT /F1 10.5 Tf 48 272 Td (Encontros: cada encontro é um dia de jogo - registre os jogos do rodízio \(times internos e) Tj ET
+BT /F1 10.5 Tf 48 257 Td (placar\) e a) Tj ET
+BT /F1 10.5 Tf 48 237 Td (presença/estatística de cada jogador. Aparecer na lista já marca presença. O sistema) Tj ET
+BT /F1 10.5 Tf 48 222 Td (confere os placares) Tj ET
+BT /F1 10.5 Tf 48 202 Td (contra os gols dos jogadores e avisa se não fecharem. Há também o controle de quem lavou o) Tj ET
+BT /F1 10.5 Tf 48 182 Td (fardamento, com ranking na temporada.) Tj ET
+BT /F1 10.5 Tf 48 162 Td (NOVO · No fim da ficha do encontro há o Financeiro do Encontro: lance as entradas e saídas) Tj ET
+BT /F1 10.5 Tf 48 142 Td (daquele dia - aluguel da quadra, juiz, material, ou o rateio da galera - com tipo, valor e) Tj ET
+BT /F1 10.5 Tf 48 127 Td (observação.) Tj ET
+BT /F1 10.5 Tf 48 107 Td (Tudo entra no caixa do time e aparece no extrato marcado como ") Tj ET
+BT /F1 10.5 Tf 48 87 Td (os gastos de partida.) Tj ET
+endstream
 endobj
 12 0 obj
-<< /Length 2563 >>
-stream
-BT /F1 11 Tf 45 800 Td (cadastro de) Tj ET
-BT /F1 11 Tf 45 773 Td (partidas. Em time novo, antes da primeira temporada, escolha o modo de registro de gols) Tj ET
-BT /F1 11 Tf 45 757 Td (\(Simples ou) Tj ET
-BT /F1 11 Tf 45 730 Td (Detalhado\) — a tela mostra um exemplo visual de cada opção para ajudar na decisão, e dá) Tj ET
-BT /F1 11 Tf 45 714 Td (pra mudar) Tj ET
-BT /F1 11 Tf 45 687 Td (depois em Configurações.) Tj ET
-BT /F1 11 Tf 45 660 Td (5.3 Cadastros em cards) Tj ET
-BT /F1 11 Tf 45 633 Td (NOVO · As telas de Jogadores, Adversários, Campos, Posições e Times Internos foram) Tj ET
-BT /F1 11 Tf 45 617 Td (redesenhadas) Tj ET
-BT /F1 11 Tf 45 590 Td (em cards \(não mais tabelas que rolam de lado\). No card do jogador aparecem a foto \(ou) Tj ET
-BT /F1 11 Tf 45 574 Td (iniciais) Tj ET
-BT /F1 11 Tf 45 547 Td (coloridas\), a camisa como selo, a posição, as estrelas de força e todos os dados do) Tj ET
-BT /F1 11 Tf 45 531 Td (cadastro, sempre) Tj ET
-BT /F1 11 Tf 45 504 Td (visíveis — independente da ordenação escolhida \(Camisa, Nome, Idade ou Força\). Em) Tj ET
-BT /F1 11 Tf 45 488 Td (Campos, o) Tj ET
-BT /F1 11 Tf 45 461 Td (endereço aparece por inteiro e há link "Abrir no mapa"; em Times Internos, o avatar usa) Tj ET
-BT /F1 11 Tf 45 445 Td (a cor real do) Tj ET
-BT /F1 11 Tf 45 418 Td (time.) Tj ET
-BT /F1 11 Tf 45 391 Td (Jogadores: nome, apelido, camisa, posição, nascimento e foto; a idade é calculada) Tj ET
-BT /F1 11 Tf 45 375 Td (sozinha. Inative com) Tj ET
-BT /F1 11 Tf 45 348 Td (data de saída; reative na lista de inativos. O campo Força \(Iniciante, Mediano, Bom,) Tj ET
-BT /F1 11 Tf 45 332 Td (Craque\) serve só ao) Tj ET
-BT /F1 11 Tf 45 305 Td (sorteio da turma fechada e é particular do administrador. Adversários e Campos são) Tj ET
-BT /F1 11 Tf 45 289 Td (cadastros de apoio) Tj ET
-BT /F1 11 Tf 45 262 Td (\(ordem recomendada: Campos ? Adversários; cidades já vêm prontas\). Posições são) Tj ET
-BT /F1 11 Tf 45 246 Td (definidas pelo tipo) Tj ET
-BT /F1 11 Tf 45 219 Td (do time e servem para consulta, exibidas na ordem correta.) Tj ET
-BT /F1 15 Tf 45 192 Td (6 · Partidas e Procurar Adversário) Tj ET
-BT /F1 11 Tf 45 161 Td (Registre partidas com adversário, data, campo e placar. Lance escalação, gols \(com) Tj ET
-BT /F1 11 Tf 45 145 Td (assistências\) e) Tj ET
-BT /F1 11 Tf 45 118 Td (cartões. Deixe o adversário em branco para a partida ficar como "Procurando adversário") Tj ET
-BT /F1 11 Tf 45 102 Td (— o sistema) Tj ET
-BT /F1 11 Tf 45 75 Td (mostra times disponíveis na data \(mesmo tipo, públicos, dentro do raio\).) Tj ET
-endstream
+<< /Type /Page /Parent 23 0 R /MediaBox [0 0 595 842] /Contents 11 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
 endobj
 13 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 12 0 R >>
+<< /Length 3187 >>
+stream
+BT /F1 10.5 Tf 48 794 Td ( Encontro", do mesmo jeito que) Tj ET
+BT /F1 10.5 Tf 48 774 Td (7.1 Sortear times) Tj ET
+BT /F1 10.5 Tf 48 754 Td (Na ficha do encontro, o botão Sortear times divide a galera de forma equilibrada - a) Tj ET
+BT /F1 10.5 Tf 48 739 Td (responsabilidade) Tj ET
+BT /F1 10.5 Tf 48 719 Td (passa a ser do sistema. Passo a passo: \(1\) escolha de onde vêm os jogadores \(presença ou) Tj ET
+BT /F1 10.5 Tf 48 704 Td (todos\) e) Tj ET
+BT /F1 10.5 Tf 48 684 Td (marque quem entra; \(2\) selecione os times que jogam \(2 ou mais\); \(3\) ajuste força/posição) Tj ET
+BT /F1 10.5 Tf 48 669 Td (só para aquele) Tj ET
+BT /F1 10.5 Tf 48 649 Td (dia, se quiser; \(4\) o sorteio equilibra posição e força; \(5\) "Sortear de novo" quantas) Tj ET
+BT /F1 10.5 Tf 48 634 Td (vezes quiser, ou ajuste) Tj ET
+BT /F1 10.5 Tf 48 614 Td (na mão pela setinha; \(6\) compartilhe o card "Times do Dia" no grupo e confirme para salvar.) Tj ET
+BT /F1 10.5 Tf 48 594 Td (Se você trocar alguém de time na mão, o card mostra "times ajustados manualmente" - sem) Tj ET
+BT /F1 10.5 Tf 48 579 Td (dizer) Tj ET
+BT /F1 10.5 Tf 48 559 Td (quem. Fica o mistério no grupo.) Tj ET
+BT /F2 14 Tf 48 533 Td (8 · Eventos, Confirmação de presença e Financeiro) Tj ET
+BT /F1 10.5 Tf 48 503 Td (8.1 Eventos) Tj ET
+BT /F1 10.5 Tf 48 483 Td (Crie arrecadações \(churrasco, rifa\) com meta, ou eventos só de presença.) Tj ET
+BT /F1 10.5 Tf 48 463 Td (NOVO · A tela de Eventos ganhou filtros inteligentes \(por tipo -) Tj ET
+BT /F1 10.5 Tf 48 443 Td ( Arrecadação ou  Presença -) Tj ET
+BT /F1 10.5 Tf 48 423 Td (e por situação, com a contagem de cada\), busca por nome, um tile de calendário em cada card) Tj ET
+BT /F1 10.5 Tf 48 408 Td (e uma) Tj ET
+BT /F1 10.5 Tf 48 388 Td (barra de progresso da meta \("faltam R$ X" / "meta superada"\). Nos eventos de presença,) Tj ET
+BT /F1 10.5 Tf 48 373 Td (aparece o) Tj ET
+BT /F1 10.5 Tf 48 353 Td (contador de confirmados.) Tj ET
+BT /F1 10.5 Tf 48 333 Td (8.2 Confirmação de presença \(sem login\)) Tj ET
+BT /F1 10.5 Tf 48 313 Td (Em encontros, partidas e eventos, gere um link de confirmação e compartilhe: cada jogador) Tj ET
+BT /F1 10.5 Tf 48 298 Td (toca no) Tj ET
+BT /F1 10.5 Tf 48 278 Td (próprio nome e responde Vou, Talvez ou Não vou, sem precisar de login. Quem não está na) Tj ET
+BT /F1 10.5 Tf 48 263 Td (lista se inclui) Tj ET
+BT /F1 10.5 Tf 48 243 Td (como convidado. "Trazer confirmados" adiciona de uma vez todos que marcaram Vou.) Tj ET
+BT /F1 10.5 Tf 48 223 Td (8.3 Financeiro do time) Tj ET
+BT /F1 10.5 Tf 48 203 Td (A tesouraria do time: o saldo é automático \(saldo inicial + receitas  despesas\). Tipos de) Tj ET
+BT /F1 10.5 Tf 48 188 Td (Movimento) Tj ET
+BT /F1 10.5 Tf 48 168 Td (\(categorias\), Caixa e Extrato \(com saldo acumulado e "Lançado por"\), Eventos, Venda de) Tj ET
+BT /F1 10.5 Tf 48 153 Td (Cartões) Tj ET
+BT /F1 10.5 Tf 48 133 Td (\(quanto cada um vendeu; ao Acertar, entra no caixa\), Financeiro na Partida \(e, na turma) Tj ET
+BT /F1 10.5 Tf 48 118 Td (fechada, o) Tj ET
+BT /F1 10.5 Tf 48 98 Td (Financeiro no Encontro\) e Relatório Financeiro \(com filtro de período, gráficos e) Tj ET
+BT /F1 10.5 Tf 48 83 Td (exportação\). Em) Tj ET
+endstream
 endobj
 14 0 obj
-<< /Length 2552 >>
-stream
-BT /F1 11 Tf 45 800 Td (NOVO · O seletor de temporada saiu do topo e agora fica dentro da tela de Partidas, logo) Tj ET
-BT /F1 11 Tf 45 784 Td (abaixo do) Tj ET
-BT /F1 11 Tf 45 757 Td (título: em pílulas \(quando o time tem até 4 temporadas\) ou em lista suspensa \(acima) Tj ET
-BT /F1 11 Tf 45 741 Td (disso\). Assim) Tj ET
-BT /F1 11 Tf 45 714 Td (você troca de temporada bem onde os jogos aparecem.) Tj ET
-BT /F1 11 Tf 45 687 Td (Modo de registro de gols: Detalhado \(cada gol com período, minuto, pênalti e) Tj ET
-BT /F1 11 Tf 45 671 Td (assistência\) ou Simples) Tj ET
-BT /F1 11 Tf 45 644 Td (\(total de gols e assistências por jogador\) — troque sem afetar estatísticas. Ao escalar,) Tj ET
-BT /F1 11 Tf 45 628 Td (o sistema mostra o) Tj ET
-BT /F1 11 Tf 45 601 Td (esquema tático \(ex: 4-4-2\). O link de localização colado na partida acompanha a) Tj ET
-BT /F1 11 Tf 45 585 Td (convocação \(vale também) Tj ET
-BT /F1 11 Tf 45 558 Td (em encontros e eventos\).) Tj ET
-BT /F1 15 Tf 45 531 Td (7 · Turma Fechada, Encontros e Sorteio) Tj ET
-BT /F1 11 Tf 45 500 Td (Se o time for do tipo Turma Fechada \(grupo que joga entre si\), o painel se adapta: somem) Tj ET
-BT /F1 11 Tf 45 484 Td (Adversários e a) Tj ET
-BT /F1 11 Tf 45 457 Td (busca por jogos, Partidas vira Encontros e surge o cadastro de Times Internos \(times) Tj ET
-BT /F1 11 Tf 45 441 Td (fixos, com nome,) Tj ET
-BT /F1 11 Tf 45 414 Td (cor e datas\).) Tj ET
-BT /F1 11 Tf 45 387 Td (Encontros: cada encontro é um dia de jogo — registre os jogos do rodízio \(times internos) Tj ET
-BT /F1 11 Tf 45 371 Td (e placar\) e a) Tj ET
-BT /F1 11 Tf 45 344 Td (presença/estatística de cada jogador. Aparecer na lista já marca presença. O sistema) Tj ET
-BT /F1 11 Tf 45 328 Td (confere os placares) Tj ET
-BT /F1 11 Tf 45 301 Td (contra os gols dos jogadores e avisa se não fecharem. Há também o controle de quem lavou) Tj ET
-BT /F1 11 Tf 45 285 Td (o) Tj ET
-BT /F1 11 Tf 45 258 Td (fardamento, com ranking na temporada.) Tj ET
-BT /F1 11 Tf 45 231 Td (NOVO · No fim da ficha do encontro há o Financeiro do Encontro: lance as entradas e) Tj ET
-BT /F1 11 Tf 45 215 Td (saídas) Tj ET
-BT /F1 11 Tf 45 188 Td (daquele dia — aluguel da quadra, juiz, material, ou o rateio da galera — com tipo, valor) Tj ET
-BT /F1 11 Tf 45 172 Td (e observação.) Tj ET
-BT /F1 11 Tf 45 145 Td (Tudo entra no caixa do time e aparece no extrato marcado como ") Tj ET
-BT /F1 11 Tf 45 118 Td (os gastos de partida.) Tj ET
-BT /F1 11 Tf 45 91 Td (? Encontro", do mesmo jeito que) Tj ET
-BT /F1 11 Tf 45 64 Td (7.1 Sortear times) Tj ET
-endstream
+<< /Type /Page /Parent 23 0 R /MediaBox [0 0 595 842] /Contents 13 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
 endobj
 15 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 14 0 R >>
+<< /Length 2996 >>
+stream
+BT /F1 10.5 Tf 48 794 Td (Mensalidades, configure o valor em Meu Time; status Pago/Parcial/Não Pago/Isento, com) Tj ET
+BT /F1 10.5 Tf 48 779 Td (inadimplentes) Tj ET
+BT /F1 10.5 Tf 48 759 Td (\(2+ meses\) e relatório anual.) Tj ET
+BT /F2 14 Tf 48 733 Td (9 · Craque da Partida e do Encontro) Tj ET
+BT /F1 10.5 Tf 48 703 Td (NOVO · Agora é a galera que elege o craque do jogo, votando pelo celular - sem login e sem) Tj ET
+BT /F1 10.5 Tf 48 683 Td (instalar nada, do mesmo jeito que já funciona a confirmação de presença.) Tj ET
+BT /F1 10.5 Tf 48 663 Td (9.1 Abrir a votação) Tj ET
+BT /F1 10.5 Tf 48 643 Td (Na ficha da partida ou do encontro, no bloco) Tj ET
+BT /F1 10.5 Tf 48 623 Td ( Craque, toque em Abrir votação do craque e compartilhe) Tj ET
+BT /F1 10.5 Tf 48 603 Td (o link no grupo. A votação só libera depois que o placar do jogo estiver salvo - antes) Tj ET
+BT /F1 10.5 Tf 48 588 Td (disso o sistema) Tj ET
+BT /F1 10.5 Tf 48 568 Td (avisa que é preciso registrar o resultado primeiro.) Tj ET
+BT /F1 10.5 Tf 48 548 Td (9.2 Como a galera vota) Tj ET
+BT /F1 10.5 Tf 48 528 Td (Quem abre o link toca no próprio nome \(para se identificar\) e depois no craque. Só quem) Tj ET
+BT /F1 10.5 Tf 48 513 Td (jogou aparece na) Tj ET
+BT /F1 10.5 Tf 48 493 Td (lista de votáveis, e ninguém pode votar em si mesmo - o próprio nome fica apagado. Cada) Tj ET
+BT /F1 10.5 Tf 48 478 Td (pessoa vota) Tj ET
+BT /F1 10.5 Tf 48 458 Td (uma vez.) Tj ET
+BT /F1 10.5 Tf 48 438 Td (9.3 Acompanhar e coroar) Tj ET
+BT /F1 10.5 Tf 48 418 Td (Com a votação aberta, você acompanha a contagem em tempo real, em barras. O resultado é) Tj ET
+BT /F1 10.5 Tf 48 403 Td (anônimo:) Tj ET
+BT /F1 10.5 Tf 48 383 Td (aparece quantos votos cada um teve, nunca quem votou em quem - menos climão no grupo.) Tj ET
+BT /F1 10.5 Tf 48 368 Td (Quando) Tj ET
+BT /F1 10.5 Tf 48 348 Td (quiser, toque em Encerrar e coroar. Havendo empate, você escolhe o craque na hora. Se) Tj ET
+BT /F1 10.5 Tf 48 333 Td (precisar corrigir) Tj ET
+BT /F1 10.5 Tf 48 313 Td (algo, dá pra reabrir a votação depois de encerrada.) Tj ET
+BT /F1 10.5 Tf 48 293 Td (9.4 Card do craque e Craque do Ano) Tj ET
+BT /F1 10.5 Tf 48 273 Td (Depois de coroado, o botão) Tj ET
+BT /F1 10.5 Tf 48 253 Td ( Compartilhar card gera a imagem do craque - com foto, camisa, o jogo e) Tj ET
+BT /F1 10.5 Tf 48 233 Td (o total de votos - pronta para mandar no grupo.) Tj ET
+BT /F1 10.5 Tf 48 213 Td (Craque do Ano: cada craque eleito vira ponto na temporada e entra na Premiação \(seção 10\)) Tj ET
+BT /F1 10.5 Tf 48 198 Td (como) Tj ET
+BT /F1 10.5 Tf 48 178 Td (uma das categorias da Lenda do Ano.) Tj ET
+BT /F2 14 Tf 48 152 Td (10 · Premiação - Lenda do Ano) Tj ET
+BT /F1 10.5 Tf 48 122 Td (NOVO · Em Cadastros -> Premiação, o sistema elege automaticamente os craques do ano em) Tj ET
+BT /F1 10.5 Tf 48 107 Td (várias) Tj ET
+BT /F1 10.5 Tf 48 87 Td (categorias e monta a Lenda do Ano - o melhor jogador da temporada somando todas elas. Tudo) Tj ET
+BT /F1 10.5 Tf 48 72 Td (a) Tj ET
+endstream
 endobj
 16 0 obj
-<< /Length 2415 >>
-stream
-BT /F1 11 Tf 45 789 Td (Na ficha do encontro, o botão Sortear times divide a galera de forma equilibrada — a) Tj ET
-BT /F1 11 Tf 45 773 Td (responsabilidade) Tj ET
-BT /F1 11 Tf 45 746 Td (passa a ser do sistema. Passo a passo: \(1\) escolha de onde vêm os jogadores \(presença ou) Tj ET
-BT /F1 11 Tf 45 730 Td (todos\) e) Tj ET
-BT /F1 11 Tf 45 703 Td (marque quem entra; \(2\) selecione os times que jogam \(2 ou mais\); \(3\) ajuste) Tj ET
-BT /F1 11 Tf 45 687 Td (força/posição só para aquele) Tj ET
-BT /F1 11 Tf 45 660 Td (dia, se quiser; \(4\) o sorteio equilibra posição e força; \(5\) "Sortear de novo" quantas) Tj ET
-BT /F1 11 Tf 45 644 Td (vezes quiser, ou ajuste) Tj ET
-BT /F1 11 Tf 45 617 Td (na mão pela setinha; \(6\) compartilhe o card "Times do Dia" no grupo e confirme para) Tj ET
-BT /F1 11 Tf 45 601 Td (salvar.) Tj ET
-BT /F1 11 Tf 45 574 Td (Se você trocar alguém de time na mão, o card mostra "times ajustados manualmente" — sem) Tj ET
-BT /F1 11 Tf 45 558 Td (dizer) Tj ET
-BT /F1 11 Tf 45 531 Td (quem. Fica o mistério no grupo.) Tj ET
-BT /F1 11 Tf 45 504 Td (?) Tj ET
-BT /F1 15 Tf 45 477 Td (8 · Eventos, Confirmação de presença e Financeiro) Tj ET
-BT /F1 11 Tf 45 446 Td (8.1 Eventos) Tj ET
-BT /F1 11 Tf 45 419 Td (Crie arrecadações \(churrasco, rifa\) com meta, ou eventos só de presença.) Tj ET
-BT /F1 11 Tf 45 392 Td (NOVO · A tela de Eventos ganhou filtros inteligentes \(por tipo —) Tj ET
-BT /F1 11 Tf 45 365 Td (? Arrecadação ou ? Presença —) Tj ET
-BT /F1 11 Tf 45 338 Td (e por situação, com a contagem de cada\), busca por nome, um tile de calendário em cada) Tj ET
-BT /F1 11 Tf 45 322 Td (card e uma) Tj ET
-BT /F1 11 Tf 45 295 Td (barra de progresso da meta \("faltam R$ X" / "meta superada"\). Nos eventos de presença,) Tj ET
-BT /F1 11 Tf 45 279 Td (aparece o) Tj ET
-BT /F1 11 Tf 45 252 Td (contador de confirmados.) Tj ET
-BT /F1 11 Tf 45 225 Td (8.2 Confirmação de presença \(sem login\)) Tj ET
-BT /F1 11 Tf 45 198 Td (Em encontros, partidas e eventos, gere um link de confirmação e compartilhe: cada) Tj ET
-BT /F1 11 Tf 45 182 Td (jogador toca no) Tj ET
-BT /F1 11 Tf 45 155 Td (próprio nome e responde Vou, Talvez ou Não vou, sem precisar de login. Quem não está na) Tj ET
-BT /F1 11 Tf 45 139 Td (lista se inclui) Tj ET
-BT /F1 11 Tf 45 112 Td (como convidado. "Trazer confirmados" adiciona de uma vez todos que marcaram Vou.) Tj ET
-BT /F1 11 Tf 45 85 Td (8.3 Financeiro do time) Tj ET
-endstream
+<< /Type /Page /Parent 23 0 R /MediaBox [0 0 595 842] /Contents 15 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
 endobj
 17 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 16 0 R >>
+<< /Length 3179 >>
+stream
+BT /F1 10.5 Tf 48 794 Td (partir dos dados que você já registra nos jogos: gols, assistências, presença, cartões,) Tj ET
+BT /F1 10.5 Tf 48 779 Td (vitórias e os) Tj ET
+BT /F1 10.5 Tf 48 759 Td (votos de craque.) Tj ET
+BT /F1 10.5 Tf 48 739 Td (10.1 As categorias) Tj ET
+BT /F1 10.5 Tf 48 719 Td (São premiadas: Craque do Ano \(votos da galera\), Artilheiro \(gols\), Garçom \(assistências\),) Tj ET
+BT /F1 10.5 Tf 48 704 Td (Assiduidade) Tj ET
+BT /F1 10.5 Tf 48 684 Td (\(presença nos jogos\), Fair Play \(menos cartões\) e Aproveitamento \(% de vitórias\). Em times) Tj ET
+BT /F1 10.5 Tf 48 669 Td (de turma) Tj ET
+BT /F1 10.5 Tf 48 649 Td (fechada entram ainda o Rei do rodízio \(mais vitórias nos jogos internos\) e o Colega da) Tj ET
+BT /F1 10.5 Tf 48 634 Td (lavagem \(quem) Tj ET
+BT /F1 10.5 Tf 48 614 Td (mais lavou o fardamento\). Cada categoria mostra o ranking completo, com o número real \(ex:) Tj ET
+BT /F1 10.5 Tf 48 599 Td (18 gols\) e a) Tj ET
+BT /F1 10.5 Tf 48 579 Td (pontuação.) Tj ET
+BT /F1 10.5 Tf 48 559 Td (10.2 Você define o peso de cada uma) Tj ET
+BT /F1 10.5 Tf 48 539 Td (Cada categoria tem um peso de 0 a 10 que você ajusta. Peso 0 desliga a categoria. A Lenda) Tj ET
+BT /F1 10.5 Tf 48 524 Td (do Ano é a) Tj ET
+BT /F1 10.5 Tf 48 504 Td (soma dos pontos de todas as categorias ligadas, já equilibrada pela posição de cada jogador) Tj ET
+BT /F1 10.5 Tf 48 489 Td (e multiplicada) Tj ET
+BT /F1 10.5 Tf 48 469 Td (pelo peso - assim uma categoria com números naturalmente altos não domina as outras. Há) Tj ET
+BT /F1 10.5 Tf 48 454 Td (também o) Tj ET
+BT /F1 10.5 Tf 48 434 Td (mínimo de jogos: quem não atingir não entra em nenhum ranking, evitando que alguém vire) Tj ET
+BT /F1 10.5 Tf 48 419 Td ("artilheiro") Tj ET
+BT /F1 10.5 Tf 48 399 Td (com 2 gols em uma única partida.) Tj ET
+BT /F1 10.5 Tf 48 379 Td ( Cavalo do Ano: só pela zoeira, o sistema também mostra quem tomou mais cartões na) Tj ET
+BT /F1 10.5 Tf 48 359 Td (temporada. Fica separado e não conta para a Lenda.) Tj ET
+BT /F1 10.5 Tf 48 339 Td (10.3 Quem vê e quem edita) Tj ET
+BT /F1 10.5 Tf 48 319 Td (Como todo módulo, a Premiação tem controle de acesso próprio: você decide, por) Tj ET
+BT /F1 10.5 Tf 48 304 Td (administrador, quem) Tj ET
+BT /F1 10.5 Tf 48 284 Td (pode só ver os rankings e quem pode editar os pesos. Toda a premiação fica no painel - nada) Tj ET
+BT /F1 10.5 Tf 48 269 Td (aparece no) Tj ET
+BT /F1 10.5 Tf 48 249 Td (site público.) Tj ET
+BT /F2 14 Tf 48 223 Td (11 · Compartilhar imagens no grupo) Tj ET
+BT /F1 10.5 Tf 48 193 Td (O sistema gera imagens prontas com a marca do seu time. O botão Compartilhar aparece em) Tj ET
+BT /F1 10.5 Tf 48 178 Td (vários) Tj ET
+BT /F1 10.5 Tf 48 158 Td (momentos: Resultado da partida \(placar, gols, assistências e resumo da temporada\),) Tj ET
+BT /F1 10.5 Tf 48 143 Td (Convocação) Tj ET
+BT /F1 10.5 Tf 48 123 Td (\(adversário, data, horário, local\), Convite para encontro/evento, Times do Dia e o Card do) Tj ET
+BT /F1 10.5 Tf 48 108 Td (craque eleito.) Tj ET
+BT /F1 10.5 Tf 48 88 Td (No celular abre o menu para escolher o grupo \(o link de confirmação acompanha convocações e) Tj ET
+BT /F1 10.5 Tf 48 73 Td (convites\);) Tj ET
+endstream
 endobj
 18 0 obj
-<< /Length 2456 >>
-stream
-BT /F1 11 Tf 45 800 Td (A tesouraria do time: o saldo é automático \(saldo inicial + receitas ? despesas\). Tipos) Tj ET
-BT /F1 11 Tf 45 784 Td (de Movimento) Tj ET
-BT /F1 11 Tf 45 757 Td (\(categorias\), Caixa e Extrato \(com saldo acumulado e "Lançado por"\), Eventos, Venda de) Tj ET
-BT /F1 11 Tf 45 741 Td (Cartões) Tj ET
-BT /F1 11 Tf 45 714 Td (\(quanto cada um vendeu; ao Acertar, entra no caixa\), Financeiro na Partida \(e, na turma) Tj ET
-BT /F1 11 Tf 45 698 Td (fechada, o) Tj ET
-BT /F1 11 Tf 45 671 Td (Financeiro no Encontro\) e Relatório Financeiro \(com filtro de período, gráficos e) Tj ET
-BT /F1 11 Tf 45 655 Td (exportação\). Em) Tj ET
-BT /F1 11 Tf 45 628 Td (Mensalidades, configure o valor em Meu Time; status Pago/Parcial/Não Pago/Isento, com) Tj ET
-BT /F1 11 Tf 45 612 Td (inadimplentes) Tj ET
-BT /F1 11 Tf 45 585 Td (\(2+ meses\) e relatório anual.) Tj ET
-BT /F1 15 Tf 45 558 Td (9 · Craque da Partida e do Encontro) Tj ET
-BT /F1 11 Tf 45 527 Td (NOVO · Agora é a galera que elege o craque do jogo, votando pelo celular — sem login e) Tj ET
-BT /F1 11 Tf 45 511 Td (sem) Tj ET
-BT /F1 11 Tf 45 484 Td (instalar nada, do mesmo jeito que já funciona a confirmação de presença.) Tj ET
-BT /F1 11 Tf 45 457 Td (9.1 Abrir a votação) Tj ET
-BT /F1 11 Tf 45 430 Td (Na ficha da partida ou do encontro, no bloco) Tj ET
-BT /F1 11 Tf 45 403 Td (? Craque, toque em Abrir votação do craque e compartilhe) Tj ET
-BT /F1 11 Tf 45 376 Td (o link no grupo. A votação só libera depois que o placar do jogo estiver salvo — antes) Tj ET
-BT /F1 11 Tf 45 360 Td (disso o sistema) Tj ET
-BT /F1 11 Tf 45 333 Td (avisa que é preciso registrar o resultado primeiro.) Tj ET
-BT /F1 11 Tf 45 306 Td (9.2 Como a galera vota) Tj ET
-BT /F1 11 Tf 45 279 Td (Quem abre o link toca no próprio nome \(para se identificar\) e depois no craque. Só quem) Tj ET
-BT /F1 11 Tf 45 263 Td (jogou aparece na) Tj ET
-BT /F1 11 Tf 45 236 Td (lista de votáveis, e ninguém pode votar em si mesmo — o próprio nome fica apagado. Cada) Tj ET
-BT /F1 11 Tf 45 220 Td (pessoa vota) Tj ET
-BT /F1 11 Tf 45 193 Td (uma vez.) Tj ET
-BT /F1 11 Tf 45 166 Td (9.3 Acompanhar e coroar) Tj ET
-BT /F1 11 Tf 45 139 Td (Com a votação aberta, você acompanha a contagem em tempo real, em barras. O resultado é) Tj ET
-BT /F1 11 Tf 45 123 Td (anônimo:) Tj ET
-BT /F1 11 Tf 45 96 Td (aparece quantos votos cada um teve, nunca quem votou em quem — menos climão no grupo.) Tj ET
-BT /F1 11 Tf 45 80 Td (Quando) Tj ET
-endstream
+<< /Type /Page /Parent 23 0 R /MediaBox [0 0 595 842] /Contents 17 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
 endobj
 19 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 18 0 R >>
+<< /Length 2952 >>
+stream
+BT /F1 10.5 Tf 48 794 Td (no computador, a imagem é baixada.) Tj ET
+BT /F2 14 Tf 48 768 Td (12 · Administradores do time) Tj ET
+BT /F1 10.5 Tf 48 738 Td (Seu time pode ter mais de um administrador, cada um com acesso liberado apenas aos módulos) Tj ET
+BT /F1 10.5 Tf 48 723 Td (que você) Tj ET
+BT /F1 10.5 Tf 48 703 Td (definir - e, em cada módulo, só visualização ou também edição.) Tj ET
+BT /F1 10.5 Tf 48 683 Td (NOVO · Agora você mesmo solicita um novo administrador, sem depender do suporte. Vá em) Tj ET
+BT /F1 10.5 Tf 48 663 Td (Configurações do Time -> Administradores do time -> ") Tj ET
+BT /F1 10.5 Tf 48 643 Td ( Solicitar novo administrador".) Tj ET
+BT /F1 10.5 Tf 48 623 Td (Informe o e-mail e o telefone do novo admin \(ambos obrigatórios\) e monte a matriz de) Tj ET
+BT /F1 10.5 Tf 48 608 Td (permissões por) Tj ET
+BT /F1 10.5 Tf 48 588 Td (módulo \(Ver / Editar\), com atalhos "Liberar tudo" e "Bloquear tudo". A solicitação vai para) Tj ET
+BT /F1 10.5 Tf 48 573 Td (a nossa) Tj ET
+BT /F1 10.5 Tf 48 553 Td (equipe; assim que aprovada, o novo admin recebe o acesso já com as permissões que você) Tj ET
+BT /F1 10.5 Tf 48 538 Td (escolheu.) Tj ET
+BT /F2 14 Tf 48 512 Td (13 · Acesso, senha e privacidade) Tj ET
+BT /F1 10.5 Tf 48 482 Td (Entre em nerddocampo.com.br/admin com o e-mail e a senha do time - a mesma senha que você) Tj ET
+BT /F1 10.5 Tf 48 467 Td (criou) Tj ET
+BT /F1 10.5 Tf 48 447 Td (no cadastro.) Tj ET
+BT /F1 10.5 Tf 48 427 Td (NOVO · Na tela de login há o botão) Tj ET
+BT /F1 10.5 Tf 48 407 Td (celular.) Tj ET
+BT /F1 10.5 Tf 48 387 Td ( mostrar /  ocultar senha - útil para conferir a digitação no) Tj ET
+BT /F1 10.5 Tf 48 367 Td (Esqueceu a senha? Clique em "Esqueci minha senha" e siga o link enviado por e-mail.) Tj ET
+BT /F1 10.5 Tf 48 352 Td (Privacidade: o time) Tj ET
+BT /F1 10.5 Tf 48 332 Td (pode ser Público \(aparece no app\) ou Privado; e, mesmo com o time público, você escolhe) Tj ET
+BT /F1 10.5 Tf 48 317 Td (quais) Tj ET
+BT /F1 10.5 Tf 48 297 Td (temporadas ficam visíveis. Importar/Exportar: exporte primeiro para ver o formato do Excel) Tj ET
+BT /F1 10.5 Tf 48 282 Td (e não altere os) Tj ET
+BT /F1 10.5 Tf 48 262 Td (nomes das colunas.) Tj ET
+BT /F2 14 Tf 48 236 Td (14 · Feedback e dúvidas frequentes) Tj ET
+BT /F1 10.5 Tf 48 206 Td (NOVO · No rodapé de todas as telas há os canais de contato: e-mail nerddocampo10@gmail.com) Tj ET
+BT /F1 10.5 Tf 48 191 Td (e) Tj ET
+BT /F1 10.5 Tf 48 171 Td (WhatsApp \(51\) 99441-8950 - o número é clicável e abre a conversa direto. Achou um bug ou) Tj ET
+BT /F1 10.5 Tf 48 156 Td (tem) Tj ET
+BT /F1 10.5 Tf 48 136 Td (uma sugestão de melhoria? Manda pra gente: sua ideia ajuda a evoluir o sistema.) Tj ET
+BT /F1 10.5 Tf 48 116 Td (Gostou do sistema? Deixe uma avaliação no módulo de Avaliações. Seu retorno ajuda outros) Tj ET
+BT /F1 10.5 Tf 48 101 Td (times a) Tj ET
+BT /F1 10.5 Tf 48 81 Td (conhecerem o Nerd do Campo - e ajuda a gente a melhorar sempre.) Tj ET
+endstream
 endobj
 20 0 obj
-<< /Length 2472 >>
-stream
-BT /F1 11 Tf 45 800 Td (quiser, toque em Encerrar e coroar. Havendo empate, você escolhe o craque na hora. Se) Tj ET
-BT /F1 11 Tf 45 784 Td (precisar corrigir) Tj ET
-BT /F1 11 Tf 45 757 Td (algo, dá pra reabrir a votação depois de encerrada.) Tj ET
-BT /F1 11 Tf 45 730 Td (9.4 Card do craque e Craque do Ano) Tj ET
-BT /F1 11 Tf 45 703 Td (Depois de coroado, o botão) Tj ET
-BT /F1 11 Tf 45 676 Td (? Compartilhar card gera a imagem do craque — com foto, camisa, o jogo e) Tj ET
-BT /F1 11 Tf 45 649 Td (o total de votos — pronta para mandar no grupo.) Tj ET
-BT /F1 11 Tf 45 622 Td (Craque do Ano: cada craque eleito vira ponto na temporada e entra na Premiação \(seção) Tj ET
-BT /F1 11 Tf 45 606 Td (10\) como) Tj ET
-BT /F1 11 Tf 45 579 Td (uma das categorias da Lenda do Ano.) Tj ET
-BT /F1 15 Tf 45 552 Td (10 · Premiação — Lenda do Ano) Tj ET
-BT /F1 11 Tf 45 521 Td (NOVO · Em Cadastros ? Premiação, o sistema elege automaticamente os craques do ano em) Tj ET
-BT /F1 11 Tf 45 505 Td (várias) Tj ET
-BT /F1 11 Tf 45 478 Td (categorias e monta a Lenda do Ano — o melhor jogador da temporada somando todas elas.) Tj ET
-BT /F1 11 Tf 45 462 Td (Tudo a) Tj ET
-BT /F1 11 Tf 45 435 Td (partir dos dados que você já registra nos jogos: gols, assistências, presença, cartões,) Tj ET
-BT /F1 11 Tf 45 419 Td (vitórias e os) Tj ET
-BT /F1 11 Tf 45 392 Td (votos de craque.) Tj ET
-BT /F1 11 Tf 45 365 Td (10.1 As categorias) Tj ET
-BT /F1 11 Tf 45 338 Td (São premiadas: Craque do Ano \(votos da galera\), Artilheiro \(gols\), Garçom) Tj ET
-BT /F1 11 Tf 45 322 Td (\(assistências\), Assiduidade) Tj ET
-BT /F1 11 Tf 45 295 Td (\(presença nos jogos\), Fair Play \(menos cartões\) e Aproveitamento \(% de vitórias\). Em) Tj ET
-BT /F1 11 Tf 45 279 Td (times de turma) Tj ET
-BT /F1 11 Tf 45 252 Td (fechada entram ainda o Rei do rodízio \(mais vitórias nos jogos internos\) e o Colega da) Tj ET
-BT /F1 11 Tf 45 236 Td (lavagem \(quem) Tj ET
-BT /F1 11 Tf 45 209 Td (mais lavou o fardamento\). Cada categoria mostra o ranking completo, com o número real) Tj ET
-BT /F1 11 Tf 45 193 Td (\(ex: 18 gols\) e a) Tj ET
-BT /F1 11 Tf 45 166 Td (pontuação.) Tj ET
-BT /F1 11 Tf 45 139 Td (10.2 Você define o peso de cada uma) Tj ET
-BT /F1 11 Tf 45 112 Td (Cada categoria tem um peso de 0 a 10 que você ajusta. Peso 0 desliga a categoria. A) Tj ET
-BT /F1 11 Tf 45 96 Td (Lenda do Ano é a) Tj ET
-BT /F1 11 Tf 45 69 Td (soma dos pontos de todas as categorias ligadas, já equilibrada pela posição de cada) Tj ET
-endstream
+<< /Type /Page /Parent 23 0 R /MediaBox [0 0 595 842] /Contents 19 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
 endobj
 21 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 20 0 R >>
+<< /Length 1876 >>
+stream
+BT /F1 10.5 Tf 48 794 Td (Esqueci minha senha) Tj ET
+BT /F1 10.5 Tf 48 774 Td (Na tela de login, clique em "Esqueci minha senha", informe o e-mail e siga o link.) Tj ET
+BT /F1 10.5 Tf 48 754 Td (Para que serve a "força" do jogador?) Tj ET
+BT /F1 10.5 Tf 48 734 Td (Só para o sorteio equilibrar os lados. É particular do administrador e não aparece para) Tj ET
+BT /F1 10.5 Tf 48 719 Td (mais ninguém.) Tj ET
+BT /F1 10.5 Tf 48 699 Td (O adversário fez gol contra a nosso favor. Como registro?) Tj ET
+BT /F1 10.5 Tf 48 679 Td (Ao registrar o gol, escolha "Gol contra do adversário \(a nosso favor\)".) Tj ET
+BT /F1 10.5 Tf 48 659 Td (Cadastrei placar errado) Tj ET
+BT /F1 10.5 Tf 48 639 Td (Clique na partida e edite. Tudo é corrigível e fica salvo na nuvem, acessível de qualquer) Tj ET
+BT /F1 10.5 Tf 48 624 Td (dispositivo.) Tj ET
+BT /F1 10.5 Tf 48 604 Td (Posso reabrir a votação do craque?) Tj ET
+BT /F1 10.5 Tf 48 584 Td (Pode. Depois de encerrada, o bloco do Craque mostra o botão "Reabrir" - os votos anteriores) Tj ET
+BT /F1 10.5 Tf 48 569 Td (são) Tj ET
+BT /F1 10.5 Tf 48 549 Td (recontados normalmente.) Tj ET
+BT /F1 10.5 Tf 48 529 Td (Como muda quem é a Lenda do Ano?) Tj ET
+BT /F1 10.5 Tf 48 509 Td (Em Cadastros -> Premiação, ajuste o peso de cada categoria. Quanto maior o peso, mais) Tj ET
+BT /F1 10.5 Tf 48 494 Td (aquela categoria) Tj ET
+BT /F1 10.5 Tf 48 474 Td (influencia a Lenda. Peso 0 desliga a categoria. Tudo recalcula na hora, sem precisar salvar) Tj ET
+BT /F1 10.5 Tf 48 459 Td (nada nos jogos.) Tj ET
+BT /F1 10.5 Tf 48 439 Td (Apareceu "Ops! Algo deu errado") Tj ET
+BT /F1 10.5 Tf 48 419 Td (Essa tela indica um erro inesperado - que já foi registrado automaticamente para a nossa) Tj ET
+BT /F1 10.5 Tf 48 404 Td (equipe corrigir.) Tj ET
+BT /F1 10.5 Tf 48 384 Td (Toque em Recarregar, que normalmente resolve. Seus dados estão salvos na nuvem.) Tj ET
+endstream
 endobj
 22 0 obj
-<< /Length 2428 >>
-stream
-BT /F1 11 Tf 45 800 Td (jogador e multiplicada) Tj ET
-BT /F1 11 Tf 45 773 Td (pelo peso — assim uma categoria com números naturalmente altos não domina as outras. Há) Tj ET
-BT /F1 11 Tf 45 757 Td (também o) Tj ET
-BT /F1 11 Tf 45 730 Td (mínimo de jogos: quem não atingir não entra em nenhum ranking, evitando que alguém vire) Tj ET
-BT /F1 11 Tf 45 714 Td ("artilheiro") Tj ET
-BT /F1 11 Tf 45 687 Td (com 2 gols em uma única partida.) Tj ET
-BT /F1 11 Tf 45 660 Td (? Cavalo do Ano: só pela zoeira, o sistema também mostra quem tomou mais cartões na) Tj ET
-BT /F1 11 Tf 45 633 Td (temporada. Fica separado e não conta para a Lenda.) Tj ET
-BT /F1 11 Tf 45 606 Td (10.3 Quem vê e quem edita) Tj ET
-BT /F1 11 Tf 45 579 Td (Como todo módulo, a Premiação tem controle de acesso próprio: você decide, por) Tj ET
-BT /F1 11 Tf 45 563 Td (administrador, quem) Tj ET
-BT /F1 11 Tf 45 536 Td (pode só ver os rankings e quem pode editar os pesos. Toda a premiação fica no painel —) Tj ET
-BT /F1 11 Tf 45 520 Td (nada aparece no) Tj ET
-BT /F1 11 Tf 45 493 Td (site público.) Tj ET
-BT /F1 15 Tf 45 466 Td (11 · Compartilhar imagens no grupo) Tj ET
-BT /F1 11 Tf 45 435 Td (O sistema gera imagens prontas com a marca do seu time. O botão Compartilhar aparece em) Tj ET
-BT /F1 11 Tf 45 419 Td (vários) Tj ET
-BT /F1 11 Tf 45 392 Td (momentos: Resultado da partida \(placar, gols, assistências e resumo da temporada\),) Tj ET
-BT /F1 11 Tf 45 376 Td (Convocação) Tj ET
-BT /F1 11 Tf 45 349 Td (\(adversário, data, horário, local\), Convite para encontro/evento, Times do Dia e o Card) Tj ET
-BT /F1 11 Tf 45 333 Td (do craque eleito.) Tj ET
-BT /F1 11 Tf 45 306 Td (No celular abre o menu para escolher o grupo \(o link de confirmação acompanha) Tj ET
-BT /F1 11 Tf 45 290 Td (convocações e convites\);) Tj ET
-BT /F1 11 Tf 45 263 Td (no computador, a imagem é baixada.) Tj ET
-BT /F1 15 Tf 45 236 Td (12 · Administradores do time) Tj ET
-BT /F1 11 Tf 45 205 Td (Seu time pode ter mais de um administrador, cada um com acesso liberado apenas aos) Tj ET
-BT /F1 11 Tf 45 189 Td (módulos que você) Tj ET
-BT /F1 11 Tf 45 162 Td (definir — e, em cada módulo, só visualização ou também edição.) Tj ET
-BT /F1 11 Tf 45 135 Td (NOVO · Agora você mesmo solicita um novo administrador, sem depender do suporte. Vá em) Tj ET
-BT /F1 11 Tf 45 108 Td (Configurações do Time ? Administradores do time ? ") Tj ET
-BT /F1 11 Tf 45 81 Td (? Solicitar novo administrador".) Tj ET
-endstream
+<< /Type /Page /Parent 23 0 R /MediaBox [0 0 595 842] /Contents 21 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
 endobj
 23 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 22 0 R >>
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R 18 0 R 20 0 R 22 0 R] /Count 10 >>
 endobj
 24 0 obj
-<< /Length 2470 >>
-stream
-BT /F1 11 Tf 45 800 Td (Informe o e-mail e o telefone do novo admin \(ambos obrigatórios\) e monte a matriz de) Tj ET
-BT /F1 11 Tf 45 784 Td (permissões por) Tj ET
-BT /F1 11 Tf 45 757 Td (módulo \(Ver / Editar\), com atalhos "Liberar tudo" e "Bloquear tudo". A solicitação vai) Tj ET
-BT /F1 11 Tf 45 741 Td (para a nossa) Tj ET
-BT /F1 11 Tf 45 714 Td (equipe; assim que aprovada, o novo admin recebe o acesso já com as permissões que você) Tj ET
-BT /F1 11 Tf 45 698 Td (escolheu.) Tj ET
-BT /F1 15 Tf 45 671 Td (13 · Acesso, senha e privacidade) Tj ET
-BT /F1 11 Tf 45 640 Td (Entre em nerddocampo.com.br/admin com o e-mail e a senha do time — a mesma senha que) Tj ET
-BT /F1 11 Tf 45 624 Td (você criou) Tj ET
-BT /F1 11 Tf 45 597 Td (no cadastro.) Tj ET
-BT /F1 11 Tf 45 570 Td (NOVO · Na tela de login há o botão) Tj ET
-BT /F1 11 Tf 45 543 Td (celular.) Tj ET
-BT /F1 11 Tf 45 516 Td (? mostrar / ? ocultar senha — útil para conferir a digitação no) Tj ET
-BT /F1 11 Tf 45 489 Td (Esqueceu a senha? Clique em "Esqueci minha senha" e siga o link enviado por e-mail.) Tj ET
-BT /F1 11 Tf 45 473 Td (Privacidade: o time) Tj ET
-BT /F1 11 Tf 45 446 Td (pode ser Público \(aparece no app\) ou Privado; e, mesmo com o time público, você escolhe) Tj ET
-BT /F1 11 Tf 45 430 Td (quais) Tj ET
-BT /F1 11 Tf 45 403 Td (temporadas ficam visíveis. Importar/Exportar: exporte primeiro para ver o formato do) Tj ET
-BT /F1 11 Tf 45 387 Td (Excel e não altere os) Tj ET
-BT /F1 11 Tf 45 360 Td (nomes das colunas.) Tj ET
-BT /F1 15 Tf 45 333 Td (14 · Feedback e dúvidas frequentes) Tj ET
-BT /F1 11 Tf 45 302 Td (NOVO · No rodapé de todas as telas há os canais de contato: e-mail) Tj ET
-BT /F1 11 Tf 45 286 Td (nerddocampo10@gmail.com e) Tj ET
-BT /F1 11 Tf 45 259 Td (WhatsApp \(51\) 99441-8950 — o número é clicável e abre a conversa direto. Achou um bug ou) Tj ET
-BT /F1 11 Tf 45 243 Td (tem) Tj ET
-BT /F1 11 Tf 45 216 Td (uma sugestão de melhoria? Manda pra gente: sua ideia ajuda a evoluir o sistema.) Tj ET
-BT /F1 11 Tf 45 189 Td (Gostou do sistema? Deixe uma avaliação no módulo de Avaliações. Seu retorno ajuda outros) Tj ET
-BT /F1 11 Tf 45 173 Td (times a) Tj ET
-BT /F1 11 Tf 45 146 Td (conhecerem o Nerd do Campo — e ajuda a gente a melhorar sempre.) Tj ET
-BT /F1 11 Tf 45 119 Td (Esqueci minha senha) Tj ET
-BT /F1 11 Tf 45 92 Td (Na tela de login, clique em "Esqueci minha senha", informe o e-mail e siga o link.) Tj ET
-BT /F1 11 Tf 45 65 Td (Para que serve a "força" do jogador?) Tj ET
-endstream
-endobj
-25 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 24 0 R >>
-endobj
-26 0 obj
-<< /Length 1596 >>
-stream
-BT /F1 11 Tf 45 789 Td (Só para o sorteio equilibrar os lados. É particular do administrador e não aparece para) Tj ET
-BT /F1 11 Tf 45 773 Td (mais ninguém.) Tj ET
-BT /F1 11 Tf 45 746 Td (O adversário fez gol contra a nosso favor. Como registro?) Tj ET
-BT /F1 11 Tf 45 719 Td (Ao registrar o gol, escolha "Gol contra do adversário \(a nosso favor\)".) Tj ET
-BT /F1 11 Tf 45 692 Td (Cadastrei placar errado) Tj ET
-BT /F1 11 Tf 45 665 Td (Clique na partida e edite. Tudo é corrigível e fica salvo na nuvem, acessível de) Tj ET
-BT /F1 11 Tf 45 649 Td (qualquer dispositivo.) Tj ET
-BT /F1 11 Tf 45 622 Td (Posso reabrir a votação do craque?) Tj ET
-BT /F1 11 Tf 45 595 Td (Pode. Depois de encerrada, o bloco do Craque mostra o botão "Reabrir" — os votos) Tj ET
-BT /F1 11 Tf 45 579 Td (anteriores são) Tj ET
-BT /F1 11 Tf 45 552 Td (recontados normalmente.) Tj ET
-BT /F1 11 Tf 45 525 Td (Como muda quem é a Lenda do Ano?) Tj ET
-BT /F1 11 Tf 45 498 Td (Em Cadastros ? Premiação, ajuste o peso de cada categoria. Quanto maior o peso, mais) Tj ET
-BT /F1 11 Tf 45 482 Td (aquela categoria) Tj ET
-BT /F1 11 Tf 45 455 Td (influencia a Lenda. Peso 0 desliga a categoria. Tudo recalcula na hora, sem precisar) Tj ET
-BT /F1 11 Tf 45 439 Td (salvar nada nos jogos.) Tj ET
-BT /F1 11 Tf 45 412 Td (Apareceu "Ops! Algo deu errado") Tj ET
-BT /F1 11 Tf 45 385 Td (Essa tela indica um erro inesperado — que já foi registrado automaticamente para a nossa) Tj ET
-BT /F1 11 Tf 45 369 Td (equipe corrigir.) Tj ET
-BT /F1 11 Tf 45 342 Td (Toque em Recarregar, que normalmente resolve. Seus dados estão salvos na nuvem.) Tj ET
-endstream
-endobj
-27 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 26 0 R >>
+<< /Type /Catalog /Pages 23 0 R >>
 endobj
 xref
-0 28
+0 25
 0000000000 65535 f 
 0000000009 00000 n 
-0000000058 00000 n 
-0000000191 00000 n 
-0000000288 00000 n 
-0000003407 00000 n 
-0000003533 00000 n 
-0000005607 00000 n 
-0000005733 00000 n 
-0000008334 00000 n 
-0000008460 00000 n 
-0000010918 00000 n 
-0000011046 00000 n 
-0000013662 00000 n 
-0000013790 00000 n 
-0000016395 00000 n 
-0000016523 00000 n 
-0000018991 00000 n 
-0000019119 00000 n 
-0000021628 00000 n 
-0000021756 00000 n 
-0000024281 00000 n 
-0000024409 00000 n 
-0000026890 00000 n 
-0000027018 00000 n 
-0000029541 00000 n 
-0000029669 00000 n 
-0000031318 00000 n 
+0000000106 00000 n 
+0000000208 00000 n 
+0000004060 00000 n 
+0000004197 00000 n 
+0000006830 00000 n 
+0000006967 00000 n 
+0000010282 00000 n 
+0000010419 00000 n 
+0000013574 00000 n 
+0000013712 00000 n 
+0000016968 00000 n 
+0000017107 00000 n 
+0000020347 00000 n 
+0000020486 00000 n 
+0000023535 00000 n 
+0000023674 00000 n 
+0000026906 00000 n 
+0000027045 00000 n 
+0000030050 00000 n 
+0000030189 00000 n 
+0000032118 00000 n 
+0000032257 00000 n 
+0000032377 00000 n 
 trailer
-<< /Size 28 /Root 1 0 R >>
+<< /Size 25 /Root 24 0 R >>
 startxref
-31446
+32428
 %%EOF
