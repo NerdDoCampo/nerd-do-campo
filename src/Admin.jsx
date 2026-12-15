@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.49.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.49.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -680,7 +680,7 @@ function VisaoGeral({ temporada }) {
             <div style={{ width:34, height:34, borderRadius:"50%", background:C.surf2, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:cor, fontSize:13 }}>{j.camisa||"?"}</div>
             <div style={{ flex:1 }}>
               <div style={{ fontWeight:700, fontSize:13 }}>{j.jogador}</div>
-              <div style={{ fontSize:11, color:C.dim }}>{j.posicao}</div>
+              <div style={{ fontSize:11, color:C.dim }}>{nomePosicaoExibicao(t, j.posicao)}</div>
             </div>
             <span style={{ fontSize:22, fontWeight:800, color:cor }}>{j[valKey]}</span>
             <div style={{ width:60, height:5, background:C.surf2, borderRadius:3, overflow:"hidden" }}>
@@ -1143,7 +1143,7 @@ function Estatisticas({ time, temporada }) {
         <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {COLS.map(c => (
-              <th key={c.key} onClick={()=>{if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}}
+              <th key={c.key} scope="col" tabIndex={0} aria-sort={sortKey===c.key?(asc?"ascending":"descending"):undefined} title={c.key==="cartoes_amarelos"?t("jogos.col_amarelo_title"):c.key==="cartoes_vermelhos"?t("jogos.col_vermelho_title"):undefined} onClick={()=>{if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}}}
                 style={{ padding:"12px 14px", textAlign:c.align||"left", fontSize:11, textTransform:"uppercase", letterSpacing:"0.08em", color:sortKey===c.key?C.gold:C.dim, fontWeight:700, cursor:"pointer", userSelect:"none", whiteSpace:"nowrap" }}>
                 {c.label} {sortKey===c.key?(asc?"↑":"↓"):""}
               </th>
@@ -1154,7 +1154,7 @@ function Estatisticas({ time, temporada }) {
               <tr key={i} style={{ background:i%2===0?C.surface:C.bg }}
                 onMouseEnter={e=>e.currentTarget.style.background=C.surf2}
                 onMouseLeave={e=>e.currentTarget.style.background=i%2===0?C.surface:C.bg}>
-                {COLS.map(c => <td key={c.key} data-label={c.label} className={c.key==="jogador"?"td-titulo":undefined} style={{ padding:"12px 14px", textAlign:c.align||"left", ...(c.style||{}) }}>{j[c.key]??"—"}</td>)}
+                {COLS.map(c => <td key={c.key} data-label={c.label} className={c.key==="jogador"?"td-titulo":undefined} style={{ padding:"12px 14px", textAlign:c.align||"left", ...(c.style||{}) }}>{c.key==="posicao" ? (nomePosicaoExibicao(t, j[c.key]) || "—") : (j[c.key]??"—")}</td>)}
               </tr>
             ))}
           </tbody>
@@ -6155,7 +6155,7 @@ function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.49.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.49.1" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,

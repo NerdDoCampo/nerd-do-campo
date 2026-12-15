@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
+import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual } from "./i18n";
 
-const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
 
 const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
 const SUPABASE_KEY = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54enRmZnVsbXZvaGR1dnVkYmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODY5ODMsImV4cCI6MjA5NTA2Mjk4M30.CwEmjukApMTJhkbKh1jlp4Q-IYrM26u-5SYx9p20nsg";
@@ -36,7 +35,7 @@ export default function Confirmar() {
   return <IdiomaProvider><ConfirmarInner /></IdiomaProvider>;
 }
 function ConfirmarInner() {
-  const { t } = useIdioma();
+  const { t, idioma } = useIdioma();
   const [dados, setDados] = useState(null);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState("");
@@ -91,7 +90,7 @@ function ConfirmarInner() {
   const wrap = { minHeight:"100vh", background:C.bg, color:C.cream, fontFamily:"-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif", padding:"24px 16px" };
   const card = { maxWidth:560, margin:"0 auto", background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:"22px 20px" };
 
-  if (loading) return <div style={wrap}><div style={card}>{t("comum.carregando")}</div></div>;
+  if (loading) return <div style={wrap}><div style={card} role="status" aria-live="polite">{t("comum.carregando")}</div></div>;
   if (erro && !dados) return <div style={wrap}><div style={{ ...card, textAlign:"center" }}><div style={{ fontSize:34, marginBottom:10 }}>🔗</div><div style={{ color:C.loss, fontWeight:700 }}>{erro}</div></div></div>;
 
   const expirado = dados?.expirado;
@@ -109,19 +108,32 @@ function ConfirmarInner() {
       const m = String(q).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
       if (!m) return null;
       const d = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0), +(m[5]||0)));
-      const data = d.toLocaleDateString(localeNerd(), { weekday: "long", day: "2-digit", month: "long", timeZone:"UTC" });
+      const data = d.toLocaleDateString(localeAtual(idioma), { weekday: "long", day: "2-digit", month: "long", timeZone:"UTC" });
       const temHora = (+(m[4]||0)) !== 0 || (+(m[5]||0)) !== 0;
-      const hora = temHora ? `${m[4]}:${m[5]}` : null;
+      const hora = temHora ? d.toLocaleTimeString(localeAtual(idioma), { hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) : null;
       return hora ? t("confirmar.as_hora", { data, hora }) : data;
     } catch { return null; }
   }
   const quandoFmt = fmtQuando(info.quando);
+  const tituloFmt = (() => {
+    const titulo = String(info.titulo || "").trim();
+    const partida = titulo.match(/^Partida\s+vs\.?\s+(.+)$/i);
+    return partida ? t("confirmar.partida_vs", { nome: partida[1] }) : titulo;
+  })();
+  const localFmt = (() => {
+    const local = String(info.local || "").trim();
+    const casa = local.match(/^Em casa(?:\s*([·\-—:])\s*(.+))?$/i);
+    if (casa) return casa[2] ? `${t("confirmar.em_casa")} ${casa[1]} ${casa[2]}` : t("confirmar.em_casa");
+    const fora = local.match(/^Fora de casa(?:\s*([·\-—:])\s*(.+))?$/i);
+    if (fora) return fora[2] ? `${t("confirmar.fora_de_casa")} ${fora[1]} ${fora[2]}` : t("confirmar.fora_de_casa");
+    return local;
+  })();
 
   return (
     <div style={wrap}>
       <div style={card}>
         <div style={{ textAlign:"center", marginBottom:18 }}>
-          <img src="/logo.png" alt="" style={{ width:88, height:88, borderRadius:"50%", objectFit:"cover", border:`3px solid ${C.gold}`, boxShadow:"0 6px 24px rgba(0,0,0,0.45)", background:C.surface }} onError={e => { e.target.style.display="none"; }} />
+          <img src="/logo.png" alt="" aria-hidden="true" style={{ width:88, height:88, borderRadius:"50%", objectFit:"cover", border:`3px solid ${C.gold}`, boxShadow:"0 6px 24px rgba(0,0,0,0.45)", background:C.surface }} onError={e => { e.target.style.display="none"; }} />
           <div style={{ display:"flex", justifyContent:"center", marginTop:10 }}><SeletorIdioma C={C} /></div>
           <h1 style={{ fontSize:20, margin:"10px 0 4px" }}>{t("confirmar.titulo")}</h1>
           <div style={{ fontSize:13, color:C.dim }}>{t("confirmar.subtitulo")}</div>
@@ -130,18 +142,18 @@ function ConfirmarInner() {
         {/* Informações do que se está confirmando */}
         <div style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:10, padding:"14px 16px", marginBottom:18 }}>
           <div style={{ display:"inline-block", fontSize:11, fontWeight:800, color:"#0B3D2E", background:C.gold, borderRadius:6, padding:"2px 10px", textTransform:"uppercase", letterSpacing:"0.04em", marginBottom:8 }}>{tipoLabel}</div>
-          {info.titulo && <div style={{ fontSize:17, fontWeight:800, color:C.cream, marginBottom:2 }}>{info.titulo}</div>}
+          {tituloFmt && <div style={{ fontSize:17, fontWeight:800, color:C.cream, marginBottom:2 }}>{tituloFmt}</div>}
           {info.nome_time && <div style={{ fontSize:13, color:C.dim, marginBottom:8 }}>{info.nome_time}</div>}
           <div style={{ display:"flex", flexDirection:"column", gap:4, fontSize:13.5 }}>
             {quandoFmt && <div style={{ color:C.cream, textTransform:"capitalize" }}>🗓️ {quandoFmt}</div>}
-            {info.local && <div style={{ color:C.cream }}>📍 {info.local}</div>}
+            {localFmt && <div style={{ color:C.cream }}>📍 {localFmt}</div>}
             {info.descricao && <div style={{ color:C.dim, fontStyle:"italic", marginTop:2 }}>{info.descricao}</div>}
           </div>
         </div>
 
-        {expirado && <div style={{ background:C.gold+"22", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:8, padding:"10px 12px", fontSize:13, marginBottom:14, textAlign:"center" }}>{t("confirmar.expirado")}</div>}
-        {okMsg && <div style={{ background:C.win+"22", border:`1px solid ${C.win}`, color:C.win, borderRadius:8, padding:"10px 12px", fontSize:13, marginBottom:14, textAlign:"center" }}>{okMsg}</div>}
-        {erro && dados && <div style={{ background:C.loss+"18", border:`1px solid ${C.loss}`, color:"#ff8a87", borderRadius:8, padding:"10px 12px", fontSize:13, marginBottom:14 }}>{erro}</div>}
+        {expirado && <div role="status" style={{ background:C.gold+"22", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:8, padding:"10px 12px", fontSize:13, marginBottom:14, textAlign:"center" }}>{t("confirmar.expirado")}</div>}
+        {okMsg && <div role="status" aria-live="polite" style={{ background:C.win+"22", border:`1px solid ${C.win}`, color:C.win, borderRadius:8, padding:"10px 12px", fontSize:13, marginBottom:14, textAlign:"center" }}>{okMsg}</div>}
+        {erro && dados && <div role="alert" style={{ background:C.loss+"18", border:`1px solid ${C.loss}`, color:"#ff8a87", borderRadius:8, padding:"10px 12px", fontSize:13, marginBottom:14 }}>{erro}</div>}
 
         {/* Passo 1: escolher quem é */}
         {!escolhido && !expirado && (
@@ -170,18 +182,18 @@ function ConfirmarInner() {
               {escolhido.convidado ? t("confirmar.convidado") : (jogadores.find(j => j.id_jogador===escolhido.id_jogador)?.apelido || jogadores.find(j => j.id_jogador===escolhido.id_jogador)?.nome)}
             </div>
             {escolhido.convidado && (
-              <input value={nomeConvidado} onChange={e => setNomeConvidado(e.target.value)} placeholder={t("confirmar.seu_nome")}
+              <input value={nomeConvidado} onChange={e => setNomeConvidado(e.target.value)} placeholder={t("confirmar.seu_nome")} aria-label={t("confirmar.seu_nome")} autoComplete="name"
                 style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontSize:15, padding:"11px 13px", fontFamily:"inherit" }} />
             )}
             <div style={{ display:"flex", gap:8 }}>
               {Object.entries(STATUS_CFG).map(([k,cfg]) => (
-                <button key={k} onClick={() => setStatus(k)}
+                <button key={k} type="button" aria-pressed={status===k} onClick={() => setStatus(k)}
                   style={{ flex:1, background: status===k ? cfg.cor : C.surf2, color: status===k ? "#0B1A0F" : C.cream, border:`1px solid ${status===k?cfg.cor:C.border}`, borderRadius:10, padding:"12px 8px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer" }}>
                   {cfg.emoji}<br/>{t(cfg.chave)}
                 </button>
               ))}
             </div>
-            <input value={obs} onChange={e => setObs(e.target.value)} placeholder={t("confirmar.obs_ph")}
+            <input value={obs} onChange={e => setObs(e.target.value)} placeholder={t("confirmar.obs_ph")} aria-label={t("confirmar.obs_ph")}
               style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontSize:14, padding:"11px 13px", fontFamily:"inherit" }} />
             <div style={{ display:"flex", gap:8 }}>
               <button onClick={() => { setEscolhido(null); setErro(""); }} style={{ flex:1, background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px", fontFamily:"inherit", fontWeight:700, cursor:"pointer" }}>{t("confirmar.voltar")}</button>

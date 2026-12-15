@@ -9,6 +9,24 @@ const SUPABASE_KEY = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiI
 // Nome comparável: sem acento/caixa/espaço repetido.
 const nomeNormalizado = (s) => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
 const nomePosicaoLimpo = (nome) => { let n = String(nome || "").trim(); const re = /\s*\(duplicad[ao] mesclad[ao] em #\d+\)\s*$/i; while (re.test(n)) n = n.replace(re, "").trim(); return n; };
+// Nome padrão conhecido (banco em PT) -> chave; mesma tradução do Elenco/Admin.
+const POSICAO_NOME_KEY = {
+  "goleiro":"posicao.goleiro", "defesa":"posicao.defesa", "meio":"posicao.meio",
+  "meio-campo":"posicao.meio_campo", "meio campo":"posicao.meio_campo", "ataque":"posicao.ataque",
+  "lateral direito":"posicao.lateral_direito", "lateral esquerdo":"posicao.lateral_esquerdo",
+  "zagueiro":"posicao.zagueiro", "volante":"posicao.volante", "meia":"posicao.meia",
+  "meia central":"posicao.meia_central", "meia direito":"posicao.meia_direito",
+  "meia esquerdo":"posicao.meia_esquerdo", "meia atacante":"posicao.meia_atacante",
+  "ponta direita":"posicao.ponta_direita", "ponta esquerda":"posicao.ponta_esquerda",
+  "centroavante":"posicao.centroavante", "atacante":"posicao.atacante",
+  "fixo":"posicao.fixo", "ala":"posicao.ala", "ala direita":"posicao.ala_direita",
+  "ala esquerda":"posicao.ala_esquerda", "pivo":"posicao.pivo",
+};
+const nomePosicaoExibicao = (t, nome) => {
+  const limpo = nomePosicaoLimpo(nome);
+  const chave = POSICAO_NOME_KEY[nomeNormalizado(limpo)];
+  return chave ? t(chave) : limpo;
+};
 // Tipos sem duplicar por nome normalizado; entre duplicados fica o que TEM
 // posições (o órfão sem posições deixava o time novo sem posição nenhuma).
 function tiposSemDuplicar(tipos, qtdPosicoes) {
@@ -334,7 +352,7 @@ function SeletorTimes({ onSelect }) {
             <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:5, marginBottom:8, flexWrap:"wrap" }}>
               <span style={{ fontSize:15, color:C.dim, marginRight:6 }}>{t("home.preco.pergunta")}</span>
               <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>R$</span>
-              <span style={{ fontSize:38, lineHeight:1 }} role="img" aria-label="zero">⚽</span>
+              <span style={{ fontSize:38, lineHeight:1 }} role="img" aria-label={t("login.zero")}>⚽</span>
               <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>,00</span>
               <span style={{ fontSize:15, color:C.gold, fontWeight:800, marginLeft:6 }}>{t("home.preco.zero")}</span>
             </div>
@@ -731,7 +749,7 @@ function VisaoGeral({ temporada }) {
             <div style={{ width:34, height:34, borderRadius:"50%", background:C.surf2, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:cor, fontSize:13 }}>{j.camisa||"?"}</div>
             <div style={{ flex:1 }}>
               <div style={{ fontWeight:700, fontSize:13 }}>{j.jogador}</div>
-              <div style={{ fontSize:11, color:C.dim }}>{j.posicao}</div>
+              <div style={{ fontSize:11, color:C.dim }}>{nomePosicaoExibicao(t, j.posicao)}</div>
             </div>
             <span style={{ fontSize:22, fontWeight:800, color:cor }}>{j[valKey]}</span>
             <div style={{ width:60, height:5, background:C.surf2, borderRadius:3, overflow:"hidden" }}>
@@ -923,7 +941,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                   }
                   <div style={{ minWidth:0 }}>
                     <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                    <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
+                    <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoExibicao(t, p.posicao?.nome)}</div>
                   </div>
                   {p.capitao==="S" && <span title={t("publico.capitao")} style={{ fontSize:14, marginLeft:"auto" }}>©</span>}
                 </div>
@@ -941,7 +959,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                     <div style={{ width:28, height:28, borderRadius:"50%", background:C.border, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:C.dim, fontSize:11, flexShrink:0 }}>{p.camisa}</div>
                     <div style={{ minWidth:0 }}>
                       <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                      <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
+                      <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoExibicao(t, p.posicao?.nome)}</div>
                     </div>
                   </div>
                 ))}
@@ -1093,7 +1111,7 @@ function Elenco({ time, temporada }) {
           });
         return (
           <div key={grupo}>
-            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{grupo}</div>
+            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{nomePosicaoExibicao(t, grupo)}</div>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(190px,1fr))", gap:10 }}>
               {jogs.map(j => (
                 <div key={j.id_jogador} style={{ background:C.surface, borderRadius:12, padding:"14px 16px", display:"flex", alignItems:"center", gap:14, border:`1px solid ${C.border}` }}>
@@ -1155,7 +1173,7 @@ function Estatisticas({ time, temporada }) {
         <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {COLS.map(c => (
-              <th key={c.key} onClick={()=>{if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}}
+              <th key={c.key} scope="col" tabIndex={0} aria-sort={sortKey===c.key?(asc?"ascending":"descending"):undefined} title={c.key==="cartoes_amarelos"?t("jogos.col_amarelo_title"):c.key==="cartoes_vermelhos"?t("jogos.col_vermelho_title"):undefined} onClick={()=>{if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}}}
                 style={{ padding:"12px 14px", textAlign:c.align||"left", fontSize:11, textTransform:"uppercase", letterSpacing:"0.08em", color:sortKey===c.key?C.gold:C.dim, fontWeight:700, cursor:"pointer", userSelect:"none", whiteSpace:"nowrap" }}>
                 {c.label} {sortKey===c.key?(asc?"↑":"↓"):""}
               </th>
@@ -1166,7 +1184,7 @@ function Estatisticas({ time, temporada }) {
               <tr key={i} style={{ background:i%2===0?C.surface:C.bg }}
                 onMouseEnter={e=>e.currentTarget.style.background=C.surf2}
                 onMouseLeave={e=>e.currentTarget.style.background=i%2===0?C.surface:C.bg}>
-                {COLS.map(c => <td key={c.key} data-label={c.label} className={c.key==="jogador"?"td-titulo":undefined} style={{ padding:"12px 14px", textAlign:c.align||"left", ...(c.style||{}) }}>{j[c.key]??"—"}</td>)}
+                {COLS.map(c => <td key={c.key} data-label={c.label} className={c.key==="jogador"?"td-titulo":undefined} style={{ padding:"12px 14px", textAlign:c.align||"left", ...(c.style||{}) }}>{c.key==="posicao" ? (nomePosicaoExibicao(t, j[c.key]) || "—") : (j[c.key]??"—")}</td>)}
               </tr>
             ))}
           </tbody>
