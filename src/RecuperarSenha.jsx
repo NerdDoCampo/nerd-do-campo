@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { traduzirSalvo } from "./i18n";
 
 const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
 const SUPABASE_KEY = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54enRmZnVsbXZvaGR1dnVkYmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODY5ODMsImV4cCI6MjA5NTA2Mjk4M30.CwEmjukApMTJhkbKh1jlp4Q-IYrM26u-5SYx9p20nsg";
@@ -32,14 +33,14 @@ export default function RecuperarSenha() {
   useEffect(() => {
     const t = lerTokenDoHash();
     if (t) setToken(t);
-    else setErro("Link inválido ou expirado. Solicite uma nova recuperação de senha.");
+    else setErro(traduzirSalvo("recuperar.link_invalido"));
   }, []);
 
   async function salvar() {
     setErro(null);
-    if (!senha || senha.length < 6) { setErro("A senha deve ter pelo menos 6 caracteres."); return; }
-    if (senha !== confirma) { setErro("As senhas não coincidem."); return; }
-    if (!token) { setErro("Token de recuperação ausente. Abra o link do e-mail novamente."); return; }
+    if (!senha || senha.length < 6) { setErro(traduzirSalvo("recuperar.senha_curta")); return; }
+    if (senha !== confirma) { setErro(traduzirSalvo("recuperar.nao_coincidem")); return; }
+    if (!token) { setErro(traduzirSalvo("recuperar.token_ausente")); return; }
 
     setSalvando(true);
     try {
@@ -55,9 +56,9 @@ export default function RecuperarSenha() {
       });
       if (!res.ok) {
         const txt = await res.text();
-        let msg = "Não foi possível redefinir a senha.";
+        let msg = traduzirSalvo("recuperar.erro_redefinir");
         try { const j = JSON.parse(txt); msg = j.msg || j.error_description || j.message || msg; } catch { /* best-effort: falha aqui não deve travar o fluxo */ }
-        if (res.status === 401 || res.status === 403) msg = "O link expirou. Solicite uma nova recuperação de senha.";
+        if (res.status === 401 || res.status === 403) msg = traduzirSalvo("recuperar.link_expirou");
         throw new Error(msg);
       }
       setSucesso(true);
@@ -81,31 +82,31 @@ export default function RecuperarSenha() {
       <div style={{ width: "100%", maxWidth: 400, background: C.surface, borderRadius: 16, padding: 32, border: `1px solid ${C.border}` }}>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
           <div style={{ fontSize: 40, marginBottom: 8 }}>🔑</div>
-          <div style={{ fontSize: 20, fontWeight: 800 }}>Redefinir Senha</div>
+          <div style={{ fontSize: 20, fontWeight: 800 }}>{traduzirSalvo("recuperar.titulo")}</div>
           <div style={{ fontSize: 13, color: C.dim, marginTop: 4 }}>Nerd do Campo</div>
         </div>
 
         {sucesso ? (
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>✅</div>
-            <div style={{ fontSize: 16, fontWeight: 700, color: C.win, marginBottom: 8 }}>Senha redefinida com sucesso!</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: C.win, marginBottom: 8 }}>{traduzirSalvo("recuperar.sucesso")}</div>
             <div style={{ fontSize: 14, color: C.dim, marginBottom: 24 }}>
-              Já pode entrar no sistema com a sua nova senha.
+              {traduzirSalvo("recuperar.sucesso_desc")}
             </div>
             <a href="/admin" style={{ display: "inline-block", background: C.gold, color: "#0B3D2E", textDecoration: "none", borderRadius: 8, padding: "11px 24px", fontWeight: 800, fontSize: 14 }}>
-              Ir para o login
+              {traduzirSalvo("recuperar.ir_login")}
             </a>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ fontSize: 13, color: C.dim }}>Escolha uma nova senha para a sua conta.</div>
+            <div style={{ fontSize: 13, color: C.dim }}>{traduzirSalvo("recuperar.escolha")}</div>
             <div>
-              <label style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>Nova senha</label>
-              <input type="password" value={senha} onChange={e => setSenha(e.target.value)} placeholder="Mínimo 6 caracteres" style={{ ...inputStyle, marginTop: 6 }} />
+              <label style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{traduzirSalvo("recuperar.nova_senha")}</label>
+              <input type="password" value={senha} onChange={e => setSenha(e.target.value)} placeholder={traduzirSalvo("recuperar.minimo")} style={{ ...inputStyle, marginTop: 6 }} />
             </div>
             <div>
-              <label style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>Confirmar senha</label>
-              <input type="password" value={confirma} onChange={e => setConfirma(e.target.value)} placeholder="Repita a senha" style={{ ...inputStyle, marginTop: 6 }}
+              <label style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{traduzirSalvo("recuperar.confirmar")}</label>
+              <input type="password" value={confirma} onChange={e => setConfirma(e.target.value)} placeholder={traduzirSalvo("recuperar.repita")} style={{ ...inputStyle, marginTop: 6 }}
                 onKeyDown={e => { if (e.key === "Enter") salvar(); }} />
             </div>
             {erro && (
@@ -115,10 +116,10 @@ export default function RecuperarSenha() {
             )}
             <button onClick={salvar} disabled={salvando || !token}
               style={{ background: C.gold, color: "#0B3D2E", border: "none", borderRadius: 8, padding: "12px", fontFamily: "inherit", fontWeight: 800, fontSize: 15, cursor: salvando || !token ? "default" : "pointer", opacity: salvando || !token ? 0.6 : 1 }}>
-              {salvando ? "Salvando..." : "Redefinir senha"}
+              {salvando ? traduzirSalvo("comum.salvando") : traduzirSalvo("recuperar.botao")}
             </button>
             <a href="/admin" style={{ textAlign: "center", color: C.dim, fontSize: 13, textDecoration: "none" }}>
-              Voltar ao login
+              {traduzirSalvo("recuperar.voltar_login")}
             </a>
           </div>
         )}
