@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.45.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.45.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1822,6 +1822,25 @@ function descricaoPosicaoExibicao(t, descricao) {
 // traduzida; nome customizado do time continua como está no banco.
 const TIPO_MOV_NOME_KEY = {
   "mensalidade":"fin.tipo_mensalidade", "venda de cartoes":"fin.tipo_venda_cartoes",
+  "doacao":"fin.tipo_doacao", "patrocinio":"fin.tipo_patrocinio", "rifa":"fin.tipo_rifa",
+  "venda alimentos/bebidas":"fin.tipo_venda_alimentos_bebidas",
+  "venda de alimentos/bebidas":"fin.tipo_venda_alimentos_bebidas",
+  "venda alimentos e bebidas":"fin.tipo_venda_alimentos_bebidas",
+  "venda de alimentos e bebidas":"fin.tipo_venda_alimentos_bebidas",
+  "aluguel campo":"fin.tipo_aluguel_campo", "aluguel do campo":"fin.tipo_aluguel_campo",
+  "aluguel de campo":"fin.tipo_aluguel_campo", "aluguel quadra":"fin.tipo_aluguel_campo",
+  "aluguel onibus":"fin.tipo_aluguel_onibus", "aluguel de onibus":"fin.tipo_aluguel_onibus",
+  "aluguel do onibus":"fin.tipo_aluguel_onibus",
+  "gasolina/transporte":"fin.tipo_gasolina_transporte", "gasolina":"fin.tipo_gasolina_transporte",
+  "transporte":"fin.tipo_gasolina_transporte",
+  "lavagem uniforme":"fin.tipo_lavagem_uniforme", "lavagem de uniforme":"fin.tipo_lavagem_uniforme",
+  "lavagem dos uniformes":"fin.tipo_lavagem_uniforme", "lavagem coletes":"fin.tipo_lavagem_uniforme",
+  "lavagem de coletes":"fin.tipo_lavagem_uniforme",
+  "material esportivo":"fin.tipo_material_esportivo",
+  "pagamento juiz":"fin.tipo_pagamento_juiz", "pagamento do juiz":"fin.tipo_pagamento_juiz",
+  "pagamento de juiz":"fin.tipo_pagamento_juiz", "pagamento arbitro":"fin.tipo_pagamento_juiz",
+  "pagamento do arbitro":"fin.tipo_pagamento_juiz", "arbitragem":"fin.tipo_pagamento_juiz",
+  "premiacao":"fin.tipo_premiacao",
 };
 function nomeTipoMovExibicao(t, nome) {
   if (!nome) return nome;
@@ -2528,6 +2547,7 @@ function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
 // ── FICHA DA PARTIDA ──────────────────────────────────────────
 // ── Compartilhar resultado: desenha um card no canvas e compartilha a imagem ──
 function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTime, show }) {
+  const { t: tr } = useIdioma();
   const [gerando, setGerando] = useState(false);
 
   // dados extras para o resumo da temporada
@@ -2748,7 +2768,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
     try {
       await compartilharCanvas(desenharCard,"resultado-nerd-do-campo.png",null,show);
     } catch (e) {
-      if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
+      if (e.name !== "AbortError") show && show(tr("link.erro_imagem"), "error");
     } finally { setGerando(false); }
   }
 
@@ -2764,6 +2784,7 @@ function CompartilharResultado({ partida, gols, jogadores, time, temporada, idTi
 
 // ── Convocar para a próxima partida: card de convocação + link de presença ──
 function ConvocarPartida({ partida, time, idTime, show }) {
+  const { t: tr } = useIdioma();
   const [gerando, setGerando] = useState(false);
   const [pronto, setPronto] = useState(null); // { arquivo, texto, url, copiou } quando pronto p/ compartilhar
 
@@ -2814,7 +2835,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
     // header
     desenharLogoCard(ctx, _logoCache, PAD+58, y+58, 58, "⚽");
     ctx.textAlign = "left"; ctx.fillStyle = CREAM; ctx.font = "800 44px Arial";
-    ctx.fillText((time?.nome||"MEU TIME").toUpperCase().slice(0,22), PAD+140, y+50);
+    ctx.fillText((time?.nome||tr("link.card_meu_time")).toUpperCase().slice(0,22), PAD+140, y+50);
     ctx.fillStyle = DIM; ctx.font = "22px Arial";
     const cidade = time?.cidade?.nome ? `${time.cidade.nome} — ${time.cidade.estado||""}` : "";
     ctx.fillText(cidade.slice(0,46), PAD+140, y+92);
@@ -2855,8 +2876,9 @@ function ConvocarPartida({ partida, time, idTime, show }) {
 
     // infos: data, horário, local
     const dt = dataParede(partida.data); // hora da parede (ver convenção no topo)
-    const dias = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
-    const dataTxt = dt ? `${dias[dt.getUTCDay()]}, ${dt.toLocaleDateString(localeNerd(),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : "A definir";
+    const diaSemana = dt ? new Intl.DateTimeFormat(localeAtual(idioma), { weekday:"long", timeZone:"UTC" }).format(dt) : "";
+    const dias = [diaSemana];
+    const dataTxt = dt ? `${dias[0].charAt(0).toUpperCase()+dias[0].slice(1)}, ${dt.toLocaleDateString(localeAtual(idioma),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : tr("link.card_a_definir");
     const horaTxt = dt ? dt.toLocaleTimeString(localeNerd(),{hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).replace(":","h") : "A definir";
     const localTxt = partida.campo?.nome || (emCasa ? (cidade||"A definir") : "Fora");
     const infos = [["📅","DATA",dataTxt],["⏰","HORÁRIO",horaTxt],["📍","LOCAL",localTxt]];
@@ -2891,7 +2913,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
       const token = await garantirLink();
       const url = urlBase + token;
       const blob = await gerarBlobCard(desenharCard);
-      if (!blob) throw new Error("Falha ao gerar imagem");
+      if (!blob) throw new Error(tr("link.erro_imagem"));
       let arquivo = null;
       try { arquivo = new File([blob], "convocacao-nerd-do-campo.png", { type: "image/png" }); } catch (e) { arquivo = null; }
       const texto = `📣 Confirme sua presença no próximo jogo:\n${url}` + (partida.link_local && partida.link_local.trim() ? `\n\n📍 Local: ${partida.link_local.trim()}` : "");
@@ -2907,10 +2929,10 @@ function ConvocarPartida({ partida, time, idTime, show }) {
         // fallback: baixa a imagem e copia o link
         baixarBlob(blob, "convocacao-nerd-do-campo.png");
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
-        show && show("Imagem baixada e link copiado! Cole no grupo junto da imagem.", "success");
+        show && show(tr("link.imagem_baixada"), "success");
       }
     } catch (e) {
-      if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
+      if (e.name !== "AbortError") show && show(tr("link.erro_imagem"), "error");
     } finally { setGerando(false); }
   }
 
@@ -2931,14 +2953,12 @@ function ConvocarPartida({ partida, time, idTime, show }) {
       // share falhou de verdade: baixa a imagem em vez de sumir em silêncio
       try { if (pronto.blob) baixarBlob(pronto.blob, "convite-nerd-do-campo.png"); } catch (e2) { /* segue p/ aviso */ }
       setPronto(null);
-      show && show("Não consegui abrir o compartilhamento, então baixei a imagem. Anexe no grupo e cole o link de confirmação.", "success");
+      show && show(tr("link.sem_compartilhar"), "success");
       return;
     }
     setPronto(null);
     if (compartilhou && pronto.url) {
-      show && show(linkCopiado
-        ? "✅ Imagem enviada! O link de confirmação está copiado — cole no grupo agora (toque e segure → Colar)."
-        : "✅ Imagem enviada! Agora mande também o link de confirmação no grupo.", "success");
+      show && show(linkCopiado ? tr("link.imagem_enviada_copiado") : tr("link.imagem_enviada"), "success");
     }
   }
 
@@ -2952,28 +2972,28 @@ function ConvocarPartida({ partida, time, idTime, show }) {
         {gerando ? "Gerando..." : "📣 Convocar para o jogo"}
       </Btn>
       {pronto && (
-        <Modal title="Convite pronto!" onClose={() => setPronto(null)}>
+        <Modal title={tr("link.convite_pronto")} onClose={() => setPronto(null)}>
           <div style={{ fontSize:14, color:C.cream, lineHeight:1.6, marginBottom:8 }}>
-            A imagem do convite está pronta para compartilhar.
+            {tr("link.convite_pronto_desc")}
           </div>
           <div style={{ background:C.surf2, border:`1px solid ${C.gold}55`, borderRadius:10, padding:"14px 16px", marginBottom:18 }}>
-            <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:6 }}>📌 Importante</div>
+            <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:6 }}>{tr("link.importante")}</div>
             <div style={{ fontSize:13, color:C.cream, lineHeight:1.6 }}>
-              Depois de enviar a imagem no grupo, <b>cole o link de confirmação</b> numa mensagem logo abaixo (toque e segure → Colar). Ele será copiado quando você tocar em Compartilhar — ou copie agora:
+              {tr("link.importante_desc_antes")}<b>{tr("link.importante_desc_negrito")}</b>{tr("link.importante_desc_depois")}
             </div>
             {pronto.url && (
               <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:10 }}>
                 <div style={{ flex:1, fontSize:11, color:C.dim, background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 10px", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{pronto.url}</div>
                 <Btn variant="secondary" style={{ fontSize:11, padding:"7px 12px", whiteSpace:"nowrap" }}
-                  onClick={async () => { try { await navigator.clipboard.writeText(pronto.url); show && show("Link copiado!", "success"); } catch { show && show("Não consegui copiar — selecione o link manualmente.", "error"); } }}>
-                  📋 Copiar link
+                  onClick={async () => { try { await navigator.clipboard.writeText(pronto.url); show && show(tr("link.copiado"), "success"); } catch { show && show(tr("link.erro_copiar_manual"), "error"); } }}>
+                  {tr("link.copiar_link")}
                 </Btn>
               </div>
             )}
           </div>
           <div style={{ display:"flex", gap:10 }}>
-            <Btn variant="secondary" onClick={() => setPronto(null)} style={{ flex:1 }}>Cancelar</Btn>
-            <Btn onClick={compartilharAgora} style={{ flex:2 }}>📲 Compartilhar agora</Btn>
+            <Btn variant="secondary" onClick={() => setPronto(null)} style={{ flex:1 }}>{tr("comum.cancelar")}</Btn>
+            <Btn onClick={compartilharAgora} style={{ flex:2 }}>{tr("link.compartilhar_agora")}</Btn>
           </div>
         </Modal>
       )}
@@ -2983,6 +3003,7 @@ function ConvocarPartida({ partida, time, idTime, show }) {
 
 // ── Card de presença genérico (evento ou encontro): imagem + link ──
 function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLocal, time, show }) {
+  const { t: tr, idioma } = useIdioma();
   const [gerando, setGerando] = useState(false);
   const [pronto, setPronto] = useState(null);
   const { data: links, reload } = useQuery(
@@ -3037,11 +3058,11 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     ctx.textAlign = "center";
     ctx.fillStyle = GOLD; rr(W/2-200, y, 400, 56, 28); ctx.fill();
     ctx.fillStyle = "#0B3D2E"; ctx.font = "800 24px Arial";
-    ctx.fillText(ehEvento ? "🎉 NOSSO EVENTO" : "⚽ NOSSO ENCONTRO", W/2, y+37);
+    ctx.fillText(ehEvento ? tr("link.card_evento") : tr("link.card_encontro"), W/2, y+37);
     y += 110;
     // título (nome do evento, ou "Bora jogar!" para encontro)
     ctx.fillStyle = CREAM; ctx.font = "800 58px Arial";
-    const tituloShow = (titulo && titulo.trim()) ? titulo.trim() : (ehEvento ? "Nosso evento" : "Bora jogar!");
+    const tituloShow = (titulo && titulo.trim()) ? titulo.trim() : (ehEvento ? tr("link.card_titulo_evento") : tr("link.card_titulo_encontro"));
     // quebra título em até 2 linhas se longo
     const palavras = tituloShow.split(" "); let linha = "", linhas = [];
     palavras.forEach(p => { const teste = linha ? linha+" "+p : p; if (teste.length > 18 && linha) { linhas.push(linha); linha = p; } else linha = teste; });
@@ -3054,9 +3075,9 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     const dias = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
     const temHora = data && String(data).length > 10; // TIMESTAMPTZ tem hora; DATE não
     const dataTxt = dt ? `${dias[dt.getUTCDay()]}, ${dt.toLocaleDateString(localeNerd(),{day:"2-digit",month:"2-digit",timeZone:"UTC"})}` : "A definir";
-    const infos = [["📅","DATA",dataTxt]];
-    if (temHora && dt) infos.push(["⏰","HORÁRIO", dt.toLocaleTimeString(localeNerd(),{hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).replace(":","h")]);
-    if (local && local.trim()) infos.push(["📍","LOCAL", local.trim()]);
+    const infos = [["📅",tr("link.card_data"),dataTxt]];
+    if (temHora && dt) infos.push(["⏰",tr("link.card_horario"), dt.toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).replace(":","h")]);
+    if (local && local.trim()) infos.push(["📍",tr("link.card_local"), local.trim()]);
 
     const caber = (txt, base, maxW, weight="") => {
       let s = base; ctx.font = `${weight}${s}px Arial`;
@@ -3080,8 +3101,8 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
     ctx.fillStyle = SURF; rr(PAD, y, W-PAD*2, 140, 18); ctx.fill();
     ctx.strokeStyle = GOLD; ctx.lineWidth = 2; rr(PAD, y, W-PAD*2, 140, 18); ctx.stroke();
     ctx.textAlign = "center";
-    ctx.fillStyle = GOLD; ctx.font = "800 40px Arial"; ctx.fillText("✅ Você vai?", W/2, y+62);
-    ctx.fillStyle = CREAM; ctx.font = "24px Arial"; ctx.fillText("Confirme sua presença no link da mensagem 👇", W/2, y+104);
+    ctx.fillStyle = GOLD; ctx.font = "800 40px Arial"; ctx.fillText(tr("link.card_voce_vai"), W/2, y+62);
+    ctx.fillStyle = CREAM; ctx.font = "24px Arial"; ctx.fillText(tr("link.card_confirme"), W/2, y+104);
 
     // rodapé
     ctx.fillStyle = CREAM; ctx.font = "800 30px Arial"; ctx.fillText("⚽ NERD DO CAMPO", W/2, H-72);
@@ -3098,7 +3119,7 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
       if (!blob) throw new Error("Falha ao gerar imagem");
       let arquivo = null;
       try { arquivo = new File([blob], "convite-nerd-do-campo.png", { type: "image/png" }); } catch (e) { arquivo = null; }
-      const texto = `📣 Confirme sua presença:\n${url}` + (linkLocal && linkLocal.trim() ? `\n\n📍 Local: ${linkLocal.trim()}` : "");
+      const texto = `${tr("link.texto_compartilhar")}\n${url}` + (linkLocal && linkLocal.trim() ? `\n\n${tr("link.texto_local", { local: linkLocal.trim() })}` : "");
       const podeShare = podeCompartilharArquivo(arquivo);
       if (podeShare) {
         let copiou = false;
@@ -3107,10 +3128,10 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
       } else {
         baixarBlob(blob, "convite-nerd-do-campo.png");
         if (navigator?.clipboard) { try { await navigator.clipboard.writeText(url); } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ } }
-        show && show("Imagem baixada e link copiado! Cole no grupo junto da imagem.", "success");
+        show && show(tr("link.imagem_baixada"), "success");
       }
     } catch (e) {
-      if (e.name !== "AbortError") show && show("Não consegui gerar a imagem. Tente de novo; se persistir, tire um print da tela.", "error");
+      if (e.name !== "AbortError") show && show(tr("link.erro_imagem"), "error");
     } finally { setGerando(false); }
   }
 
@@ -3130,45 +3151,43 @@ function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local, linkLo
       // share falhou de verdade: baixa a imagem em vez de sumir em silêncio
       try { if (pronto.blob) baixarBlob(pronto.blob, "convite-nerd-do-campo.png"); } catch (e2) { /* segue p/ aviso */ }
       setPronto(null);
-      show && show("Não consegui abrir o compartilhamento, então baixei a imagem. Anexe no grupo e cole o link de confirmação.", "success");
+      show && show(tr("link.sem_compartilhar"), "success");
       return;
     }
     setPronto(null);
     if (compartilhou && pronto.url) {
-      show && show(linkCopiado
-        ? "✅ Imagem enviada! O link de confirmação está copiado — cole no grupo agora (toque e segure → Colar)."
-        : "✅ Imagem enviada! Agora mande também o link de confirmação no grupo.", "success");
+      show && show(linkCopiado ? tr("link.imagem_enviada_copiado") : tr("link.imagem_enviada"), "success");
     }
   }
 
   return (
     <>
       <Btn onClick={compartilhar} disabled={gerando} style={{ fontSize:13, padding:"8px 16px" }}>
-        {gerando ? "Gerando..." : "📣 Compartilhar convite"}
+        {gerando ? tr("link.gerando") : tr("link.compartilhar_convite")}
       </Btn>
       {pronto && (
-        <Modal title="Convite pronto!" onClose={() => setPronto(null)}>
+        <Modal title={tr("link.convite_pronto")} onClose={() => setPronto(null)}>
           <div style={{ fontSize:14, color:C.cream, lineHeight:1.6, marginBottom:8 }}>
-            A imagem do convite está pronta para compartilhar.
+            {tr("link.convite_pronto_desc")}
           </div>
           <div style={{ background:C.surf2, border:`1px solid ${C.gold}55`, borderRadius:10, padding:"14px 16px", marginBottom:18 }}>
-            <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:6 }}>📌 Importante</div>
+            <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:6 }}>{tr("link.importante")}</div>
             <div style={{ fontSize:13, color:C.cream, lineHeight:1.6 }}>
-              Depois de enviar a imagem no grupo, <b>cole o link de confirmação</b> numa mensagem logo abaixo (toque e segure → Colar). Ele será copiado quando você tocar em Compartilhar — ou copie agora:
+              {tr("link.importante_desc_antes")}<b>{tr("link.importante_desc_negrito")}</b>{tr("link.importante_desc_depois")}
             </div>
             {pronto.url && (
               <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:10 }}>
                 <div style={{ flex:1, fontSize:11, color:C.dim, background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 10px", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{pronto.url}</div>
                 <Btn variant="secondary" style={{ fontSize:11, padding:"7px 12px", whiteSpace:"nowrap" }}
-                  onClick={async () => { try { await navigator.clipboard.writeText(pronto.url); show && show("Link copiado!", "success"); } catch { show && show("Não consegui copiar — selecione o link manualmente.", "error"); } }}>
-                  📋 Copiar link
+                  onClick={async () => { try { await navigator.clipboard.writeText(pronto.url); show && show(tr("link.copiado"), "success"); } catch { show && show(tr("link.erro_copiar_manual"), "error"); } }}>
+                  {tr("link.copiar_link")}
                 </Btn>
               </div>
             )}
           </div>
           <div style={{ display:"flex", gap:10 }}>
-            <Btn variant="secondary" onClick={() => setPronto(null)} style={{ flex:1 }}>Cancelar</Btn>
-            <Btn onClick={compartilharAgora} style={{ flex:2 }}>📲 Compartilhar agora</Btn>
+            <Btn variant="secondary" onClick={() => setPronto(null)} style={{ flex:1 }}>{tr("comum.cancelar")}</Btn>
+            <Btn onClick={compartilharAgora} style={{ flex:2 }}>{tr("link.compartilhar_agora")}</Btn>
           </div>
         </Modal>
       )}
@@ -3309,6 +3328,7 @@ function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudo
 
 
 function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
+  const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const [partida, setPartida] = useState(p0);
   const [editDados, setEditDados] = useState(null); // {data, hora, id_campo, link_local} quando editando
@@ -3818,7 +3838,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
                 <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:14 }}>
                   {(movsPartida||[]).map(m => (
                     <div key={m.id_movimento} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"6px 0", borderBottom:`1px solid ${C.border}`, fontSize:13 }}>
-                      <span style={{ color:C.cream }}>{m.tipo_movimento?.descricao}{m.observacao?<span style={{ color:C.dim }}> — {m.observacao}</span>:""}</span>
+                      <span style={{ color:C.cream }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao)}{m.observacao?<span style={{ color:C.dim }}> — {m.observacao}</span>:""}</span>
                       <span style={{ display:"flex", gap:12, alignItems:"center" }}>
                         <span style={{ color: m.natureza==="receita"?C.win:C.loss, fontWeight:700 }}>{m.natureza==="receita"?"+":"−"} {fmtMoeda(m.valor)}</span>
                         {!readOnly && <button onClick={()=>removerMovP(m)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:14 }}>✕</button>}
@@ -3953,10 +3973,10 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
             <Select label="Tipo (receita/despesa)" value={formMovP.id_tipo_movimento} onChange={e=>setFormMovP(f=>({...f,id_tipo_movimento:e.target.value}))}>
               <option value="">Selecione...</option>
               <optgroup label="Receitas">
-                {(tiposMovP||[]).filter(t=>t.natureza==="receita").map(t=><option key={t.id_tipo_movimento} value={t.id_tipo_movimento}>{t.descricao}</option>)}
+                {(tiposMovP||[]).filter(tp=>tp.natureza==="receita").map(tp=><option key={tp.id_tipo_movimento} value={tp.id_tipo_movimento}>{nomeTipoMovExibicao(tr, tp.descricao)}</option>)}
               </optgroup>
               <optgroup label="Despesas">
-                {(tiposMovP||[]).filter(t=>t.natureza==="despesa").map(t=><option key={t.id_tipo_movimento} value={t.id_tipo_movimento}>{t.descricao}</option>)}
+                {(tiposMovP||[]).filter(tp=>tp.natureza==="despesa").map(tp=><option key={tp.id_tipo_movimento} value={tp.id_tipo_movimento}>{nomeTipoMovExibicao(tr, tp.descricao)}</option>)}
               </optgroup>
             </Select>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
@@ -6103,7 +6123,7 @@ function PaginaAjuda() {
           O manual contém o guia completo do sistema — desde o cadastro inicial
           até o controle de mensalidades. Atualizado para a versão atual.
         </div>
-        <a href="/manual.pdf?v=1.45.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.45.1" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -9419,6 +9439,7 @@ function ListaEncontros({ idTime, temporada, show, readOnly }) {
 // Gera/exibe o link público de confirmação de presença (encontro/evento/partida).
 // Reutilizável: recebe tipo, idRef, idTime e a data (para definir expiração).
 function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, readOnly }) {
+  const { t: tr, idioma } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   // Busca TODOS os links deste item (pode haver duplicado antigo): o vigente é
   // o mais recente, mas as respostas de qualquer um deles contam na lista.
@@ -9437,25 +9458,25 @@ function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, readOnl
     try {
       const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)+Math.random().toString(36).slice(2)));
       const expira = dataRef && dataParede(dataRef) ? new Date(dataParede(dataRef).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
-      exigirLinhas(await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), "O link não foi criado. Tente de novo.");
-      show("Link de confirmação gerado!"); reload();
-    } catch (e) { show("Não consegui gerar o link: " + e.message, "error"); } finally { setGerando(false); }
+      exigirLinhas(await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), tr("link.erro_criar"));
+      show(tr("link.gerado")); reload();
+    } catch (e) { show(tr("link.erro_gerar", { erro: e.message }), "error"); } finally { setGerando(false); }
   }
   function copiar() {
     const url = urlBase + link.token;
-    if (navigator?.clipboard) navigator.clipboard.writeText(url).then(() => show("Link copiado!")).catch(() => show("Não consegui copiar — selecione o link e copie manualmente.","error"));
-    else show("Selecione o link e copie manualmente.","error");
+    if (navigator?.clipboard) navigator.clipboard.writeText(url).then(() => show(tr("link.copiado"))).catch(() => show(tr("link.erro_copiar"),"error"));
+    else show(tr("link.copie_manual"),"error");
   }
   async function revogar() {
-    if (!(await confirmar("Revogar este link? Quem tiver o link antigo não consegue mais responder. Um link novo é gerado na hora e as respostas já dadas são mantidas.", { perigoso:true, textoOk:"Revogar link" }))) return;
+    if (!(await confirmar(tr("link.revogar_confirmar"), { perigoso:true, textoOk:tr("link.revogar_btn") }))) return;
     setRevogando(true);
     try {
       const novo = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
       exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`, { token:novo }),
-        "O link NÃO foi revogado (sem permissão ou link já removido). O link antigo continua valendo.");
-      show("Link antigo revogado — um novo foi gerado (respostas já dadas foram mantidas).");
+        tr("link.erro_revogar_sem_permissao"));
+      show(tr("link.revogado"));
       reload(); reloadConfs();
-    } catch(e) { show("Não consegui revogar o link: " + e.message, "error"); }
+    } catch(e) { show(tr("link.erro_revogar", { erro: e.message }), "error"); }
     finally { setRevogando(false); }
   }
   // Respostas do link: select=* sem embed/ordenação por coluna incerta e SEM
@@ -9480,26 +9501,26 @@ function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, readOnl
     return Object.values(porPessoa);
   })();
   const rotulo = (c) => c.id_jogador
-    ? (nomeJogador(c.id_jogador) || "Jogador")
-    : `${c.nome_convidado || c.nome || "Convidado"} (convidado)`;
+    ? (nomeJogador(c.id_jogador) || tr("link.jogador"))
+    : `${c.nome_convidado || c.nome || tr("link.convidado")} ${tr("link.convidado_tag")}`;
   const grupos = [
-    { status:"vou",     titulo:"✅ Vão",     cor:C.win },
-    { status:"talvez",  titulo:"🤔 Talvez",  cor:C.gold },
-    { status:"nao_vou", titulo:"❌ Não vão", cor:C.loss },
+    { status:"vou",     titulo:tr("link.vao"),     cor:C.win },
+    { status:"talvez",  titulo:tr("link.talvez"),  cor:C.gold },
+    { status:"nao_vou", titulo:tr("link.nao_vao"), cor:C.loss },
   ].map(g => ({ ...g, lista: respostas.filter(c => c.status === g.status) }));
 
   const Wrap = embutido ? "div" : Card;
   return (
     <Wrap style={embutido ? {} : { background:C.surf2 }}>
       {dialogo}
-      <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:10 }}>📲 Link de confirmação de presença</div>
+      <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:10 }}>{tr("link.titulo")}</div>
       {!link ? (
         readOnly
-          ? <div style={{ fontSize:13, color:C.dim }}>Nenhum link de confirmação gerado para este item.</div>
+          ? <div style={{ fontSize:13, color:C.dim }}>{tr("link.nenhum")}</div>
           : (
             <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
-              <div style={{ fontSize:13, color:C.dim, flex:1, minWidth:180 }}>Gere um link para os jogadores confirmarem presença sem precisar de login. Compartilhe no WhatsApp.</div>
-              <Btn onClick={gerar} disabled={gerando}>{gerando ? "Gerando..." : "Gerar link"}</Btn>
+              <div style={{ fontSize:13, color:C.dim, flex:1, minWidth:180 }}>{tr("link.gerar_desc")}</div>
+              <Btn onClick={gerar} disabled={gerando}>{gerando ? tr("link.gerando") : tr("link.gerar_btn")}</Btn>
             </div>
           )
       ) : (
@@ -9508,23 +9529,23 @@ function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, readOnl
             <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
               <input readOnly value={urlBase + link.token} onFocus={e => e.target.select()}
                 style={{ flex:1, minWidth:200, background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontSize:12, padding:"8px 10px", fontFamily:"monospace" }} />
-              <Btn onClick={copiar}>Copiar</Btn>
-              <Btn variant="secondary" style={{color:C.loss}} onClick={revogar} disabled={revogando}>{revogando ? "Revogando..." : "Revogar link"}</Btn>
+              <Btn onClick={copiar}>{tr("link.copiar")}</Btn>
+              <Btn variant="secondary" style={{color:C.loss}} onClick={revogar} disabled={revogando}>{revogando ? tr("link.revogando") : tr("link.revogar_btn")}</Btn>
             </div>
           )}
           {/* Presença confirmada pelo link — sempre visível na ficha */}
           <div style={{ fontSize:12, color:C.dim, lineHeight:1.7 }}>
-            <b style={{ color:C.cream }}>Presença pelo link ({respostas.length} resposta{respostas.length === 1 ? "" : "s"}):</b><br/>
+            <b style={{ color:C.cream }}>{tr(respostas.length === 1 ? "link.presenca_sing" : "link.presenca_plur", { n: respostas.length })}</b><br/>
             {erroConfs ? (
-              <span role="alert" style={{ color:C.loss }}>❌ Não consegui carregar as respostas ({erroConfs}). <button onClick={reloadConfs} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:12, fontWeight:700, padding:0 }}>Tentar de novo</button></span>
-            ) : carregandoConfs && !confsLink ? "Carregando respostas..."
-            : respostas.length === 0 ? "Nenhuma resposta ainda — compartilhe o link no grupo."
+              <span role="alert" style={{ color:C.loss }}>{tr("link.erro_respostas", { erro: erroConfs })} <button onClick={reloadConfs} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:12, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></span>
+            ) : carregandoConfs && !confsLink ? tr("link.carregando_respostas")
+            : respostas.length === 0 ? tr("link.nenhuma_resposta")
             : grupos.filter(g => g.lista.length > 0).map(g => (
                 <span key={g.status}><b style={{color:g.cor}}>{g.titulo} ({g.lista.length}):</b> {g.lista.map(rotulo).join(", ")}<br/></span>
               ))}
           </div>
           <div style={{ fontSize:11, color:C.dim }}>
-            {link.expira_em ? `Expira em ${new Date(link.expira_em).toLocaleDateString(localeNerd())} ${new Date(link.expira_em).toLocaleTimeString(localeNerd(),{hour:"2-digit",minute:"2-digit"})}.` : "Sem data de expiração."} Qualquer pessoa com o link pode responder pelos nomes da lista.
+            {link.expira_em ? tr("link.expira", { data: `${new Date(link.expira_em).toLocaleDateString(localeAtual(idioma))} ${new Date(link.expira_em).toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit"})}` }) : tr("link.sem_expiracao")} {tr("link.qualquer_pessoa")}
           </div>
         </div>
       )}
@@ -9932,6 +9953,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
 }
 
 function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }) {
+  const { t: tr } = useIdioma();
   const ehNovo = !encontro;
   const [idEncontro, setIdEncontro] = useState(encontro?.id_encontro || null);
   const [craqueEnc, setCraqueEnc] = useState({ votacao_craque: encontro?.votacao_craque ?? null, id_craque: encontro?.id_craque ?? null });
@@ -10089,7 +10111,7 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
                     <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:14 }}>
                       {(movsEnc||[]).map(m => (
                         <div key={m.id_movimento} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"6px 0", borderBottom:`1px solid ${C.border}`, fontSize:13 }}>
-                          <span style={{ color:C.cream }}>{m.tipo_movimento?.descricao}{m.observacao?<span style={{ color:C.dim }}> — {m.observacao}</span>:""}</span>
+                          <span style={{ color:C.cream }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao)}{m.observacao?<span style={{ color:C.dim }}> — {m.observacao}</span>:""}</span>
                           <span style={{ display:"flex", gap:12, alignItems:"center" }}>
                             <span style={{ color: m.natureza==="receita"?C.win:C.loss, fontWeight:700 }}>{m.natureza==="receita"?"+":"−"} {fmtMoeda(m.valor)}</span>
                             {!readOnly && <button onClick={()=>removerMovEnc(m)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:14 }}>✕</button>}
@@ -10113,7 +10135,7 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
               <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
                 <Select label="Tipo *" value={formMovEnc.id_tipo_movimento} onChange={e => setFormMovEnc(f => ({ ...f, id_tipo_movimento: e.target.value }))}>
                   <option value="">Selecione...</option>
-                  {(tiposMovEnc||[]).map(t => <option key={t.id_tipo_movimento} value={t.id_tipo_movimento}>{t.descricao} ({t.natureza === "receita" ? "entrada" : "saída"})</option>)}
+                  {(tiposMovEnc||[]).map(tp => <option key={tp.id_tipo_movimento} value={tp.id_tipo_movimento}>{nomeTipoMovExibicao(tr, tp.descricao)} ({tp.natureza === "receita" ? tr("comum.receita") : tr("comum.despesa")})</option>)}
                 </Select>
                 <Input label="Valor (R$) *" type="number" inputMode="decimal" value={formMovEnc.valor} onChange={e => setFormMovEnc(f => ({ ...f, valor: e.target.value }))} placeholder="0,00" />
                 <Input label="Data" type="date" value={formMovEnc.data_movimento} onChange={e => setFormMovEnc(f => ({ ...f, data_movimento: e.target.value }))} />
