@@ -258,15 +258,15 @@ export function CrudCaixa({ idTime, show, readOnly }) {
     const totD = filtrados.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0);
     const saldoFim = fechamentoExtrato;
     const brl = v => fm(v);
-    const escHtml = v => String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    const escHtml = v => String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
     const linhasHtml = linhas.map(l => `<tr>
       <td>${escHtml(l[tr("comum.data")])}</td><td>${escHtml(l[tr("comum.descricao")])}</td><td>${escHtml(l[tr("comum.origem")])}</td>
-      <td style="color:${l[tr("comum.tipo")]===tr("comum.receita")?"#2e7d32":"#c62828"}">${l[tr("comum.tipo")]}</td>
+      <td style="color:${l[tr("comum.tipo")]===tr("comum.receita")?"#2e7d32":"#c62828"}">${escHtml(l[tr("comum.tipo")])}</td>
       <td style="text-align:right">${brl(l[tr("comum.valor")])}</td>
       <td style="text-align:right">${brl(l[tr("comum.saldo")])}</td>
       <td>${escHtml(l[tr("comum.observacao")])}</td><td>${escHtml(l[tr("comum.lancado_por")]||"")}</td></tr>`).join("");
     const periodo = (dataDe||dataAte) ? tr("caixa.periodo_intervalo", { de: dataDe?new Date(dataDe+"T12:00:00").toLocaleDateString(localeAtual(idioma)):tr("caixa.inicio"), ate: dataAte?new Date(dataAte+"T12:00:00").toLocaleDateString(localeAtual(idioma)):tr("comum.hoje") }) : tr("caixa.periodo_completo");
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${tr("caixa.extrato_titulo")}</title>
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${escHtml(tr("caixa.extrato_titulo"))}</title>
       <style>
         body{font-family:Arial,sans-serif;color:#222;padding:24px;}
         h1{color:#0B3D2E;font-size:20px;margin:0;}
@@ -281,8 +281,8 @@ export function CrudCaixa({ idTime, show, readOnly }) {
         tr:nth-child(even) td{background:#f7f7f5;}
         .assinatura{margin-top:24px;text-align:center;color:#E8A020;font-size:11px;}
       </style></head><body>
-      <h1>⚽ ${tr("caixa.extrato_titulo")} — ${timeData?.[0]?.nome || ""}</h1>
-      <div class="sub">${periodo} · ${tr("caixa.gerado_em", { data: new Date().toLocaleDateString(localeAtual(idioma)) })}</div>
+      <h1>⚽ ${escHtml(tr("caixa.extrato_titulo"))} — ${escHtml(timeData?.[0]?.nome || "")}</h1>
+      <div class="sub">${escHtml(periodo)} · ${escHtml(tr("caixa.gerado_em", { data: new Date().toLocaleDateString(localeAtual(idioma)) }))}</div>
       <div class="resumo">
         <div class="box"><span>${tr("caixa.saldo_abertura")}</span><b>${brl(aberturaExtrato)}</b></div>
         <div class="box"><span>${tr("caixa.entradas")}</span><b style="color:#2e7d32">${brl(totR)}</b></div>
@@ -295,10 +295,14 @@ export function CrudCaixa({ idTime, show, readOnly }) {
       </tr></thead><tbody>${linhasHtml || `<tr><td colspan="8" style="text-align:center;padding:16px">${tr("caixa.nenhum_movimento")}</td></tr>`}</tbody></table></div>
       <div class="assinatura">⚽ Designed by Caxpa Augsten — Nerd do Campo</div>
       </body></html>`;
-    const w = window.open("", "_blank");
-    if (!w) { show(tr("fin.permita_popups"), "error"); return; }
-    w.document.write(html); w.document.close();
-    setTimeout(() => w.print(), 400);
+    // v1.66: sem document.write na mesma origem (XSS armazenado via nome do
+    // time lia token da sessão). Documento vai por Blob com CSP própria e
+    // todo dado do banco escapado acima.
+    const blobUrl = window.URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    const w = window.open(blobUrl, "_blank");
+    if (!w) { window.URL.revokeObjectURL(blobUrl); show(tr("fin.permita_popups"), "error"); return; }
+    setTimeout(() => { try { w.print(); } catch (e) { /* usuário imprime na mão */ } }, 600);
+    setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60000);
   }
 
   async function salvarManual() {

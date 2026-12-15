@@ -1,4 +1,5 @@
-<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><title>Manual do Super Admin v1.65.0</title></head><body><h1>Manual do Super Admin</h1><p>Guia completo de gestão do sistema — documento confidencial, uso interno</p><p><strong>Versão 1.65.0 · 2026</strong></p>
+<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><title>Manual do Super Admin v1.66.0</title></head><body><h1>Manual do Super Admin</h1><p>Guia completo de gestão do sistema — documento confidencial, uso interno</p><p><strong>Versão 1.66.0 · 2026</strong></p>
+<p>• v1.66.0: segurança restante — senha provisória trava no banco (pode_modulo/tem_acesso_time negam quem deve trocar; baixar a marca exige senha diferente da marcada, via senha_provisoria_controle); comprovante privado (bucket fechado, só superadmin, URL assinada de 5 min, nome aleatório, JPG/PNG/WebP/PDF até 5 MB); upload de escudo/foto/uniforme só autenticado com limite de tipo/tamanho; sair revoga a sessão no Auth; headers de segurança (CSP etc.) no vercel.json; XLSX empacotado local, sem CDN; PDF do caixa sem document.write e com nome do time escapado. SQL idempotente em docs/seguranca/v166-seguranca.sql; produção: SQL ANTES do código.</p>
 <p>• v1.65.0: decisões do dono — temporada nova nasce com o escudo padrão do time (front; importação idem, escudo da planilha vence) e status cancelada da solicitação de admin confirmado no banco: constraint de status (pendente/aprovado/recusado/cancelada), admin do time com time/editar só cancela a pendente do próprio time sem tocar nos demais campos (policy + trigger), insert de não-super só pendente; filtro Canceladas na aba de solicitações de admin. SQL idempotente em docs/seguranca/v165-solicitacao-admin-cancelada.sql; produção: SQL ANTES do código.</p>
 <p>• v1.64.0: manuais novos com a identidade visual do site e histórico de versões enxuto.</p>
 <p>• v1.63.0: permissão por módulo agora vale de verdade no banco — administrador convidado sem um módulo não lê nem altera os dados dele, nem por fora da tela, e ninguém consegue liberar as próprias permissões. Quem é dono do time continua com acesso total.</p>
@@ -82,7 +83,7 @@
 <p>filtros.</p>
 <h2>5 · Aba Mensalidades</h2>
 <p>Controla as mensalidades que cada time paga ao sistema (não confundir com as dos jogadores). Navegue</p>
-<p>pelo mês e registre o pagamento; no modal de Detalhes anexe o comprovante. Três visões: Controle</p>
+<p>pelo mês e registre o pagamento; no modal de Detalhes anexe o comprovante (imagem JPG/PNG/WebP ou PDF, até 5 MB). O comprovante é privado: só o superadmin abre, por link temporário gerado na hora — não existe mais endereço público dele. Três visões: Controle</p>
 <p>Mensal, Inadimplentes (2+ meses) e Relatório anual.</p>
 <p>5.1 Baixa em vários times de uma vez</p>
 <p>Marque os times que um pagamento cobre e clique em Dar baixa: cada um é quitado pelo próprio valor, no</p>
@@ -128,7 +129,7 @@
 <p>Depois abre o e-mail pronto com os dados de acesso para você copiar e enviar. Recusar descarta o pedido.</p>
 <p>Se o e-mail já for um usuário existente, o texto gerado orienta a usar a senha atual, em vez de uma</p>
 <p>provisória. Assim como na aprovação de times, este fluxo depende da Edge Function de criação de usuário</p>
-<p>estar publicada no Supabase.</p>
+<p>estar publicada no Supabase. Enquanto a senha provisória não for trocada, esse admin não acessa nenhum dado do time — a trava vale no banco, mesmo fora da tela.</p>
 <h2>8 · Aba Avaliações (moderação)</h2>
 <p>Os administradores avaliam o Nerd do Campo (1 a 5 estrelas + comentário) pelo painel deles. Toda</p>
 <p>avaliação entra como pendente e só aparece após sua aprovação. Filtros: Pendentes, Publicadas,</p>

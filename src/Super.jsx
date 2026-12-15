@@ -85,6 +85,21 @@ function encerrarSessao() {
   window.dispatchEvent(new CustomEvent("ndc-sessao-expirada"));
 }
 
+// v1.66: sair revoga a sessão no Auth (refresh deixa de valer).
+async function revogarSessaoSuper() {
+  if (!SESSION_TOKEN) return;
+  try {
+    await Promise.race([
+      fetch(`${SUPABASE_URL}/auth/v1/logout?scope=local`, {
+        method: "POST",
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
+        body: "{}",
+      }),
+      new Promise(r => setTimeout(r, 2000)),
+    ]);
+  } catch (e) { /* limpeza local acontece de qualquer forma */ }
+}
+
 async function sb(path, opts = {}, _jaTentou = false) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: {
@@ -2665,24 +2680,52 @@ function CrudMensalidadeTimes({ show }) {
 
   function setF(k, v) { setForm(f => ({ ...f, [k]: v })); }
 
+  // v1.66: comprovante é privado. Banco guarda só o caminho no bucket;
+  // ver = URL assinada de 5 minutos, pedida na hora pelo superadmin.
+  // Valor antigo (URL pública completa) continua abrindo pelo caminho dela.
+  function caminhoComprovante(valor) {
+    const v = String(valor || "");
+    const marca = "/comprovantes/";
+    const k = v.indexOf(marca);
+    return k >= 0 ? decodeURIComponent(v.slice(k + marca.length).split("?")[0]) : v;
+  }
+  async function abrirComprovante(valor) {
+    const caminho = caminhoComprovante(valor);
+    if (!caminho) return;
+    const w = window.open("", "_blank");
+    try {
+      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/comprovantes/${caminho}`, {
+        method: "POST",
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ expiresIn: 300 }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.signedURL) throw new Error("Não foi possível abrir o comprovante.");
+      const url = `${SUPABASE_URL}/storage/v1${data.signedURL}`;
+      if (w) { w.opener = null; w.location = url; } else window.open(url, "_blank", "noopener");
+    } catch (e) { if (w) w.close(); show("Erro: " + e.message, "error"); }
+  }
+
   async function uploadComprovante(file) {
     if (!file) return;
+    const tipos = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
+    if (!tipos[file.type]) { show("Erro: comprovante precisa ser imagem (JPG, PNG ou WebP) ou PDF.", "error"); return; }
+    if (file.size > 5 * 1024 * 1024) { show("Erro: comprovante maior que 5 MB.", "error"); return; }
     setUploadingComp(true);
     try {
-      const ext = file.name.split(".").pop();
-      const nome = `comp_${form.id_time}_${form.mes}_${form.ano}_${Date.now()}.${ext}`;
+      // Nome aleatório, sem time/mês previsível; guarda só o caminho.
+      const nome = `comp_${window.crypto.randomUUID()}.${tipos[file.type]}`;
       const res = await fetch(`${SUPABASE_URL}/storage/v1/object/comprovantes/${nome}`, {
         method: "POST",
         headers: {
           apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SESSION_TOKEN || SUPABASE_KEY}`,
+          Authorization: `Bearer ${SESSION_TOKEN}`,
           "Content-Type": file.type,
         },
         body: file,
       });
       if (!res.ok) throw new Error("Falha no upload do comprovante.");
-      const url = `${SUPABASE_URL}/storage/v1/object/public/comprovantes/${nome}`;
-      setF("comprovante_url", url);
+      setF("comprovante_url", nome);
       show("Comprovante anexado!");
     } catch(e) { show("Erro: " + e.message, "error"); }
     finally { setUploadingComp(false); }
@@ -2951,7 +2994,7 @@ function CrudMensalidadeTimes({ show }) {
                   <td data-label="Pago" style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fmtBRL(pago) : "—"}</td>
                   <td data-label="Comprovante" style={{ padding:"11px 14px" }}>
                     {t.pag?.comprovante_url
-                      ? <a href={t.pag.comprovante_url} target="_blank" rel="noopener noreferrer" style={{ color:C.gold, fontSize:12, textDecoration:"none" }}>📎 Ver</a>
+                      ? <button onClick={() => abrirComprovante(t.pag.comprovante_url)} style={{ background:"none", border:"none", color:C.gold, fontSize:12, cursor:"pointer", fontFamily:"inherit", padding:0 }}>📎 Ver</button>
                       : <span style={{ color:C.dim, fontSize:12 }}>—</span>}
                   </td>
                   <td className="td-acoes" style={{ padding:"11px 14px", display:"flex", gap:6 }}>
@@ -3117,8 +3160,8 @@ function CrudMensalidadeTimes({ show }) {
                 <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:6 }}>Comprovante de Pagamento</div>
                 {form.comprovante_url ? (
                   <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                    <a href={form.comprovante_url} target="_blank" rel="noopener noreferrer"
-                      style={{ color:C.gold, fontSize:13, textDecoration:"none" }}>📎 Ver comprovante anexado</a>
+                    <button onClick={() => abrirComprovante(form.comprovante_url)}
+                      style={{ background:"none", border:"none", color:C.gold, fontSize:13, cursor:"pointer", fontFamily:"inherit", padding:0 }}>📎 Ver comprovante anexado</button>
                     <button onClick={() => setF("comprovante_url", "")}
                       style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>Remover</button>
                   </div>
@@ -3171,7 +3214,7 @@ function AjudaSuper() {
           Guia completo de gestão do sistema: times, mensalidades, solicitações,
           tipos, configurações, permissões e os fluxos do dia a dia.
         </div>
-        <a href="/manual-super.pdf?v=1.65.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual-super.pdf?v=1.66.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -3565,7 +3608,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.65.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.66.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
@@ -3630,7 +3673,7 @@ export default function SuperApp() {
         )}
         <div className="super-header-versao" style={{ fontSize:10, color:C.dim }}>v{APP_VERSION}</div>
         <div style={{ marginLeft:"auto" }}>
-          <Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>{ SESSION_TOKEN=null; REFRESH_TOKEN=null; sessionStorage.removeItem("ndc_super_token"); sessionStorage.removeItem("ndc_super_refresh"); setSession(null); }}>Sair</Btn>
+          <Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={async ()=>{ await revogarSessaoSuper(); SESSION_TOKEN=null; REFRESH_TOKEN=null; sessionStorage.removeItem("ndc_super_token"); sessionStorage.removeItem("ndc_super_refresh"); setSession(null); }}>Sair</Btn>
         </div>
       </header>
       <AvisoErroLeitura/>

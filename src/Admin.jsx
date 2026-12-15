@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
-import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao } from "./admin/compartilhado";
+import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
 import { VisaoAppPublico } from "./admin/publico";
 import { ListaPartidasWrapper, FormNovaPartida, FichaPartida } from "./admin/jogos";
 import { ListaEncontros } from "./admin/encontros";
@@ -23,6 +23,16 @@ function AdminAppConteudo() {
   const { t } = useIdioma();
   const [session, setSession]       = useState(obterSessionToken() ? {access_token: obterSessionToken()} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
+  // v1.66: sair revoga a sessão no Auth antes de limpar o navegador.
+  async function sair() {
+    await revogarSessaoAtual();
+    limparTokensSessao();
+    sessionStorage.removeItem("ndc_token");
+    sessionStorage.removeItem("ndc_refresh");
+    setDeveTrocarSenha(false);
+    setTimeInativo(false);
+    setSession(null);
+  }
   const [idTime, setIdTime]         = useState(() => {
     // recupera o time escolhido na sessão (sobrevive ao refresh da página)
     try { const v = sessionStorage.getItem("ndc_id_time"); return v ? Number(v) : null; } catch(e) { return null; }
@@ -262,7 +272,7 @@ function AdminAppConteudo() {
   if (deveTrocarSenha) return (
     <TrocarSenhaProvisoria
       onDone={() => setDeveTrocarSenha(false)}
-      onSair={() => { limparTokensSessao(); sessionStorage.removeItem("ndc_token"); sessionStorage.removeItem("ndc_refresh"); setDeveTrocarSenha(false); setSession(null); }}
+      onSair={sair}
     />
   );
 
@@ -282,7 +292,7 @@ function AdminAppConteudo() {
           <div style={{ fontSize:13, color:C.win, fontWeight:700, marginBottom:24 }}>
             📱 WhatsApp: <a href="https://wa.me/5551994418950" target="_blank" rel="noopener noreferrer" style={{ color:C.win, textDecoration:"none" }}>(51) 99441-8950</a>
           </div>
-          <button onClick={() => { limparTokensSessao(); sessionStorage.removeItem("ndc_token"); sessionStorage.removeItem("ndc_refresh"); setSession(null); setTimeInativo(false); }}
+          <button onClick={sair}
             style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase" }}>
             {t("menu.sair")}
           </button>
@@ -484,7 +494,7 @@ function AdminAppConteudo() {
           )}
           <span className="header-idioma-desktop"><SeletorIdioma C={C} tamanho={12}/></span>
           <a className="header-link-publico" href="/" target="_blank" rel="noopener noreferrer" title={t("header.abrir_site_publico")} style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:11, fontWeight:700, padding:"6px 12px", textDecoration:"none", whiteSpace:"nowrap" }}>{t("header.ver_site_publico")}</a>
-          <span className="header-sair-desktop"><Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => { limparTokensSessao(); sessionStorage.removeItem("ndc_token"); sessionStorage.removeItem("ndc_refresh"); setSession(null); }}>{t("menu.sair")}</Btn></span>
+          <span className="header-sair-desktop"><Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={sair}>{t("menu.sair")}</Btn></span>
         </div>
       </header>
 
@@ -541,7 +551,7 @@ function AdminAppConteudo() {
             <div style={{ fontSize:11, color:C.dim, lineHeight:1.5, marginBottom:10 }}>📱 WhatsApp: <a href="https://wa.me/5551994418950" target="_blank" rel="noopener noreferrer" style={{ color:C.win, fontWeight:700, textDecoration:"none" }}>(51) 99441-8950</a></div>
             <div style={{ marginBottom:12 }}><SeletorIdioma C={C} tamanho={13}/></div>
             <a href="/" target="_blank" rel="noopener noreferrer" style={{ display:"block", textAlign:"center", background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontSize:12, fontWeight:700, padding:"9px 12px", textDecoration:"none", marginBottom:8 }}>{t("header.ver_site_publico")}</a>
-            <Btn variant="danger" style={{ width:"100%", fontSize:12 }} onClick={() => { limparTokensSessao(); sessionStorage.removeItem("ndc_token"); sessionStorage.removeItem("ndc_refresh"); setSession(null); }}>{t("menu.sair")}</Btn>
+            <Btn variant="danger" style={{ width:"100%", fontSize:12 }} onClick={sair}>{t("menu.sair")}</Btn>
           </div>
         </nav>
 
