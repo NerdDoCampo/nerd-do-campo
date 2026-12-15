@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.46.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.46.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -796,7 +796,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <button onClick={onVoltar} style={{ background:"none", border:"none", color:C.gold, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textAlign:"left", padding:0, display:"flex", alignItems:"center", gap:6 }}>
-        ← Voltar ao Calendário
+        {tr("jogos.voltar_calendario")}
       </button>
 
       {/* Cabeçalho da partida */}
@@ -1221,6 +1221,7 @@ function Gols({ temporada }) {
 
 
 function VisaoAppPublico({ time, temporadas, onNavegar }) {
+  const { t: tr } = useIdioma();
   const [aba, setAba] = useState(0);
   const [temporadaSel, setTemporadaSel] = useState(null);
   const [manual, setManual] = useState(null); // {idTime,idTemporada} escolhido à mão
@@ -1277,7 +1278,7 @@ function VisaoAppPublico({ time, temporadas, onNavegar }) {
 
         {/* Seletor de temporada — sempre visível */}
         <div style={{ marginBottom:12 }}>
-          <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>Temporada</div>
+          <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>{tr("comum.temporada")}</div>
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
             {(temporadas||[]).map(t => (
               <button key={t.id_temporada}
@@ -6139,7 +6140,7 @@ function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.46.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.46.1" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -8448,7 +8449,7 @@ function AdminAppConteudo() {
           {menu === "partidas" && !ehTurmaFechada && novaPartida && temporadaSel && (<>
             <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
               {secTitle(t("tela.nova_partida"))}
-              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setNovaPartida(false)}>← Voltar</Btn>
+              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setNovaPartida(false)}>{t("comum.voltar")}</Btn>
             </div>
             <Card style={{ padding:24 }}>
               <FormNovaPartida temporada={temporadaSel} onSalvo={()=>setNovaPartida(false)} onCancelar={()=>setNovaPartida(false)} readOnly={!canEdit("partidas")} />
@@ -8458,7 +8459,7 @@ function AdminAppConteudo() {
           {menu === "partidas" && !ehTurmaFechada && partida && !novaPartida && (<>
             <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
               {secTitle(t("tela.ficha_partida"))}
-              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setPartida(null)}>← Voltar</Btn>
+              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setPartida(null)}>{t("comum.voltar")}</Btn>
             </div>
             <FichaPartida partida={partida} onVoltar={()=>setPartida(null)} readOnly={!canEdit("partidas")} idTime={idTime} temporada={temporadaSel}/>
           </>)}
@@ -8518,18 +8519,19 @@ function _iniciais(nome) {
 // Seletor de temporada usado dentro das telas que dependem dela (Partidas/Encontros).
 // Regra: até 4 temporadas mostra pílulas; acima disso, dropdown compacto.
 function SeletorTemporada({ temporadas, temporadaSel, onSelect }) {
+  const { t: tr } = useIdioma();
   const lista = temporadas || [];
   if (lista.length === 0) return null;
   if (lista.length <= 4) {
     return (
       <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:16 }}>
-        <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>Temporada:</span>
-        {lista.map(t => {
-          const on = temporadaSel?.id_temporada === t.id_temporada;
+        <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>{tr("comum.temporada")}:</span>
+        {lista.map(tp => {
+          const on = temporadaSel?.id_temporada === tp.id_temporada;
           return (
-            <button key={t.id_temporada} onClick={() => onSelect(t)} aria-current={on ? "true" : undefined}
+            <button key={tp.id_temporada} onClick={() => onSelect(tp)} aria-current={on ? "true" : undefined}
               style={{ background: on?C.gold:C.surf2, color: on?"#0B3D2E":C.cream, border:`1px solid ${on?C.gold:C.border}`, borderRadius:20, padding:"7px 16px", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", gap:6 }}>
-              {t.publico !== false ? "🌐" : "🔒"} {t.nome}
+              {tp.publico !== false ? "🌐" : "🔒"} {tp.nome}
             </button>
           );
         })}
@@ -8538,10 +8540,10 @@ function SeletorTemporada({ temporadas, temporadaSel, onSelect }) {
   }
   return (
     <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:16, flexWrap:"wrap" }}>
-      <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>Temporada:</span>
-      <select value={temporadaSel?.id_temporada||""} onChange={e => onSelect(lista.find(t=>t.id_temporada===Number(e.target.value)))} aria-label="Selecionar temporada"
+      <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{tr("comum.temporada")}:</span>
+      <select value={temporadaSel?.id_temporada||""} onChange={e => onSelect(lista.find(t=>t.id_temporada===Number(e.target.value)))} aria-label={tr("comum.selecionar_temporada")}
         style={{ background:C.surf2, color:C.cream, border:`1px solid ${C.gold}`, borderRadius:10, padding:"8px 14px", fontFamily:"inherit", fontSize:14, fontWeight:700 }}>
-        {lista.map(t => <option key={t.id_temporada} value={t.id_temporada}>{t.nome}</option>)}
+        {lista.map(tp => <option key={tp.id_temporada} value={tp.id_temporada}>{tp.nome}</option>)}
       </select>
     </div>
   );

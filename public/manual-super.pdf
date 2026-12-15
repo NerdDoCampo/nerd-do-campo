@@ -1,354 +1,778 @@
 %PDF-1.4
 1 0 obj
-<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
 endobj
 2 0 obj
-<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+<< /Length 2416 >>
+stream
+BT /F1 10 Tf 40 800 Td 13 TL
+(Manual do Super Admin v1.46.1Manual do Super Admin) Tj T*
+() Tj T*
+(Guia completo de gestão do sistema  documento confidencial, uso interno) Tj T*
+() Tj T*
+(Versão 1.46.1 · 2026) Tj T*
+() Tj T*
+() Tj T*
+(Novidades desta versão) Tj T*
+() Tj T*
+() Tj T*
+(v1.46.1: polimento i18n  rótulo Temporada e botões Voltar do Admin traduzidos em en/es. Versão) Tj T*
+(do sistema e dos manuais atualizada para 1.46.1.) Tj T*
+() Tj T*
+() Tj T*
+(v1.46.0: i18n Jogos do Admin \(pt/en/es\)  Partidas, Encontros, Times Internos, Craque na ficha e) Tj T*
+(conteúdo da Ajuda/FAQ traduzidos; correções: texto cru onClose no diálogo de confirmação,) Tj T*
+(variante Gasolina/Transporte nos tipos padrão e acessibilidade residual. O Super segue em) Tj T*
+(português nesta versão. Versão do sistema e dos manuais atualizada para 1.46.0.) Tj T*
+() Tj T*
+() Tj T*
+(v1.45.2: hotfix  tela Ajuda do Admin corrigida \(erro t is not defined\) e auditoria de variáveis) Tj T*
+(indefinidas em todo o front, com correções em convocação, adversários, times internos,) Tj T*
+(encontro, configurações e Craque. Versão do sistema e dos manuais atualizada para 1.45.2.) Tj T*
+() Tj T*
+() Tj T*
+(v1.45.1: polimento i18n do Financeiro  tipos padrão de movimentação e modal do link de) Tj T*
+(confirmação traduzidos \(pt/en/es\); nomes customizados intactos. Versão do sistema e dos manuais) Tj T*
+(atualizada para 1.45.1.) Tj T*
+() Tj T*
+() Tj T*
+(v1.45.1: Financeiro do Admin traduzido \(pt/en/es\)  Mensalidades, Tipos de Movimentação, Caixa,) Tj T*
+(Relatório Financeiro e Eventos/vendedores, incluindo exportações; moeda segue em BRL, só a) Tj T*
+(formatação muda com o idioma. O Super segue em português nesta versão.) Tj T*
+() Tj T*
+() Tj T*
+(v1.44.1: correção de textos em português vazando no Admin em inglês/espanhol \(títulos, botões,) Tj T*
+(cabeçalho, rodapé, menu e posições\).) Tj T*
+() Tj T*
+() Tj T*
+(Versão do sistema e dos manuais atualizada para 1.46.1 a cada implantação em produção.) Tj T*
+() Tj T*
+() Tj T*
+(Cadastros do Admin traduzidos \(pt/en/es\); o Super segue em português nesta versão.) Tj T*
+() Tj T*
+() Tj T*
+(Regras de negócio reforçadas também no banco: camisa única, uma partida por dia por time e) Tj T*
+(jogador 0 garantido.) Tj T*
+() Tj T*
+() Tj T*
+(Se o Super mostrar tela de erro, anote a mensagem e o horário e confira a aba Erros; não) Tj T*
+(recarregue em sequência.) Tj T*
+() Tj T*
+ET
+endstream
 endobj
 3 0 obj
-<< /Length 3217 >>
+<< /Length 777 >>
 stream
-BT /F2 20 Tf 48 788 Td (Manual do Super Admin) Tj ET
-BT /F1 10.5 Tf 48 752 Td (Guia completo de gestão do sistema - documento confidencial, uso interno) Tj ET
-BT /F1 10.5 Tf 48 732 Td (Versão 1.46.0 · 2026) Tj ET
-BT /F2 14 Tf 48 706 Td (Novidades desta versão) Tj ET
-BT /F1 10.5 Tf 48 676 Td (- v1.46.0: i18n Jogos do Admin \(pt/en/es\) - Partidas, Encontros, Times Internos, Craque na) Tj ET
-BT /F1 10.5 Tf 48 661 Td (ficha e conteúdo da Ajuda/FAQ traduzidos; correções: texto cru "onClose" no diálogo de) Tj ET
-BT /F1 10.5 Tf 48 646 Td (confirmação, variante Gasolina/Transporte nos tipos padrão e acessibilidade residual. O) Tj ET
-BT /F1 10.5 Tf 48 631 Td (Super segue em português nesta versão. Versão do sistema e dos manuais atualizada para) Tj ET
-BT /F1 10.5 Tf 48 616 Td (1.46.0.) Tj ET
-BT /F1 10.5 Tf 48 596 Td (- v1.45.2: hotfix - tela Ajuda do Admin corrigida \(erro "t is not defined"\) e auditoria de) Tj ET
-BT /F1 10.5 Tf 48 581 Td (variáveis indefinidas em todo o front, com correções em convocação, adversários, times) Tj ET
-BT /F1 10.5 Tf 48 566 Td (internos, encontro, configurações e Craque. Versão do sistema e dos manuais atualizada para) Tj ET
-BT /F1 10.5 Tf 48 551 Td (1.45.2.) Tj ET
-BT /F1 10.5 Tf 48 531 Td (- v1.45.1: polimento i18n do Financeiro - tipos padrão de movimentação e modal do link de) Tj ET
-BT /F1 10.5 Tf 48 516 Td (confirmação traduzidos \(pt/en/es\); nomes customizados intactos. Versão do sistema e dos) Tj ET
-BT /F1 10.5 Tf 48 501 Td (manuais atualizada para 1.45.1.) Tj ET
-BT /F1 10.5 Tf 48 481 Td (- v1.45.1: Financeiro do Admin traduzido \(pt/en/es\) - Mensalidades, Tipos de Movimentação,) Tj ET
-BT /F1 10.5 Tf 48 466 Td (Caixa, Relatório Financeiro e Eventos/vendedores, incluindo exportações; moeda segue em) Tj ET
-BT /F1 10.5 Tf 48 451 Td (BRL, só a formatação muda com o idioma. O Super segue em português nesta versão.) Tj ET
-BT /F1 10.5 Tf 48 431 Td (- v1.44.1: correção de textos em português vazando no Admin em inglês/espanhol \(títulos,) Tj ET
-BT /F1 10.5 Tf 48 416 Td (botões, cabeçalho, rodapé, menu e posições\).) Tj ET
-BT /F1 10.5 Tf 48 396 Td (- Versão do sistema e dos manuais atualizada para 1.46.0 a cada implantação em produção.) Tj ET
-BT /F1 10.5 Tf 48 376 Td (- Cadastros do Admin traduzidos \(pt/en/es\); o Super segue em português nesta versão.) Tj ET
-BT /F1 10.5 Tf 48 356 Td (- Regras de negócio reforçadas também no banco: camisa única, uma partida por dia por time) Tj ET
-BT /F1 10.5 Tf 48 341 Td (e jogador 0 garantido.) Tj ET
-BT /F1 10.5 Tf 48 321 Td (- Se o Super mostrar tela de erro, anote a mensagem e o horário e confira a aba Erros; não) Tj ET
-BT /F1 10.5 Tf 48 306 Td (recarregue em sequência.) Tj ET
-BT /F2 14 Tf 48 280 Td (Sumário) Tj ET
-BT /F1 10.5 Tf 48 250 Td (1) Tj ET
-BT /F1 10.5 Tf 48 230 Td (O que é o Super Admin) Tj ET
-BT /F1 10.5 Tf 48 210 Td (2) Tj ET
-BT /F1 10.5 Tf 48 190 Td (Acesso e segurança) Tj ET
-BT /F1 10.5 Tf 48 170 Td (3) Tj ET
-BT /F1 10.5 Tf 48 150 Td (Aba Visão Geral e saúde da base) Tj ET
-BT /F1 10.5 Tf 48 130 Td (4) Tj ET
-BT /F1 10.5 Tf 48 110 Td (Aba Times \(status, telefone, boas-vindas, win-back, exportação\)) Tj ET
-BT /F1 10.5 Tf 48 90 Td (5) Tj ET
-BT /F1 10.5 Tf 48 70 Td (Aba Mensalidades) Tj ET
+BT /F1 10 Tf 40 800 Td 13 TL
+() Tj T*
+(Sumário) Tj T*
+() Tj T*
+() Tj T*
+(1) Tj T*
+() Tj T*
+() Tj T*
+(O que é o Super Admin) Tj T*
+() Tj T*
+() Tj T*
+(2) Tj T*
+() Tj T*
+() Tj T*
+(Acesso e segurança) Tj T*
+() Tj T*
+() Tj T*
+(3) Tj T*
+() Tj T*
+() Tj T*
+(Aba Visão Geral e saúde da base) Tj T*
+() Tj T*
+() Tj T*
+(4) Tj T*
+() Tj T*
+() Tj T*
+(Aba Times \(status, telefone, boas-vindas, win-back, exportação\)) Tj T*
+() Tj T*
+() Tj T*
+(5) Tj T*
+() Tj T*
+() Tj T*
+(Aba Mensalidades) Tj T*
+() Tj T*
+() Tj T*
+(6) Tj T*
+() Tj T*
+() Tj T*
+(Aba Solicitações \(aprovar novos times\)) Tj T*
+() Tj T*
+() Tj T*
+(7) Tj T*
+() Tj T*
+() Tj T*
+(Aba Novos Admins \(aprovar administradores\)) Tj T*
+() Tj T*
+() Tj T*
+(8) Tj T*
+() Tj T*
+() Tj T*
+(Aba Avaliações \(moderação\)) Tj T*
+() Tj T*
+() Tj T*
+ET
 endstream
 endobj
 4 0 obj
-<< /Type /Page /Parent 17 0 R /MediaBox [0 0 595 842] /Contents 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+<< /Length 1354 >>
+stream
+BT /F1 10 Tf 40 800 Td 13 TL
+(9) Tj T*
+() Tj T*
+() Tj T*
+(Usuários, telefone por admin e permissões) Tj T*
+() Tj T*
+() Tj T*
+(10 Aba Erros \(monitor do sistema e filtro de ruído\)) Tj T*
+() Tj T*
+() Tj T*
+(11 Configurações do sistema) Tj T*
+() Tj T*
+() Tj T*
+(1 · O que é o Super Admin) Tj T*
+() Tj T*
+() Tj T*
+(O painel de controle central do Nerd do Campo. A partir dele você gerencia todos os times,) Tj T*
+(aprova novos) Tj T*
+() Tj T*
+() Tj T*
+(cadastros e novos administradores, controla as mensalidades que os times pagam ao sistema,) Tj T*
+(modera) Tj T*
+() Tj T*
+() Tj T*
+(avaliações e configura parâmetros globais. Acesse em nerddocampo.com.br/super  apenas usuários) Tj T*
+() Tj T*
+() Tj T*
+(com papel superadmin entram.) Tj T*
+() Tj T*
+() Tj T*
+(Este painel tem poder total sobre o sistema. Mantenha as credenciais em segurança e nunca as) Tj T*
+() Tj T*
+() Tj T*
+(compartilhe.) Tj T*
+() Tj T*
+() Tj T*
+(2 · Acesso e segurança) Tj T*
+() Tj T*
+() Tj T*
+(A segurança é baseada em isolamento por time: cada administrador só vê e edita os dados do) Tj T*
+(próprio) Tj T*
+() Tj T*
+() Tj T*
+(time. O Super Admin é a exceção, com acesso a tudo. Recomenda-se no máximo uma ou duas pessoas) Tj T*
+() Tj T*
+() Tj T*
+(com esse papel.) Tj T*
+() Tj T*
+() Tj T*
+(NOVO · A tela de login do Super ganhou o botão) Tj T*
+() Tj T*
+() Tj T*
+(digitação.) Tj T*
+ET
+endstream
 endobj
 5 0 obj
-<< /Length 2567 >>
+<< /Length 1409 >>
 stream
-BT /F1 10.5 Tf 48 794 Td (6) Tj ET
-BT /F1 10.5 Tf 48 774 Td (Aba Solicitações \(aprovar novos times\)) Tj ET
-BT /F1 10.5 Tf 48 754 Td (7) Tj ET
-BT /F1 10.5 Tf 48 734 Td (Aba Novos Admins \(aprovar administradores\)) Tj ET
-BT /F1 10.5 Tf 48 714 Td (8) Tj ET
-BT /F1 10.5 Tf 48 694 Td (Aba Avaliações \(moderação\)) Tj ET
-BT /F1 10.5 Tf 48 674 Td (9) Tj ET
-BT /F1 10.5 Tf 48 654 Td (Usuários, telefone por admin e permissões) Tj ET
-BT /F1 10.5 Tf 48 634 Td (10 Aba Erros \(monitor do sistema e filtro de ruído\)) Tj ET
-BT /F1 10.5 Tf 48 614 Td (11 Configurações do sistema) Tj ET
-BT /F2 14 Tf 48 588 Td (1 · O que é o Super Admin) Tj ET
-BT /F1 10.5 Tf 48 558 Td (O painel de controle central do Nerd do Campo. A partir dele você gerencia todos os times,) Tj ET
-BT /F1 10.5 Tf 48 543 Td (aprova novos) Tj ET
-BT /F1 10.5 Tf 48 523 Td (cadastros e novos administradores, controla as mensalidades que os times pagam ao sistema,) Tj ET
-BT /F1 10.5 Tf 48 508 Td (modera) Tj ET
-BT /F1 10.5 Tf 48 488 Td (avaliações e configura parâmetros globais. Acesse em nerddocampo.com.br/super - apenas) Tj ET
-BT /F1 10.5 Tf 48 473 Td (usuários) Tj ET
-BT /F1 10.5 Tf 48 453 Td (com papel superadmin entram.) Tj ET
-BT /F1 10.5 Tf 48 433 Td ( Este painel tem poder total sobre o sistema. Mantenha as credenciais em segurança e nunca) Tj ET
-BT /F1 10.5 Tf 48 418 Td (as) Tj ET
-BT /F1 10.5 Tf 48 398 Td (compartilhe.) Tj ET
-BT /F2 14 Tf 48 372 Td (2 · Acesso e segurança) Tj ET
-BT /F1 10.5 Tf 48 342 Td (A segurança é baseada em isolamento por time: cada administrador só vê e edita os dados do) Tj ET
-BT /F1 10.5 Tf 48 327 Td (próprio) Tj ET
-BT /F1 10.5 Tf 48 307 Td (time. O Super Admin é a exceção, com acesso a tudo. Recomenda-se no máximo uma ou duas) Tj ET
-BT /F1 10.5 Tf 48 292 Td (pessoas) Tj ET
-BT /F1 10.5 Tf 48 272 Td (com esse papel.) Tj ET
-BT /F1 10.5 Tf 48 252 Td (NOVO · A tela de login do Super ganhou o botão) Tj ET
-BT /F1 10.5 Tf 48 232 Td (digitação.) Tj ET
-BT /F1 10.5 Tf 48 212 Td ( mostrar /  ocultar senha, para conferir a) Tj ET
-BT /F1 10.5 Tf 48 192 Td (Gerenciar um time pelo painel Admin) Tj ET
-BT /F1 10.5 Tf 48 172 Td (O superadmin também entra no /admin comum: um seletor Super no topo permite escolher) Tj ET
-BT /F1 10.5 Tf 48 157 Td (qualquer time e) Tj ET
-BT /F1 10.5 Tf 48 137 Td (visualizar/editar como o admin daquele time faria - útil para suporte. Enquanto nenhum time) Tj ET
-BT /F1 10.5 Tf 48 122 Td (estiver) Tj ET
-BT /F1 10.5 Tf 48 102 Td (selecionado, o painel mostra a tela "Modo Super Admin".) Tj ET
-BT /F2 14 Tf 48 76 Td (3 · Aba Visão Geral) Tj ET
+BT /F1 10 Tf 40 800 Td 13 TL
+() Tj T*
+() Tj T*
+(mostrar /  ocultar senha, para conferir a) Tj T*
+() Tj T*
+() Tj T*
+(Gerenciar um time pelo painel Admin) Tj T*
+() Tj T*
+() Tj T*
+(O superadmin também entra no /admin comum: um seletor Super no topo permite escolher qualquer) Tj T*
+(time e) Tj T*
+() Tj T*
+() Tj T*
+(visualizar/editar como o admin daquele time faria  útil para suporte. Enquanto nenhum time) Tj T*
+(estiver) Tj T*
+() Tj T*
+() Tj T*
+(selecionado, o painel mostra a tela "Modo Super Admin".) Tj T*
+() Tj T*
+() Tj T*
+(3 · Aba Visão Geral) Tj T*
+() Tj T*
+() Tj T*
+(Resumo do sistema num relance: cartões com total de times, times pagantes no mês, valor) Tj T*
+(recebido,) Tj T*
+() Tj T*
+() Tj T*
+(solicitações pendentes e o) Tj T*
+() Tj T*
+() Tj T*
+(Times por autocadastro \(7 dias\); barra de arrecadação \(recebido ×) Tj T*
+() Tj T*
+() Tj T*
+(esperado\) e a seção "Precisa de atenção".) Tj T*
+() Tj T*
+() Tj T*
+(3.1 Saúde da base) Tj T*
+() Tj T*
+() Tj T*
+(Em três faixas coloridas, quantos times estão ativos, em atenção ou em risco \(por tempo sem) Tj T*
+(interação) Tj T*
+() Tj T*
+() Tj T*
+(limites configuráveis\).) Tj T*
+() Tj T*
+() Tj T*
+(Clique no cartão "Em risco" para ir direto à aba Times já filtrada pelos inativos.) Tj T*
+() Tj T*
+() Tj T*
+(4 · Aba Times) Tj T*
+() Tj T*
+() Tj T*
+(Lista todos os times, com status, nível de mensalidade, número de temporadas e administradores.) Tj T*
+ET
 endstream
 endobj
 6 0 obj
-<< /Type /Page /Parent 17 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+<< /Length 1450 >>
+stream
+BT /F1 10 Tf 40 800 Td 13 TL
+() Tj T*
+() Tj T*
+(4.1 Criar novo time) Tj T*
+() Tj T*
+() Tj T*
+(Em + Novo Time: nome, fundação, regras do jogo, técnico, presidente e nível de mensalidade. Na) Tj T*
+(maioria) Tj T*
+() Tj T*
+() Tj T*
+(dos casos os times entram sozinhos pelo autocadastro; a criação manual é para casos especiais.) Tj T*
+() Tj T*
+() Tj T*
+(4.2 Status, nível, destaque e admins) Tj T*
+() Tj T*
+() Tj T*
+(Para cada time: Inativar/Ativar \(bloqueia/libera o acesso na hora\), ajustar o nível de) Tj T*
+(mensalidade e marcar) Tj T*
+() Tj T*
+() Tj T*
+(como Destaque \(vitrine no topo da página pública\).) Tj T*
+() Tj T*
+() Tj T*
+(A lista tem a coluna Telefone \(clicável, abre o WhatsApp\)  usando o telefone do time ou, na) Tj T*
+(falta, o da) Tj T*
+() Tj T*
+() Tj T*
+(solicitação original.) Tj T*
+() Tj T*
+() Tj T*
+(4.3 Mensagens prontas: Boas-vindas e Win-back) Tj T*
+() Tj T*
+() Tj T*
+() Tj T*
+() Tj T*
+() Tj T*
+(NOVO · Cada time tem o botão) Tj T*
+() Tj T*
+() Tj T*
+(Boas-vindas: como os times agora entram por autocadastro \(sem) Tj T*
+() Tj T*
+() Tj T*
+(passar por você\), use-o logo após o cadastro para receber o responsável. Ele monta a mensagem) Tj T*
+(já) Tj T*
+() Tj T*
+() Tj T*
+(com o primeiro nome do responsável e o nome do time preenchidos  apresentando o painel, a) Tj T*
+() Tj T*
+() Tj T*
+(dica de começar simples, o manual, o pedido de avaliação do app e o convite para dar retorno) Tj T*
+(pelo) Tj T*
+() Tj T*
+() Tj T*
+ET
+endstream
 endobj
 7 0 obj
-<< /Length 3112 >>
+<< /Length 1509 >>
 stream
-BT /F1 10.5 Tf 48 794 Td (Resumo do sistema num relance: cartões com total de times, times pagantes no mês, valor) Tj ET
-BT /F1 10.5 Tf 48 779 Td (recebido,) Tj ET
-BT /F1 10.5 Tf 48 759 Td (solicitações pendentes e o) Tj ET
-BT /F1 10.5 Tf 48 739 Td ( Times por autocadastro \(7 dias\); barra de arrecadação \(recebido x) Tj ET
-BT /F1 10.5 Tf 48 719 Td (esperado\) e a seção "Precisa de atenção".) Tj ET
-BT /F1 10.5 Tf 48 699 Td (3.1 Saúde da base) Tj ET
-BT /F1 10.5 Tf 48 679 Td (Em três faixas coloridas, quantos times estão ativos, em atenção ou em risco \(por tempo sem) Tj ET
-BT /F1 10.5 Tf 48 664 Td (interação) Tj ET
-BT /F1 10.5 Tf 48 644 Td (- limites configuráveis\).) Tj ET
-BT /F1 10.5 Tf 48 624 Td (Clique no cartão "Em risco" para ir direto à aba Times já filtrada pelos inativos.) Tj ET
-BT /F2 14 Tf 48 598 Td (4 · Aba Times) Tj ET
-BT /F1 10.5 Tf 48 568 Td (Lista todos os times, com status, nível de mensalidade, número de temporadas e) Tj ET
-BT /F1 10.5 Tf 48 553 Td (administradores.) Tj ET
-BT /F1 10.5 Tf 48 533 Td (4.1 Criar novo time) Tj ET
-BT /F1 10.5 Tf 48 513 Td (Em + Novo Time: nome, fundação, regras do jogo, técnico, presidente e nível de mensalidade.) Tj ET
-BT /F1 10.5 Tf 48 498 Td (Na maioria) Tj ET
-BT /F1 10.5 Tf 48 478 Td (dos casos os times entram sozinhos pelo autocadastro; a criação manual é para casos) Tj ET
-BT /F1 10.5 Tf 48 463 Td (especiais.) Tj ET
-BT /F1 10.5 Tf 48 443 Td (4.2 Status, nível, destaque e admins) Tj ET
-BT /F1 10.5 Tf 48 423 Td (Para cada time: Inativar/Ativar \(bloqueia/libera o acesso na hora\), ajustar o nível de) Tj ET
-BT /F1 10.5 Tf 48 408 Td (mensalidade e marcar) Tj ET
-BT /F1 10.5 Tf 48 388 Td (como Destaque \(vitrine no topo da página pública\).) Tj ET
-BT /F1 10.5 Tf 48 368 Td (A lista tem a coluna Telefone \(clicável, abre o WhatsApp\) - usando o telefone do time ou,) Tj ET
-BT /F1 10.5 Tf 48 353 Td (na falta, o da) Tj ET
-BT /F1 10.5 Tf 48 333 Td (solicitação original.) Tj ET
-BT /F1 10.5 Tf 48 313 Td (4.3 Mensagens prontas: Boas-vindas e Win-back) Tj ET
-BT /F1 10.5 Tf 48 293 Td (NOVO · Cada time tem o botão) Tj ET
-BT /F1 10.5 Tf 48 273 Td (Boas-vindas: como os times agora entram por autocadastro \(sem) Tj ET
-BT /F1 10.5 Tf 48 253 Td (passar por você\), use-o logo após o cadastro para receber o responsável. Ele monta a) Tj ET
-BT /F1 10.5 Tf 48 238 Td (mensagem já) Tj ET
-BT /F1 10.5 Tf 48 218 Td (com o primeiro nome do responsável e o nome do time preenchidos - apresentando o painel, a) Tj ET
-BT /F1 10.5 Tf 48 198 Td (dica de começar simples, o manual, o pedido de avaliação do app e o convite para dar) Tj ET
-BT /F1 10.5 Tf 48 183 Td (retorno pelo) Tj ET
-BT /F1 10.5 Tf 48 163 Td (WhatsApp. O texto é copiado para você colar na conversa.) Tj ET
-BT /F1 10.5 Tf 48 143 Td (Ao lado dele fica o) Tj ET
-BT /F1 10.5 Tf 48 123 Td ( Win-back: esse abre o WhatsApp já com uma mensagem pronta para reengajar o) Tj ET
-BT /F1 10.5 Tf 48 103 Td (responsável \(útil para times sumidos ou que nunca fizeram o primeiro login\). Sem telefone) Tj ET
-BT /F1 10.5 Tf 48 88 Td (cadastrado, a) Tj ET
-BT /F1 10.5 Tf 48 68 Td (mensagem é copiada.) Tj ET
+BT /F1 10 Tf 40 800 Td 13 TL
+(WhatsApp. O texto é copiado para você colar na conversa.) Tj T*
+() Tj T*
+() Tj T*
+(Ao lado dele fica o) Tj T*
+() Tj T*
+() Tj T*
+(Win-back: esse abre o WhatsApp já com uma mensagem pronta para reengajar o) Tj T*
+() Tj T*
+() Tj T*
+(responsável \(útil para times sumidos ou que nunca fizeram o primeiro login\). Sem telefone) Tj T*
+(cadastrado, a) Tj T*
+() Tj T*
+() Tj T*
+(mensagem é copiada.) Tj T*
+() Tj T*
+() Tj T*
+(Resumindo: Boas-vindas = time novo, só copia. Win-back = time sumido, abre o zap.) Tj T*
+() Tj T*
+() Tj T*
+(4.4 Buscar, ordenar, filtrar e exportar) Tj T*
+() Tj T*
+() Tj T*
+(A busca por nome consulta o banco conforme você digita \(carregamento em lotes com "Carregar) Tj T*
+(mais"\).) Tj T*
+() Tj T*
+() Tj T*
+(Ordene pelos cabeçalhos; filtros combináveis por estado, nível e status. A coluna Atividade) Tj T*
+(mostra há) Tj T*
+() Tj T*
+() Tj T*
+(quanto tempo cada time interagiu \(indicador colorido\), e Exportar CSV baixa a lista atual) Tj T*
+(respeitando os) Tj T*
+() Tj T*
+() Tj T*
+(filtros.) Tj T*
+() Tj T*
+() Tj T*
+(5 · Aba Mensalidades) Tj T*
+() Tj T*
+() Tj T*
+(Controla as mensalidades que cada time paga ao sistema \(não confundir com as dos jogadores\).) Tj T*
+(Navegue) Tj T*
+() Tj T*
+() Tj T*
+(pelo mês e registre o pagamento; no modal de Detalhes anexe o comprovante. Três visões:) Tj T*
+(Controle) Tj T*
+() Tj T*
+() Tj T*
+(Mensal, Inadimplentes \(2+ meses\) e Relatório anual.) Tj T*
+() Tj T*
+() Tj T*
+(5.1 Baixa em vários times de uma vez) Tj T*
+ET
 endstream
 endobj
 8 0 obj
-<< /Type /Page /Parent 17 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+<< /Length 1526 >>
+stream
+BT /F1 10 Tf 40 800 Td 13 TL
+() Tj T*
+() Tj T*
+(Marque os times que um pagamento cobre e clique em Dar baixa: cada um é quitado pelo próprio) Tj T*
+(valor, no) Tj T*
+() Tj T*
+() Tj T*
+(mês selecionado. Ideal para um admin que cuida de vários times.) Tj T*
+() Tj T*
+() Tj T*
+(5.2 Encontrar os times de um administrador) Tj T*
+() Tj T*
+() Tj T*
+(Por administrador: o seletor "Todos os admins" filtra pela conta. Por telefone: o campo "Buscar) Tj T*
+(por) Tj T*
+() Tj T*
+() Tj T*
+(telefone" encontra os times ligados a um número \(no time ou na solicitação\), comparando só os) Tj T*
+(dígitos.) Tj T*
+() Tj T*
+() Tj T*
+(6 · Aba Solicitações \(novos times\)) Tj T*
+() Tj T*
+() Tj T*
+(NOVO  Autocadastro · Os times agora entram sozinhos: o responsável cria a senha no formulário e) Tj T*
+() Tj T*
+() Tj T*
+(recebe o acesso na hora \(o time nasce privado e com as permissões completas\). Esses cadastros) Tj T*
+() Tj T*
+() Tj T*
+(aparecem nesta aba já como aprovado, com o selo) Tj T*
+() Tj T*
+() Tj T*
+(self  a aba vira o seu diário de entradas. A) Tj T*
+() Tj T*
+() Tj T*
+() Tj T*
+() Tj T*
+() Tj T*
+(fila de pendentes continua existindo para os casos que caem no fluxo manual: limite de) Tj T*
+(cadastros) Tj T*
+() Tj T*
+() Tj T*
+(atingido \(5 por IP/hora ou 50/dia\) ou autocadastro desligado.) Tj T*
+() Tj T*
+() Tj T*
+(Com pendentes, a aba fica destacada. Filtre por status e clique para ver os dados e definir as) Tj T*
+(permissões) Tj T*
+() Tj T*
+() Tj T*
+(do futuro administrador \(fluxo manual\).) Tj T*
+() Tj T*
+() Tj T*
+ET
+endstream
 endobj
 9 0 obj
-<< /Length 3117 >>
+<< /Length 1578 >>
 stream
-BT /F1 10.5 Tf 48 794 Td (Resumindo: Boas-vindas = time novo, só copia. Win-back = time sumido, abre o zap.) Tj ET
-BT /F1 10.5 Tf 48 774 Td (4.4 Buscar, ordenar, filtrar e exportar) Tj ET
-BT /F1 10.5 Tf 48 754 Td (A busca por nome consulta o banco conforme você digita \(carregamento em lotes com "Carregar) Tj ET
-BT /F1 10.5 Tf 48 739 Td (mais"\).) Tj ET
-BT /F1 10.5 Tf 48 719 Td (Ordene pelos cabeçalhos; filtros combináveis por estado, nível e status. A coluna Atividade) Tj ET
-BT /F1 10.5 Tf 48 704 Td (mostra há) Tj ET
-BT /F1 10.5 Tf 48 684 Td (quanto tempo cada time interagiu \(indicador colorido\), e Exportar CSV baixa a lista atual) Tj ET
-BT /F1 10.5 Tf 48 669 Td (respeitando os) Tj ET
-BT /F1 10.5 Tf 48 649 Td (filtros.) Tj ET
-BT /F2 14 Tf 48 623 Td (5 · Aba Mensalidades) Tj ET
-BT /F1 10.5 Tf 48 593 Td (Controla as mensalidades que cada time paga ao sistema \(não confundir com as dos) Tj ET
-BT /F1 10.5 Tf 48 578 Td (jogadores\). Navegue) Tj ET
-BT /F1 10.5 Tf 48 558 Td (pelo mês e registre o pagamento; no modal de Detalhes anexe o comprovante. Três visões:) Tj ET
-BT /F1 10.5 Tf 48 543 Td (Controle) Tj ET
-BT /F1 10.5 Tf 48 523 Td (Mensal, Inadimplentes \(2+ meses\) e Relatório anual.) Tj ET
-BT /F1 10.5 Tf 48 503 Td (5.1 Baixa em vários times de uma vez) Tj ET
-BT /F1 10.5 Tf 48 483 Td (Marque os times que um pagamento cobre e clique em Dar baixa: cada um é quitado pelo) Tj ET
-BT /F1 10.5 Tf 48 468 Td (próprio valor, no) Tj ET
-BT /F1 10.5 Tf 48 448 Td (mês selecionado. Ideal para um admin que cuida de vários times.) Tj ET
-BT /F1 10.5 Tf 48 428 Td (5.2 Encontrar os times de um administrador) Tj ET
-BT /F1 10.5 Tf 48 408 Td (Por administrador: o seletor "Todos os admins" filtra pela conta. Por telefone: o campo) Tj ET
-BT /F1 10.5 Tf 48 393 Td ("Buscar por) Tj ET
-BT /F1 10.5 Tf 48 373 Td (telefone" encontra os times ligados a um número \(no time ou na solicitação\), comparando só) Tj ET
-BT /F1 10.5 Tf 48 358 Td (os dígitos.) Tj ET
-BT /F2 14 Tf 48 332 Td (6 · Aba Solicitações \(novos times\)) Tj ET
-BT /F1 10.5 Tf 48 302 Td (NOVO - Autocadastro · Os times agora entram sozinhos: o responsável cria a senha no) Tj ET
-BT /F1 10.5 Tf 48 287 Td (formulário e) Tj ET
-BT /F1 10.5 Tf 48 267 Td (recebe o acesso na hora \(o time nasce privado e com as permissões completas\). Esses) Tj ET
-BT /F1 10.5 Tf 48 252 Td (cadastros) Tj ET
-BT /F1 10.5 Tf 48 232 Td (aparecem nesta aba já como aprovado, com o selo) Tj ET
-BT /F1 10.5 Tf 48 212 Td (self - a aba vira o seu diário de entradas. A) Tj ET
-BT /F1 10.5 Tf 48 192 Td (fila de pendentes continua existindo para os casos que caem no fluxo manual: limite de) Tj ET
-BT /F1 10.5 Tf 48 177 Td (cadastros) Tj ET
-BT /F1 10.5 Tf 48 157 Td (atingido \(5 por IP/hora ou 50/dia\) ou autocadastro desligado.) Tj ET
-BT /F1 10.5 Tf 48 137 Td (Com pendentes, a aba fica destacada. Filtre por status e clique para ver os dados e definir) Tj ET
-BT /F1 10.5 Tf 48 122 Td (as permissões) Tj ET
-BT /F1 10.5 Tf 48 102 Td (do futuro administrador \(fluxo manual\).) Tj ET
-BT /F1 10.5 Tf 48 82 Td (Ligar/desligar o autocadastro: na aba  Configurações, use o toggle) Tj ET
+BT /F1 10 Tf 40 800 Td 13 TL
+(Ligar/desligar o autocadastro: na aba  Configurações, use o toggle) Tj T*
+() Tj T*
+() Tj T*
+(Autocadastro \(acesso na) Tj T*
+() Tj T*
+() Tj T*
+(hora\). Desligado, todos os pedidos voltam a cair como solicitação pendente para a sua aprovação) Tj T*
+() Tj T*
+() Tj T*
+(sem deploy, efeito imediato.) Tj T*
+() Tj T*
+() Tj T*
+(Como o time entra sem passar por você, o contato inicial passou a ser o botão) Tj T*
+() Tj T*
+() Tj T*
+(aba Times \(seção 4.3\)  vale mandar logo após ver o cadastro novo aqui.) Tj T*
+() Tj T*
+() Tj T*
+(Boas-vindas na) Tj T*
+() Tj T*
+() Tj T*
+(6.1 Aprovar: senha e e-mail de boas-vindas \(fluxo manual\)) Tj T*
+() Tj T*
+() Tj T*
+(Defina a senha inicial do acesso \(já vem uma sugerida\). Ao Aprovar, o sistema: cria o time) Tj T*
+(\(cidade-sede,) Tj T*
+() Tj T*
+() Tj T*
+(raio padrão e parâmetros do tipo/modalidade\), cria o usuário administrador já com a senha) Tj T*
+(definida, grava o) Tj T*
+() Tj T*
+() Tj T*
+(telefone e aplica as permissões escolhidas. Em seguida abre a janela E-mail de boas-vindas) Tj T*
+(pronto) Tj T*
+() Tj T*
+() Tj T*
+(\(assunto + corpo com nome, time, link e senha\) para copiar e enviar. Recusar exige o motivo.) Tj T*
+() Tj T*
+() Tj T*
+(A criação automática do acesso depende de uma Edge Function ativa no Supabase. Se a aprovação) Tj T*
+() Tj T*
+() Tj T*
+(retornar erro de criação de usuário, confira se a função está publicada. Toda nova solicitação) Tj T*
+(também) Tj T*
+() Tj T*
+() Tj T*
+(dispara um e-mail de aviso.) Tj T*
+() Tj T*
+() Tj T*
+(7 · Aba Novos Admins) Tj T*
+() Tj T*
+() Tj T*
+ET
 endstream
 endobj
 10 0 obj
-<< /Type /Page /Parent 17 0 R /MediaBox [0 0 595 842] /Contents 9 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+<< /Length 1672 >>
+stream
+BT /F1 10 Tf 40 800 Td 13 TL
+(Esta aba recebe os pedidos de novo administrador feitos pelos próprios admins dos times \(em) Tj T*
+() Tj T*
+() Tj T*
+(Configurações do Time  Administradores\). Quando há pendentes, a aba mostra a contagem.) Tj T*
+() Tj T*
+() Tj T*
+(Cada pedido traz o e-mail e o telefone do novo admin, o time, quem solicitou e o resumo das) Tj T*
+(permissões) Tj T*
+() Tj T*
+() Tj T*
+(escolhidas. Ao Aprovar e criar acesso, você revê a matriz de permissões módulo a módulo, define) Tj T*
+(a) Tj T*
+() Tj T*
+() Tj T*
+(senha provisória e o sistema:) Tj T*
+() Tj T*
+() Tj T*
+(cria o usuário no sistema \(ou apenas vincula, se o e-mail já tiver cadastro\);) Tj T*
+() Tj T*
+() Tj T*
+(vincula ao time como administrador;) Tj T*
+() Tj T*
+() Tj T*
+(grava o telefone no vínculo daquele admin;) Tj T*
+() Tj T*
+() Tj T*
+(aplica exatamente as permissões que o admin do time pediu.) Tj T*
+() Tj T*
+() Tj T*
+(Depois abre o e-mail pronto com os dados de acesso para você copiar e enviar. Recusar descarta) Tj T*
+(o pedido.) Tj T*
+() Tj T*
+() Tj T*
+(Se o e-mail já for um usuário existente, o texto gerado orienta a usar a senha atual, em vez de) Tj T*
+(uma) Tj T*
+() Tj T*
+() Tj T*
+(provisória. Assim como na aprovação de times, este fluxo depende da Edge Function de criação de) Tj T*
+(usuário) Tj T*
+() Tj T*
+() Tj T*
+(estar publicada no Supabase.) Tj T*
+() Tj T*
+() Tj T*
+(8 · Aba Avaliações \(moderação\)) Tj T*
+() Tj T*
+() Tj T*
+(Os administradores avaliam o Nerd do Campo \(1 a 5 estrelas + comentário\) pelo painel deles.) Tj T*
+(Toda) Tj T*
+() Tj T*
+() Tj T*
+(avaliação entra como pendente e só aparece após sua aprovação. Filtros: Pendentes, Publicadas,) Tj T*
+ET
+endstream
 endobj
 11 0 obj
-<< /Length 3260 >>
+<< /Length 1625 >>
 stream
-BT /F1 10.5 Tf 48 794 Td ( Autocadastro \(acesso na) Tj ET
-BT /F1 10.5 Tf 48 774 Td (hora\). Desligado, todos os pedidos voltam a cair como solicitação pendente para a sua) Tj ET
-BT /F1 10.5 Tf 48 759 Td (aprovação -) Tj ET
-BT /F1 10.5 Tf 48 739 Td (sem deploy, efeito imediato.) Tj ET
-BT /F1 10.5 Tf 48 719 Td (Como o time entra sem passar por você, o contato inicial passou a ser o botão) Tj ET
-BT /F1 10.5 Tf 48 699 Td (aba Times \(seção 4.3\) - vale mandar logo após ver o cadastro novo aqui.) Tj ET
-BT /F1 10.5 Tf 48 679 Td ( Boas-vindas na) Tj ET
-BT /F1 10.5 Tf 48 659 Td (6.1 Aprovar: senha e e-mail de boas-vindas \(fluxo manual\)) Tj ET
-BT /F1 10.5 Tf 48 639 Td (Defina a senha inicial do acesso \(já vem uma sugerida\). Ao Aprovar, o sistema: cria o time) Tj ET
-BT /F1 10.5 Tf 48 624 Td (\(cidade-sede,) Tj ET
-BT /F1 10.5 Tf 48 604 Td (raio padrão e parâmetros do tipo/modalidade\), cria o usuário administrador já com a senha) Tj ET
-BT /F1 10.5 Tf 48 589 Td (definida, grava o) Tj ET
-BT /F1 10.5 Tf 48 569 Td (telefone e aplica as permissões escolhidas. Em seguida abre a janela E-mail de boas-vindas) Tj ET
-BT /F1 10.5 Tf 48 554 Td (pronto) Tj ET
-BT /F1 10.5 Tf 48 534 Td (\(assunto + corpo com nome, time, link e senha\) para copiar e enviar. Recusar exige o) Tj ET
-BT /F1 10.5 Tf 48 519 Td (motivo.) Tj ET
-BT /F1 10.5 Tf 48 499 Td (A criação automática do acesso depende de uma Edge Function ativa no Supabase. Se a) Tj ET
-BT /F1 10.5 Tf 48 484 Td (aprovação) Tj ET
-BT /F1 10.5 Tf 48 464 Td (retornar erro de criação de usuário, confira se a função está publicada. Toda nova) Tj ET
-BT /F1 10.5 Tf 48 449 Td (solicitação também) Tj ET
-BT /F1 10.5 Tf 48 429 Td (dispara um e-mail de aviso.) Tj ET
-BT /F2 14 Tf 48 403 Td (7 · Aba Novos Admins) Tj ET
-BT /F1 10.5 Tf 48 373 Td (Esta aba recebe os pedidos de novo administrador feitos pelos próprios admins dos times \(em) Tj ET
-BT /F1 10.5 Tf 48 353 Td (Configurações do Time -> Administradores\). Quando há pendentes, a aba mostra a contagem.) Tj ET
-BT /F1 10.5 Tf 48 333 Td (Cada pedido traz o e-mail e o telefone do novo admin, o time, quem solicitou e o resumo das) Tj ET
-BT /F1 10.5 Tf 48 318 Td (permissões) Tj ET
-BT /F1 10.5 Tf 48 298 Td (escolhidas. Ao Aprovar e criar acesso, você revê a matriz de permissões módulo a módulo,) Tj ET
-BT /F1 10.5 Tf 48 283 Td (define a) Tj ET
-BT /F1 10.5 Tf 48 263 Td (senha provisória e o sistema:) Tj ET
-BT /F1 10.5 Tf 48 243 Td (cria o usuário no sistema \(ou apenas vincula, se o e-mail já tiver cadastro\);) Tj ET
-BT /F1 10.5 Tf 48 223 Td (vincula ao time como administrador;) Tj ET
-BT /F1 10.5 Tf 48 203 Td (grava o telefone no vínculo daquele admin;) Tj ET
-BT /F1 10.5 Tf 48 183 Td (aplica exatamente as permissões que o admin do time pediu.) Tj ET
-BT /F1 10.5 Tf 48 163 Td (Depois abre o e-mail pronto com os dados de acesso para você copiar e enviar. Recusar) Tj ET
-BT /F1 10.5 Tf 48 148 Td (descarta o pedido.) Tj ET
-BT /F1 10.5 Tf 48 128 Td (Se o e-mail já for um usuário existente, o texto gerado orienta a usar a senha atual, em) Tj ET
-BT /F1 10.5 Tf 48 113 Td (vez de uma) Tj ET
-BT /F1 10.5 Tf 48 93 Td (provisória. Assim como na aprovação de times, este fluxo depende da Edge Function de) Tj ET
-BT /F1 10.5 Tf 48 78 Td (criação de usuário) Tj ET
+BT /F1 10 Tf 40 800 Td 13 TL
+() Tj T*
+() Tj T*
+(Recusadas, Todas. Você vê a nota, o texto e se o autor optou por identidade pública ou anônima.) Tj T*
+(Aprovar e) Tj T*
+() Tj T*
+() Tj T*
+(publicar mostra a avaliação na página inicial e na tela de login do admin; Recusar mantém fora) Tj T*
+(do ar.) Tj T*
+() Tj T*
+() Tj T*
+(A mensagem de) Tj T*
+() Tj T*
+() Tj T*
+(Boas-vindas \(seção 4.3\) já convida o responsável a avaliar o app depois que ele) Tj T*
+() Tj T*
+() Tj T*
+(pegar o jeito da casa  é daí que costuma vir o movimento nesta aba.) Tj T*
+() Tj T*
+() Tj T*
+(9 · Usuários e telefone por admin) Tj T*
+() Tj T*
+() Tj T*
+(A aba de usuários lista os vínculos \(e-mail, último acesso, time, papel\), com ações de) Tj T*
+(gerenciar permissões) Tj T*
+() Tj T*
+() Tj T*
+(e revogar acesso. A lista tem a coluna Telefone \(clicável para WhatsApp\). O telefone é por) Tj T*
+(administrador) Tj T*
+() Tj T*
+() Tj T*
+(capturado na solicitação de novo admin  com fallback no telefone do time quando o admin ainda) Tj T*
+(não) Tj T*
+() Tj T*
+() Tj T*
+(tiver o próprio. Todos os campos de telefone do sistema aceitam apenas números \(com DDD\).) Tj T*
+() Tj T*
+() Tj T*
+(10 · Aba Erros \(monitor do sistema\)) Tj T*
+() Tj T*
+() Tj T*
+(Erros que acontecem na tela dos usuários \(em qualquer área: público, admin, confirmação,) Tj T*
+(craque...\) são) Tj T*
+() Tj T*
+() Tj T*
+(capturados automaticamente e chegam na aba) Tj T*
+() Tj T*
+() Tj T*
+(Erros, com badge quando há erros em aberto. Para o) Tj T*
+() Tj T*
+() Tj T*
+(usuário, em vez de tela branca aparece uma tela amigável \("Ops! Algo deu errado  o erro já foi) Tj T*
+() Tj T*
+ET
 endstream
 endobj
 12 0 obj
-<< /Type /Page /Parent 17 0 R /MediaBox [0 0 595 842] /Contents 11 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+<< /Length 1736 >>
+stream
+BT /F1 10 Tf 40 800 Td 13 TL
+() Tj T*
+(registrado"\) com botão de recarregar.) Tj T*
+() Tj T*
+() Tj T*
+(Cada card é um erro distinto \(ocorrências agrupadas\), mostrando quantas vezes ocorreu, em qual) Tj T*
+(área e) Tj T*
+() Tj T*
+() Tj T*
+(versão, quando foi a última vez e os times afetados. Filtre por status e por área; "Ver) Tj T*
+(detalhes" expande) Tj T*
+() Tj T*
+() Tj T*
+(URL, navegador e o rastro técnico \(stack\)  é esse rastro que você envia para a equipe de) Tj T*
+() Tj T*
+() Tj T*
+(desenvolvimento corrigir. Depois de corrigido, use  Marcar resolvido; se o erro voltar a) Tj T*
+(acontecer, ele) Tj T*
+() Tj T*
+() Tj T*
+(reaparece.) Tj T*
+() Tj T*
+() Tj T*
+(10.1 Filtro de ruído \(o que o monitor ignora\)) Tj T*
+() Tj T*
+() Tj T*
+(NOVO · Nem todo erro que aparece na tela é do sistema. Extensões e recursos do navegador) Tj T*
+() Tj T*
+() Tj T*
+(\(carteiras de criptomoeda, modo leitor, tradutores\) injetam scripts na página e geram erros que) Tj T*
+(não) Tj T*
+() Tj T*
+() Tj T*
+(têm relação com o Nerd do Campo. Esses agora são descartados automaticamente, antes de) Tj T*
+() Tj T*
+() Tj T*
+(chegarem ao monitor.) Tj T*
+() Tj T*
+() Tj T*
+(São ignorados, entre outros: window.ethereum / selectedAddress \(carteira cripto\), __firefox__ /) Tj T*
+(reader) Tj T*
+() Tj T*
+() Tj T*
+(\(modo leitor\), metamask, web3, solana, phantom, qualquer script vindo de chrome-extension:// /) Tj T*
+(mozextension:// / safari-extension://, o "Script error." genérico sem rastro \(script de outra) Tj T*
+(origem\) e ruídos) Tj T*
+() Tj T*
+() Tj T*
+(conhecidos de navegador como ResizeObserver loop.) Tj T*
+() Tj T*
+() Tj T*
+(Como saber se um erro importa: desconfie quando ele vier de vários dispositivos ou usuários) Tj T*
+() Tj T*
+ET
+endstream
 endobj
 13 0 obj
-<< /Length 3079 >>
+<< /Length 1290 >>
 stream
-BT /F1 10.5 Tf 48 794 Td (estar publicada no Supabase.) Tj ET
-BT /F2 14 Tf 48 768 Td (8 · Aba Avaliações \(moderação\)) Tj ET
-BT /F1 10.5 Tf 48 738 Td (Os administradores avaliam o Nerd do Campo \(1 a 5 estrelas + comentário\) pelo painel deles.) Tj ET
-BT /F1 10.5 Tf 48 723 Td (Toda) Tj ET
-BT /F1 10.5 Tf 48 703 Td (avaliação entra como pendente e só aparece após sua aprovação. Filtros: Pendentes,) Tj ET
-BT /F1 10.5 Tf 48 688 Td (Publicadas,) Tj ET
-BT /F1 10.5 Tf 48 668 Td (Recusadas, Todas. Você vê a nota, o texto e se o autor optou por identidade pública ou) Tj ET
-BT /F1 10.5 Tf 48 653 Td (anônima. Aprovar e) Tj ET
-BT /F1 10.5 Tf 48 633 Td (publicar mostra a avaliação na página inicial e na tela de login do admin; Recusar mantém) Tj ET
-BT /F1 10.5 Tf 48 618 Td (fora do ar.) Tj ET
-BT /F1 10.5 Tf 48 598 Td (A mensagem de) Tj ET
-BT /F1 10.5 Tf 48 578 Td ( Boas-vindas \(seção 4.3\) já convida o responsável a avaliar o app depois que ele) Tj ET
-BT /F1 10.5 Tf 48 558 Td (pegar o jeito da casa - é daí que costuma vir o movimento nesta aba.) Tj ET
-BT /F2 14 Tf 48 532 Td (9 · Usuários e telefone por admin) Tj ET
-BT /F1 10.5 Tf 48 502 Td (A aba de usuários lista os vínculos \(e-mail, último acesso, time, papel\), com ações de) Tj ET
-BT /F1 10.5 Tf 48 487 Td (gerenciar permissões) Tj ET
-BT /F1 10.5 Tf 48 467 Td (e revogar acesso. A lista tem a coluna Telefone \(clicável para WhatsApp\). O telefone é por) Tj ET
-BT /F1 10.5 Tf 48 452 Td (administrador) Tj ET
-BT /F1 10.5 Tf 48 432 Td (- capturado na solicitação de novo admin - com fallback no telefone do time quando o admin) Tj ET
-BT /F1 10.5 Tf 48 417 Td (ainda não) Tj ET
-BT /F1 10.5 Tf 48 397 Td (tiver o próprio. Todos os campos de telefone do sistema aceitam apenas números \(com DDD\).) Tj ET
-BT /F2 14 Tf 48 371 Td (10 · Aba Erros \(monitor do sistema\)) Tj ET
-BT /F1 10.5 Tf 48 341 Td (Erros que acontecem na tela dos usuários \(em qualquer área: público, admin, confirmação,) Tj ET
-BT /F1 10.5 Tf 48 326 Td (craque...\) são) Tj ET
-BT /F1 10.5 Tf 48 306 Td (capturados automaticamente e chegam na aba) Tj ET
-BT /F1 10.5 Tf 48 286 Td ( Erros, com badge quando há erros em aberto. Para o) Tj ET
-BT /F1 10.5 Tf 48 266 Td (usuário, em vez de tela branca aparece uma tela amigável \("Ops! Algo deu errado - o erro já) Tj ET
-BT /F1 10.5 Tf 48 251 Td (foi) Tj ET
-BT /F1 10.5 Tf 48 231 Td (registrado"\) com botão de recarregar.) Tj ET
-BT /F1 10.5 Tf 48 211 Td (Cada card é um erro distinto \(ocorrências agrupadas\), mostrando quantas vezes ocorreu, em) Tj ET
-BT /F1 10.5 Tf 48 196 Td (qual área e) Tj ET
-BT /F1 10.5 Tf 48 176 Td (versão, quando foi a última vez e os times afetados. Filtre por status e por área; "Ver) Tj ET
-BT /F1 10.5 Tf 48 161 Td (detalhes" expande) Tj ET
-BT /F1 10.5 Tf 48 141 Td (URL, navegador e o rastro técnico \(stack\) - é esse rastro que você envia para a equipe de) Tj ET
-BT /F1 10.5 Tf 48 121 Td (desenvolvimento corrigir. Depois de corrigido, use  Marcar resolvido; se o erro voltar a) Tj ET
-BT /F1 10.5 Tf 48 106 Td (acontecer, ele) Tj ET
-BT /F1 10.5 Tf 48 86 Td (reaparece.) Tj ET
+BT /F1 10 Tf 40 800 Td 13 TL
+() Tj T*
+(diferentes, mencionar código do próprio sistema \(nomes de tela ou de arquivo\) e coincidir com) Tj T*
+() Tj T*
+() Tj T*
+(alguém relatando problema. Um erro isolado, de um único aparelho e citando nomes estranhos,) Tj T*
+(quase) Tj T*
+() Tj T*
+() Tj T*
+(sempre é ruído de navegador.) Tj T*
+() Tj T*
+() Tj T*
+(Higiene: de tempos em tempos, apague erros resolvidos antigos pelo SQL Editor  o script de) Tj T*
+(limpeza) Tj T*
+() Tj T*
+() Tj T*
+(está comentado no arquivo de migração do monitor.) Tj T*
+() Tj T*
+() Tj T*
+(11 · Configurações do sistema) Tj T*
+() Tj T*
+() Tj T*
+(Parâmetros globais: raio de busca padrão, faixas de dias para "ativo / atenção / risco" da) Tj T*
+(saúde da base, o) Tj T*
+() Tj T*
+() Tj T*
+(modo de manutenção \(bloqueia todo o acesso, público e admin, exibindo tela de manutenção\) e o) Tj T*
+() Tj T*
+() Tj T*
+() Tj T*
+() Tj T*
+() Tj T*
+(Autocadastro \(liga/desliga o acesso na hora para times novos\). Ainda nas abas de apoio: Tipos) Tj T*
+(de Time) Tj T*
+() Tj T*
+() Tj T*
+(\(com as posições de cada tipo e a configuração de Turma Fechada\) e Cidades \(base nacional por) Tj T*
+(estado\).) Tj T*
+() Tj T*
+() Tj T*
+(NERD DO CAMPO  Painel Super Admin · Documento confidencial · nerddocampo.com.br) Tj T*
+() Tj T*
+() Tj T*
+ET
 endstream
 endobj
 14 0 obj
-<< /Type /Page /Parent 17 0 R /MediaBox [0 0 595 842] /Contents 13 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+<< /Type /Page /Parent 26 0 R /MediaBox [0 0 595 842] /Contents 2 0 R /Resources << /Font << /F1 1 0 R >> >> >>
 endobj
 15 0 obj
-<< /Length 2724 >>
-stream
-BT /F1 10.5 Tf 48 794 Td (10.1 Filtro de ruído \(o que o monitor ignora\)) Tj ET
-BT /F1 10.5 Tf 48 774 Td (NOVO · Nem todo erro que aparece na tela é do sistema. Extensões e recursos do navegador) Tj ET
-BT /F1 10.5 Tf 48 754 Td (\(carteiras de criptomoeda, modo leitor, tradutores\) injetam scripts na página e geram erros) Tj ET
-BT /F1 10.5 Tf 48 739 Td (que não) Tj ET
-BT /F1 10.5 Tf 48 719 Td (têm relação com o Nerd do Campo. Esses agora são descartados automaticamente, antes de) Tj ET
-BT /F1 10.5 Tf 48 699 Td (chegarem ao monitor.) Tj ET
-BT /F1 10.5 Tf 48 679 Td (São ignorados, entre outros: window.ethereum / selectedAddress \(carteira cripto\),) Tj ET
-BT /F1 10.5 Tf 48 664 Td (__firefox__ / reader) Tj ET
-BT /F1 10.5 Tf 48 644 Td (\(modo leitor\), metamask, web3, solana, phantom, qualquer script vindo de chrome-) Tj ET
-BT /F1 10.5 Tf 48 629 Td (extension:// / mozextension:// / safari-extension://, o "Script error." genérico sem rastro) Tj ET
-BT /F1 10.5 Tf 48 614 Td (\(script de outra origem\) e ruídos) Tj ET
-BT /F1 10.5 Tf 48 594 Td (conhecidos de navegador como ResizeObserver loop.) Tj ET
-BT /F1 10.5 Tf 48 574 Td (Como saber se um erro importa: desconfie quando ele vier de vários dispositivos ou usuários) Tj ET
-BT /F1 10.5 Tf 48 554 Td (diferentes, mencionar código do próprio sistema \(nomes de tela ou de arquivo\) e coincidir) Tj ET
-BT /F1 10.5 Tf 48 539 Td (com) Tj ET
-BT /F1 10.5 Tf 48 519 Td (alguém relatando problema. Um erro isolado, de um único aparelho e citando nomes estranhos,) Tj ET
-BT /F1 10.5 Tf 48 504 Td (quase) Tj ET
-BT /F1 10.5 Tf 48 484 Td (sempre é ruído de navegador.) Tj ET
-BT /F1 10.5 Tf 48 464 Td (Higiene: de tempos em tempos, apague erros resolvidos antigos pelo SQL Editor - o script de) Tj ET
-BT /F1 10.5 Tf 48 449 Td (limpeza) Tj ET
-BT /F1 10.5 Tf 48 429 Td (está comentado no arquivo de migração do monitor.) Tj ET
-BT /F2 14 Tf 48 403 Td (11 · Configurações do sistema) Tj ET
-BT /F1 10.5 Tf 48 373 Td (Parâmetros globais: raio de busca padrão, faixas de dias para "ativo / atenção / risco" da) Tj ET
-BT /F1 10.5 Tf 48 358 Td (saúde da base, o) Tj ET
-BT /F1 10.5 Tf 48 338 Td (modo de manutenção \(bloqueia todo o acesso, público e admin, exibindo tela de manutenção\) e) Tj ET
-BT /F1 10.5 Tf 48 323 Td (o) Tj ET
-BT /F1 10.5 Tf 48 303 Td (Autocadastro \(liga/desliga o acesso na hora para times novos\). Ainda nas abas de apoio:) Tj ET
-BT /F1 10.5 Tf 48 288 Td (Tipos de Time) Tj ET
-BT /F1 10.5 Tf 48 268 Td (\(com as posições de cada tipo e a configuração de Turma Fechada\) e Cidades \(base nacional) Tj ET
-BT /F1 10.5 Tf 48 253 Td (por estado\).) Tj ET
-BT /F1 10.5 Tf 48 233 Td (NERD DO CAMPO - Painel Super Admin · Documento confidencial · nerddocampo.com.br) Tj ET
-endstream
+<< /Type /Page /Parent 26 0 R /MediaBox [0 0 595 842] /Contents 3 0 R /Resources << /Font << /F1 1 0 R >> >> >>
 endobj
 16 0 obj
-<< /Type /Page /Parent 17 0 R /MediaBox [0 0 595 842] /Contents 15 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+<< /Type /Page /Parent 26 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 1 0 R >> >> >>
 endobj
 17 0 obj
-<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R] /Count 7 >>
+<< /Type /Page /Parent 26 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Resources << /Font << /F1 1 0 R >> >> >>
 endobj
 18 0 obj
-<< /Type /Catalog /Pages 17 0 R >>
+<< /Type /Page /Parent 26 0 R /MediaBox [0 0 595 842] /Contents 6 0 R /Resources << /Font << /F1 1 0 R >> >> >>
+endobj
+19 0 obj
+<< /Type /Page /Parent 26 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Resources << /Font << /F1 1 0 R >> >> >>
+endobj
+20 0 obj
+<< /Type /Page /Parent 26 0 R /MediaBox [0 0 595 842] /Contents 8 0 R /Resources << /Font << /F1 1 0 R >> >> >>
+endobj
+21 0 obj
+<< /Type /Page /Parent 26 0 R /MediaBox [0 0 595 842] /Contents 9 0 R /Resources << /Font << /F1 1 0 R >> >> >>
+endobj
+22 0 obj
+<< /Type /Page /Parent 26 0 R /MediaBox [0 0 595 842] /Contents 10 0 R /Resources << /Font << /F1 1 0 R >> >> >>
+endobj
+23 0 obj
+<< /Type /Page /Parent 26 0 R /MediaBox [0 0 595 842] /Contents 11 0 R /Resources << /Font << /F1 1 0 R >> >> >>
+endobj
+24 0 obj
+<< /Type /Page /Parent 26 0 R /MediaBox [0 0 595 842] /Contents 12 0 R /Resources << /Font << /F1 1 0 R >> >> >>
+endobj
+25 0 obj
+<< /Type /Page /Parent 26 0 R /MediaBox [0 0 595 842] /Contents 13 0 R /Resources << /Font << /F1 1 0 R >> >> >>
+endobj
+26 0 obj
+<< /Type /Pages /Kids [14 0 R 15 0 R 16 0 R 17 0 R 18 0 R 19 0 R 20 0 R 21 0 R 22 0 R 23 0 R 24 0 R 25 0 R] /Count 12 >>
+endobj
+27 0 obj
+<< /Type /Catalog /Pages 26 0 R >>
 endobj
 xref
-0 19
+0 28
 0000000000 65535 f 
 0000000009 00000 n 
-0000000106 00000 n 
-0000000208 00000 n 
-0000003477 00000 n 
-0000003614 00000 n 
-0000006233 00000 n 
-0000006370 00000 n 
-0000009534 00000 n 
-0000009671 00000 n 
-0000012840 00000 n 
-0000012978 00000 n 
-0000016291 00000 n 
-0000016430 00000 n 
-0000019562 00000 n 
-0000019701 00000 n 
-0000022478 00000 n 
-0000022617 00000 n 
-0000022715 00000 n 
-trailer
-<< /Size 19 /Root 18 0 R >>
+0000000079 00000 n 
+0000002547 00000 n 
+0000003375 00000 n 
+0000004781 00000 n 
+0000006242 00000 n 
+0000007744 00000 n 
+0000009305 00000 n 
+0000010883 00000 n 
+0000012513 00000 n 
+0000014238 00000 n 
+0000015916 00000 n 
+0000017705 00000 n 
+0000019048 00000 n 
+0000019176 00000 n 
+0000019304 00000 n 
+0000019432 00000 n 
+0000019560 00000 n 
+0000019688 00000 n 
+0000019816 00000 n 
+0000019944 00000 n 
+0000020072 00000 n 
+0000020201 00000 n 
+0000020330 00000 n 
+0000020459 00000 n 
+0000020588 00000 n 
+0000020725 00000 n 
+trailer << /Size 28 /Root 27 0 R >>
 startxref
-22766
+20776
 %%EOF
