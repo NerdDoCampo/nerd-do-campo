@@ -1,0 +1,161 @@
+import {
+  limiteTitularesValido, camisaNormalizada, camisaDuplicada,
+  normalizarStatusMensalidade, partesParede, dataParede,
+  montarDataHoraUTC, horaDeTS, dataDeTS, telefoneValido, emailValido,
+  totaisCaixa, extratoAcumulado, contarGolsPorNome, contarAssistPorNome,
+  sanitizarTextoLog, urlSegura,
+} from "./regras";
+import { DICT } from "./i18n";
+
+describe("titulares e camisa", () => {
+  test("limite só inteiro positivo", () => {
+    expect(limiteTitularesValido(11)).toBe(11);
+    expect(limiteTitularesValido("7")).toBe(7);
+    expect(limiteTitularesValido(0)).toBeNull();
+    expect(limiteTitularesValido(-1)).toBeNull();
+    expect(limiteTitularesValido(2.5)).toBeNull();
+    expect(limiteTitularesValido("")).toBeNull();
+    expect(limiteTitularesValido(null)).toBeNull();
+  });
+  test("camisa normalizada", () => {
+    expect(camisaNormalizada("07")).toBe("7");
+    expect(camisaNormalizada(7)).toBe("7");
+    expect(camisaNormalizada(" 7 ")).toBe("7");
+    expect(camisaNormalizada("")).toBeNull();
+    expect(camisaNormalizada(null)).toBeNull();
+    expect(camisaNormalizada(0)).toBe("0");
+    expect(camisaNormalizada("a")).toBe("A");
+  });
+  test("camisa duplicada ignora a si e jogador 0", () => {
+    const parts = [
+      { id_participacao: 1, id_jogador: 10, camisa: "07" },
+      { id_participacao: 2, id_jogador: 0, camisa: 9 },
+    ];
+    expect(camisaDuplicada(parts, 7, 99).id_participacao).toBe(1);
+    expect(camisaDuplicada(parts, 7, 1)).toBeNull();
+    expect(camisaDuplicada(parts, 9, 99)).toBeNull();
+    expect(camisaDuplicada(parts, "", 99)).toBeNull();
+  });
+});
+
+describe("mensalidade", () => {
+  test("pago devendo metade vira parcial", () => {
+    expect(normalizarStatusMensalidade("pago", 50, 25)).toBe("parcial");
+    expect(normalizarStatusMensalidade("pago", 50, 0)).toBe("nao_pago");
+    expect(normalizarStatusMensalidade("pago", 50, 50)).toBe("pago");
+    expect(normalizarStatusMensalidade("pago", 50, 60)).toBe("pago");
+  });
+  test("parcial que cobre vira pago; parcial zero vira nao_pago", () => {
+    expect(normalizarStatusMensalidade("parcial", 50, 50)).toBe("pago");
+    expect(normalizarStatusMensalidade("parcial", 50, 0)).toBe("nao_pago");
+    expect(normalizarStatusMensalidade("parcial", 50, 10)).toBe("parcial");
+  });
+  test("isento e nao_pago não reclassificam", () => {
+    expect(normalizarStatusMensalidade("isento", 50, 0)).toBe("isento");
+    expect(normalizarStatusMensalidade("nao_pago", 50, 50)).toBe("nao_pago");
+  });
+});
+
+describe("data/hora da parede", () => {
+  test("componentes literais, sem somar fuso", () => {
+    expect(partesParede("2026-12-20T14:00:00")).toEqual({ ano: 2026, mes: 12, dia: 20, hora: 14, minuto: 0, temHora: true });
+    expect(partesParede("2026-12-20T14:00:00+00:00").hora).toBe(14);
+    expect(horaDeTS("2026-12-20T14:00:00")).toBe("14:00");
+    expect(dataDeTS("2026-12-20T14:00:00Z")).toBe("2026-12-20");
+    expect(dataParede("2026-12-20T14:00:00").getUTCHours()).toBe(14);
+  });
+  test("montar timestamp e inválidos", () => {
+    expect(montarDataHoraUTC("2026-12-20", "9:05")).toBe("2026-12-20T09:05:00.000Z");
+    expect(montarDataHoraUTC("2026-12-20", "")).toBe("2026-12-20T00:00:00.000Z");
+    expect(montarDataHoraUTC("", "14:00")).toBeNull();
+    expect(partesParede("lixo")).toBeNull();
+    expect(horaDeTS(null)).toBe("");
+  });
+});
+
+describe("contato", () => {
+  test("telefone e email, vazio válido", () => {
+    expect(telefoneValido("")).toBe(true);
+    expect(telefoneValido("(51) 99999-0000")).toBe(true);
+    expect(telefoneValido("abc")).toBe(false);
+    expect(emailValido("")).toBe(true);
+    expect(emailValido("a@b.com")).toBe(true);
+    expect(emailValido("invalido@")).toBe(false);
+  });
+});
+
+describe("caixa", () => {
+  const movs = [
+    { natureza: "receita", valor: 100 },
+    { natureza: "despesa", valor: 30.5 },
+    { natureza: "receita", valor: "20" },
+    { natureza: "outra", valor: 999 },
+  ];
+  test("totais e saldo", () => {
+    const t = totaisCaixa(movs, 10);
+    expect(t.totalReceitas).toBe(120);
+    expect(t.totalDespesas).toBe(30.5);
+    expect(t.saldoAtual).toBe(99.5);
+    expect(totaisCaixa([], 0).saldoAtual).toBe(0);
+    expect(totaisCaixa(null, null).saldoAtual).toBe(0);
+  });
+  test("extrato acumulado", () => {
+    const e = extratoAcumulado(movs.slice(0, 3), 10);
+    expect(e.map(m => m.saldoAcc)).toEqual([110, 79.5, 99.5]);
+    expect(e.map(m => m.delta)).toEqual([100, -30.5, 20]);
+  });
+});
+
+describe("gols e assistências, duas fontes", () => {
+  const nomeDe = j => (j?.apelido || j?.nome || "").trim();
+  test("detalhado manda quando existe", () => {
+    const gols = [
+      { participacao: { jogador: { nome: "Ana" } }, id_assistente: 2 },
+      { participacao: { jogador: { nome: "Ana" } }, id_assistente: null },
+    ];
+    const parts = [{ jogador: { nome: "Beto" }, gols: 5, assistencias: 5 }];
+    expect(contarGolsPorNome(gols, parts, nomeDe)).toEqual({ Ana: 2 });
+    expect(contarAssistPorNome(gols, parts, [{ id_jogador: 2, nome: "Cida" }], nomeDe)).toEqual({ Cida: 1 });
+  });
+  test("simples quando não há detalhado", () => {
+    const parts = [
+      { jogador: { apelido: "Duda", nome: "Eduarda" }, gols: 2, assistencias: 1 },
+      { jogador: { nome: "Eva" }, gols: 0, assistencias: 0 },
+    ];
+    expect(contarGolsPorNome([], parts, nomeDe)).toEqual({ Duda: 2 });
+    expect(contarAssistPorNome([], parts, [], nomeDe)).toEqual({ Duda: 1 });
+  });
+});
+
+describe("sanitização de token", () => {
+  test("remove token, senha, Bearer e JWT", () => {
+    const s = sanitizarTextoLog("falha ?t=abc123 token=xyz Bearer aaa.bbb senha: 1234 eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ4In0.assinatura");
+    expect(s).not.toContain("abc123");
+    expect(s).not.toContain("xyz");
+    expect(s).not.toContain("aaa.bbb");
+    expect(s).not.toContain("1234");
+    expect(s).not.toContain("eyJhbGciOiJIUzI1NiJ9");
+  });
+  test("url segura mantém só time/cadastro", () => {
+    const u = urlSegura("https://nerddocampo.com.br/confirmar?t=segredo&time=51#access_token=outro");
+    expect(u.page_path).toBe("/confirmar?time=51");
+    expect(u.page_location).not.toContain("segredo");
+    expect(urlSegura("https://nerddocampo.com.br/?cadastro=1").page_path).toBe("/?cadastro=1");
+  });
+});
+
+describe("i18n paridade", () => {
+  test("pt/en/es com as mesmas chaves e sem vazio", () => {
+    const idiomas = Object.keys(DICT);
+    expect(idiomas.sort()).toEqual(["en", "es", "pt"]);
+    const base = Object.keys(DICT.pt).sort();
+    expect(base.length).toBeGreaterThan(2000);
+    idiomas.forEach(id => {
+      expect(Object.keys(DICT[id]).sort()).toEqual(base);
+      Object.values(DICT[id]).forEach(v => {
+        expect(typeof v).toBe("string");
+        expect(v.trim().length).toBeGreaterThan(0);
+      });
+    });
+  });
+});

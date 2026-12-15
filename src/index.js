@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { sanitizarTextoLog as _sanitizarTextoLog, urlSegura } from './regras';
 // v1.52 performance: cada rota baixa só o seu pacote (React.lazy).
 // Antes era um bundle único: link de confirmação baixava Admin+Super.
 const App = React.lazy(() => import(/* webpackChunkName: "app" */ './App'));
@@ -36,22 +37,7 @@ let _errCota = 5;             // no máx. 5 registros por sessão (evita loop gr
 
 // v1.55: token de confirmar/craque (?t=) e de recuperação (#access_token=)
 // nunca pode ir para o log de erros — nem na URL, nem dentro de mensagem/stack.
-function _sanitizarTextoLog(valor) {
-  return String(valor || '')
-    .replace(/([?&#](?:t|token|access_token|refresh_token|code|senha|password)=)[^&#\s'\"]+/gi, '$1[removido]')
-    .replace(/\b(access_token|refresh_token|token|senha|password)\s*[:=]\s*[^\s,;]+/gi, '$1=[removido]')
-    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [removido]')
-    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[jwt-removido]');
-}
-function _urlSeguraLog() {
-  try {
-    const u = new URL(window.location.href);
-    const q = new URLSearchParams();
-    ['time', 'cadastro'].forEach((k) => { if (u.searchParams.has(k)) q.set(k, u.searchParams.get(k)); });
-    const qs = q.toString();
-    return (u.origin + u.pathname + (qs ? `?${qs}` : '')).slice(0, 500);
-  } catch { return String(window.location.pathname || '').slice(0, 500); }
-}
+function _urlSeguraLog() { return (urlSegura(window.location.href).page_location || window.location.pathname || '').slice(0, 500); }
 
 function _hashErr(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h >>> 0); }
 
