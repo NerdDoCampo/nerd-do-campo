@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.44.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.44.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -262,6 +262,7 @@ async function uploadImagem(bucket, file, nomeArquivo) {
 
 // ── Componente de upload de imagem ────────────────────────────
 function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
+  const { t } = useIdioma();
   const [uploading, setUploading] = useState(false);
   const [erro, setErro] = useState(null); // erro inline: melhor que alert() (não bloqueia a página)
   const inputRef = React.useRef();
@@ -271,16 +272,16 @@ function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
     if (!file) return;
     setErro(null);
     if (!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)) {
-      setErro("Use imagens JPG, PNG ou WebP."); return;
+      setErro(t("comum.imagem_formato")); return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      setErro("Imagem muito grande. Máximo 2MB."); return;
+      setErro(t("comum.imagem_grande")); return;
     }
     setUploading(true);
     try {
       const url = await uploadImagem(bucket, file, nomeArquivo);
       onUpload(url);
-    } catch(e) { setErro("Erro ao enviar: " + e.message); }
+    } catch(e) { setErro(t("comum.imagem_erro", { msg: e.message })); }
     finally { setUploading(false); }
   }
 
@@ -297,12 +298,12 @@ function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
         <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
           <button onClick={() => inputRef.current?.click()} disabled={uploading}
             style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:uploading?"not-allowed":"pointer", textTransform:"uppercase" }}>
-            {uploading ? "Enviando..." : value ? "Trocar Imagem" : "Escolher Imagem"}
+            {uploading ? t("comum.enviando") : value ? t("comum.trocar_imagem") : t("comum.escolher_imagem")}
           </button>
           {value && (
             <button onClick={() => onUpload("")}
               style={{ background:"none", border:"none", color:"#E53935", fontSize:12, cursor:"pointer", fontFamily:"inherit", textAlign:"left" }}>
-              ✕ Remover
+              ✕ {t("comum.remover")}
             </button>
           )}
         </div>
@@ -775,6 +776,7 @@ function VisaoGeral({ temporada }) {
 }
 
 function FichaPartidaPublica({ partida, onVoltar }) {
+  const { t: tr } = useIdioma();
   const { data: participacoes, loading: loadPart } = useQuery(
     () => sb(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=gt.0&select=*,jogador(nome,apelido,camisa,foto_url),posicao(nome)&order=titular.desc,camisa.asc`),
     [partida.id_partida]
@@ -871,7 +873,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                   }
                   <div style={{ minWidth:0 }}>
                     <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                    <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
+                    <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoExibicao(tr, p.posicao?.nome)}</div>
                   </div>
                   {p.capitao==="S" && <span title="Capitão" style={{ fontSize:14, marginLeft:"auto" }}>©</span>}
                 </div>
@@ -889,7 +891,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                     <div style={{ width:28, height:28, borderRadius:"50%", background:C.border, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:C.dim, fontSize:11, flexShrink:0 }}>{p.camisa}</div>
                     <div style={{ minWidth:0 }}>
                       <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                      <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
+                      <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoExibicao(tr, p.posicao?.nome)}</div>
                     </div>
                   </div>
                 ))}
@@ -969,6 +971,7 @@ function Calendario({ temporada }) {
 }
 
 function Elenco({ time, temporada }) {
+  const { t: tr } = useIdioma();
   const { data: jogadores, loading } = useQuery(
     () => sb(`jogador?id_jogador=gt.0&id_time=eq.${time.id_time}&select=*,posicao(nome,ordem)&order=camisa.asc`),
     [time.id_time]
@@ -1037,7 +1040,7 @@ function Elenco({ time, temporada }) {
           });
         return (
           <div key={grupo}>
-            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{grupo}</div>
+            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{nomePosicaoExibicao(tr, grupo)}</div>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(190px,1fr))", gap:10 }}>
               {jogs.map(j => (
                 <div key={j.id_jogador} style={{ background:C.surface, borderRadius:12, padding:"14px 16px", display:"flex", alignItems:"center", gap:14, border:`1px solid ${C.border}` }}>
@@ -1768,6 +1771,24 @@ function nomePosicaoLimpo(nome) {
   return n;
 }
 function posicaoMesclada(pos) { return RE_POSICAO_MESCLADA.test(String(pos?.nome || "")); }
+// Nome padrão conhecido (banco em PT) -> chave; exibição traduzida, dado intacto.
+const POSICAO_NOME_KEY = {
+  "goleiro":"posicao.goleiro", "defesa":"posicao.defesa", "meio":"posicao.meio",
+  "meio-campo":"posicao.meio_campo", "meio campo":"posicao.meio_campo", "ataque":"posicao.ataque",
+  "lateral direito":"posicao.lateral_direito", "lateral esquerdo":"posicao.lateral_esquerdo",
+  "zagueiro":"posicao.zagueiro", "volante":"posicao.volante", "meia":"posicao.meia",
+  "meia central":"posicao.meia_central", "meia direito":"posicao.meia_direito",
+  "meia esquerdo":"posicao.meia_esquerdo", "meia atacante":"posicao.meia_atacante",
+  "ponta direita":"posicao.ponta_direita", "ponta esquerda":"posicao.ponta_esquerda",
+  "centroavante":"posicao.centroavante", "atacante":"posicao.atacante",
+  "fixo":"posicao.fixo", "ala":"posicao.ala", "ala direita":"posicao.ala_direita",
+  "ala esquerda":"posicao.ala_esquerda", "pivo":"posicao.pivo",
+};
+function nomePosicaoExibicao(t, nome) {
+  const limpo = nomePosicaoLimpo(nome);
+  const chave = POSICAO_NOME_KEY[nomeNormalizado(limpo)];
+  return chave ? t(chave) : limpo;
+}
 function posicoesSelecionaveis(lista) {
   const todas = (lista || []).filter(pos => pos && nomePosicaoLimpo(pos.nome));
   const idsPai = new Set(todas.filter(pos => pos.id_posicao_pai).map(pos => pos.id_posicao_pai));
@@ -4029,13 +4050,14 @@ function CamisaCell({ pa, reload, show, readOnly }) {
 }
 // REGRA 3: posição padrão do cadastro, editável inline (select)
 function PosicaoCell({ pa, posicoes, reload, show, readOnly }) {
+  const { t: tr } = useIdioma();
   const [editando, setEditando] = useState(false);
   async function muda(novo) {
     setEditando(false);
     try { await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { id_posicao: novo ? Number(novo) : null }); reload(); }
     catch (e) { show(e.message, "error"); }
   }
-  if (readOnly) return <span style={{ color:C.dim, fontSize:13 }}>{nomePosicaoLimpo(pa.posicao?.nome)}</span>;
+  if (readOnly) return <span style={{ color:C.dim, fontSize:13 }}>{nomePosicaoExibicao(tr, pa.posicao?.nome)}</span>;
   const selecionaveis = posicoesSelecionaveis(posicoes);
   const idsComFilhas = new Set(selecionaveis.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
   const opcoes = selecionaveis.filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao));
@@ -4043,12 +4065,13 @@ function PosicaoCell({ pa, posicoes, reload, show, readOnly }) {
     ? <select autoFocus defaultValue={pa.id_posicao || ""} onChange={e => muda(e.target.value)} onBlur={() => setEditando(false)}
         style={{ background:C.bg, border:`1px solid ${C.gold}`, borderRadius:4, color:C.cream, fontSize:12, padding:"4px 6px", fontFamily:"inherit" }}>
         <option value="">—</option>
-        {opcoes.map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
+        {opcoes.map(p => <option key={p.id_posicao} value={p.id_posicao}>{nomePosicaoExibicao(tr, p.nome)}</option>)}
       </select>
-    : <span onClick={() => setEditando(true)} style={{ color:C.dim, fontSize:13, cursor:"pointer", borderBottom:`1px dotted ${C.dim}66` }}>{nomePosicaoLimpo(pa.posicao?.nome) || "—"}</span>;
+    : <span onClick={() => setEditando(true)} style={{ color:C.dim, fontSize:13, cursor:"pointer", borderBottom:`1px dotted ${C.dim}66` }}>{nomePosicaoExibicao(tr, pa.posicao?.nome) || "—"}</span>;
 }
 
 function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, onSalvo, show, readOnly = false, idTime = null }) {
+  const { t: tr } = useIdioma();
   const jaEscalados = new Set((participacoes).map(p => p.id_jogador));
   const disponiveis = jogadores.filter(j => !jaEscalados.has(j.id_jogador));
 
@@ -4182,7 +4205,7 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
             // Selecionáveis: posições planas (sem pai e sem filhas) + posições filhas.
             return selecionaveis
               .filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao))
-              .map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>);
+              .map(p => <option key={p.id_posicao} value={p.id_posicao}>{nomePosicaoExibicao(tr, p.nome)}</option>);
           })()}
         </Select>
       </div>
@@ -6025,7 +6048,7 @@ function PaginaAjuda() {
           O manual contém o guia completo do sistema — desde o cadastro inicial
           até o controle de mensalidades. Atualizado para a versão atual.
         </div>
-        <a href="/manual.pdf?v=1.44.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.44.1" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -6062,7 +6085,7 @@ function PaginaAjuda() {
           nerddocampo10@gmail.com
         </div>
         <div style={{ fontSize:13, color:C.win, fontWeight:700, marginTop:6 }}>
-          📱 WhatsApp: <a href="https://wa.me/5551994418950" target="_blank" rel="noopener noreferrer" style={{ color:C.win, textDecoration:"none" }}>(51) 99441-8950</a>
+          {t("footer.whatsapp")} <a href="https://wa.me/5551994418950" target="_blank" rel="noopener noreferrer" style={{ color:C.win, textDecoration:"none" }}>(51) 99441-8950</a>
         </div>
       </Card>
     </div>
@@ -6166,6 +6189,7 @@ function CrudTiposMov({ idTime, show, readOnly }) {
 // MÓDULO FINANCEIRO — Caixa (saldo + extrato cronológico)
 // ══════════════════════════════════════════════════════════════
 function CrudCaixa({ idTime, show, readOnly }) {
+  const { t: tr } = useIdioma();
   // idTime recebido por prop (filtrado pelo usuário logado no componente pai)
   const { data: timeData } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=saldo_inicial,nome`) : Promise.resolve([]), [idTime]);
   const saldoInicial = Number(timeData?.[0]?.saldo_inicial || 0);
@@ -6507,7 +6531,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, whiteSpace:"nowrap" }}>{m.registrado_por || "—"}</td>
                   <td style={{ padding:"10px 14px", whiteSpace:"nowrap" }}>{!readOnly && m.origem==="manual" && (<>
                     <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setErroManual("");setModalManual("editar");}}>Editar</Btn>{" "}
-                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar("Excluir este lançamento manual?", { perigoso:true, textoOk:"Excluir" })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), "O lançamento não foi excluído (sem permissão ou já removido)."); show("Lançamento excluído."); reload(); }catch(e){ show(erroCaixaAmigavel(e),"error"); } }}>Excluir</Btn>
+                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar("Excluir este lançamento manual?", { perigoso:true, textoOk:"Excluir" })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), "O lançamento não foi excluído (sem permissão ou já removido)."); show("Lançamento excluído."); reload(); }catch(e){ show(erroCaixaAmigavel(e),"error"); } }}>{tr("comum.excluir")}</Btn>
                   </>)}</td>
                 </tr>
               ))}
@@ -8136,7 +8160,7 @@ function AdminAppConteudo() {
 
       {/* Header */}
       <header className="admin-header" style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 24px", display:"flex", alignItems:"center", gap:16, height:64, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 20px #00000066" }}>
-        <button className="menu-toggle" aria-label="Abrir menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(true)}
+        <button className="menu-toggle" aria-label={t("header.abrir_menu")} aria-expanded={menuAberto} onClick={() => setMenuAberto(true)}
           style={{ display:"none", background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontSize:20, lineHeight:1, padding:"5px 11px", cursor:"pointer", flexShrink:0 }}>☰</button>
         <img src="/logo.png" alt="Nerd do Campo" style={{ width:36, height:36, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
         <div className="header-titulo" style={{ fontSize:18, fontWeight:800, letterSpacing:"0.06em", textTransform:"uppercase", color:C.cream }}>Nerd do Campo</div>
@@ -8150,7 +8174,7 @@ function AdminAppConteudo() {
           v{APP_VERSION}
         </div>
         {emailUsuarioLogado()===DEMO_EMAIL && (
-          <div className="header-badge" title="Conta de demonstração compartilhada: não coloque dados reais" style={{ fontSize:10, color:"#0B3D2E", textTransform:"uppercase", letterSpacing:"0.05em", background:C.gold, borderRadius:6, padding:"2px 8px", fontWeight:800 }}>👀 Demonstração</div>
+          <div className="header-badge" title={t("header.demonstracao_titulo")} style={{ fontSize:10, color:"#0B3D2E", textTransform:"uppercase", letterSpacing:"0.05em", background:C.gold, borderRadius:6, padding:"2px 8px", fontWeight:800 }}>{t("header.demonstracao")}</div>
         )}
         <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:12 }}>
           {isSuperadmin && (
@@ -8158,7 +8182,7 @@ function AdminAppConteudo() {
               <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>👑 Super</span>
               <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
                 style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
-                <option value="">— Selecione um time —</option>
+                <option value="">{t("header.selecione_time")}</option>
                 {(todosTimesSuper||[]).map(t=>{
                   const obs = (t.observacao_super||"").trim();
                   const obsCurta = obs.length > 45 ? obs.slice(0,45)+"…" : obs;
@@ -8169,10 +8193,10 @@ function AdminAppConteudo() {
           )}
           {!isSuperadmin && meusTimes.length > 1 && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-              <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>Meus times</span>
+              <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>{t("header.meus_times")}</span>
               <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
                 style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
-                <option value="">— Selecione um time —</option>
+                <option value="">{t("header.selecione_time")}</option>
                 {meusTimes.map(ut=><option key={ut.id_time} value={ut.id_time}>{ut.time?.nome || `Time ${ut.id_time}`}</option>)}
               </select>
             </div>
@@ -8189,7 +8213,7 @@ function AdminAppConteudo() {
             </span>
           )}
           <span className="header-idioma-desktop"><SeletorIdioma C={C} tamanho={12}/></span>
-          <a className="header-link-publico" href="/" target="_blank" rel="noopener noreferrer" title="Abrir o site público" style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:11, fontWeight:700, padding:"6px 12px", textDecoration:"none", whiteSpace:"nowrap" }}>🌐 Ver site público</a>
+          <a className="header-link-publico" href="/" target="_blank" rel="noopener noreferrer" title={t("header.abrir_site_publico")} style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:11, fontWeight:700, padding:"6px 12px", textDecoration:"none", whiteSpace:"nowrap" }}>{t("header.ver_site_publico")}</a>
           <span className="header-sair-desktop"><Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => { SESSION_TOKEN=null; REFRESH_TOKEN=null; sessionStorage.removeItem("ndc_token"); sessionStorage.removeItem("ndc_refresh"); setSession(null); }}>{t("menu.sair")}</Btn></span>
         </div>
       </header>
@@ -8199,15 +8223,15 @@ function AdminAppConteudo() {
         {menuAberto && <div className="menu-backdrop" onClick={() => setMenuAberto(false)} aria-hidden="true"
           style={{ position:"fixed", inset:0, background:"#000000aa", zIndex:150 }}/>}
         {/* Sidebar / gaveta */}
-        <nav aria-label="Menu principal" className={`admin-sidebar${menuAberto ? " aberta" : ""}`} style={{ width:210, background:"#091F15", borderRight:`1px solid ${C.border}`, padding:"16px 0", flexShrink:0, position:"sticky", top:64, height:"calc(100vh - 64px)", overflowY:"auto" }}>
+        <nav aria-label={t("header.menu_principal")} className={`admin-sidebar${menuAberto ? " aberta" : ""}`} style={{ width:210, background:"#091F15", borderRight:`1px solid ${C.border}`, padding:"16px 0", flexShrink:0, position:"sticky", top:64, height:"calc(100vh - 64px)", overflowY:"auto" }}>
           {/* Cabeçalho da gaveta (só aparece no mobile) */}
           <div className="menu-gaveta-head" style={{ display:"none", alignItems:"center", justifyContent:"space-between", padding:"4px 16px 12px", borderBottom:`1px solid ${C.border}`, marginBottom:8 }}>
-            <span style={{ fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em" }}>Menu</span>
-            <button aria-label="Fechar menu" onClick={() => setMenuAberto(false)} style={{ background:"none", border:"none", color:C.dim, fontSize:22, cursor:"pointer", lineHeight:1, padding:4 }}>✕</button>
+            <span style={{ fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em" }}>{t("header.menu")}</span>
+            <button aria-label={t("header.fechar_menu")} onClick={() => setMenuAberto(false)} style={{ background:"none", border:"none", color:C.dim, fontSize:22, cursor:"pointer", lineHeight:1, padding:4 }}>✕</button>
           </div>
           {/* Item sem grupo: Início */}
           {MENU.filter(m => m.grupo === "").map(m => (
-            <button key={m.id} onClick={() => navMenu(m.id)} title={m.hint || undefined} aria-current={menu===m.id ? "page" : undefined} style={{
+            <button key={m.id} onClick={() => navMenu(m.id)} title={t("menu.hint." + m.id)} aria-current={menu===m.id ? "page" : undefined} style={{
               display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 20px",
               background: menu===m.id ? C.gold+"22" : "transparent",
               borderLeft: menu===m.id ? `3px solid ${C.gold}` : "3px solid transparent",
@@ -8226,7 +8250,7 @@ function AdminAppConteudo() {
               <div key={grupo} className="menu-grupo">
                 <div className="menu-grupo-titulo" style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.12em", fontWeight:700, padding:"12px 20px 6px" }}>{t(MENU_GRUPO_KEY[grupo] || grupo)}</div>
                 {itens.map(m => (
-                  <button key={m.id} onClick={() => navMenu(m.id)} title={m.hint || undefined} aria-current={menu===m.id ? "page" : undefined} style={{
+                  <button key={m.id} onClick={() => navMenu(m.id)} title={t("menu.hint." + m.id)} aria-current={menu===m.id ? "page" : undefined} style={{
                     display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 20px",
                     background: menu===m.id ? C.gold+"22" : "transparent",
                     borderLeft: menu===m.id ? `3px solid ${C.gold}` : "3px solid transparent",
@@ -8242,11 +8266,11 @@ function AdminAppConteudo() {
           })}
           {/* Rodapé da gaveta: Sair sempre acessível no mobile (no desktop fica no header) */}
           <div className="menu-gaveta-footer" style={{ display:"none", padding:"14px 16px", borderTop:`1px solid ${C.border}`, marginTop:8 }}>
-            {time?.nome && <div style={{ fontSize:12, color:C.dim, marginBottom:10 }}>Time: <span style={{ color:C.cream, fontWeight:700 }}>{time.nome}</span></div>}
-            <div style={{ fontSize:11, color:C.dim, lineHeight:1.5, marginBottom:10 }}>💬 Bug ou <b style={{color:C.cream}}>sugestão de melhoria</b>? Sua ideia ajuda a evoluir o sistema — escreve pra gente:<br/><a href="mailto:nerddocampo10@gmail.com?subject=Feedback%20Nerd%20do%20Campo" style={{ color:C.gold, fontWeight:700, textDecoration:"none" }}>nerddocampo10@gmail.com</a></div>
+            {time?.nome && <div style={{ fontSize:12, color:C.dim, marginBottom:10 }}>{t("header.time")} <span style={{ color:C.cream, fontWeight:700 }}>{time.nome}</span></div>}
+            <div style={{ fontSize:11, color:C.dim, lineHeight:1.5, marginBottom:10 }}>{t("footer.bug_curto_antes")} <b style={{color:C.cream}}>{t("footer.bug_negrito")}</b>{t("footer.bug_curto_depois")}<br/><a href="mailto:nerddocampo10@gmail.com?subject=Feedback%20Nerd%20do%20Campo" style={{ color:C.gold, fontWeight:700, textDecoration:"none" }}>nerddocampo10@gmail.com</a></div>
             <div style={{ fontSize:11, color:C.dim, lineHeight:1.5, marginBottom:10 }}>📱 WhatsApp: <a href="https://wa.me/5551994418950" target="_blank" rel="noopener noreferrer" style={{ color:C.win, fontWeight:700, textDecoration:"none" }}>(51) 99441-8950</a></div>
             <div style={{ marginBottom:12 }}><SeletorIdioma C={C} tamanho={13}/></div>
-            <a href="/" target="_blank" rel="noopener noreferrer" style={{ display:"block", textAlign:"center", background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontSize:12, fontWeight:700, padding:"9px 12px", textDecoration:"none", marginBottom:8 }}>🌐 Ver site público</a>
+            <a href="/" target="_blank" rel="noopener noreferrer" style={{ display:"block", textAlign:"center", background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontSize:12, fontWeight:700, padding:"9px 12px", textDecoration:"none", marginBottom:8 }}>{t("header.ver_site_publico")}</a>
             <Btn variant="danger" style={{ width:"100%", fontSize:12 }} onClick={() => { SESSION_TOKEN=null; REFRESH_TOKEN=null; sessionStorage.removeItem("ndc_token"); sessionStorage.removeItem("ndc_refresh"); setSession(null); }}>{t("menu.sair")}</Btn>
           </div>
         </nav>
@@ -8267,7 +8291,7 @@ function AdminAppConteudo() {
               <div style={{ fontSize:48, marginBottom:16 }}>⚽</div>
               <div style={{ fontSize:18, fontWeight:800, color:C.cream, marginBottom:8 }}>Você gerencia {meusTimes.length} times</div>
               <div style={{ fontSize:14, maxWidth:420, margin:"0 auto", lineHeight:1.6 }}>
-                Selecione um time no menu <b style={{ color:C.gold }}>Meus times</b> no topo da tela
+                {t("header.selecione_time_menu")} <b style={{ color:C.gold }}>{t("header.meus_times")}</b> {t("header.no_topo")}
                 para começar a gerenciá-lo.
               </div>
             </div>
@@ -8299,7 +8323,7 @@ function AdminAppConteudo() {
             <VisaoAppPublico time={(times||[])[0]} temporadas={temporadas} onNavegar={setMenu}/>
           )}
           {/* Turma fechada: "Partidas" vira "Encontros" */}
-          {menu === "partidas" && ehTurmaFechada && (<>{secTitle("Encontros")}
+          {menu === "partidas" && ehTurmaFechada && (<>{secTitle(t("menu.encontros"))}
             <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={selecionarTemporada}/>
             <ListaEncontros idTime={idTime} temporada={temporadaSel} show={show} readOnly={!canEdit("partidas")} />
           </>)}
@@ -8316,14 +8340,14 @@ function AdminAppConteudo() {
             </Card>
           )}
           {menu === "partidas" && !ehTurmaFechada && !partida && !novaPartida && temporadaSel && (<>
-            {secTitle("Partidas")}
+            {secTitle(t("menu.partidas"))}
             <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={selecionarTemporada}/>
             <ListaPartidasWrapper temporada={temporadaSel} onSelect={p=>{setPartida(p);}} onNova={()=>setNovaPartida(true)} show={show} />
           </>)}
 
           {menu === "partidas" && !ehTurmaFechada && novaPartida && temporadaSel && (<>
             <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
-              {secTitle("Nova Partida")}
+              {secTitle(t("tela.nova_partida"))}
               <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setNovaPartida(false)}>← Voltar</Btn>
             </div>
             <Card style={{ padding:24 }}>
@@ -8333,18 +8357,18 @@ function AdminAppConteudo() {
 
           {menu === "partidas" && !ehTurmaFechada && partida && !novaPartida && (<>
             <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
-              {secTitle("Ficha da Partida")}
+              {secTitle(t("tela.ficha_partida"))}
               <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setPartida(null)}>← Voltar</Btn>
             </div>
             <FichaPartida partida={partida} onVoltar={()=>setPartida(null)} readOnly={!canEdit("partidas")} idTime={idTime} temporada={temporadaSel}/>
           </>)}
 
-          {menu === "jogadores"   && (<>{secTitle("Jogadores")}<CrudJogadores idTime={idTime} show={show} readOnly={!canEdit("jogadores")} /></>)}
-          {menu === "adversarios" && (<>{secTitle("Adversários")}<CrudAdversarios idTime={idTime} show={show} readOnly={!canEdit("adversarios")} /></>)}
-          {menu === "campos"      && (<>{secTitle("Campos")}<CrudCampos idTime={idTime} show={show} readOnly={!canEdit("campos")} /></>)}
-          {menu === "posicoes"    && (<>{secTitle("Posições")}<CrudPosicoes idTime={idTime} show={show} readOnly={!canEdit("posicoes")} /></>)}
-          {menu === "times_internos" && (<>{secTitle("Times Internos")}<CrudTimesInternos idTime={idTime} show={show} readOnly={!canEdit("times_internos")} /></>)}
-          {menu === "temporadas"  && (<>{secTitle("Temporadas")}<CrudTemporadas idTime={idTime} show={show} readOnly={!canEdit("temporadas")} ehTurmaFechada={ehTurmaFechada} onMudou={reloadTemporadas} /></>)}
+          {menu === "jogadores"   && (<>{secTitle(t("menu.jogadores"))}<CrudJogadores idTime={idTime} show={show} readOnly={!canEdit("jogadores")} /></>)}
+          {menu === "adversarios" && (<>{secTitle(t("menu.adversarios"))}<CrudAdversarios idTime={idTime} show={show} readOnly={!canEdit("adversarios")} /></>)}
+          {menu === "campos"      && (<>{secTitle(t("menu.campos"))}<CrudCampos idTime={idTime} show={show} readOnly={!canEdit("campos")} /></>)}
+          {menu === "posicoes"    && (<>{secTitle(t("menu.posicoes"))}<CrudPosicoes idTime={idTime} show={show} readOnly={!canEdit("posicoes")} /></>)}
+          {menu === "times_internos" && (<>{secTitle(t("menu.times_internos"))}<CrudTimesInternos idTime={idTime} show={show} readOnly={!canEdit("times_internos")} /></>)}
+          {menu === "temporadas"  && (<>{secTitle(t("menu.temporadas"))}<CrudTemporadas idTime={idTime} show={show} readOnly={!canEdit("temporadas")} ehTurmaFechada={ehTurmaFechada} onMudou={reloadTemporadas} /></>)}
           {menu === "premiacao"   && (<PaginaPremiacao idTime={idTime} temporada={temporadaSel} ehTurmaFechada={ehTurmaFechada} show={show} readOnly={!canEdit("premiacao")} />)}
           {menu === "mensalidades" && (<CrudMensalidades idTime={idTime} show={show} readOnly={!canEdit("mensalidades")}/>)}
           {menu === "caixa"         && (<CrudCaixa idTime={idTime} show={show} readOnly={!canEdit("caixa")}/>)}
@@ -8355,23 +8379,23 @@ function AdminAppConteudo() {
           {menu === "indique"       && (<PaginaIndique show={show}/>)}
           {menu === "avaliar"       && (<PaginaAvaliar idTime={idTime} meusTimes={meusTimes} session={session} show={show} onEnviado={() => {}}/>)}
           {menu === "ajuda"         && (<PaginaAjuda/>)}
-          {menu === "time"        && (<>{secTitle("Configurações do Time")}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} /></>)}
+          {menu === "time"        && (<>{secTitle(t("tela.config_time"))}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} /></>)}
           </>)}
         </main>
       </div>
       <footer style={{ position:"sticky", bottom:0, zIndex:90, background:"#091F15", borderTop:`1px solid ${C.border}`,
         padding:"8px 20px", textAlign:"center", fontSize:12, color:C.dim, lineHeight:1.5 }}>
         <div>
-          💬 Achou um bug ou tem uma <b style={{color:C.cream}}>sugestão de melhoria</b>? Manda pra gente — a sua ideia ajuda a evoluir o sistema:{" "}
+          {t("footer.bug_antes")} <b style={{color:C.cream}}>{t("footer.bug_negrito")}</b>{t("footer.bug_depois")}{" "}
           <a href="mailto:nerddocampo10@gmail.com?subject=Feedback%20Nerd%20do%20Campo" style={{ color:C.gold, fontWeight:700, textDecoration:"none" }}>nerddocampo10@gmail.com</a>
         </div>
         <div style={{ marginTop:5 }}>
-          📱 Fale com a gente no WhatsApp:{" "}
+          {t("footer.whatsapp")}{" "}
           <a href="https://wa.me/5551994418950" target="_blank" rel="noopener noreferrer" style={{ color:C.win, fontWeight:700, textDecoration:"none" }}>(51) 99441-8950</a>
         </div>
         <div className="footer-tip-desktop" style={{ marginTop:6, paddingTop:6, borderTop:`1px solid ${C.border}66` }}>
-          👥 Seu time pode ter <b style={{color:C.cream}}>vários administradores</b>, cada um com acesso aos módulos que você definir — e, em cada módulo, é possível liberar <b style={{color:C.cream}}>só visualização</b> ou também <b style={{color:C.cream}}>edição</b>.
-          {canEdit("time") && <> Precisa de mais um acesso? É só solicitar em Configurações do Time.</>}
+          {t("footer.admins_antes")} <b style={{color:C.cream}}>{t("footer.admins_negrito1")}</b>{t("footer.admins_meio")} <b style={{color:C.cream}}>{t("footer.admins_negrito2")}</b> {t("footer.admins_ou")} <b style={{color:C.cream}}>{t("footer.admins_negrito3")}</b>.
+          {canEdit("time") && <>{t("footer.admins_solicitar")}</>}
         </div>
       </footer>
     </div>
@@ -8433,7 +8457,7 @@ function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readO
         {lista.map((j) => {
           const nomeExib = j.apelido || j.nome;
           const nomeForcaJ = NIVEIS_FORCA[j.forca||2] ? t("cadjogadores.forca_nome_" + (j.forca||2)) : "";
-          const posTxt = j.posicao?.nome ? (j.posicao.id_posicao_pai && mapaPosJog[j.posicao.id_posicao_pai] ? `${mapaPosJog[j.posicao.id_posicao_pai]} › ${nomePosicaoLimpo(j.posicao.nome)}` : nomePosicaoLimpo(j.posicao.nome)) : null;
+          const posTxt = j.posicao?.nome ? (j.posicao.id_posicao_pai && mapaPosJog[j.posicao.id_posicao_pai] ? `${nomePosicaoExibicao(t, mapaPosJog[j.posicao.id_posicao_pai])} › ${nomePosicaoExibicao(t, j.posicao.nome)}` : nomePosicaoExibicao(t, j.posicao.nome)) : null;
           const idade = calcularIdade(j.data_nascimento);
           const fmtData = (d) => { if (!d) return "—"; const s = String(d); return new Date(s.length === 10 ? s + "T12:00:00" : s).toLocaleDateString(localeNerd()); };
           const forcaTxt = `${NIVEIS_FORCA[j.forca||2]?.estrelas || "⭐⭐"} ${nomeForcaJ}`.trim();
@@ -8697,7 +8721,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
                   const idsComFilhas = new Set(posicoes.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
                   return posicoes
                     .filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao))
-                    .map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>);
+                    .map(p => <option key={p.id_posicao} value={p.id_posicao}>{nomePosicaoExibicao(t, p.nome)}</option>);
                 })()}
               </Select>
               <Select label={t("cadjogadores.forca_sorteio")} value={form.forca||2} onChange={e => set("forca", e.target.value)}>
@@ -8877,7 +8901,7 @@ function CrudAdversarios({ idTime, show, readOnly }) {
                   {a.observacoes && <div style={{ fontSize:12, color:C.dim, marginTop:3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={a.observacoes}>{a.observacoes}</div>}
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(a)}>{t("comum.editar")}</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"adversario",idCol:"id_adversario",id:a.id_adversario,nome:a.nome,show,reload,confirmar})}>Excluir</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"adversario",idCol:"id_adversario",id:a.id_adversario,nome:a.nome,show,reload,confirmar})}>{t("comum.excluir")}</Btn>}
               </Card>
             );
           })}
@@ -9039,7 +9063,7 @@ function CrudCampos({ idTime, show, readOnly }) {
                   {c.link_local && <a href={c.link_local} target="_blank" rel="noopener noreferrer" style={{ fontSize:12, color:C.gold, marginTop:4, display:"inline-block", textDecoration:"none" }}>🔗 {t("comum.abrir_mapa")}</a>}
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(c)}>{t("comum.editar")}</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"campo",idCol:"id_campo",id:c.id_campo,nome:c.nome,show,reload,confirmar})}>Excluir</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"campo",idCol:"id_campo",id:c.id_campo,nome:c.nome,show,reload,confirmar})}>{t("comum.excluir")}</Btn>}
               </Card>
             );
           })}
@@ -9076,6 +9100,7 @@ function CrudCampos({ idTime, show, readOnly }) {
 // sem data_fim aparecem ao montar um jogo do encontro. Tela isolada,
 // usada apenas quando o time é do tipo turma fechada.
 function CrudTimesInternos({ idTime, show, readOnly }) {
+  const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const { data: times, loading, reload } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=*&order=data_fim.asc.nullsfirst,nome.asc`) : Promise.resolve([]), [idTime]);
   const [modal, setModal]   = useState(null);
@@ -9205,7 +9230,7 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
                 </div>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(t)}>Editar</Btn>}
                 {!readOnly && !t.data_fim && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={async()=>{ if(!(await confirmar(`Encerrar o time interno "${t.nome}"? Ele sai dos sorteios, mas o histórico fica.`, { perigoso:true, textoOk:"Encerrar" })))return; try{ exigirLinhas(await api.patch(`time_interno?id_time_interno=eq.${t.id_time_interno}`,{data_fim:hojeLocalYMD()}), "O time interno não foi encerrado (sem permissão ou já removido)."); show("Time interno encerrado."); reload(); }catch(e){ show("Não consegui encerrar: " + e.message,"error"); } }}>Encerrar</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"time_interno",idCol:"id_time_interno",id:t.id_time_interno,nome:t.nome,show,reload,confirmar})}>Excluir</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"time_interno",idCol:"id_time_interno",id:t.id_time_interno,nome:t.nome,show,reload,confirmar})}>{tr("comum.excluir")}</Btn>}
               </Card>
             );
           })}
@@ -9500,6 +9525,7 @@ function sortearTimes(jogadores, nTimes) {
 }
 
 function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, parts, reloadParts, encontro, reloadEncontro, show, readOnly }) {
+  const { t: tr } = useIdioma();
   const [aberto, setAberto] = useState(false);
   const [passo, setPasso] = useState("config"); // config | ajuste | resultado
   const [fonte, setFonte] = useState("presenca"); // presenca | todos
@@ -9768,7 +9794,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
                     <select value={posicaoDe(j.id_jogador)||""} onChange={e => setAjustes(a => ({ ...a, [j.id_jogador]: { ...a[j.id_jogador], id_posicao: e.target.value?Number(e.target.value):null } }))}
                       style={{ background:C.bg, color:C.cream, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 6px", fontSize:12, fontFamily:"inherit", maxWidth:120 }}>
                       <option value="">— posição —</option>
-                      {posicoesSelecionaveis(posicoes).map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
+                      {posicoesSelecionaveis(posicoes).map(p => <option key={p.id_posicao} value={p.id_posicao}>{nomePosicaoExibicao(tr, p.nome)}</option>)}
                     </select>
                   </div>
                 ))}
@@ -10470,7 +10496,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
         ℹ️ {t("cadposicoes.info_antes")}{_tipoNomeP ? <> (<b style={{color:C.cream}}>{_tipoNomeP}</b>)</> : ""} {t("cadposicoes.info_depois")}
       </div>
       {qtdOcultas > 0 && (
-        <div style={{ fontSize:12, color:C.dim }}>ℹ️ {qtdOcultas} posição(ões) duplicada(s)/inativa(s) oculta(s) — elas não aparecem para seleção e o histórico fica preservado.</div>
+        <div style={{ fontSize:12, color:C.dim }}>ℹ️ {t("cadposicoes.ocultas", { n: qtdOcultas })}</div>
       )}
       {posicoesAtivas.length === 0 && (
         <div style={{ fontSize:13, color:C.gold, background:C.gold+"18", border:`1px solid ${C.gold}55`, borderRadius:8, padding:"10px 12px" }}>{t("cadposicoes.nenhuma_ativa")}</div>
@@ -10490,8 +10516,8 @@ function CrudPosicoes({ idTime, show, readOnly }) {
                       <div style={{ width:28, height:28, borderRadius:7, background:C.surf2, border:`1px solid ${C.border}`, color:C.gold, fontWeight:800, fontSize:14, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>{p.ordem ?? "—"}</div>
                       <div style={{ flex:1, minWidth:0 }}>
                         <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
-                          <span style={{ fontWeight:700, fontSize:15, color:C.cream }}>{p.nome}</span>
-                          {mapaPosicoes[p.id_posicao_pai] && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{mapaPosicoes[p.id_posicao_pai]}</span>}
+                          <span style={{ fontWeight:700, fontSize:15, color:C.cream }}>{nomePosicaoExibicao(t, p.nome)}</span>
+                          {mapaPosicoes[p.id_posicao_pai] && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{nomePosicaoExibicao(t, mapaPosicoes[p.id_posicao_pai])}</span>}
                           {inativo && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativa")}</span>}
                         </div>
                         {p.descricao && <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{p.descricao}</div>}
@@ -10514,7 +10540,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
               <Input label={t("cadposicoes.ordem")} type="number" min="1" value={form.ordem||""} onChange={e => set("ordem", e.target.value)} />
               <Select label={t("cadposicoes.grupo_pai")} value={form.id_posicao_pai||""} onChange={e => set("id_posicao_pai", e.target.value)}>
                 <option value="">{t("cadposicoes.e_grupo")}</option>
-                {grupos.map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
+                {grupos.map(p => <option key={p.id_posicao} value={p.id_posicao}>{nomePosicaoExibicao(t, p.nome)}</option>)}
               </Select>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
@@ -10530,6 +10556,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
 
 // ── CRUD TEMPORADAS ───────────────────────────────────────────
 function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
+  const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const { data: temporadas, loading, reload } = useQuery(() =>
     idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]),
@@ -10695,7 +10722,7 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
                     <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>{fmt(t.data_inicio)} &nbsp;—&nbsp; {fmt(t.data_fim)}</div>
                   </div>
                   {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0 }} onClick={() => abrirEditar(t)}>Editar</Btn>}
-                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"temporada",idCol:"id_temporada",id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar})}>Excluir</Btn>}
+                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"temporada",idCol:"id_temporada",id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar})}>{tr("comum.excluir")}</Btn>}
                 </div>
 
                 {/* Linha 2 — uniformes em destaque + comissão */}
