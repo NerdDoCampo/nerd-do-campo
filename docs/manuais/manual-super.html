@@ -1,0 +1,177 @@
+<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><title>Manual do Super Admin v1.44.1</title></head><body><h1>Manual do Super Admin</h1><p>Guia completo de gestão do sistema — documento confidencial, uso interno</p><p><strong>Versão 1.44.1 · 2026</strong></p>
+<h2>Novidades desta versão</h2>
+<p>• v1.44.1: correção de textos em português vazando no Admin em inglês/espanhol (títulos, botões, cabeçalho, rodapé, menu e posições).</p>
+<p>• Versão do sistema e dos manuais atualizada para 1.44.1 a cada implantação em produção.</p>
+<p>• Cadastros do Admin traduzidos (pt/en/es); o Super segue em português nesta versão.</p>
+<p>• Regras de negócio reforçadas também no banco: camisa única, uma partida por dia por time e jogador 0 garantido.</p>
+<p>• Se o Super mostrar tela de erro, anote a mensagem e o horário e confira a aba Erros; não recarregue em sequência.</p>
+<h2>Sumário</h2>
+<p>1</p>
+<p>O que é o Super Admin</p>
+<p>2</p>
+<p>Acesso e segurança</p>
+<p>3</p>
+<p>Aba Visão Geral e saúde da base</p>
+<p>4</p>
+<p>Aba Times (status, telefone, boas-vindas, win-back, exportação)</p>
+<p>5</p>
+<p>Aba Mensalidades</p>
+<p>6</p>
+<p>Aba Solicitações (aprovar novos times)</p>
+<p>7</p>
+<p>Aba Novos Admins (aprovar administradores)</p>
+<p>8</p>
+<p>Aba Avaliações (moderação)</p>
+<p>9</p>
+<p>Usuários, telefone por admin e permissões</p>
+<p>10 Aba Erros (monitor do sistema e filtro de ruído)</p>
+<p>11 Configurações do sistema</p>
+<h2>1 · O que é o Super Admin</h2>
+<p>O painel de controle central do Nerd do Campo. A partir dele você gerencia todos os times, aprova novos</p>
+<p>cadastros e novos administradores, controla as mensalidades que os times pagam ao sistema, modera</p>
+<p>avaliações e configura parâmetros globais. Acesse em nerddocampo.com.br/super — apenas usuários</p>
+<p>com papel superadmin entram.</p>
+<p>⚠ Este painel tem poder total sobre o sistema. Mantenha as credenciais em segurança e nunca as</p>
+<p>compartilhe.</p>
+<h2>2 · Acesso e segurança</h2>
+<p>A segurança é baseada em isolamento por time: cada administrador só vê e edita os dados do próprio</p>
+<p>time. O Super Admin é a exceção, com acesso a tudo. Recomenda-se no máximo uma ou duas pessoas</p>
+<p>com esse papel.</p>
+<p>NOVO · A tela de login do Super ganhou o botão</p>
+<p>digitação.</p>
+<p>⚽ mostrar / 🧤 ocultar senha, para conferir a</p>
+<p>Gerenciar um time pelo painel Admin</p>
+<p>O superadmin também entra no /admin comum: um seletor Super no topo permite escolher qualquer time e</p>
+<p>visualizar/editar como o admin daquele time faria — útil para suporte. Enquanto nenhum time estiver</p>
+<p>selecionado, o painel mostra a tela &quot;Modo Super Admin&quot;.</p>
+<h2>3 · Aba Visão Geral</h2>
+<p>Resumo do sistema num relance: cartões com total de times, times pagantes no mês, valor recebido,</p>
+<p>solicitações pendentes e o</p>
+<p>🆕 Times por autocadastro (7 dias); barra de arrecadação (recebido ×</p>
+<p>esperado) e a seção &quot;Precisa de atenção&quot;.</p>
+<p>3.1 Saúde da base</p>
+<p>Em três faixas coloridas, quantos times estão ativos, em atenção ou em risco (por tempo sem interação</p>
+<p>— limites configuráveis).</p>
+<p>Clique no cartão &quot;Em risco&quot; para ir direto à aba Times já filtrada pelos inativos.</p>
+<h2>4 · Aba Times</h2>
+<p>Lista todos os times, com status, nível de mensalidade, número de temporadas e administradores.</p>
+<p>4.1 Criar novo time</p>
+<p>Em + Novo Time: nome, fundação, regras do jogo, técnico, presidente e nível de mensalidade. Na maioria</p>
+<p>dos casos os times entram sozinhos pelo autocadastro; a criação manual é para casos especiais.</p>
+<p>4.2 Status, nível, destaque e admins</p>
+<p>Para cada time: Inativar/Ativar (bloqueia/libera o acesso na hora), ajustar o nível de mensalidade e marcar</p>
+<p>como Destaque (vitrine no topo da página pública).</p>
+<p>A lista tem a coluna Telefone (clicável, abre o WhatsApp) — usando o telefone do time ou, na falta, o da</p>
+<p>solicitação original.</p>
+<p>4.3 Mensagens prontas: Boas-vindas e Win-back</p>
+<p>👋</p>
+<p>NOVO · Cada time tem o botão</p>
+<p>Boas-vindas: como os times agora entram por autocadastro (sem</p>
+<p>passar por você), use-o logo após o cadastro para receber o responsável. Ele monta a mensagem já</p>
+<p>com o primeiro nome do responsável e o nome do time preenchidos — apresentando o painel, a</p>
+<p>dica de começar simples, o manual, o pedido de avaliação do app e o convite para dar retorno pelo</p>
+<p>WhatsApp. O texto é copiado para você colar na conversa.</p>
+<p>Ao lado dele fica o</p>
+<p>📲 Win-back: esse abre o WhatsApp já com uma mensagem pronta para reengajar o</p>
+<p>responsável (útil para times sumidos ou que nunca fizeram o primeiro login). Sem telefone cadastrado, a</p>
+<p>mensagem é copiada.</p>
+<p>Resumindo: Boas-vindas = time novo, só copia. Win-back = time sumido, abre o zap.</p>
+<p>4.4 Buscar, ordenar, filtrar e exportar</p>
+<p>A busca por nome consulta o banco conforme você digita (carregamento em lotes com &quot;Carregar mais&quot;).</p>
+<p>Ordene pelos cabeçalhos; filtros combináveis por estado, nível e status. A coluna Atividade mostra há</p>
+<p>quanto tempo cada time interagiu (indicador colorido), e Exportar CSV baixa a lista atual respeitando os</p>
+<p>filtros.</p>
+<h2>5 · Aba Mensalidades</h2>
+<p>Controla as mensalidades que cada time paga ao sistema (não confundir com as dos jogadores). Navegue</p>
+<p>pelo mês e registre o pagamento; no modal de Detalhes anexe o comprovante. Três visões: Controle</p>
+<p>Mensal, Inadimplentes (2+ meses) e Relatório anual.</p>
+<p>5.1 Baixa em vários times de uma vez</p>
+<p>Marque os times que um pagamento cobre e clique em Dar baixa: cada um é quitado pelo próprio valor, no</p>
+<p>mês selecionado. Ideal para um admin que cuida de vários times.</p>
+<p>5.2 Encontrar os times de um administrador</p>
+<p>Por administrador: o seletor &quot;Todos os admins&quot; filtra pela conta. Por telefone: o campo &quot;Buscar por</p>
+<p>telefone&quot; encontra os times ligados a um número (no time ou na solicitação), comparando só os dígitos.</p>
+<h2>6 · Aba Solicitações (novos times)</h2>
+<p>NOVO — Autocadastro · Os times agora entram sozinhos: o responsável cria a senha no formulário e</p>
+<p>recebe o acesso na hora (o time nasce privado e com as permissões completas). Esses cadastros</p>
+<p>aparecem nesta aba já como aprovado, com o selo</p>
+<p>self — a aba vira o seu diário de entradas. A</p>
+<p>🆕</p>
+<p>fila de pendentes continua existindo para os casos que caem no fluxo manual: limite de cadastros</p>
+<p>atingido (5 por IP/hora ou 50/dia) ou autocadastro desligado.</p>
+<p>Com pendentes, a aba fica destacada. Filtre por status e clique para ver os dados e definir as permissões</p>
+<p>do futuro administrador (fluxo manual).</p>
+<p>Ligar/desligar o autocadastro: na aba ⚙ Configurações, use o toggle</p>
+<p>⚡ Autocadastro (acesso na</p>
+<p>hora). Desligado, todos os pedidos voltam a cair como solicitação pendente para a sua aprovação —</p>
+<p>sem deploy, efeito imediato.</p>
+<p>Como o time entra sem passar por você, o contato inicial passou a ser o botão</p>
+<p>aba Times (seção 4.3) — vale mandar logo após ver o cadastro novo aqui.</p>
+<p>👋 Boas-vindas na</p>
+<p>6.1 Aprovar: senha e e-mail de boas-vindas (fluxo manual)</p>
+<p>Defina a senha inicial do acesso (já vem uma sugerida). Ao Aprovar, o sistema: cria o time (cidade-sede,</p>
+<p>raio padrão e parâmetros do tipo/modalidade), cria o usuário administrador já com a senha definida, grava o</p>
+<p>telefone e aplica as permissões escolhidas. Em seguida abre a janela E-mail de boas-vindas pronto</p>
+<p>(assunto + corpo com nome, time, link e senha) para copiar e enviar. Recusar exige o motivo.</p>
+<p>A criação automática do acesso depende de uma Edge Function ativa no Supabase. Se a aprovação</p>
+<p>retornar erro de criação de usuário, confira se a função está publicada. Toda nova solicitação também</p>
+<p>dispara um e-mail de aviso.</p>
+<h2>7 · Aba Novos Admins</h2>
+<p>Esta aba recebe os pedidos de novo administrador feitos pelos próprios admins dos times (em</p>
+<p>Configurações do Time → Administradores). Quando há pendentes, a aba mostra a contagem.</p>
+<p>Cada pedido traz o e-mail e o telefone do novo admin, o time, quem solicitou e o resumo das permissões</p>
+<p>escolhidas. Ao Aprovar e criar acesso, você revê a matriz de permissões módulo a módulo, define a</p>
+<p>senha provisória e o sistema:</p>
+<p>cria o usuário no sistema (ou apenas vincula, se o e-mail já tiver cadastro);</p>
+<p>vincula ao time como administrador;</p>
+<p>grava o telefone no vínculo daquele admin;</p>
+<p>aplica exatamente as permissões que o admin do time pediu.</p>
+<p>Depois abre o e-mail pronto com os dados de acesso para você copiar e enviar. Recusar descarta o pedido.</p>
+<p>Se o e-mail já for um usuário existente, o texto gerado orienta a usar a senha atual, em vez de uma</p>
+<p>provisória. Assim como na aprovação de times, este fluxo depende da Edge Function de criação de usuário</p>
+<p>estar publicada no Supabase.</p>
+<h2>8 · Aba Avaliações (moderação)</h2>
+<p>Os administradores avaliam o Nerd do Campo (1 a 5 estrelas + comentário) pelo painel deles. Toda</p>
+<p>avaliação entra como pendente e só aparece após sua aprovação. Filtros: Pendentes, Publicadas,</p>
+<p>Recusadas, Todas. Você vê a nota, o texto e se o autor optou por identidade pública ou anônima. Aprovar e</p>
+<p>publicar mostra a avaliação na página inicial e na tela de login do admin; Recusar mantém fora do ar.</p>
+<p>A mensagem de</p>
+<p>👋 Boas-vindas (seção 4.3) já convida o responsável a avaliar o app depois que ele</p>
+<p>pegar o jeito da casa — é daí que costuma vir o movimento nesta aba.</p>
+<h2>9 · Usuários e telefone por admin</h2>
+<p>A aba de usuários lista os vínculos (e-mail, último acesso, time, papel), com ações de gerenciar permissões</p>
+<p>e revogar acesso. A lista tem a coluna Telefone (clicável para WhatsApp). O telefone é por administrador</p>
+<p>— capturado na solicitação de novo admin — com fallback no telefone do time quando o admin ainda não</p>
+<p>tiver o próprio. Todos os campos de telefone do sistema aceitam apenas números (com DDD).</p>
+<h2>10 · Aba Erros (monitor do sistema)</h2>
+<p>Erros que acontecem na tela dos usuários (em qualquer área: público, admin, confirmação, craque...) são</p>
+<p>capturados automaticamente e chegam na aba</p>
+<p>🐞 Erros, com badge quando há erros em aberto. Para o</p>
+<p>usuário, em vez de tela branca aparece uma tela amigável (&quot;Ops! Algo deu errado — o erro já foi</p>
+<p>registrado&quot;) com botão de recarregar.</p>
+<p>Cada card é um erro distinto (ocorrências agrupadas), mostrando quantas vezes ocorreu, em qual área e</p>
+<p>versão, quando foi a última vez e os times afetados. Filtre por status e por área; &quot;Ver detalhes&quot; expande</p>
+<p>URL, navegador e o rastro técnico (stack) — é esse rastro que você envia para a equipe de</p>
+<p>desenvolvimento corrigir. Depois de corrigido, use ✔ Marcar resolvido; se o erro voltar a acontecer, ele</p>
+<p>reaparece.</p>
+<p>10.1 Filtro de ruído (o que o monitor ignora)</p>
+<p>NOVO · Nem todo erro que aparece na tela é do sistema. Extensões e recursos do navegador</p>
+<p>(carteiras de criptomoeda, modo leitor, tradutores) injetam scripts na página e geram erros que não</p>
+<p>têm relação com o Nerd do Campo. Esses agora são descartados automaticamente, antes de</p>
+<p>chegarem ao monitor.</p>
+<p>São ignorados, entre outros: window.ethereum / selectedAddress (carteira cripto), __firefox__ / reader</p>
+<p>(modo leitor), metamask, web3, solana, phantom, qualquer script vindo de chrome-extension:// / mozextension:// / safari-extension://, o &quot;Script error.&quot; genérico sem rastro (script de outra origem) e ruídos</p>
+<p>conhecidos de navegador como ResizeObserver loop.</p>
+<p>Como saber se um erro importa: desconfie quando ele vier de vários dispositivos ou usuários</p>
+<p>diferentes, mencionar código do próprio sistema (nomes de tela ou de arquivo) e coincidir com</p>
+<p>alguém relatando problema. Um erro isolado, de um único aparelho e citando nomes estranhos, quase</p>
+<p>sempre é ruído de navegador.</p>
+<p>Higiene: de tempos em tempos, apague erros resolvidos antigos pelo SQL Editor — o script de limpeza</p>
+<p>está comentado no arquivo de migração do monitor.</p>
+<h2>11 · Configurações do sistema</h2>
+<p>Parâmetros globais: raio de busca padrão, faixas de dias para &quot;ativo / atenção / risco&quot; da saúde da base, o</p>
+<p>modo de manutenção (bloqueia todo o acesso, público e admin, exibindo tela de manutenção) e o</p>
+<p>⚡</p>
+<p>Autocadastro (liga/desliga o acesso na hora para times novos). Ainda nas abas de apoio: Tipos de Time</p>
+<p>(com as posições de cada tipo e a configuração de Turma Fechada) e Cidades (base nacional por estado).</p>
+<p>NERD DO CAMPO — Painel Super Admin · Documento confidencial · nerddocampo.com.br</p></body></html>
