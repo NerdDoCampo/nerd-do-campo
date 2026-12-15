@@ -125,3 +125,45 @@ export function urlSegura(href) {
     };
   } catch { return { page_location: '', page_path: '' }; }
 }
+
+// ── Financeiro v1.59 fase 1: base histórica (cálculo paralelo) ──
+// Vigência de valor + marco explícito + saldo consolidado do jogador.
+// Ainda NÃO alimenta a tela: roda em paralelo para comparar antes/depois.
+export function mesNumero(ano, mes){ return Number(ano)*12 + Number(mes); }
+export function anoMesDeNumero(n){ const ano=Math.floor((n-1)/12); return { ano, mes:n-ano*12 }; }
+
+// Valor vigente naquele mês: última vigência com início <= mês.
+// Sem vigência aplicável, cai no valor atual do time (comportamento antigo).
+export function valorVigenteMensalidade(vigencias, ano, mes, valorAtual){
+  const alvo=mesNumero(ano,mes);
+  let melhor=null;
+  (vigencias||[]).forEach(v=>{
+    const n=mesNumero(v.ano_inicio ?? v.ano, v.mes_inicio ?? v.mes);
+    if(n<=alvo && (!melhor || n>melhor.n)) melhor={ n, valor:Number(v.valor)||0 };
+  });
+  return melhor ? melhor.valor : (Number(valorAtual)||0);
+}
+
+// Saldo consolidado: devido (registro manda; sem registro, valor vigente;
+// isento deve 0) e pago somados do marco até `ate`. Saldo = pago - devido:
+// negativo deve, positivo é crédito que abate meses seguintes.
+export function saldoJogadorMensalidade({ marco, ate, vigencias, valorAtual, registros, elegivelMes }){
+  const ini=mesNumero(marco.ano, marco.mes), fim=mesNumero(ate.ano, ate.mes);
+  const porMes={};
+  (registros||[]).forEach(r=>{ porMes[mesNumero(r.ano,r.mes)]=r; });
+  let devido=0, pago=0; const meses=[];
+  for(let n=ini;n<=fim;n++){
+    const { ano, mes }=anoMesDeNumero(n);
+    if(elegivelMes && !elegivelMes(mes,ano)) continue;
+    const reg=porMes[n]||null;
+    const status=reg?.status||"nao_pago";
+    const esp=reg?.valor_esperado ?? valorVigenteMensalidade(vigencias,ano,mes,valorAtual);
+    const dev=status==="isento" ? 0 : (Number(esp)||0);
+    const pg=status==="isento"||status==="nao_pago" ? 0 : (Number(reg?.valor_pago)||0);
+    devido+=dev; pago+=pg;
+    meses.push({ ano, mes, status, devido:dev, pago:pg, saldoAcumulado:pago-devido });
+  }
+  const saldo=Math.round((pago-devido)*100)/100;
+  return { devido:Math.round(devido*100)/100, pago:Math.round(pago*100)/100, saldo,
+           deve:Math.max(0,-saldo), credito:Math.max(0,saldo), meses };
+}

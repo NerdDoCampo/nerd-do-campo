@@ -4,6 +4,7 @@ import {
   montarDataHoraUTC, horaDeTS, dataDeTS, telefoneValido, emailValido,
   totaisCaixa, extratoAcumulado, contarGolsPorNome, contarAssistPorNome,
   sanitizarTextoLog, urlSegura,
+  mesNumero, valorVigenteMensalidade, saldoJogadorMensalidade,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -167,5 +168,39 @@ describe("i18n paridade", () => {
     const en = await carregarIdioma("en");
     expect(en["geral.carregando"]).toBe(EN["geral.carregando"]);
     expect(await carregarIdioma("xx")).toBe(PT);
+  });
+});
+
+describe("financeiro v1.59 fase 1 (vigência/marco/saldo)", () => {
+  const vig=[{ano_inicio:2026,mes_inicio:1,valor:30},{ano_inicio:2026,mes_inicio:12,valor:50}];
+  test("reajuste não reescreve passado", () => {
+    expect(valorVigenteMensalidade(vig,2026,10,50)).toBe(30);
+    expect(valorVigenteMensalidade(vig,2026,12,50)).toBe(50);
+    expect(valorVigenteMensalidade([],2026,10,50)).toBe(50);
+  });
+  test("crédito abate mês seguinte: pagou 70, deve 30", () => {
+    const r=saldoJogadorMensalidade({marco:{ano:2026,mes:1},ate:{ano:2026,mes:2},
+      vigencias:[{ano_inicio:2026,mes_inicio:1,valor:50}],valorAtual:50,
+      registros:[{ano:2026,mes:1,status:"pago",valor_esperado:50,valor_pago:70}]});
+    expect(r.deve).toBe(30); expect(r.credito).toBe(0);
+  });
+  test("parcial antigo quita com pagamento seguinte", () => {
+    const r=saldoJogadorMensalidade({marco:{ano:2026,mes:1},ate:{ano:2026,mes:2},
+      vigencias:[{ano_inicio:2026,mes_inicio:1,valor:50}],valorAtual:50,
+      registros:[{ano:2026,mes:1,status:"parcial",valor_esperado:50,valor_pago:20},
+                 {ano:2026,mes:2,status:"pago",valor_esperado:50,valor_pago:80}]});
+    expect(r.saldo).toBe(0); expect(r.deve).toBe(0);
+  });
+  test("marco e isento: antes do marco não cobra, isento deve 0", () => {
+    const r=saldoJogadorMensalidade({marco:{ano:2026,mes:6},ate:{ano:2026,mes:7},
+      vigencias:[{ano_inicio:2026,mes_inicio:1,valor:50}],valorAtual:50,
+      registros:[{ano:2026,mes:6,status:"isento",valor_esperado:50,valor_pago:0}]});
+    expect(r.devido).toBe(50); expect(r.meses).toHaveLength(2);
+    expect(mesNumero(2026,12)).toBe(2026*12+12);
+  });
+  test("dívida antiga com vigência: out+nov+dez = 110, não 150", () => {
+    const r=saldoJogadorMensalidade({marco:{ano:2026,mes:10},ate:{ano:2026,mes:12},
+      vigencias:vig,valorAtual:50,registros:[]});
+    expect(r.deve).toBe(110);
   });
 });
