@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.1";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.2";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -784,7 +784,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                   }
                   <div style={{ minWidth:0 }}>
                     <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                    <div style={{ fontSize:10, color:C.dim }}>{p.posicao?.nome}</div>
+                    <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
                   </div>
                   {p.capitao==="S" && <span title="Capitão" style={{ fontSize:14, marginLeft:"auto" }}>©</span>}
                 </div>
@@ -802,7 +802,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                     <div style={{ width:28, height:28, borderRadius:"50%", background:C.border, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:C.dim, fontSize:11, flexShrink:0 }}>{p.camisa}</div>
                     <div style={{ minWidth:0 }}>
                       <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                      <div style={{ fontSize:10, color:C.dim }}>{p.posicao?.nome}</div>
+                      <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
                     </div>
                   </div>
                 ))}
@@ -888,10 +888,10 @@ function Elenco({ time, temporada }) {
   );
   if (loading) return <Spinner />;
   const ativos = (jogadores||[]).filter(j => !j.data_fim);
-  const grupos = [...new Set(ativos.map(j => j.posicao?.nome).filter(Boolean))]
+  const grupos = [...new Set(ativos.map(j => nomePosicaoLimpo(j.posicao?.nome)).filter(Boolean))]
     .sort((a, b) => {
-      const ordemA = ativos.find(j => j.posicao?.nome === a)?.posicao?.ordem ?? 999;
-      const ordemB = ativos.find(j => j.posicao?.nome === b)?.posicao?.ordem ?? 999;
+      const ordemA = ativos.find(j => nomePosicaoLimpo(j.posicao?.nome) === a)?.posicao?.ordem ?? 999;
+      const ordemB = ativos.find(j => nomePosicaoLimpo(j.posicao?.nome) === b)?.posicao?.ordem ?? 999;
       return ordemA - ordemB;
     });
   const uniformes = [
@@ -942,7 +942,7 @@ function Elenco({ time, temporada }) {
         </div>
       </Card>
       {grupos.map(grupo => {
-        const jogs = ativos.filter(j => j.posicao?.nome === grupo)
+        const jogs = ativos.filter(j => nomePosicaoLimpo(j.posicao?.nome) === grupo)
           .sort((a, b) => {
             const na = Number(a.camisa), nb = Number(b.camisa);
             if (!isNaN(na) && !isNaN(nb)) return na - nb;
@@ -1667,11 +1667,70 @@ function tiposSemDuplicar(tipos, qtdPosicoes) {
   });
   return [...porChave.values()].sort((a,b) => String(a.descricao).localeCompare(String(b.descricao), "pt-BR"));
 }
+
+// Posições: a mesclagem de duplicadas (SQL v1.42.1) inativa a duplicada e
+// renomeia para "Goleiro (duplicada mesclada em #1)". Nenhuma lista de seleção
+// pode mostrar isso: só posição ativa, nome limpo e uma por nome. Se o grupo
+// só tiver mescladas (canônica sumiu/inativou), entra UMA representante com o
+// nome limpo para a posição não desaparecer da tela até o SQL da v1.42.2
+// reativar a canônica e migrar as referências.
+const RE_POSICAO_MESCLADA = /\s*\(duplicad[ao] mesclad[ao] em #\d+\)\s*$/i;
+function nomePosicaoLimpo(nome) {
+  let n = String(nome || "").trim();
+  while (RE_POSICAO_MESCLADA.test(n)) n = n.replace(RE_POSICAO_MESCLADA, "").trim();
+  return n;
+}
+function posicaoMesclada(pos) { return RE_POSICAO_MESCLADA.test(String(pos?.nome || "")); }
+function posicoesSelecionaveis(lista) {
+  const todas = (lista || []).filter(pos => pos && nomePosicaoLimpo(pos.nome));
+  const idsPai = new Set(todas.filter(pos => pos.id_posicao_pai).map(pos => pos.id_posicao_pai));
+  const grupos = new Map();
+  todas.forEach(pos => {
+    const chave = nomeNormalizado(nomePosicaoLimpo(pos.nome));
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave).push(pos);
+  });
+  const escolhidas = [];
+  grupos.forEach(grupo => {
+    const ordenado = [...grupo].sort((a, b) => {
+      const nota = (x) => (!x.data_fim && !posicaoMesclada(x)) ? 0 : (!posicaoMesclada(x) ? 1 : 2);
+      if (nota(a) !== nota(b)) return nota(a) - nota(b);
+      const paiA = idsPai.has(a.id_posicao) ? 0 : 1, paiB = idsPai.has(b.id_posicao) ? 0 : 1;
+      if (paiA !== paiB) return paiA - paiB;
+      const ordA = a.ordem ?? 999, ordB = b.ordem ?? 999;
+      if (ordA !== ordB) return ordA - ordB;
+      return (a.id_posicao || 0) - (b.id_posicao || 0);
+    });
+    const esc = ordenado[0];
+    // Inativa comum (sem mescla no grupo) não é selecionável.
+    if (esc.data_fim && !grupo.some(posicaoMesclada)) return;
+    escolhidas.push({ ...esc, nome: nomePosicaoLimpo(esc.nome) });
+  });
+  // Filha cujo pai era a duplicada mesclada passa a apontar para a representante.
+  const porId = new Map(todas.map(pos => [pos.id_posicao, pos]));
+  const repPorChave = new Map(escolhidas.map(pos => [nomeNormalizado(pos.nome), pos]));
+  return escolhidas.map(pos => {
+    if (!pos.id_posicao_pai || escolhidas.some(x => x.id_posicao === pos.id_posicao_pai)) return pos;
+    const pai = porId.get(pos.id_posicao_pai);
+    const rep = pai ? repPorChave.get(nomeNormalizado(nomePosicaoLimpo(pai.nome))) : null;
+    return { ...pos, id_posicao_pai: rep && rep.id_posicao !== pos.id_posicao ? rep.id_posicao : null };
+  }).sort((a, b) => ((a.ordem ?? 999) - (b.ordem ?? 999)) || String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+}
+// Tela de consulta: só ativas de verdade (mesclada/inativa nem como representante).
+function posicoesSomenteAtivas(lista) { return posicoesSelecionaveis(lista).filter(pos => !pos.data_fim); }
+// Erro do caixa em português claro, sem código/constraint crus para o gestor.
+function erroCaixaAmigavel(e) {
+  const m = String(e?.message || e || "");
+  if (/23514|movimento_caixa_origem_check/.test(m)) return "O banco ainda não aceita lançamento manual: falta rodar a atualização do caixa (SQL da v1.42.2) no Supabase. Nada foi salvo — rode a atualização e tente de novo.";
+  if (/23503|foreign key/i.test(m)) return "Não consegui salvar: o tipo de movimento escolhido não existe mais. Recarregue a página e tente de novo.";
+  if (/row-level security|42501|permission denied/i.test(m)) return "Sem permissão para lançar no caixa deste time. Fale com o administrador do time.";
+  return "Não consegui salvar o lançamento. Confira tipo, valor e data e tente de novo.";
+}
 function fmtData(ts) { return fmtDataParede(ts); }
 function fmtHora(ts) { return fmtHoraParede(ts); }
 function resultado(p) {
   if (p.cancelada === "S")      return { label: "Cancelado", cor: C.dim };
-  if (p.gols_marcados === null) return { label: "Pendente",  cor: C.dim };
+  if (p.gols_marcados === null || p.gols_marcados === undefined) return { label: "Pendente",  cor: C.dim };
   if (p.gols_marcados > p.gols_sofridos) return { label: "Vitória", cor: C.win };
   if (p.gols_marcados < p.gols_sofridos) return { label: "Derrota", cor: C.loss };
   return { label: "Empate", cor: C.draw };
@@ -1966,7 +2025,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
   // Tipo do time e posições do tipo — para resolver a ordem do pai no esquema tático
   const { data: _timeLista } = useQuery(() => temporada?.id_time ? api.get(`time?id_time=eq.${temporada.id_time}&select=id_tipo_time,id_subtipo&limit=1`) : Promise.resolve([]), [temporada]);
   const _tipoLista = _timeLista?.[0]?.id_subtipo || _timeLista?.[0]?.id_tipo_time;
-  const { data: _posLista } = useQuery(() => _tipoLista ? api.get(`posicao?id_tipo_time=eq.${_tipoLista}&select=id_posicao,id_posicao_pai,ordem`) : Promise.resolve([]), [_tipoLista]);
+  const { data: _posLista } = useQuery(() => _tipoLista ? api.get(`posicao?id_tipo_time=eq.${_tipoLista}&data_fim=is.null&select=id_posicao,id_posicao_pai,ordem`) : Promise.resolve([]), [_tipoLista]);
   const mapaPosLista = {};
   (_posLista || []).forEach(p => { mapaPosLista[p.id_posicao] = p; });
 
@@ -3065,7 +3124,8 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   const meuTipoTime = meuTime?.id_tipo_time;
   const meuTipoPosicoes = meuTime?.id_subtipo || meuTime?.id_tipo_time; // posições vêm do subtipo na turma
   const minhaCidade = meuTime?.cidade; // {nome, estado, latitude, longitude}
-  const { data: posicoes }      = useQuery(() => meuTipoPosicoes ? api.get(`posicao?id_tipo_time=eq.${meuTipoPosicoes}&select=*&order=ordem.asc`) : Promise.resolve([]), [meuTipoPosicoes]);
+  const { data: _posicoesFicha } = useQuery(() => meuTipoPosicoes ? api.get(`posicao?id_tipo_time=eq.${meuTipoPosicoes}&select=*&order=ordem.asc`) : Promise.resolve([]), [meuTipoPosicoes]);
+  const posicoes = posicoesSelecionaveis(_posicoesFicha);
   // Limite de titulares: o do time; se vazio, o da modalidade (subtipo/tipo).
   const { data: _tipoTitData } = useQuery(() => meuTipoPosicoes ? api.get(`tipo_time?id_tipo_time=eq.${meuTipoPosicoes}&select=numero_titulares&limit=1`) : Promise.resolve([]), [meuTipoPosicoes]);
   const limiteTitularesFicha = limiteTitularesValido(meuTime?.numero_titulares) ?? limiteTitularesValido(_tipoTitData?.[0]?.numero_titulares);
@@ -3096,7 +3156,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   );
   // Esquema tático dos titulares (ex: 4-4-2), pela posição cadastrada nesta partida.
   const mapaPosicoes = {};
-  (posicoes || []).forEach(p => { mapaPosicoes[p.id_posicao] = p; });
+  [...(_posicoesFicha || []), ...(posicoes || [])].forEach(p => { mapaPosicoes[p.id_posicao] = p; });
   const esquemaTatico = calcularEsquema(participacoes, mapaPosicoes);
   const { data: gols, reload: reloadGols } = useQuery(
     () => api.get(`gol?select=*,participacao!inner(id_partida,id_jogador,jogador(nome,apelido)),jogador(nome,apelido)&participacao.id_partida=eq.${partida.id_partida}&order=periodo.asc,minuto.asc`),
@@ -3120,6 +3180,15 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
   const [editGol, setEditGol] = useState(null);
 
   async function salvarPlacar() {
+    // Placar vazio NÃO é 0x0: Number("") vira 0 e a partida pendente fechava
+    // como empate sem ninguém decidir. Vazio dos dois lados só salva como
+    // empate com confirmação explícita; um lado só vazio é erro de digitação.
+    const gmVazio = placar.gols_marcados === "" || placar.gols_marcados === null || placar.gols_marcados === undefined;
+    const gsVazio = placar.gols_sofridos === "" || placar.gols_sofridos === null || placar.gols_sofridos === undefined;
+    if (gmVazio !== gsVazio) { show("Preencha os dois lados do placar (use 0 se o time não fez gol) — ou deixe os dois vazios para manter a partida pendente.", "error"); return; }
+    if (gmVazio && gsVazio) {
+      if (!(await confirmar("O placar está vazio. Salvar esta partida como EMPATE de 0 x 0? Se o jogo ainda não aconteceu ou o placar não foi lançado, cancele e ela continua pendente.", { textoOk: "Salvar empate 0 x 0" }))) return;
+    }
     // REGRA 9 (parte 2): se a escalação tem MENOS titulares que o parametrizado, confirmar
     const numeroTitulares = limiteTitularesFicha;
     if (numeroTitulares) {
@@ -3131,7 +3200,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
         if (!(await confirmar(`A escalação tem ${titularesEscalados} titulares, mas o time joga com ${numeroTitulares}. Confirmar mesmo assim? (Ex: faltaram jogadores no dia.)`, { textoOk:"Salvar assim mesmo" }))) return;
       }
     }
-    const gm=Number(placar.gols_marcados), gs=Number(placar.gols_sofridos);
+    const gm=gmVazio?0:Number(placar.gols_marcados), gs=gsVazio?0:Number(placar.gols_sofridos);
     if(!Number.isInteger(gm)||!Number.isInteger(gs)||gm<0||gs<0){show("Placar precisa ser número inteiro maior ou igual a zero.","error");return;}
     const somaGols=(participacoes||[]).reduce((sum,x)=>sum+(x.gols||0),0)+(gols||[]).length;
     const somaContra=(participacoes||[]).reduce((sum,x)=>sum+(x.gols_contra||0),0);
@@ -3140,11 +3209,12 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
     }
     setSavingPlacar(true);
     try {
-      const upd = await api.patch(`partida?id_partida=eq.${partida.id_partida}`, {
-        gols_marcados: Number(placar.gols_marcados),
-        gols_sofridos: Number(placar.gols_sofridos),
+      await api.patch(`partida?id_partida=eq.${partida.id_partida}`, {
+        gols_marcados: gm,
+        gols_sofridos: gs,
       });
-      setPartida(u => ({ ...u, gols_marcados: Number(placar.gols_marcados), gols_sofridos: Number(placar.gols_sofridos) }));
+      setPlacar({ gols_marcados: gm, gols_sofridos: gs });
+      setPartida(u => ({ ...u, gols_marcados: gm, gols_sofridos: gs }));
       show("Placar salvo!");
     } catch (e) { show(e.message, "error"); }
     finally { setSavingPlacar(false); }
@@ -3554,7 +3624,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
           placarPronto={partida.gols_marcados !== null && partida.gols_marcados !== undefined}
           estado={partida.votacao_craque} idCraque={partida.id_craque}
           time={meuTimeData?.[0]} subtitulo={partida.adversario?.nome ? `vs ${partida.adversario.nome}` : "Partida"}
-          elegiveis={(participacoes||[]).map(pt => ({ id_jogador: pt.id_jogador, nome: pt.jogador?.nome, apelido: pt.jogador?.apelido, camisa: pt.camisa ?? pt.jogador?.camisa, foto_url: pt.jogador?.foto_url, posicao: pt.posicao?.nome }))}
+          elegiveis={(participacoes||[]).map(pt => ({ id_jogador: pt.id_jogador, nome: pt.jogador?.nome, apelido: pt.jogador?.apelido, camisa: pt.camisa ?? pt.jogador?.camisa, foto_url: pt.jogador?.foto_url, posicao: nomePosicaoLimpo(pt.posicao?.nome) }))}
           dataRef={partida.data} show={show} readOnly={readOnly}
           onMudou={async () => { try { const r = await api.get(`partida?id_partida=eq.${partida.id_partida}&select=votacao_craque,id_craque&limit=1`); if (r?.[0]) setPartida(u => ({ ...u, ...r[0] })); } catch {} }} />
       )}
@@ -3798,16 +3868,17 @@ function PosicaoCell({ pa, posicoes, reload, show, readOnly }) {
     try { await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { id_posicao: novo ? Number(novo) : null }); reload(); }
     catch (e) { show(e.message, "error"); }
   }
-  if (readOnly) return <span style={{ color:C.dim, fontSize:13 }}>{pa.posicao?.nome}</span>;
-  const idsComFilhas = new Set((posicoes||[]).filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
-  const opcoes = (posicoes||[]).filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao));
+  if (readOnly) return <span style={{ color:C.dim, fontSize:13 }}>{nomePosicaoLimpo(pa.posicao?.nome)}</span>;
+  const selecionaveis = posicoesSelecionaveis(posicoes);
+  const idsComFilhas = new Set(selecionaveis.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
+  const opcoes = selecionaveis.filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao));
   return editando
     ? <select autoFocus defaultValue={pa.id_posicao || ""} onChange={e => muda(e.target.value)} onBlur={() => setEditando(false)}
         style={{ background:C.bg, border:`1px solid ${C.gold}`, borderRadius:4, color:C.cream, fontSize:12, padding:"4px 6px", fontFamily:"inherit" }}>
         <option value="">—</option>
         {opcoes.map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
       </select>
-    : <span onClick={() => setEditando(true)} style={{ color:C.dim, fontSize:13, cursor:"pointer", borderBottom:`1px dotted ${C.dim}66` }}>{pa.posicao?.nome || "—"}</span>;
+    : <span onClick={() => setEditando(true)} style={{ color:C.dim, fontSize:13, cursor:"pointer", borderBottom:`1px dotted ${C.dim}66` }}>{nomePosicaoLimpo(pa.posicao?.nome) || "—"}</span>;
 }
 
 function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, onSalvo, show, readOnly = false, idTime = null }) {
@@ -3921,9 +3992,10 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
           <option value="">Selecione...</option>
           {(() => {
             // IDs que são grupos-pai (têm filhas) — esses não são selecionáveis, só organizam.
-            const idsComFilhas = new Set(posicoes.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
+            const selecionaveis = posicoesSelecionaveis(posicoes);
+            const idsComFilhas = new Set(selecionaveis.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
             // Selecionáveis: posições planas (sem pai e sem filhas) + posições filhas.
-            return posicoes
+            return selecionaveis
               .filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao))
               .map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>);
           })()}
@@ -5753,7 +5825,7 @@ function PaginaAjuda() {
           O manual contém o guia completo do sistema — desde o cadastro inicial
           até o controle de mensalidades. Atualizado para a versão atual.
         </div>
-        <a href="/manual.pdf?v=1.42.1" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.42.2" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -6105,7 +6177,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
       // e parece que o botão não fez nada.
       setFiltroOrigem("todos"); setFiltroNatureza("todas"); setFiltroTipo("todos"); setFiltroTemporada("todas"); setDataDe(""); setDataAte(""); setBuscaObs("");
       show("Lançamento salvo!"); setModalManual(null); reload();
-    } catch(e) { falhar("Não consegui salvar o lançamento: " + e.message); }
+    } catch(e) { falhar(erroCaixaAmigavel(e)); }
     finally { setSalvandoManual(false); }
   }
 
@@ -6130,7 +6202,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
 
       {/* Filtro de origem */}
       <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
-        {[["todos","Todos"],["partida","📅 Partidas"],["evento","🎉 Eventos"],["mensalidade","💰 Mensalidades"]].map(([k,l]) => (
+        {[["todos","Todos"],["partida","📅 Partidas"],["evento","🎉 Eventos"],["mensalidade","💰 Mensalidades"],["encontro","🤝 Encontros"],["manual","✏️ Manuais"]].map(([k,l]) => (
           <button key={k} onClick={()=>setFiltroOrigem(k)}
             style={{ background: filtroOrigem===k?C.gold:C.surface, color: filtroOrigem===k?"#0B3D2E":C.dim,
               border:`1px solid ${filtroOrigem===k?C.gold:C.border}`, borderRadius:8, padding:"6px 14px",
@@ -6235,7 +6307,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, whiteSpace:"nowrap" }}>{m.registrado_por || "—"}</td>
                   <td style={{ padding:"10px 14px", whiteSpace:"nowrap" }}>{!readOnly && m.origem==="manual" && (<>
                     <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setErroManual("");setModalManual("editar");}}>Editar</Btn>{" "}
-                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar("Excluir este lançamento manual?", { perigoso:true, textoOk:"Excluir" })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), "O lançamento não foi excluído (sem permissão ou já removido)."); show("Lançamento excluído."); reload(); }catch(e){ show("Não consegui excluir: " + e.message,"error"); } }}>Excluir</Btn>
+                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar("Excluir este lançamento manual?", { perigoso:true, textoOk:"Excluir" })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), "O lançamento não foi excluído (sem permissão ou já removido)."); show("Lançamento excluído."); reload(); }catch(e){ show(erroCaixaAmigavel(e),"error"); } }}>Excluir</Btn>
                   </>)}</td>
                 </tr>
               ))}
@@ -8161,7 +8233,7 @@ function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readO
         {lista.map((j) => {
           const nomeExib = j.apelido || j.nome;
           const nomeForcaJ = NIVEIS_FORCA[j.forca||2] ? t("cadjogadores.forca_nome_" + (j.forca||2)) : "";
-          const posTxt = j.posicao?.nome ? (j.posicao.id_posicao_pai && mapaPosJog[j.posicao.id_posicao_pai] ? `${mapaPosJog[j.posicao.id_posicao_pai]} › ${j.posicao.nome}` : j.posicao.nome) : null;
+          const posTxt = j.posicao?.nome ? (j.posicao.id_posicao_pai && mapaPosJog[j.posicao.id_posicao_pai] ? `${mapaPosJog[j.posicao.id_posicao_pai]} › ${nomePosicaoLimpo(j.posicao.nome)}` : nomePosicaoLimpo(j.posicao.nome)) : null;
           const idade = calcularIdade(j.data_nascimento);
           const fmtData = (d) => { if (!d) return "—"; const s = String(d); return new Date(s.length === 10 ? s + "T12:00:00" : s).toLocaleDateString(localeNerd()); };
           const forcaTxt = `${NIVEIS_FORCA[j.forca||2]?.estrelas || "⭐⭐"} ${nomeForcaJ}`.trim();
@@ -8241,11 +8313,12 @@ function CrudJogadores({ idTime, show, readOnly }) {
   // Todas as posições (para resolver nome do grupo pai no front) e só as do tipo (para o select)
   const { data: todasPosicoes } = useQuery(() => api.get(`posicao?select=id_posicao,nome&order=nome.asc`));
   const mapaPosJog = React.useMemo(() => {
-    const m = {}; (todasPosicoes||[]).forEach(p => { m[p.id_posicao] = p.nome; }); return m;
+    const m = {}; (todasPosicoes||[]).forEach(p => { m[p.id_posicao] = nomePosicaoLimpo(p.nome); }); return m;
   }, [todasPosicoes]);
-  // Posições do tipo de time (inclui planas e filhas; exclui apenas grupos-pai que tenham filhos)
-  const { data: posicoes } = useQuery(() => _tipoTimeJ ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeJ}&select=*&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeJ]);
-  const posicoesLista = posicoes || [];
+  // Posições do tipo de time: só ativas/únicas com nome limpo (mesclada não entra)
+  const { data: _posicoesJog } = useQuery(() => _tipoTimeJ ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeJ}&select=*&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeJ]);
+  const posicoes = posicoesSelecionaveis(_posicoesJog);
+  const posicoesLista = posicoes;
   const [modal, setModal] = useState(null);
   const [form, setForm]   = useState({});
   const [saving, setSaving] = useState(false);
@@ -8283,7 +8356,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
       const id_time_val = idTime || null;
       for (const row of resultadoImport._dados) {
         const pos = (_idTimeJ ? posicoes : posicoes||[]).find ? 
-          (posicoes||[]).find(p => p.nome.toUpperCase() === String(row.posicao||"").trim().toUpperCase()) : null;
+          posicoes.find(p => nomeNormalizado(p.nome) === nomeNormalizado(row.posicao)) : null;
         const body = {
           nome: String(row.nome||"").trim(),
           apelido: row.apelido||null,
@@ -8329,7 +8402,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
         <BotoesImportExport
           onExportar={() => exportarExcel(
-            (jogadores||[]).filter(j=>!j.data_fim).map(j => ({...j, posicao_nome: j.posicao?.nome||""})),
+            (jogadores||[]).filter(j=>!j.data_fim).map(j => ({...j, posicao_nome: nomePosicaoLimpo(j.posicao?.nome)})),
             [
               { key:"id_jogador",    label:"id",          width:8,  descricao:"NÃO altere. Vazio = novo." },
               { key:"nome",          label:"nome",        width:25, descricao:"Nome completo. OBRIGATÓRIO." },
@@ -8356,7 +8429,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
                 const nome = String(row["nome"]||"").trim();
                 if (!nome) { erros.push({ linha, mensagem: t("comum.campo_nome_obrigatorio") }); return; }
                 const posNome = String(row["posicao"]||"").trim();
-                if (posNome && !posicoesLista.find(p => p.nome.toUpperCase() === posNome.toUpperCase()))
+                if (posNome && !posicoesLista.find(p => nomeNormalizado(p.nome) === nomeNormalizado(posNome)))
                   erros.push({ linha, mensagem: t("cadjogadores.erro_posicao", { pos: posNome }) });
                 const camisa = row["camisa"] ? String(row["camisa"]).trim() : null;
                 if (camisa && !row["id_jogador"] && camisasVistas.has(camisa))
@@ -8421,8 +8494,8 @@ function CrudJogadores({ idTime, show, readOnly }) {
               <Select label={t("cadjogadores.lbl_posicao")} value={form.id_posicao||""} onChange={e => set("id_posicao", e.target.value)}>
                 <option value="">{t("comum.selecione")}</option>
                 {(() => {
-                  const idsComFilhas = new Set((posicoes||[]).filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
-                  return (posicoes||[])
+                  const idsComFilhas = new Set(posicoes.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
+                  return posicoes
                     .filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao))
                     .map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>);
                 })()}
@@ -8437,7 +8510,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <Input label={t("cadjogadores.data_nascimento")} type="date" value={form.data_nascimento ? String(form.data_nascimento).split("T")[0] : ""} onChange={e => set("data_nascimento", e.target.value)} />
             </div>
-            {(posicoes||[]).length === 0 && (
+            {posicoes.length === 0 && (
               <div style={{ fontSize:12, color:C.gold, marginTop:-4 }}>
                 {t("cadjogadores.sem_posicao")}
               </div>
@@ -9495,7 +9568,7 @@ function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, posicoes, 
                     <select value={posicaoDe(j.id_jogador)||""} onChange={e => setAjustes(a => ({ ...a, [j.id_jogador]: { ...a[j.id_jogador], id_posicao: e.target.value?Number(e.target.value):null } }))}
                       style={{ background:C.bg, color:C.cream, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 6px", fontSize:12, fontFamily:"inherit", maxWidth:120 }}>
                       <option value="">— posição —</option>
-                      {(posicoes||[]).map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
+                      {posicoesSelecionaveis(posicoes).map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
                     </select>
                   </div>
                 ))}
@@ -9589,7 +9662,8 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
   const { data: jogadores } = useQuery(() => idTime ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${idTime}&select=id_jogador,nome,apelido,camisa,id_posicao,forca&order=camisa.asc`) : Promise.resolve([]), [idTime]);
   // Posições do tipo do time (com hierarquia pai) para agrupar GOL/DEF/MEI/ATA no sorteio
   const _tipoEnc = _timeEnc?.[0]?.id_subtipo || _timeEnc?.[0]?.id_tipo_time;
-  const { data: posicoesEnc } = useQuery(() => _tipoEnc ? api.get(`posicao?id_tipo_time=eq.${_tipoEnc}&select=id_posicao,nome,id_posicao_pai,ordem&order=ordem.asc`) : Promise.resolve([]), [_tipoEnc]);
+  const { data: _posicoesEnc } = useQuery(() => _tipoEnc ? api.get(`posicao?id_tipo_time=eq.${_tipoEnc}&select=id_posicao,nome,id_posicao_pai,ordem,data_fim&order=ordem.asc`) : Promise.resolve([]), [_tipoEnc]);
+  const posicoesEnc = posicoesSelecionaveis(_posicoesEnc);
 
   // Jogos e participações do encontro (quando já existe)
   const { data: jogos, reload: reloadJogos } = useQuery(() => idEncontro ? api.get(`encontro_jogo?id_encontro=eq.${idEncontro}&select=*&order=ordem.asc.nullslast,id_encontro_jogo.asc`) : Promise.resolve([]), [idEncontro]);
@@ -9700,7 +9774,7 @@ function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }
           )}
           {!readOnly && idEncontro && (timesInternos||[]).length >= 2 && (
             <div style={{ display:"flex", justifyContent:"flex-end", marginBottom:10 }}>
-              <SorteioTimes idEncontro={idEncontro} idTime={idTime} timesInternos={timesInternos||[]} jogadores={jogadores||[]} posicoes={posicoesEnc||[]} parts={parts||[]} reloadParts={reloadParts} encontro={encontro} reloadEncontro={reloadParts} show={show} readOnly={readOnly} />
+              <SorteioTimes idEncontro={idEncontro} idTime={idTime} timesInternos={timesInternos||[]} jogadores={jogadores||[]} posicoes={posicoesEnc} parts={parts||[]} reloadParts={reloadParts} encontro={encontro} reloadEncontro={reloadParts} show={show} readOnly={readOnly} />
             </div>
           )}
           <JogosEncontro idEncontro={idEncontro} jogos={jogos||[]} timesInternos={timesInternos||[]} mapaTI={mapaTI} reload={reloadJogos} show={show} readOnly={readOnly} totalPlacares={totalPlacares} />
@@ -10122,9 +10196,11 @@ function CrudPosicoes({ idTime, show, readOnly }) {
     _tipoTimeP ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeP}&select=*&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeP]
   );
   // Mapa id_posicao → nome, para resolver o grupo pai no front (evita self-join frágil do PostgREST)
+  const posicoesAtivas = posicoesSomenteAtivas(posicoes);
+  const qtdOcultas = (posicoes||[]).length - posicoesAtivas.length;
   const mapaPosicoes = React.useMemo(() => {
     const m = {};
-    (posicoes||[]).forEach(p => { m[p.id_posicao] = p.nome; });
+    (posicoes||[]).forEach(p => { m[p.id_posicao] = nomePosicaoLimpo(p.nome); });
     return m;
   }, [posicoes]);
   const [modal, setModal]   = useState(null);
@@ -10139,7 +10215,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
       // Posição só entra se ainda não existir uma com o mesmo nome (normalizado)
       // neste tipo — reimportar a planilha não duplica. E sempre com id_tipo_time:
       // sem ele a posição nascia órfã e nunca aparecia para time nenhum.
-      const existentes = new Set((posicoes||[]).map(p => nomeNormalizado(p.nome)));
+      const existentes = new Set(posicoesSelecionaveis(posicoes).map(p => nomeNormalizado(p.nome)));
       let importadas = 0, puladas = 0;
       for (const row of resultadoImport._dados) {
         const nome = String(row.nome||"").trim();
@@ -10164,7 +10240,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
   async function salvar() {
     if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
     // Não duplicar posição no mesmo tipo (nome normalizado), nem ao renomear.
-    const repetida = (posicoes||[]).find(p => nomeNormalizado(p.nome) === nomeNormalizado(form.nome) && p.id_posicao !== form.id_posicao);
+    const repetida = posicoesAtivas.find(p => nomeNormalizado(p.nome) === nomeNormalizado(form.nome) && p.id_posicao !== form.id_posicao);
     if (repetida) { show(`Já existe a posição "${repetida.nome}" neste tipo de time.`, "error"); return; }
     setSaving(true);
     try {
@@ -10184,8 +10260,8 @@ function CrudPosicoes({ idTime, show, readOnly }) {
 
   if (loading) return <Spinner />;
 
-  const grupos = (posicoes||[]).filter(p => !p.id_posicao_pai);
-  const filhas  = (posicoes||[]).filter(p =>  p.id_posicao_pai);
+  const grupos = posicoesAtivas.filter(p => !p.id_posicao_pai);
+  const filhas  = posicoesAtivas.filter(p =>  p.id_posicao_pai);
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
@@ -10193,6 +10269,12 @@ function CrudPosicoes({ idTime, show, readOnly }) {
       <div style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 14px", fontSize:13, color:C.dim }}>
         ℹ️ {t("cadposicoes.info_antes")}{_tipoNomeP ? <> (<b style={{color:C.cream}}>{_tipoNomeP}</b>)</> : ""} {t("cadposicoes.info_depois")}
       </div>
+      {qtdOcultas > 0 && (
+        <div style={{ fontSize:12, color:C.dim }}>ℹ️ {qtdOcultas} posição(ões) duplicada(s)/inativa(s) oculta(s) — elas não aparecem para seleção e o histórico fica preservado.</div>
+      )}
+      {posicoesAtivas.length === 0 && (
+        <div style={{ fontSize:13, color:C.gold, background:C.gold+"18", border:`1px solid ${C.gold}55`, borderRadius:8, padding:"10px 12px" }}>⚠️ Nenhuma posição ativa para este tipo de time. Fale com o suporte para configurar as posições.</div>
+      )}
       {[t("cadposicoes.grupos"), t("cadposicoes.detalhadas")].map((titulo, gi) => {
         const lista = gi === 0 ? grupos : filhas;
         if (!lista.length) return null;
@@ -10232,7 +10314,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
               <Input label={t("cadposicoes.ordem")} type="number" min="1" value={form.ordem||""} onChange={e => set("ordem", e.target.value)} />
               <Select label={t("cadposicoes.grupo_pai")} value={form.id_posicao_pai||""} onChange={e => set("id_posicao_pai", e.target.value)}>
                 <option value="">{t("cadposicoes.e_grupo")}</option>
-                {(posicoes||[]).filter(p => !p.id_posicao_pai).map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
+                {grupos.map(p => <option key={p.id_posicao} value={p.id_posicao}>{p.nome}</option>)}
               </Select>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
@@ -10648,7 +10730,7 @@ function ConfigTime({ idTime, show, readOnly }) {
   const { data: tipos   } = useQuery(() => api.get(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
   // Quantas posições cada tipo tem — entre tipos duplicados ("Futebol de Campo"
   // x2), o select mostra só o que tem posições, nunca o órfão vazio.
-  const { data: _posPorTipo } = useQuery(() => api.get(`posicao?select=id_tipo_time`).catch(() => []));
+  const { data: _posPorTipo } = useQuery(() => api.get(`posicao?select=id_tipo_time,nome,data_fim`).catch(() => []));
   const [form, setForm]   = useState(null);
   const [saving, setSaving] = useState(false);
   const [tipoOriginal, setTipoOriginal] = useState("");
@@ -10663,7 +10745,7 @@ function ConfigTime({ idTime, show, readOnly }) {
   const tipoSelecionado = (tipos||[]).find(t => String(t.id_tipo_time) === String(form?.id_tipo_time));
   const ehTurmaFechada = !!tipoSelecionado?.eh_turma_fechada;
   const _qtdPosPorTipo = {};
-  (_posPorTipo||[]).forEach(p => { if (p.id_tipo_time) _qtdPosPorTipo[p.id_tipo_time] = (_qtdPosPorTipo[p.id_tipo_time]||0) + 1; });
+  (_posPorTipo||[]).forEach(p => { if (p.id_tipo_time && !p.data_fim && !posicaoMesclada(p)) _qtdPosPorTipo[p.id_tipo_time] = (_qtdPosPorTipo[p.id_tipo_time]||0) + 1; });
   const tiposUnicos = tiposSemDuplicar(tipos, _qtdPosPorTipo);
   // Se o time já está num tipo duplicado/órfão, ele continua na lista (pelo valor
   // atual) para a troca ser decisão do usuário, não efeito colateral silencioso.

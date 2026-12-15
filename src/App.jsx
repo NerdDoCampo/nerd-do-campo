@@ -8,6 +8,7 @@ const SUPABASE_KEY = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiI
 
 // Nome comparável: sem acento/caixa/espaço repetido.
 const nomeNormalizado = (s) => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+const nomePosicaoLimpo = (nome) => { let n = String(nome || "").trim(); const re = /\s*\(duplicad[ao] mesclad[ao] em #\d+\)\s*$/i; while (re.test(n)) n = n.replace(re, "").trim(); return n; };
 // Tipos sem duplicar por nome normalizado; entre duplicados fica o que TEM
 // posições (o órfão sem posições deixava o time novo sem posição nenhuma).
 function tiposSemDuplicar(tipos, qtdPosicoes) {
@@ -917,7 +918,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                   }
                   <div style={{ minWidth:0 }}>
                     <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                    <div style={{ fontSize:10, color:C.dim }}>{p.posicao?.nome}</div>
+                    <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
                   </div>
                   {p.capitao==="S" && <span title="Capitão" style={{ fontSize:14, marginLeft:"auto" }}>©</span>}
                 </div>
@@ -935,7 +936,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                     <div style={{ width:28, height:28, borderRadius:"50%", background:C.border, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:C.dim, fontSize:11, flexShrink:0 }}>{p.camisa}</div>
                     <div style={{ minWidth:0 }}>
                       <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                      <div style={{ fontSize:10, color:C.dim }}>{p.posicao?.nome}</div>
+                      <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
                     </div>
                   </div>
                 ))}
@@ -1023,10 +1024,10 @@ function Elenco({ time, temporada }) {
   if (loading) return <Spinner />;
   const ativos = (jogadores||[]).filter(j => !j.data_fim);
   // Agrupa por posição, ordenando os grupos pela coluna 'ordem' da posição
-  const grupos = [...new Set(ativos.map(j => j.posicao?.nome).filter(Boolean))]
+  const grupos = [...new Set(ativos.map(j => nomePosicaoLimpo(j.posicao?.nome)).filter(Boolean))]
     .sort((a, b) => {
-      const ordemA = ativos.find(j => j.posicao?.nome === a)?.posicao?.ordem ?? 999;
-      const ordemB = ativos.find(j => j.posicao?.nome === b)?.posicao?.ordem ?? 999;
+      const ordemA = ativos.find(j => nomePosicaoLimpo(j.posicao?.nome) === a)?.posicao?.ordem ?? 999;
+      const ordemB = ativos.find(j => nomePosicaoLimpo(j.posicao?.nome) === b)?.posicao?.ordem ?? 999;
       return ordemA - ordemB;
     });
   const uniformes = [
@@ -1077,7 +1078,7 @@ function Elenco({ time, temporada }) {
         </div>
       </Card>
       {grupos.map(grupo => {
-        const jogs = ativos.filter(j => j.posicao?.nome === grupo)
+        const jogs = ativos.filter(j => nomePosicaoLimpo(j.posicao?.nome) === grupo)
           .sort((a, b) => {
             const na = Number(a.camisa), nb = Number(b.camisa);
             if (!isNaN(na) && !isNaN(nb)) return na - nb;
@@ -1412,9 +1413,9 @@ function ModalSolicitacao({ onClose }) {
   const tsAbertura = useState(() => Date.now())[0];      // anti-bot: tempo mínimo de preenchimento
   const [erro, setErro]     = useState("");
   const { data: tipos } = useQuery(() => sb(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
-  const { data: _posPorTipo } = useQuery(() => sb(`posicao?select=id_tipo_time`).catch(() => []));
+  const { data: _posPorTipo } = useQuery(() => sb(`posicao?select=id_tipo_time,nome,data_fim`).catch(() => []));
   const _qtdPosPorTipo = {};
-  (_posPorTipo||[]).forEach(p => { if (p.id_tipo_time) _qtdPosPorTipo[p.id_tipo_time] = (_qtdPosPorTipo[p.id_tipo_time]||0) + 1; });
+  (_posPorTipo||[]).forEach(p => { if (p.id_tipo_time && !p.data_fim && nomePosicaoLimpo(p.nome) === String(p.nome||'').trim()) _qtdPosPorTipo[p.id_tipo_time] = (_qtdPosPorTipo[p.id_tipo_time]||0) + 1; });
   const tiposUnicos = tiposSemDuplicar(tipos, _qtdPosPorTipo);
   // Cidades da UF selecionada (dropdown encadeado)
   const { data: cidadesUf } = useQuery(() => uf ? sb(`cidade?estado=eq.${uf}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [uf]);

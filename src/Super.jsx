@@ -20,6 +20,11 @@ let REFRESH_TOKEN = sessionStorage.getItem("ndc_super_refresh") || null;
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 // Nome comparável: sem acento/caixa/espaço repetido ("Futebol  de Campo" = "futebol de campo").
 const nomeNormalizado = (s) => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+// Duplicada mesclada pelo SQL (inativa + sufixo no nome) não é posição de verdade:
+// some da gestão e das seleções; o histórico continua no banco.
+const RE_POSICAO_MESCLADA = /\s*\(duplicad[ao] mesclad[ao] em #\d+\)\s*$/i;
+const posicaoMesclada = (pos) => RE_POSICAO_MESCLADA.test(String(pos?.nome || ""));
+const posicaoAtivaLimpa = (pos) => !!pos && !pos.data_fim && !posicaoMesclada(pos);
 
 async function sbAuth(path, body) {
   const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
@@ -3230,7 +3235,9 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
   const { data: posicoes, loading, reload } = useQuery(() => api.get(`posicao?id_tipo_time=eq.${tipo.id_tipo_time}&select=*&order=ordem.asc,nome.asc`), [tipo]);
   const [form, setForm] = useState(null); // {nome, ordem, id_posicao_pai, descricao} ou null
   const [saving, setSaving] = useState(false);
-  const lista = posicoes || [];
+  const listaBruta = posicoes || [];
+  const lista = listaBruta.filter(posicaoAtivaLimpa);
+  const qtdOcultas = listaBruta.length - lista.length;
   const grupos = lista.filter(p => !p.id_posicao_pai);
 
   function abrirNovo() { setForm({ nome:"", ordem:"", id_posicao_pai:"", descricao:"" }); }
@@ -3241,8 +3248,8 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
     // Não duplicar posição no mesmo tipo (nome normalizado) — confere no banco,
     // não só na lista em tela, para não passar em corrida/duplo clique.
     try {
-      const atuais = await api.get(`posicao?id_tipo_time=eq.${tipo.id_tipo_time}&select=id_posicao,nome`);
-      const repetida = (atuais||[]).find(p => nomeNormalizado(p.nome) === nomeNormalizado(form.nome) && p.id_posicao !== form.id_posicao);
+      const atuais = await api.get(`posicao?id_tipo_time=eq.${tipo.id_tipo_time}&select=id_posicao,nome,data_fim`);
+      const repetida = (atuais||[]).filter(posicaoAtivaLimpa).find(p => nomeNormalizado(p.nome) === nomeNormalizado(form.nome) && p.id_posicao !== form.id_posicao);
       if (repetida) { show(`Já existe a posição "${repetida.nome}" neste tipo. Nada foi duplicado.`); return; }
     } catch { /* sem a conferência, segue: o índice único do banco é a última trava */ }
     setSaving(true);
@@ -3273,6 +3280,7 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
         <div style={{ fontSize:13, color:C.dim }}>
           Defina as posições disponíveis para times do tipo <b style={{color:C.cream}}>{tipo.descricao}</b>.
           Você pode criar posições simples (planas) ou agrupá-las indicando um grupo (posição-pai).
+          {qtdOcultas > 0 && <div style={{ marginTop:6 }}>ℹ️ {qtdOcultas} posição(ões) duplicada(s)/inativa(s) oculta(s) desta lista (histórico preservado no banco).</div>}
         </div>
         {loading ? <Spinner/> : (
           <div style={{ border:`1px solid ${C.border}`, borderRadius:8, overflow:"hidden" }}>
@@ -3473,7 +3481,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.1";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.42.2";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
