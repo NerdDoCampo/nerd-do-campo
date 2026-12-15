@@ -181,17 +181,17 @@ function Modal({ title, children, onClose, size="md" }) {
     <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} className="ndc-modal-overlay"
       style={{ position:"fixed", inset:0, background:"#00000088", display:"flex", alignItems:"center", justifyContent:"center", zIndex:500, padding:24 }}>
       <style>{`
-        @media(max-width:560px){
-          .ndc-modal-card{ max-width:100% !important; width:100% !important; max-height:100dvh !important;
-            height:100dvh; border-radius:0 !important; }
-          .ndc-modal-overlay{ padding:0 !important; }
+        @media(max-width:768px){
+          .ndc-modal-card{ max-width:92vw !important; width:100% !important; max-height:90dvh !important; }
+          .ndc-modal-overlay{ padding:12px !important; }
+          .ndc-modal-fechar{min-width:44px; min-height:44px;}
         }
       `}</style>
       <Card className="ndc-modal-card" style={{ width:"100%", maxWidth:larguras[size]||560, maxHeight:"90vh", overflowY:"auto" }}>
         <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline:"none" }}>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 20px", borderBottom:`1px solid ${C.border}` }}>
             <span id={titleId} style={{ fontWeight:700, fontSize:16, textTransform:"uppercase", letterSpacing:"0.06em", color:C.cream }}>{title}</span>
-            <button onClick={onClose} aria-label="Fechar" style={{ background:"none", border:"none", color:C.dim, fontSize:20, cursor:"pointer", lineHeight:1, padding:8, margin:-8 }}>✕</button>
+            <button className="ndc-modal-fechar" onClick={onClose} aria-label="Fechar" style={{ background:"none", border:"none", color:C.dim, fontSize:20, cursor:"pointer", lineHeight:1, padding:8, margin:-8 }}>✕</button>
           </div>
           <div style={{ padding:20 }}>{children}</div>
         </div>
@@ -316,6 +316,7 @@ function LoginSuper({ onLogin, aviso }) {
 
   return (
     <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:16, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+      <style>{`html,body{overflow-x:clip;max-width:100vw;} @media(max-width:768px){button{min-height:44px;} input,select,textarea{min-height:44px;max-width:100%;box-sizing:border-box;}}`}</style>
       <style>{`:focus-visible{outline:2px solid ${C.gold} !important;outline-offset:2px;border-radius:8px;}`}</style>
       <Card style={{ width:"100%", maxWidth:380, padding:"32px 24px" }}>
         <div style={{ textAlign:"center", marginBottom:32 }}>
@@ -665,7 +666,7 @@ function DashboardSuper() {
             </div>
           )}
         </div>
-        <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
+        <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {[["Time","nome"],["Status","status"],["Nível","nivel_mensalidade"],["Temporadas",null],["Admins",null],["Telefone",null],["Atividade","ultima_atividade"],["Fundação","data_fundacao"],["Observação",null],["Ações",null]].map(([h,campo]) => (
               <th key={h} onClick={campo ? () => alternarOrdem(campo) : undefined}
@@ -677,40 +678,40 @@ function DashboardSuper() {
           <tbody>
             {(times||[]).map((t,i) => (
               <tr key={t.id_time} style={{ background:i%2===0?C.surface:C.bg }}>
-                <td style={{ padding:"13px 16px", fontWeight:700, color:C.cream }}>
+                <td className="td-titulo" style={{ padding:"13px 16px", fontWeight:700, color:C.cream }}>
                   {t.nome}
                 </td>
-                <td style={{ padding:"13px 16px" }}>
+                <td data-label="Status" style={{ padding:"13px 16px" }}>
                   <span style={{ color: t.status==="Inativo" ? C.loss : C.win, fontWeight:700, fontSize:12 }}>
                     {t.status==="Inativo" ? "🔴 Inativo" : "🟢 Ativo"}
                   </span>
                 </td>
-                <td style={{ padding:"13px 16px", whiteSpace:"nowrap" }}>
+                <td data-label="Nível" style={{ padding:"13px 16px", whiteSpace:"nowrap" }}>
                   <span style={{ background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 10px", fontSize:12, fontWeight:700, whiteSpace:"nowrap" }}>
                     Nível {t.nivel_mensalidade||1}
                   </span>
                 </td>
-                <td style={{ padding:"13px 16px", color:C.dim }}>{t.temporada?.length||0}</td>
-                <td style={{ padding:"13px 16px", color:C.dim }}>{(t.usuario_time||[]).filter(u=>u.role==="admin").length}</td>
-                <td style={{ padding:"13px 16px", whiteSpace:"nowrap", fontSize:13 }}>{(() => {
+                <td data-label="Temporadas" style={{ padding:"13px 16px", color:C.dim }}>{t.temporada?.length||0}</td>
+                <td data-label="Admins" style={{ padding:"13px 16px", color:C.dim }}>{(t.usuario_time||[]).filter(u=>u.role==="admin").length}</td>
+                <td data-label="Telefone" style={{ padding:"13px 16px", whiteSpace:"nowrap", fontSize:13 }}>{(() => {
                   const tel = t.telefone || mapaSolTel[t.id_time];
                   if (!tel) return <span style={{ color:C.dim }}>—</span>;
                   const dig = String(tel).replace(/\D/g, "");
                   const num = dig.startsWith("55") ? dig : "55" + dig;
                   return <a href={`https://wa.me/${num}`} target="_blank" rel="noopener noreferrer" style={{ color:C.win, textDecoration:"none", fontWeight:700 }}>📱 {tel}</a>;
                 })()}</td>
-                <td style={{ padding:"13px 16px", fontSize:13 }}>{(() => {
+                <td data-label="Atividade" style={{ padding:"13px 16px", fontSize:13 }}>{(() => {
                   if (!t.ultima_atividade) return <span style={{ color:C.dim }}>—</span>;
                   const dias = Math.floor((Date.now() - new Date(t.ultima_atividade).getTime()) / (24*60*60*1000));
                   const cor = dias <= faixaAtivo ? C.win : (dias <= faixaRisco ? C.gold : C.loss);
                   const txt = dias === 0 ? "hoje" : dias === 1 ? "ontem" : dias < 30 ? `há ${dias} dias` : dias < 60 ? "há ~1 mês" : dias < 365 ? `há ${Math.round(dias/30)} meses` : "há +1 ano";
                   return <span style={{ display:"inline-flex", alignItems:"center", gap:6, color:cor }}><span style={{ width:8, height:8, borderRadius:"50%", background:cor }}/>{txt}</span>;
                 })()}</td>
-                <td style={{ padding:"13px 16px", color:C.dim, fontSize:13 }}>{t.data_fundacao?new Date(t.data_fundacao).getFullYear():"—"}</td>
-                <td style={{ padding:"13px 16px", color:C.cream, fontSize:13, maxWidth:240 }}>
+                <td data-label="Fundação" style={{ padding:"13px 16px", color:C.dim, fontSize:13 }}>{t.data_fundacao?new Date(t.data_fundacao).getFullYear():"—"}</td>
+                <td data-label="Observação" style={{ padding:"13px 16px", color:C.cream, fontSize:13, maxWidth:240 }}>
                   <CelulaObservacao time={t} show={show} reload={reload} />
                 </td>
-                <td style={{ padding:"13px 16px", display:"flex", gap:6, flexWrap:"wrap" }}>
+                <td className="td-acoes" style={{ padding:"13px 16px", display:"flex", gap:6, flexWrap:"wrap" }}>
                   <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>{ setTimeSelecionado(t); setModalNovoUser(true); }}>
                     + Admin
                   </Btn>
@@ -871,30 +872,30 @@ function UsuariosTable({ times, reload, show, onPermissoes }) {
           </span>
         )}
       </div>
-      <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
+      <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
       <thead><tr style={{ background:C.surf2 }}>
         {["E-mail","Último Acesso","Time","Telefone","Role","Criado em","Ações"].map(h => <th key={h} style={{ padding:"10px 16px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
       </tr></thead>
       <tbody>
         {(vinculos||[]).filter(v => !filtroEmail || (v.email||"").toLowerCase().includes(filtroEmail.toLowerCase())).map((v,i) => (
           <tr key={v.id} style={{ background:i%2===0?C.surface:C.bg }}>
-            <td style={{ padding:"12px 16px", color:C.cream, fontSize:13 }}>{v.email || v.user_id?.substring(0,8)+"..."}</td>
-            <td style={{ padding:"12px 16px", color:C.dim, fontSize:12 }}>{v.last_sign_in_at ? new Date(v.last_sign_in_at).toLocaleDateString(localeNerd()) : "Nunca"}</td>
-            <td style={{ padding:"12px 16px", fontWeight:700, color:C.cream }}>{v.nome_time||"—"}</td>
-            <td style={{ padding:"12px 16px", whiteSpace:"nowrap", fontSize:12 }}>{(() => {
+            <td className="td-titulo" style={{ padding:"12px 16px", color:C.cream, fontSize:13 }}>{v.email || v.user_id?.substring(0,8)+"..."}</td>
+            <td data-label="Último Acesso" style={{ padding:"12px 16px", color:C.dim, fontSize:12 }}>{v.last_sign_in_at ? new Date(v.last_sign_in_at).toLocaleDateString(localeNerd()) : "Nunca"}</td>
+            <td data-label="Time" style={{ padding:"12px 16px", fontWeight:700, color:C.cream }}>{v.nome_time||"—"}</td>
+            <td data-label="Telefone" style={{ padding:"12px 16px", whiteSpace:"nowrap", fontSize:12 }}>{(() => {
               const tel = mapaTelAdmin[v.id] || mapaTelUsu[v.id_time];
               if (!tel) return <span style={{ color:C.dim }}>—</span>;
               const dig = String(tel).replace(/\D/g, "");
               const num = dig.startsWith("55") ? dig : "55" + dig;
               return <a href={`https://wa.me/${num}`} target="_blank" rel="noopener noreferrer" style={{ color:C.win, textDecoration:"none", fontWeight:700 }}>📱 {tel}</a>;
             })()}</td>
-            <td style={{ padding:"12px 16px" }}>
+            <td data-label="Role" style={{ padding:"12px 16px" }}>
               <span style={{ background:v.role==="superadmin"?C.gold+"33":v.role==="admin"?C.win+"33":C.surf2, color:v.role==="superadmin"?C.gold:v.role==="admin"?C.win:C.dim, border:`1px solid ${v.role==="superadmin"?C.gold:v.role==="admin"?C.win:C.border}55`, borderRadius:6, padding:"2px 10px", fontSize:11, fontWeight:700, textTransform:"uppercase" }}>
                 {v.role}
               </span>
             </td>
-            <td style={{ padding:"12px 16px", color:C.dim, fontSize:13 }}>{new Date(v.criado_em).toLocaleDateString(localeNerd())}</td>
-            <td style={{ padding:"12px 16px", display:"flex", gap:6 }}>
+            <td data-label="Criado em" style={{ padding:"12px 16px", color:C.dim, fontSize:13 }}>{new Date(v.criado_em).toLocaleDateString(localeNerd())}</td>
+            <td className="td-acoes" style={{ padding:"12px 16px", display:"flex", gap:6 }}>
               {v.role !== "superadmin" && (
                 <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }}
                   onClick={() => onPermissoes && onPermissoes({ user_id: v.user_id, id_time: v.id_time, nome: v.email || v.user_id })}>
@@ -963,7 +964,7 @@ function FormNovoTime({ onSalvo, show }) {
         <Input label="Períodos" type="number" value={form.quantidade_periodos} onChange={e=>set("quantidade_periodos",e.target.value)}/>
         <Input label="Min/Período" type="number" value={form.minutos_padrao_periodo} onChange={e=>set("minutos_padrao_periodo",e.target.value)}/>
       </div>
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+      <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
         <Input label="Técnico" value={form.tecnico} onChange={e=>set("tecnico",e.target.value)}/>
         <Input label="Presidente" value={form.presidente} onChange={e=>set("presidente",e.target.value)}/>
       </div>
@@ -1859,7 +1860,7 @@ nerddocampo.com.br/admin`;
             Nenhuma solicitação {filtro !== "todos" ? filtro : ""} encontrada.
           </div>
         ) : (
-          <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+          <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {["Data","Time","Tipo","Cidade","Responsável","E-mail","Telefone","Status","Ações"].map(h => (
                 <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
@@ -1871,20 +1872,20 @@ nerddocampo.com.br/admin`;
                 const ehSelf = s.origem === "self";
                 return (
                   <tr key={s.id} style={{ background:i%2===0?C.surface:C.bg }}>
-                    <td style={{ padding:"11px 14px", color:C.dim, fontSize:11, whiteSpace:"nowrap" }}>{new Date(s.criado_em).toLocaleDateString(localeNerd())}</td>
-                    <td style={{ padding:"11px 14px", fontWeight:700, color:C.cream }}>{s.nome_time}</td>
-                    <td style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{(tipos||[]).find(t => String(t.id_tipo_time) === String(s.id_tipo_time))?.descricao || "—"}</td>
-                    <td style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{s.cidade || "—"}</td>
-                    <td style={{ padding:"11px 14px", color:C.dim }}>{s.nome_responsavel}</td>
-                    <td style={{ padding:"11px 14px", color:C.gold, fontSize:12 }}>{s.email_responsavel}</td>
-                    <td style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{s.telefone}</td>
-                    <td style={{ padding:"11px 14px" }}>
+                    <td data-label="Data" style={{ padding:"11px 14px", color:C.dim, fontSize:11, whiteSpace:"nowrap" }}>{new Date(s.criado_em).toLocaleDateString(localeNerd())}</td>
+                    <td className="td-titulo" style={{ padding:"11px 14px", fontWeight:700, color:C.cream }}>{s.nome_time}</td>
+                    <td data-label="Tipo" style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{(tipos||[]).find(t => String(t.id_tipo_time) === String(s.id_tipo_time))?.descricao || "—"}</td>
+                    <td data-label="Cidade" style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{s.cidade || "—"}</td>
+                    <td data-label="Responsável" style={{ padding:"11px 14px", color:C.dim }}>{s.nome_responsavel}</td>
+                    <td data-label="E-mail" style={{ padding:"11px 14px", color:C.gold, fontSize:12 }}>{s.email_responsavel}</td>
+                    <td data-label="Telefone" style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{s.telefone}</td>
+                    <td data-label="Status" style={{ padding:"11px 14px" }}>
                       <span style={{ background:cfg.cor+"22", color:cfg.cor, border:`1px solid ${cfg.cor}44`, borderRadius:6, padding:"2px 10px", fontSize:11, fontWeight:700 }}>
                         {cfg.label}
                       </span>
                       {ehSelf && <span title="Time criado por autocadastro (acesso na hora)" style={{ marginLeft:6, background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px", fontSize:10, fontWeight:700 }}>🆕 self</span>}
                     </td>
-                    <td style={{ padding:"11px 14px" }}>
+                    <td className="td-acoes" style={{ padding:"11px 14px" }}>
                       {s.status === "pendente" && (
                         <Btn style={{ fontSize:11, padding:"5px 12px" }} onClick={() => abrirAprovar(s)}>
                           Analisar
@@ -1910,7 +1911,7 @@ nerddocampo.com.br/admin`;
             {/* Dados da solicitação */}
             <div style={{ background:C.surf2, borderRadius:10, padding:16 }}>
               <div style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase", marginBottom:10 }}>Dados da Solicitação</div>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, fontSize:12 }}>
+              <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, fontSize:12 }}>
                 {[
                   ["Time",          modalSol.nome_time],
                   ["Tipo",          (tipos||[]).find(t => String(t.id_tipo_time) === String(modalSol.id_tipo_time))?.descricao || "—"],
@@ -2812,7 +2813,7 @@ function CrudMensalidadeTimes({ show }) {
             </span>
           )}
         </div>
-        <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+        <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
           {timesSelec.length > 0 && (
             <caption style={{ captionSide:"top", padding:0 }}>
               <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:10, background:C.gold+"18", border:`1px solid ${C.gold}55`, borderRadius:10, padding:"12px 16px", marginBottom:10 }}>
@@ -2845,32 +2846,32 @@ function CrudMensalidadeTimes({ show }) {
               const pago = t.pag?.valor_pago || 0;
               return (
                 <tr key={t.id_time} style={{ background: selecionados.has(t.id_time) ? C.gold+"18" : (i%2===0?C.surface:C.bg) }}>
-                  <td style={{ padding:"11px 14px", textAlign:"center" }}>
+                  <td className="td-acoes" style={{ padding:"11px 14px", textAlign:"center" }}>
                     {(t.status !== "pago" && t.status !== "isento")
                       ? <input type="checkbox" checked={selecionados.has(t.id_time)} onChange={() => toggleSelecao(t.id_time)}
                           style={{ cursor:"pointer", width:16, height:16 }}/>
                       : null}
                   </td>
-                  <td style={{ padding:"11px 14px", fontWeight:700, color:C.cream }}>{t.nome}</td>
-                  <td style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{(() => {
+                  <td className="td-titulo" style={{ padding:"11px 14px", fontWeight:700, color:C.cream }}>{t.nome}</td>
+                  <td data-label="Admin" style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{(() => {
                     const admins = mapaAdmins[t.id_time] || [];
                     if (admins.length === 0) return <span style={{ color:C.dim }}>—</span>;
                     return <span title={admins.join(", ")}>{admins[0]}{admins.length > 1 ? <b style={{ color:C.gold }}> +{admins.length-1}</b> : ""}</span>;
                   })()}</td>
-                  <td style={{ padding:"11px 14px", color:C.dim }}>Nível {t.nivel_mensalidade||1}</td>
-                  <td style={{ padding:"11px 14px" }}>
+                  <td data-label="Nível" style={{ padding:"11px 14px", color:C.dim }}>Nível {t.nivel_mensalidade||1}</td>
+                  <td data-label="Status" style={{ padding:"11px 14px" }}>
                     <span style={{ background:cfg.cor+"22", color:cfg.cor, border:`1px solid ${cfg.cor}44`, borderRadius:6, padding:"2px 10px", fontSize:11, fontWeight:700 }}>
                       {cfg.icon} {cfg.label}
                     </span>
                   </td>
-                  <td style={{ padding:"11px 14px", color:C.dim }}>{t.status==="isento" ? "—" : fmtBRL(esperado)}</td>
-                  <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fmtBRL(pago) : "—"}</td>
-                  <td style={{ padding:"11px 14px" }}>
+                  <td data-label="Esperado" style={{ padding:"11px 14px", color:C.dim }}>{t.status==="isento" ? "—" : fmtBRL(esperado)}</td>
+                  <td data-label="Pago" style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fmtBRL(pago) : "—"}</td>
+                  <td data-label="Comprovante" style={{ padding:"11px 14px" }}>
                     {t.pag?.comprovante_url
                       ? <a href={t.pag.comprovante_url} target="_blank" rel="noopener noreferrer" style={{ color:C.gold, fontSize:12, textDecoration:"none" }}>📎 Ver</a>
                       : <span style={{ color:C.dim, fontSize:12 }}>—</span>}
                   </td>
-                  <td style={{ padding:"11px 14px", display:"flex", gap:6 }}>
+                  <td className="td-acoes" style={{ padding:"11px 14px", display:"flex", gap:6 }}>
                     {t.status !== "pago" && t.status !== "isento" && (
                       <Btn style={{ fontSize:11, padding:"4px 10px", background:C.win, color:"white" }}
                         onClick={() => marcarPago(t)}>✅ Pago</Btn>
@@ -2907,7 +2908,7 @@ function CrudMensalidadeTimes({ show }) {
               🎉 Nenhum time inadimplente! Todos em dia.
             </div>
           ) : (
-            <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+            <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
               <thead><tr style={{ background:C.surf2 }}>
                 {["Time","Meses em Aberto","Débito Total","Qtde"].map(h => (
                   <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
@@ -2916,8 +2917,8 @@ function CrudMensalidadeTimes({ show }) {
               <tbody>
                 {inadimplentes.map((t,i) => (
                   <tr key={t.id_time} style={{ background:i%2===0?C.surface:C.bg }}>
-                    <td style={{ padding:"12px 14px", fontWeight:700, color:C.cream }}>{t.nome}</td>
-                    <td style={{ padding:"12px 14px" }}>
+                    <td className="td-titulo" style={{ padding:"12px 14px", fontWeight:700, color:C.cream }}>{t.nome}</td>
+                    <td data-label="Meses em Aberto" style={{ padding:"12px 14px" }}>
                       <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
                         {t.debitos.map(d => (
                           <span key={d.id_mensalidade_time} style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700 }}>
@@ -2926,8 +2927,8 @@ function CrudMensalidadeTimes({ show }) {
                         ))}
                       </div>
                     </td>
-                    <td style={{ padding:"12px 14px", color:C.loss, fontWeight:800, fontSize:15 }}>{fmtBRL(t.totalDev)}</td>
-                    <td style={{ padding:"12px 14px", color:C.dim, fontSize:12 }}>{t.debitos.length} mês(es)</td>
+                    <td data-label="Débito Total" style={{ padding:"12px 14px", color:C.loss, fontWeight:800, fontSize:15 }}>{fmtBRL(t.totalDev)}</td>
+                    <td data-label="Qtde" style={{ padding:"12px 14px", color:C.dim, fontSize:12 }}>{t.debitos.length} mês(es)</td>
                   </tr>
                 ))}
               </tbody>
@@ -2947,7 +2948,7 @@ function CrudMensalidadeTimes({ show }) {
             <button onClick={() => setAnoSel(a=>a+1)}
               style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:6, color:C.dim, cursor:"pointer", padding:"4px 12px", fontFamily:"inherit", fontSize:16 }}>›</button>
           </div>
-          <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+          <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {["Mês","Pagos","Parciais","Não Pagos","Isentos","Arrecadado","A Receber"].map(h => (
                 <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
@@ -2968,15 +2969,15 @@ function CrudMensalidadeTimes({ show }) {
                 return (
                   <tr key={m} style={{ background: ehAtual ? C.gold+"11" : idx%2===0?C.surface:C.bg, cursor:"pointer" }}
                     onClick={() => { setMesSel(m); setAbaRel("mensal"); }}>
-                    <td style={{ padding:"11px 14px", fontWeight: ehAtual ? 800 : 400, color: ehAtual ? C.gold : C.cream }}>
+                    <td className="td-titulo" style={{ padding:"11px 14px", fontWeight: ehAtual ? 800 : 400, color: ehAtual ? C.gold : C.cream }}>
                       {mes} {ehAtual && "← atual"}
                     </td>
-                    <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pagos}</td>
-                    <td style={{ padding:"11px 14px", color:C.gold }}>{parciais}</td>
-                    <td style={{ padding:"11px 14px", color:C.loss }}>{nao_pagos}</td>
-                    <td style={{ padding:"11px 14px", color:C.dim }}>{isentos}</td>
-                    <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{arrec>0?fmtBRL(arrec):"—"}</td>
-                    <td style={{ padding:"11px 14px", color:pend>0?C.loss:C.dim }}>{pend>0?fmtBRL(pend):"—"}</td>
+                    <td data-label="Pagos" style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pagos}</td>
+                    <td data-label="Parciais" style={{ padding:"11px 14px", color:C.gold }}>{parciais}</td>
+                    <td data-label="Não Pagos" style={{ padding:"11px 14px", color:C.loss }}>{nao_pagos}</td>
+                    <td data-label="Isentos" style={{ padding:"11px 14px", color:C.dim }}>{isentos}</td>
+                    <td data-label="Arrecadado" style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{arrec>0?fmtBRL(arrec):"—"}</td>
+                    <td data-label="A Receber" style={{ padding:"11px 14px", color:pend>0?C.loss:C.dim }}>{pend>0?fmtBRL(pend):"—"}</td>
                   </tr>
                 );
               })}
@@ -3015,7 +3016,7 @@ function CrudMensalidadeTimes({ show }) {
             </div>
             {/* Valores */}
             {form.status !== "isento" && (
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+              <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
                 <Input label="Valor Esperado (R$)" type="number" min="0" step="0.01"
                   value={form.valor_esperado||""} onChange={e => setF("valor_esperado", e.target.value)}/>
                 <Input label={form.status==="parcial" ? "Valor Pago (parcial)" : "Valor Pago (R$)"}
@@ -3087,7 +3088,7 @@ function AjudaSuper() {
           Guia completo de gestão do sistema: times, mensalidades, solicitações,
           tipos, configurações, permissões e os fluxos do dia a dia.
         </div>
-        <a href="/manual-super.pdf?v=1.47.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual-super.pdf?v=1.47.1" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -3179,20 +3180,20 @@ function GestaoCidades({ show }) {
 
       {loading ? <Spinner /> : (
         <Card style={{ padding:0, overflow:"hidden" }}>
-          <div style={{ overflowX:"auto" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
+          <div style={{ overflowX:"auto" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {["Cidade","UF","Latitude","Longitude",""].map(h => <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {lista.length === 0
-                ? <tr><td colSpan={5} style={{ padding:"18px 14px", textAlign:"center", color:C.dim }}>Nenhuma cidade encontrada.</td></tr>
+                ? <tr><td className="td-vazio" colSpan={5} style={{ padding:"18px 14px", textAlign:"center", color:C.dim }}>Nenhuma cidade encontrada.</td></tr>
                 : lista.map((c, i) => (
                   <tr key={c.id_cidade} style={{ background:i%2===0?C.surface:C.bg }}>
-                    <td style={{ padding:"10px 14px", fontWeight:700, color:C.cream }}>{c.nome}</td>
-                    <td style={{ padding:"10px 14px", color:C.dim }}>{c.estado}</td>
-                    <td style={{ padding:"10px 14px", color:C.dim, fontSize:12 }}>{c.latitude ?? "—"}</td>
-                    <td style={{ padding:"10px 14px", color:C.dim, fontSize:12 }}>{c.longitude ?? "—"}</td>
-                    <td style={{ padding:"10px 14px", display:"flex", gap:6 }}>
+                    <td className="td-titulo" style={{ padding:"10px 14px", fontWeight:700, color:C.cream }}>{c.nome}</td>
+                    <td data-label="UF" style={{ padding:"10px 14px", color:C.dim }}>{c.estado}</td>
+                    <td data-label="Latitude" style={{ padding:"10px 14px", color:C.dim, fontSize:12 }}>{c.latitude ?? "—"}</td>
+                    <td data-label="Longitude" style={{ padding:"10px 14px", color:C.dim, fontSize:12 }}>{c.longitude ?? "—"}</td>
+                    <td className="td-acoes" style={{ padding:"10px 14px", display:"flex", gap:6 }}>
                       <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }} onClick={() => abrirEditar(c)}>Editar</Btn>
                       <Btn variant="danger" style={{ fontSize:11, padding:"4px 10px" }} onClick={() => excluir(c)}>Excluir</Btn>
                     </td>
@@ -3305,7 +3306,7 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
           <div style={{ border:`1px solid ${C.gold}`, borderRadius:8, padding:12, display:"flex", flexDirection:"column", gap:10 }}>
             <div style={{ fontSize:12, fontWeight:700, color:C.gold, textTransform:"uppercase" }}>{form.id_posicao ? "Editar posição" : "Nova posição"}</div>
             <Input label="Nome *" value={form.nome} onChange={e => setForm(f => ({...f, nome:e.target.value}))} placeholder="Ex: Goleiro, Fixo, Ala, Pivô"/>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
               <Input label="Ordem" type="number" value={form.ordem} onChange={e => setForm(f => ({...f, ordem:e.target.value}))} placeholder="Ex: 1"/>
               <Select label="Grupo (opcional)" value={form.id_posicao_pai} onChange={e => setForm(f => ({...f, id_posicao_pai:e.target.value}))}>
                 <option value="">Sem grupo (plana)</option>
@@ -3400,7 +3401,7 @@ function CrudTipoTime({ show }) {
           <div style={{ fontSize:16, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:C.cream }}>⚽ Tipos de Time</div>
           <Btn onClick={abrirNovo}>+ Novo Tipo</Btn>
         </div>
-        <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
+        <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {["Descrição","Status","Titulares","Períodos","Min/Período","Acrésc.","Ações"].map(h => (
               <th key={h} style={{ padding:"10px 16px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>
@@ -3409,17 +3410,17 @@ function CrudTipoTime({ show }) {
           <tbody>
             {(tipos||[]).map((t,i) => (
               <tr key={t.id_tipo_time} style={{ background:i%2===0?C.surface:C.bg }}>
-                <td style={{ padding:"13px 16px", fontWeight:700, color:C.cream }}>{t.descricao}</td>
-                <td style={{ padding:"13px 16px" }}>
+                <td className="td-titulo" style={{ padding:"13px 16px", fontWeight:700, color:C.cream }}>{t.descricao}</td>
+                <td data-label="Status" style={{ padding:"13px 16px" }}>
                   <span style={{ color: t.status==="Ativo" ? C.win : C.dim, fontWeight:700, fontSize:12 }}>
                     {t.status==="Ativo" ? "🟢 Ativo" : "🔴 Inativo"}
                   </span>
                 </td>
-                <td style={{ padding:"13px 16px", color:C.dim }}>{t.numero_titulares}</td>
-                <td style={{ padding:"13px 16px", color:C.dim }}>{t.quantidade_periodos}</td>
-                <td style={{ padding:"13px 16px", color:C.dim }}>{t.minutos_padrao_periodo} min</td>
-                <td style={{ padding:"13px 16px", color:C.dim }}>{t.permite_acrescimos==="S" ? "Sim" : "Não"}</td>
-                <td style={{ padding:"13px 16px", display:"flex", gap:8 }}>
+                <td data-label="Titulares" style={{ padding:"13px 16px", color:C.dim }}>{t.numero_titulares}</td>
+                <td data-label="Períodos" style={{ padding:"13px 16px", color:C.dim }}>{t.quantidade_periodos}</td>
+                <td data-label="Min/Período" style={{ padding:"13px 16px", color:C.dim }}>{t.minutos_padrao_periodo} min</td>
+                <td data-label="Acréscimos" style={{ padding:"13px 16px", color:C.dim }}>{t.permite_acrescimos==="S" ? "Sim" : "Não"}</td>
+                <td className="td-acoes" style={{ padding:"13px 16px", display:"flex", gap:8 }}>
                   <Btn variant="secondary" style={{ fontSize:11, padding:"5px 10px" }} onClick={() => abrirEditar(t)}>Editar</Btn>
                   <Btn variant="secondary" style={{ fontSize:11, padding:"5px 10px", color:C.gold }} onClick={() => setGerenciarPos(t)}>⚽ Posições</Btn>
                   <Btn variant="secondary" style={{ fontSize:11, padding:"5px 10px", color: t.status==="Ativo" ? C.loss : C.win }} onClick={() => alterarStatus(t)}>
@@ -3436,7 +3437,7 @@ function CrudTipoTime({ show }) {
         <Modal title={modal==="novo" ? "Novo Tipo de Time" : "Editar Tipo de Time"} onClose={() => setModal(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
             <Input label="Descrição *" value={form.descricao||""} onChange={e => set("descricao", e.target.value)}/>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <div>
                 <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>Status</div>
                 <select value={form.status||"Ativo"} onChange={e => set("status", e.target.value)}
@@ -3481,7 +3482,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.47.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.47.1";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
@@ -3503,6 +3504,38 @@ export default function SuperApp() {
           .super-main{ padding:20px 12px !important; }
           input, select, textarea { max-width:100%; box-sizing:border-box; }
         }
+        /* ── v1.47.1 mobile opção A: sem rolagem lateral, toque ≥44px, tabelas → cards ── */
+        html, body { overflow-x:clip; max-width:100vw; }
+        @media(max-width:768px){
+          button{min-height:44px;}
+          input:not([type=checkbox]):not([type=radio]), select, textarea{min-height:44px; max-width:100%; box-sizing:border-box;}
+          input[type=checkbox], input[type=radio]{width:22px; height:22px; flex-shrink:0;}
+          img{max-width:100%;}
+          .tabela-cards{display:block; width:100%;}
+          .tabela-cards caption{display:block;}
+          .tabela-cards thead{display:none;}
+          .tabela-cards tbody{display:block; padding:10px;}
+          .tabela-cards tr{display:block; background:${C.surface} !important; border:1px solid ${C.border};
+            border-radius:12px; padding:10px 14px; margin-bottom:10px;}
+          .tabela-cards tr:last-child{margin-bottom:0;}
+          .tabela-cards td{display:flex !important; align-items:center; justify-content:space-between;
+            gap:12px; padding:6px 0 !important; border:none !important; text-align:right;
+            white-space:normal !important; max-width:none !important; overflow-wrap:anywhere;}
+          .tabela-cards td::before{content:attr(data-label); font-size:10px; color:${C.dim};
+            text-transform:uppercase; letter-spacing:0.06em; font-weight:700; text-align:left; flex-shrink:0;}
+          .tabela-cards td:not([data-label])::before, .tabela-cards td[data-label=""]::before{content:none;}
+          .tabela-cards td.td-titulo{font-size:16px; justify-content:flex-start;}
+          .tabela-cards td.td-titulo::before{content:none;}
+          .tabela-cards td.td-acoes{justify-content:flex-start; gap:8px; padding-top:10px !important; flex-wrap:wrap;}
+          .tabela-cards td.td-acoes::before{content:none;}
+          .tabela-cards td.td-acoes button{flex:1 1 auto; min-height:48px;}
+          .tabela-cards td.td-vazio{justify-content:center; text-align:center;}
+          .tabela-cards td.col-ocultar-mobile{display:none !important;}
+        }
+        @media(max-width:560px){
+          .form-grid-2, .form-grid-3, .form-grid-auto{grid-template-columns:1fr !important;}
+        }
+
       `}</style>
       <header className="super-header" style={{ background:"#060F1E", borderBottom:`3px solid ${C.gold}`, padding:"0 24px", display:"flex", alignItems:"center", gap:16, height:64, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 20px #00000066" }}>
         <img src="/logo.png" alt="Nerd do Campo" style={{ width:36, height:36, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>

@@ -276,6 +276,39 @@ function ConhecaConteudo() {
 
   return (
     <div style={{ minHeight:"100vh", background:C.bg, color:C.cream, fontFamily:"-apple-system, Segoe UI, Roboto, sans-serif" }}>
+      <style>{`
+        /* ── v1.47.1 mobile opção A: sem rolagem lateral, toque ≥44px, tabelas → cards ── */
+        html, body { overflow-x:clip; max-width:100vw; }
+        @media(max-width:768px){
+          button{min-height:44px;}
+          input:not([type=checkbox]):not([type=radio]), select, textarea{min-height:44px; max-width:100%; box-sizing:border-box;}
+          input[type=checkbox], input[type=radio]{width:22px; height:22px; flex-shrink:0;}
+          img{max-width:100%;}
+          .tabela-cards{display:block; width:100%;}
+          .tabela-cards caption{display:block;}
+          .tabela-cards thead{display:none;}
+          .tabela-cards tbody{display:block; padding:10px;}
+          .tabela-cards tr{display:block; background:${C.surface} !important; border:1px solid ${C.border};
+            border-radius:12px; padding:10px 14px; margin-bottom:10px;}
+          .tabela-cards tr:last-child{margin-bottom:0;}
+          .tabela-cards td{display:flex !important; align-items:center; justify-content:space-between;
+            gap:12px; padding:6px 0 !important; border:none !important; text-align:right;
+            white-space:normal !important; max-width:none !important; overflow-wrap:anywhere;}
+          .tabela-cards td::before{content:attr(data-label); font-size:10px; color:${C.dim};
+            text-transform:uppercase; letter-spacing:0.06em; font-weight:700; text-align:left; flex-shrink:0;}
+          .tabela-cards td:not([data-label])::before, .tabela-cards td[data-label=""]::before{content:none;}
+          .tabela-cards td.td-titulo{font-size:16px; justify-content:flex-start;}
+          .tabela-cards td.td-titulo::before{content:none;}
+          .tabela-cards td.td-acoes{justify-content:flex-start; gap:8px; padding-top:10px !important; flex-wrap:wrap;}
+          .tabela-cards td.td-acoes::before{content:none;}
+          .tabela-cards td.td-acoes button{flex:1 1 auto; min-height:48px;}
+          .tabela-cards td.td-vazio{justify-content:center; text-align:center;}
+          .tabela-cards td.col-ocultar-mobile{display:none !important;}
+        }
+        @media(max-width:560px){
+          .form-grid-2, .form-grid-3, .form-grid-auto{grid-template-columns:1fr !important;}
+        }
+      `}</style>
       <div style={{ maxWidth:880, margin:"0 auto", padding:"32px 20px 60px" }}>
 
         {/* topo */}
@@ -343,7 +376,7 @@ function ConhecaConteudo() {
 
         {/* Manual do usuário — disponível para quem quer se aprofundar antes */}
         <div style={{ textAlign:"center", marginBottom:40 }}>
-          <a href={`/manual.pdf?v=1.47.0`} target="_blank" rel="noopener noreferrer"
+          <a href={`/manual.pdf?v=1.47.1`} target="_blank" rel="noopener noreferrer"
             style={{ display:"inline-flex", alignItems:"center", gap:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 24px", color:C.cream, textDecoration:"none", fontSize:14, fontWeight:700 }}>
             <span style={{ fontSize:24 }}>📖</span>
             <span style={{ textAlign:"left" }}>

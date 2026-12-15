@@ -580,22 +580,22 @@ function VisaoGeralTurma({ temporada }) {
       {/* Aproveitamento dos times internos */}
       <SecTitle>🏆 Aproveitamento dos times internos</SecTitle>
       <Card style={{ padding:0, overflow:"hidden" }}>
-        <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+        <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {["Time","J","V","E","D","Gols","Aprov."].map((h,i) => <th key={i} style={{ padding:"8px 10px", textAlign:i===0?"left":"center", fontSize:10, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
           </tr></thead>
           <tbody>
             {(aprov||[]).map(t => (
               <tr key={t.id_time_interno} style={{ borderBottom:`1px solid ${C.border}` }}>
-                <td style={{ padding:"9px 10px", fontWeight:700 }}>
+                <td className="td-titulo" style={{ padding:"9px 10px", fontWeight:700 }}>
                   <span style={{ display:"inline-block", width:12, height:12, borderRadius:"50%", background:t.cor||C.dim, marginRight:8, verticalAlign:"middle", border:`1px solid ${C.border}` }} />{t.nome}
                 </td>
-                <td style={{ padding:"9px 10px", textAlign:"center" }}>{t.jogos}</td>
-                <td style={{ padding:"9px 10px", textAlign:"center", color:C.win }}>{t.vitorias}</td>
-                <td style={{ padding:"9px 10px", textAlign:"center" }}>{t.empates}</td>
-                <td style={{ padding:"9px 10px", textAlign:"center", color:C.loss }}>{t.derrotas}</td>
-                <td style={{ padding:"9px 10px", textAlign:"center", color:C.dim }}>{t.gols_pro}:{t.gols_contra}</td>
-                <td style={{ padding:"9px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{t.aproveitamento}%</td>
+                <td data-label="Jogos" style={{ padding:"9px 10px", textAlign:"center" }}>{t.jogos}</td>
+                <td data-label="Vitórias" style={{ padding:"9px 10px", textAlign:"center", color:C.win }}>{t.vitorias}</td>
+                <td data-label="Empates" style={{ padding:"9px 10px", textAlign:"center" }}>{t.empates}</td>
+                <td data-label="Derrotas" style={{ padding:"9px 10px", textAlign:"center", color:C.loss }}>{t.derrotas}</td>
+                <td data-label="Gols" style={{ padding:"9px 10px", textAlign:"center", color:C.dim }}>{t.gols_pro}:{t.gols_contra}</td>
+                <td data-label="Aproveitamento" style={{ padding:"9px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{t.aproveitamento}%</td>
               </tr>
             ))}
           </tbody>
@@ -975,7 +975,7 @@ function Calendario({ temporada }) {
       </div>
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ overflowX:"auto" }}>
-          <table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
+          <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {["Data","Hora","Adversário","Local","Campo","Placar","Resultado"].map(h => <th key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:11, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
             </tr></thead>
@@ -990,19 +990,19 @@ function Calendario({ temporada }) {
                     style={{ background:bgBase, cursor: p.gols_marcados !== null && p.cancelada !== "S" ? "pointer" : "default", borderLeft: procurando ? `3px solid ${C.gold}` : "3px solid transparent" }}
                     onMouseEnter={e=>{ e.currentTarget.style.background=C.surf2; }}
                     onMouseLeave={e=>e.currentTarget.style.background=bgBase}>
-                    <td style={{ padding:"12px 14px", fontWeight:600, whiteSpace:"nowrap" }}>{fmtData(p.data)}</td>
-                    <td style={{ padding:"12px 14px", color:C.dim }}>{fmtHora(p.data)}</td>
-                    <td style={{ padding:"12px 14px", fontWeight:700, color: procurando ? C.gold : C.cream }}>{procurando ? "🔍 Procurando adversário" : (p.adversario?.nome||"A definir")}</td>
-                    <td style={{ padding:"12px 14px" }}>
+                    <td data-label="Data" style={{ padding:"12px 14px", fontWeight:600, whiteSpace:"nowrap" }}>{fmtData(p.data)}</td>
+                    <td data-label="Hora" style={{ padding:"12px 14px", color:C.dim }}>{fmtHora(p.data)}</td>
+                    <td className="td-titulo" style={{ padding:"12px 14px", fontWeight:700, color: procurando ? C.gold : C.cream }}>{procurando ? "🔍 Procurando adversário" : (p.adversario?.nome||"A definir")}</td>
+                    <td data-label="Local" style={{ padding:"12px 14px" }}>
                       <span style={{ padding:"2px 8px", borderRadius:4, fontSize:12, fontWeight:700, background:p.em_casa==="S"?C.gold+"22":C.surf2, color:p.em_casa==="S"?C.gold:C.dim }}>
                         {p.em_casa==="S"?"🏠 Casa":"✈️ Fora"}
                       </span>
                     </td>
-                    <td style={{ padding:"12px 14px", color:C.dim, fontSize:12, maxWidth:160, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.campo?.nome}</td>
-                    <td style={{ padding:"12px 14px", fontWeight:800, fontSize:16, whiteSpace:"nowrap", color:p.gols_marcados!==null?C.cream:C.dim }}>
+                    <td data-label="Campo" style={{ padding:"12px 14px", color:C.dim, fontSize:12, maxWidth:160, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.campo?.nome}</td>
+                    <td data-label="Placar" style={{ padding:"12px 14px", fontWeight:800, fontSize:16, whiteSpace:"nowrap", color:p.gols_marcados!==null?C.cream:C.dim }}>
                       {p.cancelada==="S"?"—":p.gols_marcados!==null?`${p.gols_marcados} × ${p.gols_sofridos}`:"— × —"}
                     </td>
-                    <td style={{ padding:"12px 14px" }}><Badge {...res}/></td>
+                    <td data-label="Resultado" style={{ padding:"12px 14px" }}><Badge {...res}/></td>
                   </tr>
                 );
               })}
@@ -1144,7 +1144,7 @@ function Estatisticas({ time, temporada }) {
         <SecTitle accent>Estatísticas dos Jogadores</SecTitle>
       </div>
       <div style={{ overflowX:"auto" }}>
-        <table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
+        <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {COLS.map(c => (
               <th key={c.key} onClick={()=>{if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}}
@@ -1158,7 +1158,7 @@ function Estatisticas({ time, temporada }) {
               <tr key={i} style={{ background:i%2===0?C.surface:C.bg }}
                 onMouseEnter={e=>e.currentTarget.style.background=C.surf2}
                 onMouseLeave={e=>e.currentTarget.style.background=i%2===0?C.surface:C.bg}>
-                {COLS.map(c => <td key={c.key} style={{ padding:"12px 14px", textAlign:c.align||"left", ...(c.style||{}) }}>{j[c.key]??"—"}</td>)}
+                {COLS.map(c => <td key={c.key} data-label={c.label} className={c.key==="jogador"?"td-titulo":undefined} style={{ padding:"12px 14px", textAlign:c.align||"left", ...(c.style||{}) }}>{j[c.key]??"—"}</td>)}
               </tr>
             ))}
           </tbody>
@@ -1195,7 +1195,7 @@ function Gols({ temporada }) {
       </div>
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ overflowX:"auto" }}>
-          <table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
+          <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {["Data","Adversário","Jogador","Período","Minuto","Pênalti","Gol Contra","Assistente"].map(h => <th key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:11, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
             </tr></thead>
@@ -1204,18 +1204,18 @@ function Gols({ temporada }) {
                 <tr key={i} style={{ background:i%2===0?C.surface:C.bg }}
                   onMouseEnter={e=>e.currentTarget.style.background=C.surf2}
                   onMouseLeave={e=>e.currentTarget.style.background=i%2===0?C.surface:C.bg}>
-                  <td style={{ padding:"12px 14px", color:C.dim, fontSize:13, whiteSpace:"nowrap" }}>{fmtData(g.data_partida)}</td>
-                  <td style={{ padding:"12px 14px", fontWeight:700 }}>{g.adversario}</td>
-                  <td style={{ padding:"12px 14px" }}>
+                  <td data-label="Data" style={{ padding:"12px 14px", color:C.dim, fontSize:13, whiteSpace:"nowrap" }}>{fmtData(g.data_partida)}</td>
+                  <td data-label="Adversário" style={{ padding:"12px 14px", fontWeight:700 }}>{g.adversario}</td>
+                  <td className="td-titulo" style={{ padding:"12px 14px" }}>
                     <span style={{ color:C.gold, fontWeight:700 }}>⚽ {g.jogador}</span>
                     {g.gol_contra==="Sim" && <span style={{ marginLeft:6 }}><Badge label="GC" cor={C.loss}/></span>}
                     {g.penalti==="Sim" && <span style={{ marginLeft:6 }}><Badge label="P" cor={C.draw}/></span>}
                   </td>
-                  <td style={{ padding:"12px 14px", textAlign:"center" }}>{g.periodo}°</td>
-                  <td style={{ padding:"12px 14px", textAlign:"center", fontWeight:700 }}>{g.minuto}'</td>
-                  <td style={{ padding:"12px 14px", textAlign:"center" }}>{g.penalti==="Sim"?<Badge label="Sim" cor={C.draw}/>:<span style={{color:C.dim,fontSize:13}}>Não</span>}</td>
-                  <td style={{ padding:"12px 14px", textAlign:"center" }}>{g.gol_contra==="Sim"?<Badge label="Sim" cor={C.loss}/>:<span style={{color:C.dim,fontSize:13}}>Não</span>}</td>
-                  <td style={{ padding:"12px 14px", color:g.assistente?C.win:C.dim }}>{g.assistente?`🅰️ ${g.assistente}`:"—"}</td>
+                  <td data-label="Período" style={{ padding:"12px 14px", textAlign:"center" }}>{g.periodo}°</td>
+                  <td data-label="Minuto" style={{ padding:"12px 14px", textAlign:"center", fontWeight:700 }}>{g.minuto}'</td>
+                  <td data-label="Pênalti" style={{ padding:"12px 14px", textAlign:"center" }}>{g.penalti==="Sim"?<Badge label="Sim" cor={C.draw}/>:<span style={{color:C.dim,fontSize:13}}>Não</span>}</td>
+                  <td data-label="Gol Contra" style={{ padding:"12px 14px", textAlign:"center" }}>{g.gol_contra==="Sim"?<Badge label="Sim" cor={C.loss}/>:<span style={{color:C.dim,fontSize:13}}>Não</span>}</td>
+                  <td data-label="Assistente" style={{ padding:"12px 14px", color:g.assistente?C.win:C.dim }}>{g.assistente?`🅰️ ${g.assistente}`:"—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -1562,7 +1562,7 @@ function ModalSolicitacao({ onClose }) {
             {/* Passo 1: como o time joga — traduz tipo vs turma fechada numa pergunta simples */}
             <div>
               <div style={{ fontSize:11, color:C.dim, marginBottom:6 }}>{t("cadastro.como_joga")}</div>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+              <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
                 {(() => {
                   const tipoTurma = (tipos||[]).find(tp => tp.eh_turma_fechada);
                   const opcoes = [
@@ -1775,8 +1775,42 @@ function AppConteudo() {
   if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>⚽ Carregando o Nerd do Campo…</div>;
   if (["true","1"].includes(String(manut?.[0]?.valor ?? "").trim().toLowerCase())) return <TelaManutencao/>;
 
-  if (timeSel) return <TimeApp time={timeSel} onVoltar={() => setTimeSel(null)} />;
-  return <SeletorTimes onSelect={setTimeSel} />;
+  return (<>
+      <style>{`
+        /* ── v1.47.1 mobile opção A: sem rolagem lateral, toque ≥44px, tabelas → cards ── */
+        html, body { overflow-x:clip; max-width:100vw; }
+        @media(max-width:768px){
+          button{min-height:44px;}
+          input:not([type=checkbox]):not([type=radio]), select, textarea{min-height:44px; max-width:100%; box-sizing:border-box;}
+          input[type=checkbox], input[type=radio]{width:22px; height:22px; flex-shrink:0;}
+          img{max-width:100%;}
+          .tabela-cards{display:block; width:100%;}
+          .tabela-cards caption{display:block;}
+          .tabela-cards thead{display:none;}
+          .tabela-cards tbody{display:block; padding:10px;}
+          .tabela-cards tr{display:block; background:${C.surface} !important; border:1px solid ${C.border};
+            border-radius:12px; padding:10px 14px; margin-bottom:10px;}
+          .tabela-cards tr:last-child{margin-bottom:0;}
+          .tabela-cards td{display:flex !important; align-items:center; justify-content:space-between;
+            gap:12px; padding:6px 0 !important; border:none !important; text-align:right;
+            white-space:normal !important; max-width:none !important; overflow-wrap:anywhere;}
+          .tabela-cards td::before{content:attr(data-label); font-size:10px; color:${C.dim};
+            text-transform:uppercase; letter-spacing:0.06em; font-weight:700; text-align:left; flex-shrink:0;}
+          .tabela-cards td:not([data-label])::before, .tabela-cards td[data-label=""]::before{content:none;}
+          .tabela-cards td.td-titulo{font-size:16px; justify-content:flex-start;}
+          .tabela-cards td.td-titulo::before{content:none;}
+          .tabela-cards td.td-acoes{justify-content:flex-start; gap:8px; padding-top:10px !important; flex-wrap:wrap;}
+          .tabela-cards td.td-acoes::before{content:none;}
+          .tabela-cards td.td-acoes button{flex:1 1 auto; min-height:48px;}
+          .tabela-cards td.td-vazio{justify-content:center; text-align:center;}
+          .tabela-cards td.col-ocultar-mobile{display:none !important;}
+        }
+        @media(max-width:560px){
+          .form-grid-2, .form-grid-3, .form-grid-auto{grid-template-columns:1fr !important;}
+        }
+      `}</style>
+      {timeSel ? <TimeApp time={timeSel} onVoltar={() => setTimeSel(null)} /> : <SeletorTimes onSelect={setTimeSel} />}
+    </>);
 }
 
 // ── Tela de Manutenção ────────────────────────────────────────

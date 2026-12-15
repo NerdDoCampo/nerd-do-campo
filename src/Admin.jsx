@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.47.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.47.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -933,7 +933,7 @@ function Calendario({ temporada }) {
       </div>
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ overflowX:"auto" }}>
-          <table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
+          <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {["Data","Hora","Adversário","Local","Campo","Placar","Resultado"].map(h => <th key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:11, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
             </tr></thead>
@@ -948,19 +948,19 @@ function Calendario({ temporada }) {
                     style={{ background:bgBase, cursor: p.gols_marcados !== null && p.cancelada !== "S" ? "pointer" : "default", borderLeft: procurando ? `3px solid ${C.gold}` : "3px solid transparent" }}
                     onMouseEnter={e=>{ e.currentTarget.style.background=C.surf2; }}
                     onMouseLeave={e=>e.currentTarget.style.background=bgBase}>
-                    <td style={{ padding:"12px 14px", fontWeight:600, whiteSpace:"nowrap" }}>{fmtDataA(p.data)}</td>
-                    <td style={{ padding:"12px 14px", color:C.dim }}>{fmtHoraA(p.data)}</td>
-                    <td style={{ padding:"12px 14px", fontWeight:700, color: procurando ? C.gold : C.cream }}>{procurando ? "🔍 Procurando adversário" : (p.adversario?.nome||"A definir")}</td>
-                    <td style={{ padding:"12px 14px" }}>
+                    <td data-label="Data" style={{ padding:"12px 14px", fontWeight:600, whiteSpace:"nowrap" }}>{fmtDataA(p.data)}</td>
+                    <td data-label="Hora" style={{ padding:"12px 14px", color:C.dim }}>{fmtHoraA(p.data)}</td>
+                    <td className="td-titulo" style={{ padding:"12px 14px", fontWeight:700, color: procurando ? C.gold : C.cream }}>{procurando ? "🔍 Procurando adversário" : (p.adversario?.nome||"A definir")}</td>
+                    <td data-label="Local" style={{ padding:"12px 14px" }}>
                       <span style={{ padding:"2px 8px", borderRadius:4, fontSize:12, fontWeight:700, background:p.em_casa==="S"?C.gold+"22":C.surf2, color:p.em_casa==="S"?C.gold:C.dim }}>
                         {p.em_casa==="S"?"🏠 Casa":"✈️ Fora"}
                       </span>
                     </td>
-                    <td style={{ padding:"12px 14px", color:C.dim, fontSize:12, maxWidth:160, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.campo?.nome}</td>
-                    <td style={{ padding:"12px 14px", fontWeight:800, fontSize:16, whiteSpace:"nowrap", color:p.gols_marcados!==null?C.cream:C.dim }}>
+                    <td data-label="Campo" style={{ padding:"12px 14px", color:C.dim, fontSize:12, maxWidth:160, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.campo?.nome}</td>
+                    <td data-label="Placar" style={{ padding:"12px 14px", fontWeight:800, fontSize:16, whiteSpace:"nowrap", color:p.gols_marcados!==null?C.cream:C.dim }}>
                       {p.cancelada==="S"?"—":p.gols_marcados!==null?`${p.gols_marcados} × ${p.gols_sofridos}`:"— × —"}
                     </td>
-                    <td style={{ padding:"12px 14px" }}><BadgeA {...res}/></td>
+                    <td data-label="Resultado" style={{ padding:"12px 14px" }}><BadgeA {...res}/></td>
                   </tr>
                 );
               })}
@@ -1137,7 +1137,7 @@ function Estatisticas({ time, temporada }) {
         <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>Estatísticas dos Jogadores</div>
       </div>
       <div style={{ overflowX:"auto" }}>
-        <table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
+        <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {COLS.map(c => (
               <th key={c.key} onClick={()=>{if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}}
@@ -1151,7 +1151,7 @@ function Estatisticas({ time, temporada }) {
               <tr key={i} style={{ background:i%2===0?C.surface:C.bg }}
                 onMouseEnter={e=>e.currentTarget.style.background=C.surf2}
                 onMouseLeave={e=>e.currentTarget.style.background=i%2===0?C.surface:C.bg}>
-                {COLS.map(c => <td key={c.key} style={{ padding:"12px 14px", textAlign:c.align||"left", ...(c.style||{}) }}>{j[c.key]??"—"}</td>)}
+                {COLS.map(c => <td key={c.key} data-label={c.label} className={c.key==="jogador"?"td-titulo":undefined} style={{ padding:"12px 14px", textAlign:c.align||"left", ...(c.style||{}) }}>{j[c.key]??"—"}</td>)}
               </tr>
             ))}
           </tbody>
@@ -1187,7 +1187,7 @@ function Gols({ temporada }) {
       </div>
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ overflowX:"auto" }}>
-          <table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
+          <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {["Data","Adversário","Jogador","Período","Minuto","Pênalti","Gol Contra","Assistente"].map(h => <th key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:11, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
             </tr></thead>
@@ -1196,18 +1196,18 @@ function Gols({ temporada }) {
                 <tr key={i} style={{ background:i%2===0?C.surface:C.bg }}
                   onMouseEnter={e=>e.currentTarget.style.background=C.surf2}
                   onMouseLeave={e=>e.currentTarget.style.background=i%2===0?C.surface:C.bg}>
-                  <td style={{ padding:"12px 14px", color:C.dim, fontSize:13, whiteSpace:"nowrap" }}>{fmtDataA(g.data_partida)}</td>
-                  <td style={{ padding:"12px 14px", fontWeight:700 }}>{g.adversario}</td>
-                  <td style={{ padding:"12px 14px" }}>
+                  <td data-label="Data" style={{ padding:"12px 14px", color:C.dim, fontSize:13, whiteSpace:"nowrap" }}>{fmtDataA(g.data_partida)}</td>
+                  <td data-label="Adversário" style={{ padding:"12px 14px", fontWeight:700 }}>{g.adversario}</td>
+                  <td className="td-titulo" style={{ padding:"12px 14px" }}>
                     <span style={{ color:C.gold, fontWeight:700 }}>⚽ {g.jogador}</span>
                     {g.gol_contra==="Sim" && <span style={{ marginLeft:6 }}><BadgeA label="GC" cor={C.loss}/></span>}
                     {g.penalti==="Sim" && <span style={{ marginLeft:6 }}><BadgeA label="P" cor={C.draw}/></span>}
                   </td>
-                  <td style={{ padding:"12px 14px", textAlign:"center" }}>{g.periodo}°</td>
-                  <td style={{ padding:"12px 14px", textAlign:"center", fontWeight:700 }}>{g.minuto}'</td>
-                  <td style={{ padding:"12px 14px", textAlign:"center" }}>{g.penalti==="Sim"?<BadgeA label="Sim" cor={C.draw}/>:<span style={{color:C.dim,fontSize:13}}>Não</span>}</td>
-                  <td style={{ padding:"12px 14px", textAlign:"center" }}>{g.gol_contra==="Sim"?<BadgeA label="Sim" cor={C.loss}/>:<span style={{color:C.dim,fontSize:13}}>Não</span>}</td>
-                  <td style={{ padding:"12px 14px", color:g.assistente?C.win:C.dim }}>{g.assistente?`🅰️ ${g.assistente}`:"—"}</td>
+                  <td data-label="Período" style={{ padding:"12px 14px", textAlign:"center" }}>{g.periodo}°</td>
+                  <td data-label="Minuto" style={{ padding:"12px 14px", textAlign:"center", fontWeight:700 }}>{g.minuto}'</td>
+                  <td data-label="Pênalti" style={{ padding:"12px 14px", textAlign:"center" }}>{g.penalti==="Sim"?<BadgeA label="Sim" cor={C.draw}/>:<span style={{color:C.dim,fontSize:13}}>Não</span>}</td>
+                  <td data-label="Gol Contra" style={{ padding:"12px 14px", textAlign:"center" }}>{g.gol_contra==="Sim"?<BadgeA label="Sim" cor={C.loss}/>:<span style={{color:C.dim,fontSize:13}}>Não</span>}</td>
+                  <td data-label="Assistente" style={{ padding:"12px 14px", color:g.assistente?C.win:C.dim }}>{g.assistente?`🅰️ ${g.assistente}`:"—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -2105,6 +2105,7 @@ function Login({ onLogin, aviso }) {
 
   return (
     <div style={{ minHeight: "100vh", background: C.bg, display: "flex", flexDirection:"column", alignItems: "center", justifyContent: "flex-start", padding: 16, paddingTop:48, fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif" }}>
+      <style>{`html,body{overflow-x:clip;max-width:100vw;} @media(max-width:768px){button{min-height:44px;} input,select,textarea{min-height:44px;max-width:100%;box-sizing:border-box;}}`}</style>
       <style>{`:focus-visible{outline:2px solid ${C.gold} !important;outline-offset:2px;border-radius:8px;}`}</style>
       <div style={{ width:"100%", maxWidth:380, display:"flex", justifyContent:"flex-end", marginBottom:10 }}>
         <SeletorIdioma C={C}/>
@@ -2528,7 +2529,7 @@ function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <Toast {...(toast || { msg: null })} onClose={close} />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Input label={tr("jogos.data_obrigatoria_label")} type="date" value={form.data} onChange={e => set("data", e.target.value)} />
         <Input label={tr("jogos.horario_obrigatorio_label")} type="time" value={form.horario} onChange={e => set("horario", e.target.value)} />
       </div>
@@ -3948,7 +3949,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
       {editDados && (
         <Modal title={tr("jogos.editar_dados_titulo")} onClose={() => setEditDados(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <Input label={tr("comum.data")} type="date" value={editDados.data} onChange={e=>setEditDados(d=>({...d, data:e.target.value}))}/>
               <Input label={tr("comum.horario")} type="time" value={editDados.hora} onChange={e=>setEditDados(d=>({...d, hora:e.target.value}))}/>
             </div>
@@ -3991,7 +3992,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
                 {(tiposMovP||[]).filter(tp=>tp.natureza==="despesa").map(tp=><option key={tp.id_tipo_movimento} value={tp.id_tipo_movimento}>{nomeTipoMovExibicao(tr, tp.descricao)}</option>)}
               </optgroup>
             </Select>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <Input label={tr("comum.valor_rs")} type="number" min="0" step="0.01" value={formMovP.valor||""} onChange={e=>setFormMovP(f=>({...f,valor:e.target.value}))}/>
               <Input label={tr("comum.data")} type="date" value={formMovP.data_movimento||""} onChange={e=>setFormMovP(f=>({...f,data_movimento:e.target.value}))}/>
             </div>
@@ -4276,7 +4277,7 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
         <option value="">{tr("comum.selecione")}</option>
         {disponiveis.map(j => <option key={j.id_jogador} value={j.id_jogador}>#{j.camisa} — {j.apelido || j.nome}</option>)}
       </Select>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Input label={tr("jogos.camisa_label")} value={form.camisa} onChange={e => set("camisa", e.target.value)} />
         <Select label={tr("jogos.col_posicao")} value={form.id_posicao} onChange={e => set("id_posicao", e.target.value)}>
           <option value="">{tr("comum.selecione")}</option>
@@ -4291,7 +4292,7 @@ function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, o
           })()}
         </Select>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Select label={tr("jogos.col_titular")} value={form.titular} onChange={e => set("titular", e.target.value)}>
           <option value="S" disabled={escalacaoCompleta}>{escalacaoCompleta ? tr("jogos.sim_completo") : tr("comum.sim")}</option><option value="N">{tr("comum.nao")}</option>
         </Select>
@@ -4401,14 +4402,14 @@ function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOnly = fa
           {tr("jogos.gol_adv_nota")}
         </div>
       )}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Select label={tr("jogos.periodo_label")} value={form.periodo} onChange={e => set("periodo", e.target.value)}>
           {Array.from({ length: qtdPeriodos }, (_, i) => i + 1).map(n => <option key={n} value={n}>{tr("jogos.periodo_n", { n })}</option>)}
         </Select>
         <Input label={tr("jogos.minuto_padrao_label", { min: minPorPeriodo })} type="number" min="1" value={form.minuto} onChange={e => set("minuto", e.target.value)} />
       </div>
       {!ehAdversario && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           {form.gol_contra !== "S" && (
             <Select label={tr("jogos.penalti_label")} value={form.penalti} onChange={e => set("penalti", e.target.value)}>
               <option value="N">{tr("comum.nao")}</option><option value="S">{tr("comum.sim")}</option>
@@ -5592,7 +5593,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
             </div>
             {/* Valores */}
             {formPag.status !== "isento" && (
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+              <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
                 <Input label={tr("mensal.valor_esperado_rs")} type="number" min="0" step="0.01"
                   value={formPag.valor_esperado||""} onChange={e => setFP("valor_esperado", e.target.value)}/>
                 <Input label={formPag.status==="parcial" ? tr("mensal.valor_pago_parcial_rs") : tr("mensal.valor_pago_rs")}
@@ -6140,7 +6141,7 @@ function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.47.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.47.1" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -6642,7 +6643,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
               <optgroup label={tr("comum.receitas")}>{(tiposManual||[]).filter(x=>x.natureza==="receita").map(x=><option key={x.id_tipo_movimento} value={x.id_tipo_movimento}>{nomeTipoMovExibicao(tr, x.descricao)}</option>)}</optgroup>
               <optgroup label={tr("comum.despesas")}>{(tiposManual||[]).filter(x=>x.natureza==="despesa").map(x=><option key={x.id_tipo_movimento} value={x.id_tipo_movimento}>{nomeTipoMovExibicao(tr, x.descricao)}</option>)}</optgroup>
             </Select>
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+            <div className="form-grid-2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
               <Input label={tr("comum.valor_rs")} type="text" inputMode="decimal" placeholder={tr("caixa.valor_ph")} value={formManual.valor||""} onChange={e=>setFormManual(f=>({...f,valor:e.target.value}))}/>
               <Input label={tr("comum.data")} type="date" value={formManual.data_movimento||""} onChange={e=>setFormManual(f=>({...f,data_movimento:e.target.value}))}/>
             </div>
@@ -7350,7 +7351,7 @@ function RelatorioVendas({ evento, idTime, onClose }) {
           <div style={{ textAlign:"center", color:C.dim, fontSize:13, padding:"20px 0" }}>{tr("eventos.nenhum_vendedor_evento")}</div>
         ) : (
           <div style={{ overflowX:"auto" }}>
-            <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+            <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
               <thead><tr style={{ background:C.surf2 }}>
                 <Th k="nome">{tr("eventos.vendedor")}</Th>
                 <Th k="vendidos" alin="right">{tr("eventos.vendidos")}</Th>
@@ -7364,16 +7365,16 @@ function RelatorioVendas({ evento, idTime, onClose }) {
               <tbody>
                 {ordenadas.map((l,i) => (
                   <tr key={l.v.id_evento_vendedor} style={{ background: i%2===0?C.surface:C.bg }} className="clr">
-                    <td style={{ padding:"8px 10px", color:C.cream, fontWeight:600 }} className="clr">
+                    <td data-label={tr("eventos.vendedor")} className="clr td-titulo" style={{ padding:"8px 10px", color:C.cream, fontWeight:600 }}>
                       {l.nome}{l.v.nome_convidado && <span style={{ fontSize:10, color:C.gold, marginLeft:5 }}>{tr("eventos.convidado_tag")}</span>}
                     </td>
-                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.cream }} className="clr">{l.v.vendidos||0}</td>
-                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.dim }} className="clr">{fm(l.venda)}</td>
-                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.dim }} className="clr">{l.complemento>0?fm(l.complemento):"—"}</td>
-                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.dim }} className="clr">{l.metaValor>0?fm(l.metaValor):"—"}</td>
-                    <td style={{ padding:"8px 10px", textAlign:"right", color:C.win, fontWeight:700 }} className="clr">{fm(l.entregue)}</td>
-                    <td style={{ padding:"8px 10px", textAlign:"right", color: l.faltante>0?C.loss:C.dim }} className="clr">{l.faltante>0?fm(l.faltante):"—"}</td>
-                    <td style={{ padding:"8px 10px" }} className="clr">
+                    <td data-label={tr("eventos.vendidos")} className="clr" style={{ padding:"8px 10px", textAlign:"right", color:C.cream }}>{l.v.vendidos||0}</td>
+                    <td data-label={tr("eventos.venda")} className="clr" style={{ padding:"8px 10px", textAlign:"right", color:C.dim }}>{fm(l.venda)}</td>
+                    <td data-label={tr("eventos.compl_curto")} className="clr" style={{ padding:"8px 10px", textAlign:"right", color:C.dim }}>{l.complemento>0?fm(l.complemento):"—"}</td>
+                    <td data-label={tr("eventos.meta")} className="clr" style={{ padding:"8px 10px", textAlign:"right", color:C.dim }}>{l.metaValor>0?fm(l.metaValor):"—"}</td>
+                    <td data-label={tr("eventos.entregue")} className="clr" style={{ padding:"8px 10px", textAlign:"right", color:C.win, fontWeight:700 }}>{fm(l.entregue)}</td>
+                    <td data-label={tr("eventos.falta")} className="clr" style={{ padding:"8px 10px", textAlign:"right", color: l.faltante>0?C.loss:C.dim }}>{l.faltante>0?fm(l.faltante):"—"}</td>
+                    <td data-label={tr("comum.status")} className="clr" style={{ padding:"8px 10px" }}>
                       {l.v.status==="acertado"
                         ? <span style={{ color:C.win, fontSize:12, fontWeight:700 }}>{tr("eventos.acertado_tag")}</span>
                         : <span style={{ color:C.gold, fontSize:12 }}>{tr("eventos.aberto")}</span>}
@@ -7835,7 +7836,7 @@ function CrudEventos({ idTime, show, readOnly }) {
                 </div>
               </label>
               {form.controla_venda && (
-                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
                   <Input label={tr("eventos.valor_unidade_rs")} type="number" min="0" step="0.01" value={form.valor_unitario||""} onChange={e=>set("valor_unitario",e.target.value)} placeholder={tr("eventos.valor_unidade_ph")}/>
                   <Input label={tr("eventos.meta_padrao_unidades")} type="number" min="0" step="1" value={form.meta_padrao||""} onChange={e=>set("meta_padrao",e.target.value)} placeholder={tr("eventos.meta_padrao_ph")}/>
                 </div>
@@ -7885,7 +7886,7 @@ function CrudEventos({ idTime, show, readOnly }) {
                 {(tiposMov||[]).filter(item=>item.natureza==="despesa").map(item=><option key={item.id_tipo_movimento} value={item.id_tipo_movimento}>{nomeTipoMovExibicao(tr, item.descricao)}</option>)}
               </optgroup>
             </Select>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <Input label={tr("comum.valor_rs")} type="number" min="0" step="0.01" value={formMov.valor||""} onChange={e=>setM("valor",e.target.value)}/>
               <Input label={tr("comum.data")} type="date" value={formMov.data_movimento||""} onChange={e=>setM("data_movimento",e.target.value)}/>
             </div>
@@ -8264,7 +8265,11 @@ function AdminAppConteudo() {
           .tabela-cards td:not([data-label])::before, .tabela-cards td[data-label=""]::before{content:none;}
           .tabela-cards td.td-titulo{font-size:16px; justify-content:flex-start;}
           .tabela-cards td.td-titulo::before{content:none;}
-          .tabela-cards td.td-acoes{justify-content:flex-start; gap:8px; padding-top:10px !important;}
+          .tabela-cards td.td-acoes{justify-content:flex-start; gap:8px; padding-top:10px !important; flex-wrap:wrap;}
+          .tabela-cards caption{display:block;}
+          .tabela-cards td{overflow-wrap:anywhere;}
+          .admin-main input[type=checkbox], .admin-main input[type=radio]{width:22px; height:22px; flex-shrink:0;}
+          .admin-main img{max-width:100%;}
           .tabela-cards td.td-acoes::before{content:none;}
           .tabela-cards td.td-acoes button{flex:1; min-height:48px;}
           .tabela-cards td.td-vazio{justify-content:center; text-align:center;}
@@ -8865,7 +8870,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
       {modal && (
         <Modal title={modal === "novo" ? t("cadjogadores.modal_novo") : t("cadjogadores.modal_editar")} onClose={() => setModal(null)} size="lg">
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <ImageUpload
               label={t("cadjogadores.foto")}
               value={form.foto_url||""}
@@ -8876,7 +8881,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
             <Input label={t("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} />
               <Input label={t("cadjogadores.lbl_apelido")} value={form.apelido||""} onChange={e => set("apelido", e.target.value)} />
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <Input label={t("cadjogadores.camisa")} value={form.camisa||""} onChange={e => set("camisa", e.target.value)} />
               <Select label={t("cadjogadores.lbl_posicao")} value={form.id_posicao||""} onChange={e => set("id_posicao", e.target.value)}>
                 <option value="">{t("comum.selecione")}</option>
@@ -8894,7 +8899,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
                 <option value={4}>{NIVEIS_FORCA[4].estrelas} {t("cadjogadores.forca_nome_4")}</option>
               </Select>
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <Input label={t("cadjogadores.data_nascimento")} type="date" value={form.data_nascimento ? String(form.data_nascimento).split("T")[0] : ""} onChange={e => set("data_nascimento", e.target.value)} />
             </div>
             {posicoes.length === 0 && (
@@ -8902,7 +8907,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
                 {t("cadjogadores.sem_posicao")}
               </div>
             )}
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <Input label={t("cadjogadores.lbl_telefone")} value={form.telefone||""} onChange={e => set("telefone", e.target.value)} />
               <Input label={t("cadjogadores.lbl_email")} type="email" value={form.email||""} onChange={e => set("email", e.target.value)} />
             </div>
@@ -10696,7 +10701,7 @@ function CrudPosicoes({ idTime, show, readOnly }) {
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label={t("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} />
             <Input label={t("cadposicoes.descricao_label")} value={form.descricao||""} onChange={e => set("descricao", e.target.value)} placeholder={t("cadposicoes.descricao_placeholder")} />
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <Input label={t("cadposicoes.ordem")} type="number" min="1" value={form.ordem||""} onChange={e => set("ordem", e.target.value)} />
               <Select label={t("cadposicoes.grupo_pai")} value={form.id_posicao_pai||""} onChange={e => set("id_posicao_pai", e.target.value)}>
                 <option value="">{t("cadposicoes.e_grupo")}</option>
@@ -10919,12 +10924,12 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
         <Modal title={modal === "novo" ? "Nova Temporada" : "Editar Temporada"} onClose={() => setModal(null)} size="lg">
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label="Nome *" value={form.nome||""} onChange={e => set("nome", e.target.value)} placeholder="ex: Temporada 2026" />
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <Input label="Data Início *" type="date" value={form.data_inicio||""} onChange={e => set("data_inicio", e.target.value)} />
               <Input label="Data Fim *"   type="date" value={form.data_fim||""}    onChange={e => set("data_fim",    e.target.value)} />
             </div>
             <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>Comissão</div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <Input label="Técnico"          value={form.tecnico||""}          onChange={e => set("tecnico",          e.target.value)} />
               <Input label="Presidente"       value={form.presidente||""}       onChange={e => set("presidente",       e.target.value)} />
               <Input label="Vice-Presidente"  value={form.vice_presidente||""}  onChange={e => set("vice_presidente",  e.target.value)} />
