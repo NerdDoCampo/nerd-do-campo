@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useIdioma } from "../i18n";
-import { telefoneValido } from "../regras";
-import { UFS_BR, C, emailUsuarioLogado, api, ImageUpload, hojeLocalYMD, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, tiposSemDuplicar, posicaoMesclada, fmtMoeda } from "./compartilhado";
+import { telefoneValido, valorVigenteMensalidade, mesNumero, anoMesDeNumero } from "../regras";
+import { UFS_BR, C, emailUsuarioLogado, api, sb, ImageUpload, hojeLocalYMD, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, tiposSemDuplicar, posicaoMesclada, fmtMoeda } from "./compartilhado";
 
 export const MODULOS_ADMIN = [
   { id:"inicio", ic:"🏠", chave:"menu.inicio" },
@@ -119,6 +119,11 @@ export function ConfigTime({ idTime, show, readOnly }) {
   const [textoConfirma, setTextoConfirma] = useState("");
   const [dirty, setDirty] = useState(false); // há alterações não salvas?
   const [pedirAdmin, setPedirAdmin] = useState(false); // modal de solicitar novo admin
+  const _proxMes = anoMesDeNumero(mesNumero(new Date().getFullYear(), new Date().getMonth()+1)+1);
+  const [vigenciaForm, setVigenciaForm] = useState({ mes:_proxMes.mes, ano:_proxMes.ano });
+  const { data: vigencias, reload: reloadVigencias } = useQuery(() => idTime ? api.get(`mensalidade_vigencia?id_time=eq.${idTime}&select=ano_inicio,mes_inicio,valor,origem&order=ano_inicio.asc,mes_inicio.asc`).catch(()=>null) : Promise.resolve(null), [idTime]);
+  const _hojeCfg = new Date();
+  const valorVigenteAtual = vigencias ? valorVigenteMensalidade(vigencias,_hojeCfg.getFullYear(),_hojeCfg.getMonth()+1,times?.[0]?.valor_mensalidade||0) : (times?.[0]?.valor_mensalidade||0);
   const { data: solicitacoesPend, reload: reloadSolic } = useQuery(() => idTime ? api.get(`solicitacao_admin?id_time=eq.${idTime}&status=eq.pendente&select=id_solicitacao,email,criado_em&order=criado_em.desc`).catch(()=>[]) : Promise.resolve([]), [idTime]);
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setDirty(true); };
   // É turma fechada? (pelo tipo selecionado no form)
@@ -175,9 +180,11 @@ export function ConfigTime({ idTime, show, readOnly }) {
     if (form.quantidade_periodos && (!Number.isInteger(_per)||_per<1||_per>4)) { show(t("config.erro_periodos"), "error"); return; }
     if (form.minutos_padrao_periodo && (!Number.isInteger(_min)||_min<1||_min>90)) { show(t("config.erro_minutos"), "error"); return; }
     if (form.raio_busca_km && !(Number(form.raio_busca_km)>0&&Number(form.raio_busca_km)<=500)) { show(t("config.erro_raio"), "error"); return; }
-    const _mensOriginal = times?.[0]?.valor_mensalidade;
-    if (_mensOriginal != null && form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(_mensOriginal)) {
-      if (!(await confirmar(t("config.trocar_mensalidade", { de: fmtMoeda(_mensOriginal), para: fmtMoeda(form.valor_mensalidade) }), { textoOk:t("config.trocar_mensalidade_ok") }))) return;
+    const _mensOriginal = valorVigenteAtual;
+    if (form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(_mensOriginal)) {
+      const ef={ ano:Number(vigenciaForm.ano), mes:Number(vigenciaForm.mes) };
+      if(!ef.ano || ef.mes<1 || ef.mes>12 || mesNumero(ef.ano,ef.mes) < mesNumero(_hojeCfg.getFullYear(),_hojeCfg.getMonth()+1)) { show(t("config.vigencia_passado"),"error"); return; }
+      if (!(await confirmar(t("config.trocar_mensalidade_vigencia", { de: fmtMoeda(_mensOriginal), para: fmtMoeda(form.valor_mensalidade), mes:ef.mes, ano:ef.ano }), { textoOk:t("config.trocar_mensalidade_ok") }))) return;
     }
     // Detecta troca de tipo OU de subtipo — ambas zeram posições dos jogadores
     const tipoMudou = tipoOriginal && form.id_tipo_time && String(form.id_tipo_time) !== String(tipoOriginal);
@@ -218,7 +225,13 @@ export function ConfigTime({ idTime, show, readOnly }) {
         id_cidade_sede: form.id_cidade_sede ? Number(form.id_cidade_sede) : null,
         id_tipo_time: form.id_tipo_time ? Number(form.id_tipo_time) : null,
         id_subtipo: (ehTurmaFechada && form.id_subtipo) ? Number(form.id_subtipo) : null,
-        valor_mensalidade: form.valor_mensalidade ? Number(form.valor_mensalidade) : null,
+        // Reajuste futuro não muda o valor vigente de hoje nem o passado:
+        // vira vigência a partir do mês escolhido (abaixo).
+        valor_mensalidade: (()=>{ const novo=form.valor_mensalidade?Number(form.valor_mensalidade):null;
+          if(novo==null || !vigencias) return novo;
+          const ef=mesNumero(Number(vigenciaForm.ano),Number(vigenciaForm.mes));
+          const atual=mesNumero(_hojeCfg.getFullYear(),_hojeCfg.getMonth()+1);
+          return ef<=atual ? novo : valorVigenteAtual; })(),
         saldo_inicial: form.saldo_inicial ? Number(form.saldo_inicial) : 0,
         data_fundacao: form.data_fundacao||null,
         numero_titulares: form.numero_titulares ? Number(form.numero_titulares) : null,
@@ -238,6 +251,12 @@ export function ConfigTime({ idTime, show, readOnly }) {
         body.modo_gol = form.modo_gol;
       }
       await api.patch(`time?id_time=eq.${form.id_time}`, body);
+      if (vigencias && form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(valorVigenteAtual)) {
+        await sb(`mensalidade_vigencia?on_conflict=id_time,ano_inicio,mes_inicio`, { method:"POST",
+          prefer:"resolution=merge-duplicates",
+          body: JSON.stringify({ id_time:Number(form.id_time), ano_inicio:Number(vigenciaForm.ano), mes_inicio:Number(vigenciaForm.mes), valor:Number(form.valor_mensalidade), origem:"reajuste" }) });
+        reloadVigencias && reloadVigencias();
+      }
       // Se trocou o tipo de time: zera a posição dos jogadores (cadastro atual),
       // preservando o histórico das partidas (participacao não é tocada).
       if (zerarPosicoes) {
@@ -302,7 +321,17 @@ export function ConfigTime({ idTime, show, readOnly }) {
               <option value="">{t("comum.selecione")}</option>
               {(campos||[]).map(c => <option key={c.id_campo} value={c.id_campo}>{c.nome}</option>)}
             </Select>
-            <Input label={t("config.valor_mensalidade")} type="number" min="0" step="0.01" value={form.valor_mensalidade||""} onChange={e => set("valor_mensalidade", e.target.value)}/>
+            <div>
+              <Input label={t("config.valor_mensalidade")} type="number" min="0" step="0.01" value={form.valor_mensalidade||""} onChange={e => set("valor_mensalidade", e.target.value)}/>
+              {vigencias && form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(valorVigenteAtual) && (
+                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginTop:8 }}>
+                  <Input label={t("config.vigencia_mes")} type="number" min="1" max="12" value={vigenciaForm.mes} onChange={e=>{ setVigenciaForm(f=>({...f,mes:e.target.value})); setDirty(true); }}/>
+                  <Input label={t("config.vigencia_ano")} type="number" min="2000" max="2100" value={vigenciaForm.ano} onChange={e=>{ setVigenciaForm(f=>({...f,ano:e.target.value})); setDirty(true); }}/>
+                </div>)}
+              {vigencias?.length>0 && <div style={{ fontSize:11, color:C.dim, marginTop:6 }}>
+                {t("config.vigencias_historico")}: {vigencias.map(v=>`${String(v.mes_inicio).padStart(2,"0")}/${v.ano_inicio}: ${fmtMoeda(v.valor)}`).join(" · ")}
+              </div>}
+            </div>
             <Input label={t("config.raio_busca")} type="number" min="1" step="1" value={form.raio_busca_km ?? 50} onChange={e => set("raio_busca_km", e.target.value)}/>
             {!ehTurmaFechada && (
               <Select label={t("config.registro_gols")} value={form.modo_gol||""} onChange={e => set("modo_gol", e.target.value)}>

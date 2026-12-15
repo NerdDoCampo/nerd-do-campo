@@ -198,6 +198,19 @@ describe("financeiro v1.59 fase 1 (vigência/marco/saldo)", () => {
     expect(r.devido).toBe(50); expect(r.meses).toHaveLength(2);
     expect(mesNumero(2026,12)).toBe(2026*12+12);
   });
+  test("composição FIFO: crédito fecha mês antigo, aberto é o recente", () => {
+    const r=saldoJogadorMensalidade({marco:{ano:2026,mes:1},ate:{ano:2026,mes:3},
+      vigencias:[{ano_inicio:2026,mes_inicio:1,valor:50}],valorAtual:50,
+      registros:[{ano:2026,mes:1,status:"pago",valor_esperado:50,valor_pago:70}]});
+    expect(r.deve).toBe(80);
+    expect(r.mesesAbertos.map(m=>[m.mes,m.restante])).toEqual([[2,30],[3,50]]);
+  });
+  test("quem tem crédito não deve nada no mês seguinte", () => {
+    const r=saldoJogadorMensalidade({marco:{ano:2026,mes:1},ate:{ano:2026,mes:2},
+      vigencias:[{ano_inicio:2026,mes_inicio:1,valor:50}],valorAtual:50,
+      registros:[{ano:2026,mes:1,status:"pago",valor_esperado:50,valor_pago:100}]});
+    expect(r.deve).toBe(0); expect(r.credito).toBe(0); expect(r.mesesAbertos).toEqual([]);
+  });
   test("dívida antiga com vigência: out+nov+dez = 110, não 150", () => {
     const r=saldoJogadorMensalidade({marco:{ano:2026,mes:10},ate:{ano:2026,mes:12},
       vigencias:vig,valorAtual:50,registros:[]});

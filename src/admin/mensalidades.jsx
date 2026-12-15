@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useIdioma } from "../i18n";
-import { normalizarStatusMensalidade, saldoJogadorMensalidade, anoMesDeNumero } from "../regras";
+import { normalizarStatusMensalidade, saldoJogadorMensalidade, anoMesDeNumero, valorVigenteMensalidade, mesNumero } from "../regras";
 import { C, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, f, Card, Btn, Input, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeMes, fmtMoeda } from "./compartilhado";
 
 export const STATUS_CFG = {
@@ -22,6 +22,8 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   const [formPag, setFormPag]   = useState({});
   const [saving, setSaving]     = useState(false);
   const [abaRel, setAbaRel]     = useState("mensal"); // mensal | inadimplentes
+  const [modalMarco, setModalMarco] = useState(false);
+  const [marcoForm, setMarcoForm] = useState({ mes:1, ano:hoje.getFullYear() });
   const { confirmar, dialogo } = useConfirm();
 
   const { data: times }     = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,valor_mensalidade&limit=1`) : Promise.resolve([]), [idTime]);
@@ -48,7 +50,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   // Fase 1 v1.59 (invisível): base histórica + cálculo novo em paralelo.
   // Busca tolerante: sem a tabela/colunas (SQL ainda não rodado) cai no
   // comportamento antigo sem quebrar a tela. Nada aqui muda o que é exibido.
-  const { data: baseHistorica } = useQuery(
+  const { data: baseHistorica, reload: reloadBase } = useQuery(
     () => time?.id_time ? Promise.all([
       api.get(`mensalidade_vigencia?id_time=eq.${time.id_time}&select=ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc`).catch(()=>null),
       api.get(`time?id_time=eq.${time.id_time}&select=cobranca_desde_ano,cobranca_desde_mes&limit=1`).catch(()=>null),
@@ -58,68 +60,72 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
     [time?.id_time]
   );
 
-  const _mesNum = (ano,mes)=>ano*12+mes;
+  const _mesNum = (ano,mes)=>mesNumero(ano,mes);
   const _elegivel = (j,mes,ano) => {
     const ini=j.data_inicio?String(j.data_inicio).slice(0,7):null;
     const fim=j.data_fim?String(j.data_fim).slice(0,7):null;
     const ref=`${ano}-${String(mes).padStart(2,"0")}`;
-    // Inativo (já saiu) não é cobrado do mês da saída em diante;
-    // meses anteriores à saída seguem cobráveis (histórico).
     if (fim && String(j.data_fim).slice(0,10) <= hojeLocalYMD() && ref >= fim) return false;
     return (!ini||ref>=ini)&&(!fim||ref<=fim);
   };
-  const _inicioCobranca = (()=>{ const regs=(todasMens||[]).map(m=>_mesNum(m.ano,m.mes)); const atual=_mesNum(hoje.getFullYear(),hoje.getMonth()+1); return regs.length?Math.min(...regs,atual):atual; })();
+  // v1.60 fase 2: marco explícito + valor vigente do mês + saldo consolidado.
+  // Sem base histórica (SQL v1.59 não rodado) cai no deduzido/valor atual.
+  const _marcoDeduzido = (()=>{ const regs=(todasMens||[]).map(m=>_mesNum(m.ano,m.mes)); const atual=_mesNum(hoje.getFullYear(),hoje.getMonth()+1); return anoMesDeNumero(regs.length?Math.min(...regs,atual):atual); })();
+  const marco = baseHistorica?.marco || _marcoDeduzido;
+  const _inicioCobranca = _mesNum(marco.ano, marco.mes);
+  const valorMes = (mes,ano) => baseHistorica
+    ? valorVigenteMensalidade(baseHistorica.vigencias, ano, mes, time?.valor_mensalidade||0)
+    : (time?.valor_mensalidade||0);
+  const saldoDe = (j, ateAno, ateMes, marcoUso=marco) => saldoJogadorMensalidade({
+    marco:marcoUso, ate:{ ano:ateAno, mes:ateMes },
+    vigencias:baseHistorica?.vigencias||[], valorAtual:time?.valor_mensalidade||0,
+    registros:(todasMens||[]).filter(m=>m.id_jogador===j.id_jogador),
+    elegivelMes:(mes,ano)=>_elegivel(j,mes,ano),
+  });
   const cobrancasMes = (mes,ano) => {
     if(_mesNum(ano,mes)<_inicioCobranca) return [];
     return (jogadores||[]).filter(j=>_elegivel(j,mes,ano)).map(j=>{
       const pag=(todasMens||[]).find(m=>m.id_jogador===j.id_jogador&&m.mes===mes&&m.ano===ano)||null;
-      const esp=pag?.valor_esperado??(time?.valor_mensalidade||0), pg=pag?.valor_pago||0;
-      // REGRA 13 (leitura): pago antigo devendo aparece como parcial/não pago
-      return {...j,pag,status:normalizarStatusMensalidade(pag?.status||"nao_pago",esp,pg),valor_esperado:esp,valor_pago:pg,mes,ano};
+      const esp=pag?.valor_esperado??valorMes(mes,ano), pg=pag?.valor_pago||0;
+      let status=normalizarStatusMensalidade(pag?.status||"nao_pago",esp,pg);
+      const saldoTotal=saldoDe(j,ano,mes);
+      const ant=anoMesDeNumero(_mesNum(ano,mes)-1);
+      const saldoAnterior=_mesNum(ano,mes)>_inicioCobranca ? saldoDe(j,ant.ano,ant.mes) : { saldo:0, deve:0, credito:0 };
+      // Crédito anterior que cobre o mês: quitado, não pendente.
+      if((status==="nao_pago"||status==="parcial") && saldoTotal.deve<=0.005 && saldoTotal.devido>0) status="pago";
+      return {...j,pag,status,valor_esperado:esp,valor_pago:pg,mes,ano,saldoTotal,saldoAnterior};
     });
   };
   const jogadoresComStatus = cobrancasMes(mesSel,anoSel);
-
-  const filtrados = filtroStatus === "todos"
-    ? jogadoresComStatus
-    : jogadoresComStatus.filter(j => j.status === filtroStatus);
-
-  // Totais do mês
-  const totalEsperado = jogadoresComStatus
-    .filter(j => j.status !== "isento")
-    .reduce((s, j) => s + (j.pag?.valor_esperado || time?.valor_mensalidade || 0), 0);
-  const totalRecebido = jogadoresComStatus
-    .reduce((s, j) => s + (j.pag?.valor_pago || 0), 0);
-  const totalPendente = jogadoresComStatus
-    .filter(j => j.status === "nao_pago" || j.status === "parcial")
-    .reduce((s, j) => s + Math.max(0,(j.valor_esperado||0)-(j.valor_pago||0)), 0);
-
+  const filtrados = filtroStatus === "todos" ? jogadoresComStatus : jogadoresComStatus.filter(j => j.status === filtroStatus);
+  const totalEsperado = jogadoresComStatus.filter(j => j.status !== "isento").reduce((s,j)=>s+(j.valor_esperado||0),0);
+  const totalRecebido = jogadoresComStatus.reduce((s,j)=>s+(j.valor_pago||0),0);
+  const totalPendente = jogadoresComStatus.reduce((s,j)=>s+(j.saldoTotal?.deve||0),0);
   const inadimplentes = (jogadores||[]).map(j=>{
-    const debitos=[]; const atual=_mesNum(hoje.getFullYear(),hoje.getMonth()+1);
-    for(let n=_inicioCobranca;n<=atual;n++){ const ano=Math.floor((n-1)/12),mes=n-ano*12; const c=cobrancasMes(mes,ano).find(x=>x.id_jogador===j.id_jogador); if(c&&(c.status==="nao_pago"||c.status==="parcial")&&Math.max(0,c.valor_esperado-c.valor_pago)>0) debitos.push({...c,_mesNum:n,valor_esperado:c.valor_esperado,valor_pago:c.valor_pago}); }
-    const qualifica=debitos.length>0; // inclui o mês atual
-    return {...j,debitos,qualifica,totalDev:debitos.reduce((sum,m)=>sum+Math.max(0,m.valor_esperado-m.valor_pago),0)};
-  }).filter(j=>j.qualifica);
+    const saldo=saldoDe(j,hoje.getFullYear(),hoje.getMonth()+1);
+    return {...j, saldo, debitos:saldo.mesesAbertos, totalDev:saldo.deve};
+  }).filter(j=>j.totalDev>0.005).sort((a,b)=>b.totalDev-a.totalDev);
 
-  // Comparação antes/depois agregada (sem dado pessoal no log): dívida
-  // total pelo cálculo antigo x saldo consolidado novo. Divergência
-  // esperada só onde há crédito/parcial atravessando meses.
-  if (baseHistorica && jogadores && todasMens) {
-    const ate={ ano:hoje.getFullYear(), mes:hoje.getMonth()+1 };
-    const novo=(jogadores||[]).reduce((s,j)=>s+saldoJogadorMensalidade({
-      marco:baseHistorica.marco, ate, vigencias:baseHistorica.vigencias,
-      valorAtual:time?.valor_mensalidade||0,
-      registros:(todasMens||[]).filter(m=>m.id_jogador===j.id_jogador),
-      elegivelMes:(mes,ano)=>_elegivel(j,mes,ano),
-    }).deve,0);
-    const antigo=inadimplentes.reduce((s,j)=>s+j.totalDev,0);
-    if (Math.abs(novo-antigo)>0.005) console.info("[financeiro v1.59] dívida antes/depois", { antigo, novo, marco:anoMesDeNumero(_inicioCobranca) });
+  async function salvarMarco(){
+    const novo={ ano:Number(marcoForm.ano), mes:Number(marcoForm.mes) };
+    if(!novo.ano || novo.mes<1 || novo.mes>12){ show(tr("mensal.marco_invalido"),"error"); return; }
+    const antes=(jogadores||[]).map(j=>saldoDe(j,hoje.getFullYear(),hoje.getMonth()+1).deve);
+    const depois=(jogadores||[]).map(j=>saldoDe(j,hoje.getFullYear(),hoje.getMonth()+1,novo).deve);
+    const afetados=depois.filter((d,i)=>Math.abs(d-antes[i])>0.005).length;
+    const totalAntes=antes.reduce((s,v)=>s+v,0), totalDepois=depois.reduce((s,v)=>s+v,0);
+    if(!(await confirmar(tr("mensal.marco_aviso",{ mes:nomeMes(idioma,novo.mes), ano:novo.ano, n:afetados, antes:fm(totalAntes), depois:fm(totalDepois) }),{ textoOk:tr("mensal.marco_salvar") }))) return;
+    setSaving(true);
+    try{
+      await api.patch(`time?id_time=eq.${time.id_time}`,{ cobranca_desde_ano:novo.ano, cobranca_desde_mes:novo.mes });
+      show(tr("mensal.marco_salvo")); setModalMarco(false); reloadBase && reloadBase();
+    }catch(e){ show(tr("mensal.marco_erro"),"error"); }
+    finally{ setSaving(false); }
   }
 
   if (erroPag || erroTodasMens) return <ErroLeitura onRetry={() => { reloadPag(); reloadTodasMens(); }}/>;
 
   function abrirModal(jog) {
-    const valorPadrao = time?.valor_mensalidade || 0;
+    const valorPadrao = valorMes(mesSel,anoSel);
     setFormPag({
       id_jogador:     jog.id_jogador,
       id_time:        time?.id_time,
@@ -216,14 +222,16 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   }
 
   async function marcarPago(jog, opts = {}) {
-    const valorPadrao = time?.valor_mensalidade || 0;
-    const espPago = jog.pag?.valor_esperado ?? valorPadrao;
+    const espPago = jog.pag?.valor_esperado ?? valorMes(mesSel,anoSel);
+    // Quita o saldo total (mês + parcial antigo − crédito), não só o mês.
+    const falta = jog.saldoTotal?.deve ?? Math.max(0, espPago-(jog.pag?.valor_pago||0));
+    const pagoTotal = (jog.pag?.valor_pago||0) + falta;
     const body = {
       id_jogador: jog.id_jogador, id_time: time?.id_time,
       // REGRA 13: um clique paga o esperado inteiro; status passa pela
       // mesma normalização dos outros caminhos (nunca "pago devendo").
-      mes: mesSel, ano: anoSel, status: normalizarStatusMensalidade("pago", espPago, espPago),
-      valor_esperado: espPago, valor_pago: espPago,
+      mes: mesSel, ano: anoSel, status: normalizarStatusMensalidade("pago", espPago, pagoTotal),
+      valor_esperado: espPago, valor_pago: pagoTotal,
       data_pagamento: hojeLocalYMD(),
       atualizado_em: new Date().toISOString(),
     };
@@ -282,7 +290,10 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                 style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.dim, cursor:"pointer", padding:"10px 16px", fontFamily:"inherit", fontSize:16 }}>‹</button>
               <div style={{ textAlign:"center", minWidth:160 }}>
                 <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>{nomeMes(idioma, mesSel)} {anoSel}</div>
-                <div style={{ fontSize:11, color:C.dim }}>{tr("mensal.padrao", { valor: fm(time?.valor_mensalidade) })}</div>
+                <div style={{ fontSize:11, color:C.dim }}>{tr("mensal.padrao_mes", { valor: fm(valorMes(mesSel,anoSel)) })}</div>
+                <div style={{ fontSize:11, color:C.dim }}>{tr("mensal.cobrando_desde", { mes:nomeMes(idioma,marco.mes), ano:marco.ano })}
+                  {!readOnly && baseHistorica && <button onClick={()=>{ setMarcoForm({ mes:marco.mes, ano:marco.ano }); setModalMarco(true); }} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:11, fontWeight:700, padding:"2px 4px" }}>{tr("comum.editar")}</button>}
+                </div>
               </div>
               <button onClick={() => { let m=mesSel+1, a=anoSel; if(m>12){m=1;a++;} setMesSel(m); setAnoSel(a); }} aria-label={tr("mensal.proximo_mes")}
                 style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.dim, cursor:"pointer", padding:"10px 16px", fontFamily:"inherit", fontSize:16 }}>›</button>
@@ -323,7 +334,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
         {(() => {
           const Linha = ({ j, i }) => {
             const cfg = STATUS_CFG[j.status] || STATUS_CFG.nao_pago;
-            const esperado = j.pag?.valor_esperado ?? (time?.valor_mensalidade||0);
+            const esperado = j.valor_esperado ?? valorMes(mesSel,anoSel);
             const pago     = j.pag?.valor_pago || 0;
             const saldo    = esperado - pago;
             return (
@@ -339,8 +350,8 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                 </td>
                 <td data-label={tr("mensal.esperado")} style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" ? "—" : fm(esperado)}</td>
                 <td data-label={tr("mensal.status_pago")} style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fm(pago) : "—"}</td>
-                <td data-label={tr("comum.saldo")} style={{ padding:"11px 14px", color: saldo>0 ? C.loss : C.win, fontWeight:700 }}>
-                  {j.status==="isento" ? "—" : saldo>0 ? `-${fm(saldo)}` : saldo<0 ? tr("mensal.credito", { valor: fm(-saldo) }) : "✓"}
+                <td data-label={tr("mensal.saldo_total")} style={{ padding:"11px 14px", color: (j.saldoTotal?.deve||0)>0 ? C.loss : C.win, fontWeight:700 }}>
+                  {j.status==="isento" && !(j.saldoTotal?.deve>0) ? "—" : (j.saldoTotal?.deve||0)>0 ? `-${fm(j.saldoTotal.deve)}` : (j.saldoTotal?.credito||0)>0 ? tr("mensal.credito", { valor: fm(j.saldoTotal.credito) }) : "✓"}
                 </td>
                 <td className="td-acoes" style={{ padding:"11px 14px", display:"flex", gap:8 }}>
                   {!readOnly && j.status !== "pago" && j.status !== "isento" && (
@@ -362,7 +373,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
               <Card style={{ padding:0, overflow:"hidden" }}>
                 <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
                   <thead><tr style={{ background:C.surf2 }}>
-                    {["#",tr("comum.jogador"),tr("comum.status"),tr("mensal.esperado"),tr("mensal.status_pago"),tr("comum.saldo"),tr("comum.acoes")].map(h => (
+                    {["#",tr("comum.jogador"),tr("comum.status"),tr("mensal.esperado"),tr("mensal.status_pago"),tr("mensal.saldo_total"),tr("comum.acoes")].map(h => (
                       <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
                     ))}
                   </tr></thead>
@@ -421,7 +432,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                       <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
                         {j.debitos.map(d => (
                           <span key={`${d.ano}-${d.mes}`} style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700 }}>
-                            {nomeMes(idioma, d.mes, "short")}/{d.ano}
+                            {nomeMes(idioma, d.mes, "short")}/{d.ano} · {fm(d.restante)}
                           </span>
                         ))}
                       </div>
@@ -491,6 +502,21 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
         </Card>
       )}
 
+      {modalMarco && (
+        <Modal title={tr("mensal.marco_titulo")} onClose={()=>setModalMarco(false)}>
+          <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+            <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>{tr("mensal.marco_desc")}</div>
+            <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+              <Input label={tr("mensal.mes")} type="number" min="1" max="12" value={marcoForm.mes} onChange={e=>setMarcoForm(f=>({...f,mes:e.target.value}))}/>
+              <Input label={tr("mensal.ano")} type="number" min="2000" max="2100" value={marcoForm.ano} onChange={e=>setMarcoForm(f=>({...f,ano:e.target.value}))}/>
+            </div>
+            <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
+              <Btn variant="secondary" onClick={()=>setModalMarco(false)}>{tr("comum.cancelar")}</Btn>
+              <Btn onClick={salvarMarco} disabled={saving}>{saving?tr("comum.salvando"):tr("mensal.marco_salvar")}</Btn>
+            </div>
+          </div>
+        </Modal>
+      )}
       {/* Modal de detalhes/edição */}
       {modalJog && (
         <Modal title={tr("mensal.modal_titulo", { nome: modalJog.apelido||modalJog.nome, mes: nomeMes(idioma, mesSel), ano: anoSel })}
@@ -533,16 +559,24 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
             )}
             <Input label={tr("comum.observacoes")} value={formPag.observacoes||""}
               onChange={e => setFP("observacoes", e.target.value)}/>
-            {/* Saldo */}
-            {formPag.status !== "isento" && (
-              <div style={{ background: C.surf2, borderRadius:8, padding:"12px 16px", display:"flex", justifyContent:"space-between" }}>
-                <span style={{ color:C.dim }}>{tr("mensal.saldo_devedor")}</span>
-                <span style={{ fontWeight:800, fontSize:15, color:
-                  (formPag.valor_esperado||0)-(formPag.valor_pago||0) > 0 ? C.loss : C.win }}>
-                  {fm((formPag.valor_esperado||0)-(formPag.valor_pago||0))}
-                </span>
-              </div>
-            )}
+            {/* Saldo do mês + saldo total do jogador (parcial/crédito) */}
+            {formPag.status !== "isento" && (() => {
+              const esp=Number(formPag.valor_esperado)||0, pg=Number(formPag.valor_pago)||0;
+              const ant=modalJog.saldoAnterior?.saldo||0;
+              const projetado=ant + pg - esp;
+              return (
+              <div style={{ background: C.surf2, borderRadius:8, padding:"12px 16px", display:"flex", flexDirection:"column", gap:6 }}>
+                <div style={{ display:"flex", justifyContent:"space-between" }}>
+                  <span style={{ color:C.dim }}>{tr("mensal.saldo_anterior")}</span>
+                  <span style={{ fontWeight:700, color: ant<0?C.loss:C.win }}>{ant<0?`-${fm(-ant)}`:ant>0?tr("mensal.credito",{valor:fm(ant)}):fm(0)}</span>
+                </div>
+                <div style={{ display:"flex", justifyContent:"space-between" }}>
+                  <span style={{ color:C.dim }}>{tr("mensal.falta_quitar_total")}</span>
+                  <span style={{ fontWeight:800, fontSize:15, color: projetado<0?C.loss:C.win }}>
+                    {projetado<0?fm(-projetado):projetado>0?tr("mensal.credito",{valor:fm(projetado)}):"✓"}
+                  </span>
+                </div>
+              </div>); })()}
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop:4 }}>
               <Btn variant="secondary" onClick={() => setModalJog(null)}>{tr("comum.fechar")}</Btn>
               {!readOnly && <Btn onClick={salvarPagamento} disabled={saving}>{saving?tr("comum.salvando"):tr("comum.salvar")}</Btn>}
