@@ -124,7 +124,7 @@ export function ConfigTime({ idTime, show, readOnly }) {
   const { data: vigencias, reload: reloadVigencias } = useQuery(() => idTime ? api.get(`mensalidade_vigencia?id_time=eq.${idTime}&select=ano_inicio,mes_inicio,valor,origem&order=ano_inicio.asc,mes_inicio.asc`).catch(()=>null) : Promise.resolve(null), [idTime]);
   const _hojeCfg = new Date();
   const valorVigenteAtual = vigencias ? valorVigenteMensalidade(vigencias,_hojeCfg.getFullYear(),_hojeCfg.getMonth()+1,times?.[0]?.valor_mensalidade||0) : (times?.[0]?.valor_mensalidade||0);
-  const { data: solicitacoesPend, reload: reloadSolic } = useQuery(() => idTime ? api.get(`solicitacao_admin?id_time=eq.${idTime}&status=eq.pendente&select=id_solicitacao,email,criado_em&order=criado_em.desc`).catch(()=>[]) : Promise.resolve([]), [idTime]);
+  const { data: solicitacoesPend, reload: reloadSolic } = useQuery(() => idTime ? api.get(`solicitacao_admin?id_time=eq.${idTime}&status=eq.pendente&select=id,email,criado_em&order=criado_em.desc`).catch(()=>[]) : Promise.resolve([]), [idTime]);
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setDirty(true); };
   // É turma fechada? (pelo tipo selecionado no form)
   const tipoSelecionado = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(form?.id_tipo_time));
@@ -466,9 +466,9 @@ export function ConfigTime({ idTime, show, readOnly }) {
           </div>
           <Btn onClick={() => setPedirAdmin(true)}>{t("config.solicitar_admin")}</Btn>
           {(solicitacoesPend||[]).map(sol=>(
-            <div key={sol.id_solicitacao} style={{display:"flex",gap:10,alignItems:"center",marginTop:10,fontSize:13,color:C.dim}}>
+            <div key={sol.id} style={{display:"flex",gap:10,alignItems:"center",marginTop:10,fontSize:13,color:C.dim}}>
               <span>{t("config.solicitacao_pendente")} <b style={{color:C.cream}}>{sol.email}</b></span>
-              <Btn variant="secondary" style={{fontSize:11,padding:"4px 10px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(t("config.cancelar_solicitacao_q", { email: sol.email }), { perigoso:true, textoOk:t("config.cancelar_solicitacao") })))return; try{ await api.patch(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`,{status:"cancelada"}); show(t("config.solicitacao_cancelada")); reloadSolic(); }catch(e){ try{ await api.delete(`solicitacao_admin?id_solicitacao=eq.${sol.id_solicitacao}`); show(t("config.solicitacao_cancelada")); reloadSolic(); }catch(e2){ show(t("config.erro_cancelar_solicitacao"),"error"); } } }}>{t("config.cancelar_solicitacao")}</Btn>
+              <Btn variant="secondary" style={{fontSize:11,padding:"4px 10px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(t("config.cancelar_solicitacao_q", { email: sol.email }), { perigoso:true, textoOk:t("config.cancelar_solicitacao") })))return; try{ await api.patch(`solicitacao_admin?id=eq.${sol.id}&status=eq.pendente`,{status:"cancelada"}); show(t("config.solicitacao_cancelada")); reloadSolic(); }catch(e){ show(t("config.erro_cancelar_solicitacao"),"error"); } }}>{t("config.cancelar_solicitacao")}</Btn>
             </div>
           ))}
         </div>

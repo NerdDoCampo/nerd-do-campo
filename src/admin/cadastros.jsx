@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useIdioma } from "../i18n";
-import { camisaNormalizada, telefoneValido, emailValido, excecaoVigenteJogador } from "../regras";
+import { camisaNormalizada, telefoneValido, emailValido, excecaoVigenteJogador, escudoNovaTemporada } from "../regras";
 import { localeNerd, UFS_BR, C, NIVEIS_FORCA, api, exigirLinhas, ImageUpload, hojeLocalYMD, fmtDataParede, linkLocalValido, normalizarLink, carregarTodasCidades, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, calcularIdade, sortData, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, _semAcento, nomeNormalizado, nomePosicaoLimpo, nomePosicaoExibicao, descricaoPosicaoExibicao, posicoesSelecionaveis, posicoesSomenteAtivas, fmtData, resultado, _corAvatar, _iniciais, sb, fmtMoeda, nomeMes } from "./compartilhado";
 import { EscolherModoGol } from "./acompanhar";
 
@@ -1145,10 +1145,10 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
       const id_time_val = idTime || null;
       const _resImp = await processarImportacao(resultadoImport._dados, async (row) => {
         const body = { nome: String(row.nome||"").trim(), data_inicio: row.data_inicio||null, data_fim: row.data_fim||null, publico: row.publico !== "NAO" && row.publico !== false, tecnico: row.tecnico||null, presidente: row.presidente||null, vice_presidente: row.vice_presidente||null, financeiro: row.financeiro||null, vice_financeiro: row.vice_financeiro||null, marca_jogos: row.marca_jogos||null, resp_redes_sociais: row.resp_redes_sociais||null, resp_eventos: row.resp_eventos||null, id_time: id_time_val,
-          // REGRA 5 (importação): temporada NOVA nasce com o escudo padrão
-          // do time (ou o da planilha, se vier). Atualização não mexe no
-          // escudo já cadastrado da temporada.
-          ...(row.id_temporada ? {} : { escudo_url: row.escudo_url || times?.[0]?.escudo_url || null }) };
+          // Decisão do dono (v1.65): temporada NOVA nasce com o escudo
+          // padrão do time (ou o da planilha, se vier), nunca o da última
+          // temporada. Atualização não mexe no escudo já cadastrado.
+          ...(row.id_temporada ? {} : { escudo_url: escudoNovaTemporada(times?.[0], row.escudo_url) }) };
         if (row.id_temporada) await api.patch(`temporada?id_temporada=eq.${row.id_temporada}`, body);
         else { const _criado = await api.post("temporada", body); row.id_temporada = (Array.isArray(_criado) ? _criado[0]?.id_temporada : _criado?.id_temporada) || row.id_temporada; }
       });
@@ -1167,9 +1167,9 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
     }
     const ultima = temporadas?.[0]; // mais recente (ordenado por data_inicio desc)
     setForm({ nome:"", id_time: t ? String(t.id_time) : "", data_inicio:"", data_fim:"", publico: true,
-      // REGRA 5 (cadastro manual): mantém a herança da última temporada,
-      // caindo no escudo padrão do time — decisão mantida na v1.43.
-      escudo_url: ultima?.escudo_url || t?.escudo_url || null,
+      // Decisão do dono (v1.65): escudo da temporada nova é o padrão do
+      // time, não o da última temporada (uniformes seguem herdando).
+      escudo_url: escudoNovaTemporada(t),
       uniforme_1_url: ultima?.uniforme_1_url || null,
       uniforme_2_url: ultima?.uniforme_2_url || null,
       uniforme_3_url: ultima?.uniforme_3_url || null,

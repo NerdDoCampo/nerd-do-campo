@@ -1628,13 +1628,14 @@ Abraço do Nerd!`,
     pendente:  { label:"⏳ Pendente",  cor:"#E8A020" },
     aprovado:  { label:"✅ Aprovado",  cor:"#4CAF50" },
     recusado:  { label:"❌ Recusado",  cor:"#F44336" },
+    cancelada: { label:"🚫 Cancelada", cor:"#8FAF9A" },
   };
   const fmtTel = (t) => { const d = String(t||"").replace(/\D/g,""); if (d.length < 10) return t||"—"; const ddd = d.slice(0, d.length-9 > 0 ? 2 : 2); return `(${d.slice(0,2)}) ${d.slice(2)}`; };
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-        {[["todos","Todos"],["pendente","⏳ Pendentes"],["aprovado","✅ Aprovados"],["recusado","❌ Recusados"]].map(([k,l]) => (
+        {[["todos","Todos"],["pendente","⏳ Pendentes"],["aprovado","✅ Aprovados"],["recusado","❌ Recusados"],["cancelada","🚫 Canceladas"]].map(([k,l]) => (
           <button key={k} onClick={() => setFiltro(k)}
             style={{ background: filtro===k ? C.gold : C.surface, color: filtro===k ? "#0B3D2E" : C.dim,
               border:`1px solid ${filtro===k ? C.gold : C.border}`, borderRadius:8, padding:"7px 14px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>
@@ -3170,7 +3171,7 @@ function AjudaSuper() {
           Guia completo de gestão do sistema: times, mensalidades, solicitações,
           tipos, configurações, permissões e os fluxos do dia a dia.
         </div>
-        <a href="/manual-super.pdf?v=1.64.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual-super.pdf?v=1.65.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -3564,7 +3565,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.64.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.65.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
