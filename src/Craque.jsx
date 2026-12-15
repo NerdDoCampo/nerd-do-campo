@@ -159,6 +159,8 @@ export default function Craque() {
 
             <button onClick={votar} disabled={enviando || !euId || !votado}
               style={{
+                position: "sticky", bottom: 12, zIndex: 10, minHeight: 52,
+                boxShadow: "0 6px 24px #00000088",
                 width: "100%", marginTop: 16, padding: 14, borderRadius: 10, border: "none",
                 background: (!euId || !votado) ? C.surf2 : C.gold, color: (!euId || !votado) ? C.dim : "#0B3D2E",
                 fontFamily: "inherit", fontWeight: 800, fontSize: 15, cursor: (!euId || !votado) ? "default" : "pointer", textTransform: "uppercase",
