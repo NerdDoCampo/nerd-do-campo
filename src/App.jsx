@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
+import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
 
 // ── Supabase ──────────────────────────────────────────────────
@@ -36,15 +36,16 @@ async function sb(path) {
 
 // Bloco da conta de demonstração (usado no /conheca e no app público)
 function BlocoDemo({ titulo, texto, rodape }) {
+  const { t } = useIdioma();
   return (
     <div style={{ border:`1px dashed ${C.gold}`, background:`${C.gold}12`, borderRadius:12, padding:"14px 16px", margin:"18px auto", maxWidth:520, textAlign:"left" }}>
       <div style={{ fontSize:14, fontWeight:800, color:C.gold, marginBottom:5 }}>{titulo}</div>
       <div style={{ fontSize:12.5, color:C.cream, lineHeight:1.5, marginBottom:10 }}>{texto}</div>
       <div style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 11px", marginBottom:10 }}>
-        <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>Entre com um toque na tela seguinte — sem digitar e-mail nem senha. É uma conta de demonstração compartilhada: não coloque dados reais nela.</div>
+        <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>{t("publico.demo_aviso")}</div>
       </div>
       <a href="/admin" style={{ display:"block", background:C.gold, color:"#0B3D2E", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, textAlign:"center", textDecoration:"none" }}>
-        Abrir a demonstração
+        {t("publico.demo_abrir")}
       </a>
       {rodape && <div style={{ fontSize:10.5, color:C.dim, marginTop:8, fontStyle:"italic", lineHeight:1.4 }}>{rodape}</div>}
     </div>
@@ -79,10 +80,11 @@ function Badge({ label, cor }) {
   return <span style={{ background: cor+"22", color: cor, border:`1px solid ${cor}55`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700, textTransform:"uppercase" }}>{label}</span>;
 }
 function Spinner() {
+  const { t } = useIdioma();
   return (
     <div style={{ display:"flex", justifyContent:"center", alignItems:"center", padding:80, flexDirection:"column", gap:16 }}>
       <div style={{ width:44, height:44, border:`3px solid ${C.border}`, borderTop:`3px solid ${C.gold}`, borderRadius:"50%", animation:"spin 0.8s linear infinite" }}/>
-      <div style={{ color:C.dim, fontSize:13, textTransform:"uppercase", letterSpacing:"0.1em" }}>Carregando...</div>
+      <div style={{ color:C.dim, fontSize:13, textTransform:"uppercase", letterSpacing:"0.1em" }}>{t("comum.carregando")}</div>
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
     </div>
   );
@@ -104,11 +106,11 @@ function useQuery(fetcher, deps = []) {
 }
 
 function resultado(p) {
-  if (p.cancelada === "S") return { label:"Cancelado", cor:C.dim };
-  if (p.gols_marcados === null) return { label:"Pendente", cor:C.dim };
-  if (p.gols_marcados > p.gols_sofridos) return { label:"Vitória", cor:C.win };
-  if (p.gols_marcados < p.gols_sofridos) return { label:"Derrota", cor:C.loss };
-  return { label:"Empate", cor:C.draw };
+  if (p.cancelada === "S") return { label:traduzirSalvo("jogos.res_cancelado"), cor:C.dim };
+  if (p.gols_marcados === null) return { label:traduzirSalvo("jogos.res_pendente"), cor:C.dim };
+  if (p.gols_marcados > p.gols_sofridos) return { label:traduzirSalvo("jogos.res_vitoria"), cor:C.win };
+  if (p.gols_marcados < p.gols_sofridos) return { label:traduzirSalvo("jogos.res_derrota"), cor:C.loss };
+  return { label:traduzirSalvo("jogos.res_empate"), cor:C.draw };
 }
 function hojeLocalYMD(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
 function temporadaPadrao(lista){const l=(lista||[]).filter(Boolean);if(!l.length)return null;const hoje=hojeLocalYMD();const ini=t=>String(t.data_inicio||"").slice(0,10),fim=t=>String(t.data_fim||"").slice(0,10);const atual=l.find(t=>t.atual===true||t.atual==="S"||t.eh_atual===true);if(atual)return atual;const contem=l.filter(t=>ini(t)&&ini(t)<=hoje&&(!fim(t)||fim(t)>=hoje)).sort((a,b)=>ini(b).localeCompare(ini(a)));if(contem.length)return contem[0];const futuras=l.filter(t=>ini(t)>hoje).sort((a,b)=>ini(a).localeCompare(ini(b)));if(futuras.length)return futuras[0];return [...l].sort((a,b)=>ini(b).localeCompare(ini(a)))[0];}
@@ -127,7 +129,7 @@ function distanciaKm(lat1, lon1, lat2, lon2) {
   const a = Math.sin(dLat/2)**2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon/2)**2;
   return Math.round(2 * R * Math.asin(Math.sqrt(a)));
 }
-function fmtHora(ts) { const p=partesParede(ts); return p ? `${String(p.hora).padStart(2,"0")}:${String(p.minuto).padStart(2,"0")}` : "—"; }
+function fmtHora(ts) { const d=dataParede(ts); return d ? d.toLocaleTimeString(localeNerd(), { hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) : "—"; }
 
 // ── SELETOR DE TIMES ──────────────────────────────────────────
 function CardTime({ t: time, onSelect, destaque = false }) {
@@ -472,8 +474,8 @@ function SeletorTimes({ onSelect }) {
 
         {times.length===0 ? (
           <div style={{textAlign:"center",padding:"32px 16px",color:C.dim}}>
-            <div style={{fontSize:15,fontWeight:700,color:C.cream,marginBottom:8}}>Nenhum time encontrado com esses filtros.</div>
-            <button onClick={()=>{setTipoFiltro("todos");}} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>Limpar filtros</button>
+            <div style={{fontSize:15,fontWeight:700,color:C.cream,marginBottom:8}}>{t("publico.nenhum_time_filtros")}</div>
+            <button onClick={()=>{setTipoFiltro("todos");}} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>{t("publico.limpar_filtros")}</button>
           </div>
         ) : (
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(260px,1fr))", gap:16 }}>
@@ -531,9 +533,9 @@ function SeletorTimes({ onSelect }) {
             onClick={e => e.stopPropagation()}/>
           <div style={{ display:"none", flexDirection:"column", alignItems:"center", gap:10, color:C.dim, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"48px 40px" }} onClick={e => e.stopPropagation()}>
             <span style={{ fontSize:40, opacity:0.5 }}>🖼️</span>
-            <span style={{ fontSize:14 }}>Imagem em breve</span>
+            <span style={{ fontSize:14 }}>{t("home.hero.img_em_breve")}</span>
           </div>
-          <div style={{ color:C.dim, fontSize:12, marginTop:14 }}>Toque fora da imagem para fechar</div>
+          <div style={{ color:C.dim, fontSize:12, marginTop:14 }}>{t("home.lightbox.fechar")}</div>
         </div>
       )}
     </div>
@@ -544,6 +546,7 @@ function SeletorTimes({ onSelect }) {
 // Visão pública de uma TURMA FECHADA (aproveitamento dos times internos,
 // artilharia, assistências, presença, eficiência, goleadas).
 function VisaoGeralTurma({ temporada }) {
+  const { t } = useIdioma();
   const tid = temporada.id_temporada;
   const { data: aprov, loading: l1 } = useQuery(() => sb(`vw_turma_aproveitamento?id_temporada=eq.${tid}&select=*&order=aproveitamento.desc,gols_pro.desc`), [tid]);
   const { data: jogs, loading: l2 }  = useQuery(() => sb(`vw_turma_jogador?id_temporada=eq.${tid}&select=*`), [tid]);
@@ -572,30 +575,30 @@ function VisaoGeralTurma({ temporada }) {
   );
 
   if (lista.length === 0 && (aprov||[]).length === 0) {
-    return <Card><div style={{ padding:24, textAlign:"center", color:C.dim }}>Ainda não há encontros registrados nesta temporada.</div></Card>;
+    return <Card><div style={{ padding:24, textAlign:"center", color:C.dim }}>{t("publico.turma_sem_encontros")}</div></Card>;
   }
 
   return (
     <div>
       {/* Aproveitamento dos times internos */}
-      <SecTitle>🏆 Aproveitamento dos times internos</SecTitle>
+      <SecTitle>{t("publico.aprov_internos")}</SecTitle>
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
           <thead><tr style={{ background:C.surf2 }}>
-            {["Time","J","V","E","D","Gols","Aprov."].map((h,i) => <th key={i} style={{ padding:"8px 10px", textAlign:i===0?"left":"center", fontSize:10, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
+            {[t("publico.time"),"J","V","E","D",t("publico.gols"),t("publico.aprov_curto")].map((h,i) => <th key={i} style={{ padding:"8px 10px", textAlign:i===0?"left":"center", fontSize:10, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
           </tr></thead>
           <tbody>
-            {(aprov||[]).map(t => (
-              <tr key={t.id_time_interno} style={{ borderBottom:`1px solid ${C.border}` }}>
+            {(aprov||[]).map(tm => (
+              <tr key={tm.id_time_interno} style={{ borderBottom:`1px solid ${C.border}` }}>
                 <td className="td-titulo" style={{ padding:"9px 10px", fontWeight:700 }}>
-                  <span style={{ display:"inline-block", width:12, height:12, borderRadius:"50%", background:t.cor||C.dim, marginRight:8, verticalAlign:"middle", border:`1px solid ${C.border}` }} />{t.nome}
+                  <span style={{ display:"inline-block", width:12, height:12, borderRadius:"50%", background:tm.cor||C.dim, marginRight:8, verticalAlign:"middle", border:`1px solid ${C.border}` }} />{tm.nome}
                 </td>
-                <td data-label="Jogos" style={{ padding:"9px 10px", textAlign:"center" }}>{t.jogos}</td>
-                <td data-label="Vitórias" style={{ padding:"9px 10px", textAlign:"center", color:C.win }}>{t.vitorias}</td>
-                <td data-label="Empates" style={{ padding:"9px 10px", textAlign:"center" }}>{t.empates}</td>
-                <td data-label="Derrotas" style={{ padding:"9px 10px", textAlign:"center", color:C.loss }}>{t.derrotas}</td>
-                <td data-label="Gols" style={{ padding:"9px 10px", textAlign:"center", color:C.dim }}>{t.gols_pro}:{t.gols_contra}</td>
-                <td data-label="Aproveitamento" style={{ padding:"9px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{t.aproveitamento}%</td>
+                <td data-label={t("publico.jogos")} style={{ padding:"9px 10px", textAlign:"center" }}>{tm.jogos}</td>
+                <td data-label={t("publico.vitorias")} style={{ padding:"9px 10px", textAlign:"center", color:C.win }}>{tm.vitorias}</td>
+                <td data-label={t("publico.empates")} style={{ padding:"9px 10px", textAlign:"center" }}>{tm.empates}</td>
+                <td data-label={t("publico.derrotas")} style={{ padding:"9px 10px", textAlign:"center", color:C.loss }}>{tm.derrotas}</td>
+                <td data-label={t("publico.gols")} style={{ padding:"9px 10px", textAlign:"center", color:C.dim }}>{tm.gols_pro}:{tm.gols_contra}</td>
+                <td data-label={t("publico.aproveitamento")} style={{ padding:"9px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{tm.aproveitamento}%</td>
               </tr>
             ))}
           </tbody>
@@ -604,8 +607,8 @@ function VisaoGeralTurma({ temporada }) {
 
       {/* Artilheiros */}
       {artilheiros.length > 0 && (<>
-        <SecTitle>⚽ Artilheiros</SecTitle>
-        <RankTable cols={["#","Jogador","Gols","Presenças"]} rows={artilheiros.map((j,i) => (
+        <SecTitle>{t("publico.artilheiros")}</SecTitle>
+        <RankTable cols={["#",t("publico.jogador"),t("publico.gols"),t("publico.presencas")]} rows={artilheiros.map((j,i) => (
           <tr key={j.id_jogador} style={{ borderBottom:`1px solid ${C.border}` }}>
             <td style={{ padding:"8px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{medalha(i)}</td>
             <td style={{ padding:"8px 10px", fontWeight:700 }}>{nomeJog(j)}</td>
@@ -617,8 +620,8 @@ function VisaoGeralTurma({ temporada }) {
 
       {/* Assistências */}
       {assistentes.length > 0 && (<>
-        <SecTitle>🅰️ Assistências</SecTitle>
-        <RankTable cols={["#","Jogador","Assist.","Presenças"]} rows={assistentes.map((j,i) => (
+        <SecTitle>{t("publico.assistencias")}</SecTitle>
+        <RankTable cols={["#",t("publico.jogador"),t("publico.assist_curto"),t("publico.presencas")]} rows={assistentes.map((j,i) => (
           <tr key={j.id_jogador} style={{ borderBottom:`1px solid ${C.border}` }}>
             <td style={{ padding:"8px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{medalha(i)}</td>
             <td style={{ padding:"8px 10px", fontWeight:700 }}>{nomeJog(j)}</td>
@@ -630,8 +633,8 @@ function VisaoGeralTurma({ temporada }) {
 
       {/* Presença */}
       {presenca.length > 0 && (<>
-        <SecTitle>📅 Ranking de presença</SecTitle>
-        <RankTable cols={["#","Jogador","Presenças"]} rows={presenca.map((j,i) => (
+        <SecTitle>{t("publico.ranking_presenca")}</SecTitle>
+        <RankTable cols={["#",t("publico.jogador"),t("publico.presencas")]} rows={presenca.map((j,i) => (
           <tr key={j.id_jogador} style={{ borderBottom:`1px solid ${C.border}` }}>
             <td style={{ padding:"8px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{medalha(i)}</td>
             <td style={{ padding:"8px 10px", fontWeight:700 }}>{nomeJog(j)}</td>
@@ -642,8 +645,8 @@ function VisaoGeralTurma({ temporada }) {
 
       {/* Eficiência */}
       {eficiencia.length > 0 && (<>
-        <SecTitle>🎯 Média de gols por presença</SecTitle>
-        <RankTable cols={["#","Jogador","Gols","Pres.","Média"]} rows={eficiencia.map((j,i) => (
+        <SecTitle>{t("publico.media_gols_presenca")}</SecTitle>
+        <RankTable cols={["#",t("publico.jogador"),t("publico.gols"),t("publico.pres_curto"),t("publico.media")]} rows={eficiencia.map((j,i) => (
           <tr key={j.id_jogador} style={{ borderBottom:`1px solid ${C.border}` }}>
             <td style={{ padding:"8px 10px", textAlign:"center", fontWeight:800, color:C.gold }}>{medalha(i)}</td>
             <td style={{ padding:"8px 10px", fontWeight:700 }}>{nomeJog(j)}</td>
@@ -656,7 +659,7 @@ function VisaoGeralTurma({ temporada }) {
 
       {/* Goleadas */}
       {(goleadas||[]).length > 0 && (<>
-        <SecTitle>💥 Placares marcantes</SecTitle>
+        <SecTitle>{t("publico.placares_marcantes")}</SecTitle>
         <Card>
           {(goleadas||[]).map(g => (
             <div key={g.id_encontro_jogo} style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 0", borderBottom:`1px solid ${C.border}`, fontSize:13 }}>
@@ -675,6 +678,7 @@ function VisaoGeralTurma({ temporada }) {
 }
 
 function VisaoGeral({ temporada }) {
+  const { t } = useIdioma();
   // Detecta se o time desta temporada é turma fechada → delega para a visão própria.
   const { data: _tdt } = useQuery(
     () => temporada?.id_time ? sb(`time?id_time=eq.${temporada.id_time}&select=id_tipo_time&limit=1`) : Promise.resolve([]),
@@ -740,9 +744,9 @@ function VisaoGeral({ temporada }) {
   };
 
   const uniformes = [
-    { url: temporada?.uniforme_1_url, label:"Uniforme 1" },
-    { url: temporada?.uniforme_2_url, label:"Uniforme 2" },
-    { url: temporada?.uniforme_3_url, label:"Uniforme 3" },
+    { url: temporada?.uniforme_1_url, label:t("publico.uniforme_n",{n:1}) },
+    { url: temporada?.uniforme_2_url, label:t("publico.uniforme_n",{n:2}) },
+    { url: temporada?.uniforme_3_url, label:t("publico.uniforme_n",{n:3}) },
   ].filter(u => u.url);
 
   return (
@@ -752,7 +756,7 @@ function VisaoGeral({ temporada }) {
         <Card style={{ padding:"16px 20px" }}>
           <div style={{ display:"flex", alignItems:"center", gap:20, flexWrap:"wrap" }}>
             {temporada?.escudo_url && (
-              <img src={temporada.escudo_url} alt="Escudo"
+              <img src={temporada.escudo_url} alt={t("publico.escudo")}
                 style={{ width:88, height:88, borderRadius:"50%", objectFit:"cover", border:`3px solid ${C.gold}` }}/>
             )}
             {uniformes.length > 0 && (
@@ -771,48 +775,48 @@ function VisaoGeral({ temporada }) {
       )}
       <style>{`.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}@media(max-width:480px){.stat-grid{grid-template-columns:repeat(2,1fr)}}`}</style>
       <div className="stat-grid">
-        <StatCard label="Jogos" value={jogadas.length}/>
-        <StatCard label="Vitórias" value={v} cor={C.win}/>
-        <StatCard label="Empates" value={e} cor={C.draw}/>
-        <StatCard label="Derrotas" value={d} cor={C.loss}/>
+        <StatCard label={t("publico.jogos")} value={jogadas.length}/>
+        <StatCard label={t("publico.vitorias")} value={v} cor={C.win}/>
+        <StatCard label={t("publico.empates")} value={e} cor={C.draw}/>
+        <StatCard label={t("publico.derrotas")} value={d} cor={C.loss}/>
       </div>
       <div className="stat-grid">
-        <StatCard label="Pontos" value={pts} cor={C.gold}/>
-        <StatCard label="Gols Pró" value={gm}/>
-        <StatCard label="Gols Contra" value={gs} cor={C.dim}/>
-        <StatCard label="Aproveit." value={`${pct}%`} cor={pct>=60?C.win:pct>=40?C.draw:C.loss}/>
+        <StatCard label={t("publico.pontos")} value={pts} cor={C.gold}/>
+        <StatCard label={t("publico.gols_pro")} value={gm}/>
+        <StatCard label={t("publico.gols_contra")} value={gs} cor={C.dim}/>
+        <StatCard label={t("publico.aprov_curto")} value={`${pct}%`} cor={pct>=60?C.win:pct>=40?C.draw:C.loss}/>
       </div>
 
       <style>{`.duo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:480px){.duo-grid{grid-template-columns:1fr}}`}</style>
       <div className="duo-grid">
         <Card>
-          <SecTitle accent>Último Jogo</SecTitle>
+          <SecTitle accent>{t("publico.ultimo_jogo")}</SecTitle>
           {ultima ? (<>
-            <div style={{ fontSize:13, color:C.dim, marginBottom:4 }}>{fmtData(ultima.data)} · {ultima.em_casa==="S"?"Em Casa":"Fora"}</div>
-            <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{ultima.adversario?.nome || "A definir"}</div>
+            <div style={{ fontSize:13, color:C.dim, marginBottom:4 }}>{fmtData(ultima.data)} · {ultima.em_casa==="S"?t("jogos.em_casa").replace("🏠 ",""):t("jogos.fora").replace("✈️ ","")}</div>
+            <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{ultima.adversario?.nome || t("publico.a_definir")}</div>
             <div style={{ display:"flex", alignItems:"center", gap:12 }}>
               <span style={{ fontSize:32, fontWeight:800, color:C.gold }}>{ultima.gols_marcados} × {ultima.gols_sofridos}</span>
               <Badge {...resultado(ultima)}/>
             </div>
             <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>🏟️ {ultima.campo?.nome}</div>
-          </>) : <div style={{color:C.dim}}>Nenhum jogo realizado ainda</div>}
+          </>) : <div style={{color:C.dim}}>{t("publico.nenhum_jogo")}</div>}
         </Card>
         <Card>
-          <SecTitle accent>Próximo Jogo</SecTitle>
+          <SecTitle accent>{t("publico.proximo_jogo")}</SecTitle>
           {proxima ? (<>
-            <div style={{ fontSize:13, color:C.dim, marginBottom:4 }}>{fmtData(proxima.data)} · {fmtHora(proxima.data)} · {proxima.em_casa==="S"?"Em Casa":"Fora"}</div>
-            <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{proxima.adversario?.nome||"A definir"}</div>
+            <div style={{ fontSize:13, color:C.dim, marginBottom:4 }}>{fmtData(proxima.data)} · {fmtHora(proxima.data)} · {proxima.em_casa==="S"?t("jogos.em_casa").replace("🏠 ",""):t("jogos.fora").replace("✈️ ","")}</div>
+            <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{proxima.adversario?.nome||t("publico.a_definir")}</div>
             <div style={{ fontSize:12, color:C.dim }}>🏟️ {proxima.campo?.nome}</div>
             <div style={{ marginTop:12, padding:"8px 14px", background:C.gold+"22", border:`1px solid ${C.gold}55`, borderRadius:8, display:"inline-block" }}>
-              <span style={{ color:C.gold, fontWeight:700, fontSize:13 }}>⏰ Aguardando</span>
+              <span style={{ color:C.gold, fontWeight:700, fontSize:13 }}>⏰ {t("jogos.res_aguardando")}</span>
             </div>
-          </>) : <div style={{color:C.dim}}>Sem jogos agendados</div>}
+          </>) : <div style={{color:C.dim}}>{t("publico.sem_jogos_agendados")}</div>}
         </Card>
       </div>
 
       <div className="duo-grid">
-        <Card><SecTitle accent>⚽ Artilheiros</SecTitle><RankList items={topGols} valKey="gols_marcados" cor={C.gold}/></Card>
-        <Card><SecTitle accent>🅰️ Assistências</SecTitle><RankList items={topAssist} valKey="assistencias" cor={C.win}/></Card>
+        <Card><SecTitle accent>{t("publico.artilheiros")}</SecTitle><RankList items={topGols} valKey="gols_marcados" cor={C.gold}/></Card>
+        <Card><SecTitle accent>{t("publico.assistencias")}</SecTitle><RankList items={topAssist} valKey="assistencias" cor={C.win}/></Card>
       </div>
     </div>
   );
@@ -821,6 +825,7 @@ function VisaoGeral({ temporada }) {
 
 // ── FICHA DA PARTIDA (PÚBLICA) ────────────────────────────────
 function FichaPartidaPublica({ partida, onVoltar }) {
+  const { t } = useIdioma();
   const { data: participacoes, loading: loadPart } = useQuery(
     () => sb(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=gt.0&select=*,jogador(nome,apelido,camisa,foto_url),posicao(nome)&order=titular.desc,camisa.asc`),
     [partida.id_partida]
@@ -837,15 +842,15 @@ function FichaPartidaPublica({ partida, onVoltar }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <button onClick={onVoltar} style={{ background:"none", border:"none", color:C.gold, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textAlign:"left", padding:0, display:"flex", alignItems:"center", gap:6 }}>
-        ← Voltar ao Calendário
+        {t("jogos.voltar_calendario")}
       </button>
 
       {/* Cabeçalho da partida */}
       <Card style={{ padding:20 }}>
         <div style={{ fontSize:12, color:C.dim, marginBottom:4 }}>
-          {fmtData(partida.data)} · {fmtHora(partida.data)} · {partida.em_casa==="S"?"🏠 Em Casa":"✈️ Fora"}
+          {fmtData(partida.data)} · {fmtHora(partida.data)} · {partida.em_casa==="S"?t("jogos.em_casa"):t("jogos.fora")}
         </div>
-        <div style={{ fontSize:24, fontWeight:800, textTransform:"uppercase", marginBottom:12 }}>{partida.adversario?.nome || "🔍 Procurando adversário"}</div>
+        <div style={{ fontSize:24, fontWeight:800, textTransform:"uppercase", marginBottom:12 }}>{partida.adversario?.nome || t("jogos.procurando_adversario")}</div>
         <div style={{ display:"flex", alignItems:"center", gap:16, marginBottom:8 }}>
           <span style={{ fontSize:42, fontWeight:800, color:C.gold }}>{partida.gols_marcados} × {partida.gols_sofridos}</span>
           <Badge {...res}/>
@@ -857,7 +862,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
       {/* Gols */}
       {(gols||[]).length > 0 && (
         <Card>
-          <SecTitle accent>⚽ Gols</SecTitle>
+          <SecTitle accent>⚽ {t("publico.gols")}</SecTitle>
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
             {(gols||[]).map((g,i) => {
               const j = g.participacao?.jogador;
@@ -881,7 +886,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
       {/* Gols — modo simplificado: totais por jogador (a tabela gol fica vazia nesse modo) */}
       {(gols||[]).length === 0 && (participacoes||[]).some(p => Number(p.gols)>0 || Number(p.assistencias)>0) && (
         <Card>
-          <SecTitle accent>⚽ Gols</SecTitle>
+          <SecTitle accent>⚽ {t("publico.gols")}</SecTitle>
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
             {(participacoes||[]).filter(p => Number(p.gols)>0 || Number(p.assistencias)>0).map((p,i,arr) => {
               const nome = p.jogador?.apelido || p.jogador?.nome || "—";
@@ -890,9 +895,9 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                   <span style={{ fontSize:20 }}>⚽</span>
                   <div style={{ flex:1 }}><span style={{ fontWeight:700, color:C.gold }}>{nome}</span></div>
                   <span style={{ fontSize:13, color:C.dim }}>
-                    {Number(p.gols)>0 ? `${p.gols} gol${Number(p.gols)>1?"s":""}` : ""}
+                    {Number(p.gols)>0 ? t(Number(p.gols)>1?"publico.gol_plur":"publico.gol_sing",{n:p.gols}) : ""}
                     {Number(p.gols)>0 && Number(p.assistencias)>0 ? " · " : ""}
-                    {Number(p.assistencias)>0 ? `${p.assistencias} assist.` : ""}
+                    {Number(p.assistencias)>0 ? t("publico.assist_n",{n:p.assistencias}) : ""}
                   </span>
                 </div>
               );
@@ -904,10 +909,10 @@ function FichaPartidaPublica({ partida, onVoltar }) {
       {/* Escalação */}
       {titulares.length > 0 && (
         <Card>
-          <SecTitle accent>👕 Escalação</SecTitle>
+          <SecTitle accent>{t("publico.escalacao")}</SecTitle>
           <div style={{ marginBottom:16 }}>
             <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:8 }}>
-              Titulares ({titulares.length})
+              {t("publico.titulares")} ({titulares.length})
             </div>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(150px,1fr))", gap:8 }}>
               {titulares.map(p => (
@@ -920,7 +925,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                     <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
                     <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoLimpo(p.posicao?.nome)}</div>
                   </div>
-                  {p.capitao==="S" && <span title="Capitão" style={{ fontSize:14, marginLeft:"auto" }}>©</span>}
+                  {p.capitao==="S" && <span title={t("publico.capitao")} style={{ fontSize:14, marginLeft:"auto" }}>©</span>}
                 </div>
               ))}
             </div>
@@ -928,7 +933,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
           {reservas.length > 0 && (
             <div>
               <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.dim}`, paddingLeft:8 }}>
-                Reservas ({reservas.length})
+                {t("publico.reservas")} ({reservas.length})
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(150px,1fr))", gap:8 }}>
                 {reservas.map(p => (
@@ -951,6 +956,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
 
 // ── CALENDÁRIO ────────────────────────────────────────────────
 function Calendario({ temporada }) {
+  const { t } = useIdioma();
   const [filtro, setFiltro] = useState("pendentes");
   const [partidaSel, setPartidaSel] = useState(null);
   const { data: partidas, loading } = useQuery(
@@ -969,7 +975,7 @@ function Calendario({ temporada }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-        {[["todos",`Todos (${all.length})`],["jogados",`Jogados (${jogados.length})`],["pendentes",`Pendentes (${pendentes.length})`],["casa","Em Casa"],["fora","Fora"]].map(([v,l]) => (
+        {[["todos",t("jogos.filtro_todos",{n:all.length})],["jogados",t("jogos.filtro_jogados",{n:jogados.length})],["pendentes",t("jogos.filtro_pendentes",{n:pendentes.length})],["casa",t("jogos.em_casa").replace("🏠 ","")],["fora",t("jogos.fora").replace("✈️ ","")]].map(([v,l]) => (
           <button key={v} onClick={()=>setFiltro(v)} style={{ background:filtro===v?C.gold:C.surf2, color:filtro===v?"#0B3D2E":C.dim, border:"none", padding:"6px 14px", borderRadius:8, fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>{l}</button>
         ))}
       </div>
@@ -977,7 +983,7 @@ function Calendario({ temporada }) {
         <div style={{ overflowX:"auto" }}>
           <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {["Data","Hora","Adversário","Local","Campo","Placar","Resultado"].map(h => <th key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:11, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
+              {[t("publico.data"),t("publico.hora"),t("publico.adversario"),t("publico.local"),t("publico.campo"),t("publico.placar"),t("publico.resultado")].map(h => <th key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:11, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {lista.map((p,i) => {
@@ -990,26 +996,26 @@ function Calendario({ temporada }) {
                     style={{ background:bgBase, cursor: p.gols_marcados !== null && p.cancelada !== "S" ? "pointer" : "default", borderLeft: procurando ? `3px solid ${C.gold}` : "3px solid transparent" }}
                     onMouseEnter={e=>{ e.currentTarget.style.background=C.surf2; }}
                     onMouseLeave={e=>e.currentTarget.style.background=bgBase}>
-                    <td data-label="Data" style={{ padding:"12px 14px", fontWeight:600, whiteSpace:"nowrap" }}>{fmtData(p.data)}</td>
-                    <td data-label="Hora" style={{ padding:"12px 14px", color:C.dim }}>{fmtHora(p.data)}</td>
-                    <td className="td-titulo" style={{ padding:"12px 14px", fontWeight:700, color: procurando ? C.gold : C.cream }}>{procurando ? "🔍 Procurando adversário" : (p.adversario?.nome||"A definir")}</td>
-                    <td data-label="Local" style={{ padding:"12px 14px" }}>
+                    <td data-label={t("publico.data")} style={{ padding:"12px 14px", fontWeight:600, whiteSpace:"nowrap" }}>{fmtData(p.data)}</td>
+                    <td data-label={t("publico.hora")} style={{ padding:"12px 14px", color:C.dim }}>{fmtHora(p.data)}</td>
+                    <td className="td-titulo" style={{ padding:"12px 14px", fontWeight:700, color: procurando ? C.gold : C.cream }}>{procurando ? t("jogos.procurando_adversario") : (p.adversario?.nome||t("publico.a_definir"))}</td>
+                    <td data-label={t("publico.local")} style={{ padding:"12px 14px" }}>
                       <span style={{ padding:"2px 8px", borderRadius:4, fontSize:12, fontWeight:700, background:p.em_casa==="S"?C.gold+"22":C.surf2, color:p.em_casa==="S"?C.gold:C.dim }}>
-                        {p.em_casa==="S"?"🏠 Casa":"✈️ Fora"}
+                        {p.em_casa==="S"?t("jogos.casa_curto"):t("jogos.fora")}
                       </span>
                     </td>
-                    <td data-label="Campo" style={{ padding:"12px 14px", color:C.dim, fontSize:12, maxWidth:160, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.campo?.nome}</td>
-                    <td data-label="Placar" style={{ padding:"12px 14px", fontWeight:800, fontSize:16, whiteSpace:"nowrap", color:p.gols_marcados!==null?C.cream:C.dim }}>
+                    <td data-label={t("publico.campo")} style={{ padding:"12px 14px", color:C.dim, fontSize:12, maxWidth:160, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.campo?.nome}</td>
+                    <td data-label={t("publico.placar")} style={{ padding:"12px 14px", fontWeight:800, fontSize:16, whiteSpace:"nowrap", color:p.gols_marcados!==null?C.cream:C.dim }}>
                       {p.cancelada==="S"?"—":p.gols_marcados!==null?`${p.gols_marcados} × ${p.gols_sofridos}`:"— × —"}
                     </td>
-                    <td data-label="Resultado" style={{ padding:"12px 14px" }}><Badge {...res}/></td>
+                    <td data-label={t("publico.resultado")} style={{ padding:"12px 14px" }}><Badge {...res}/></td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
-        <div style={{ padding:"10px 16px", borderTop:`1px solid ${C.border}`, fontSize:12, color:C.dim }}>{lista.length} partida{lista.length!==1?"s":""} exibida{lista.length!==1?"s":""}</div>
+        <div style={{ padding:"10px 16px", borderTop:`1px solid ${C.border}`, fontSize:12, color:C.dim }}>{t(lista.length!==1?"publico.partidas_exibidas_plur":"publico.partidas_exibidas_sing",{n:lista.length})}</div>
       </Card>
     </div>
   );
@@ -1017,6 +1023,7 @@ function Calendario({ temporada }) {
 
 // ── ELENCO ────────────────────────────────────────────────────
 function Elenco({ time, temporada }) {
+  const { t } = useIdioma();
   const { data: jogadores, loading } = useQuery(
     () => sb(`jogador?id_jogador=gt.0&id_time=eq.${time.id_time}&select=*,posicao(nome,ordem)&order=camisa.asc`),
     [time.id_time]
@@ -1031,9 +1038,9 @@ function Elenco({ time, temporada }) {
       return ordemA - ordemB;
     });
   const uniformes = [
-    { url: temporada?.uniforme_1_url, label:"Uniforme 1" },
-    { url: temporada?.uniforme_2_url, label:"Uniforme 2" },
-    { url: temporada?.uniforme_3_url, label:"Uniforme 3" },
+    { url: temporada?.uniforme_1_url, label:t("publico.uniforme_n",{n:1}) },
+    { url: temporada?.uniforme_2_url, label:t("publico.uniforme_n",{n:2}) },
+    { url: temporada?.uniforme_3_url, label:t("publico.uniforme_n",{n:3}) },
   ].filter(u => u.url);
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
@@ -1043,13 +1050,13 @@ function Elenco({ time, temporada }) {
           <div style={{ display:"flex", gap:24, flexWrap:"wrap" }}>
             {temporada.tecnico && (
               <div>
-                <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:2 }}>Técnico</div>
+                <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:2 }}>{t("publico.tecnico")}</div>
                 <div style={{ fontWeight:700, color:C.cream }}>{temporada.tecnico}</div>
               </div>
             )}
             {temporada.presidente && (
               <div>
-                <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:2 }}>Presidente</div>
+                <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:2 }}>{t("publico.presidente")}</div>
                 <div style={{ fontWeight:700, color:C.cream }}>{temporada.presidente}</div>
               </div>
             )}
@@ -1059,7 +1066,7 @@ function Elenco({ time, temporada }) {
       {/* Uniformes da temporada */}
       {uniformes.length > 0 && (
         <Card>
-          <SecTitle>👕 Uniformes</SecTitle>
+          <SecTitle>{t("publico.uniformes")}</SecTitle>
           <div style={{ display:"flex", gap:20, flexWrap:"wrap" }}>
             {uniformes.map(u => (
               <div key={u.label} style={{ textAlign:"center" }}>
@@ -1074,7 +1081,7 @@ function Elenco({ time, temporada }) {
       <Card style={{ padding:"14px 20px", display:"inline-flex", gap:20 }}>
         <div style={{ textAlign:"center" }}>
           <div style={{ fontSize:28, fontWeight:800, color:C.gold }}>{ativos.length}</div>
-          <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase" }}>Jogadores ativos</div>
+          <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase" }}>{t("publico.jogadores_ativos")}</div>
         </div>
       </Card>
       {grupos.map(grupo => {
@@ -1110,6 +1117,7 @@ function Elenco({ time, temporada }) {
 
 // ── ESTATÍSTICAS ──────────────────────────────────────────────
 function Estatisticas({ time, temporada }) {
+  const { t } = useIdioma();
   const [sortKey, setSortKey] = useState("gols_marcados");
   const [asc, setAsc] = useState(false);
   const { data: stats, loading } = useQuery(
@@ -1123,25 +1131,25 @@ function Estatisticas({ time, temporada }) {
   });
   const COLS = [
     { key:"camisa",           label:"#",       align:"center" },
-    { key:"jogador",          label:"Jogador", align:"left", style:{fontWeight:700} },
-    { key:"posicao",          label:"Posição", align:"left", style:{color:C.dim,fontSize:13} },
-    { key:"total_partidas",   label:"PJ",      align:"center" },
-    { key:"partidas_titular", label:"TIT",     align:"center" },
-    { key:"partidas_reserva", label:"RES",     align:"center", style:{color:C.dim} },
-    { key:"partidas_capitao", label:"CAP",     align:"center", style:{color:C.gold} },
-    { key:"gols_marcados",    label:"Gols",    align:"center", style:{color:C.gold,fontWeight:800} },
-    { key:"gols_1tempo",      label:"1ºT",     align:"center", style:{color:C.dim} },
-    { key:"gols_2tempo",      label:"2ºT",     align:"center", style:{color:C.dim} },
-    { key:"gols_penalti",     label:"Pen",     align:"center" },
-    { key:"assistencias",     label:"Assist.", align:"center", style:{color:C.win,fontWeight:700} },
-    { key:"gols_contra",      label:"GC",      align:"center", style:{color:C.loss} },
+    { key:"jogador",          label:t("publico.jogador"), align:"left", style:{fontWeight:700} },
+    { key:"posicao",          label:t("publico.posicao"), align:"left", style:{color:C.dim,fontSize:13} },
+    { key:"total_partidas",   label:t("publico.stats_pj"),      align:"center" },
+    { key:"partidas_titular", label:t("publico.stats_tit"),     align:"center" },
+    { key:"partidas_reserva", label:t("publico.stats_res"),     align:"center", style:{color:C.dim} },
+    { key:"partidas_capitao", label:t("publico.stats_cap"),     align:"center", style:{color:C.gold} },
+    { key:"gols_marcados",    label:t("publico.gols"),    align:"center", style:{color:C.gold,fontWeight:800} },
+    { key:"gols_1tempo",      label:t("publico.stats_1t"),     align:"center", style:{color:C.dim} },
+    { key:"gols_2tempo",      label:t("publico.stats_2t"),     align:"center", style:{color:C.dim} },
+    { key:"gols_penalti",     label:t("publico.stats_pen"),     align:"center" },
+    { key:"assistencias",     label:t("publico.assist_curto"), align:"center", style:{color:C.win,fontWeight:700} },
+    { key:"gols_contra",      label:t("publico.stats_gc"),      align:"center", style:{color:C.loss} },
     { key:"cartoes_amarelos", label:"🟨",      align:"center" },
     { key:"cartoes_vermelhos",label:"🟥",      align:"center", style:{color:C.loss} },
   ];
   return (
     <Card style={{ padding:0, overflow:"hidden" }}>
       <div style={{ padding:"20px 24px 12px", borderBottom:`1px solid ${C.border}` }}>
-        <SecTitle accent>Estatísticas dos Jogadores</SecTitle>
+        <SecTitle accent>{t("publico.estatisticas_jogadores")}</SecTitle>
       </div>
       <div style={{ overflowX:"auto" }}>
         <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
@@ -1165,7 +1173,7 @@ function Estatisticas({ time, temporada }) {
         </table>
       </div>
       <div style={{ padding:"12px 24px", borderTop:`1px solid ${C.border}`, fontSize:12, color:C.dim }}>
-        PJ=Partidas · TIT=Titular · RES=Reserva · CAP=Capitão · 1ºT/2ºT=Gols por tempo · Pen=Pênaltis · GC=Gols Contra · 🟨=Amarelos · 🟥=Vermelhos · Clique para ordenar
+        {t("publico.legenda_stats")}
       </div>
     </Card>
   );
@@ -1173,6 +1181,7 @@ function Estatisticas({ time, temporada }) {
 
 // ── GOLS ──────────────────────────────────────────────────────
 function Gols({ temporada }) {
+  const { t } = useIdioma();
   const [filtroPartida, setFiltroPartida] = useState("todos");
   const { data: gols, loading } = useQuery(() => sb(`vw_gols_partida?id_temporada=eq.${temporada.id_temporada}&select=*&order=data_partida.asc,periodo.asc,minuto.asc`), [temporada.id_temporada]);
   const { data: partidas } = useQuery(
@@ -1184,12 +1193,12 @@ function Gols({ temporada }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", gap:10, alignItems:"center", flexWrap:"wrap" }}>
-        <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em" }}>Filtrar:</span>
+        <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("publico.filtrar")}</span>
         <select value={filtroPartida} onChange={e=>setFiltroPartida(e.target.value)} style={{ background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 14px", fontFamily:"inherit", fontSize:13 }}>
-          <option value="todos">Todos os jogos ({(gols||[]).length} gols)</option>
+          <option value="todos">{t("publico.todos_jogos",{n:(gols||[]).length})}</option>
           {(partidas||[]).map(p => {
             const qtd = (gols||[]).filter(g=>g.id_partida===p.id_partida).length;
-            return <option key={p.id_partida} value={p.id_partida}>{fmtData(p.data)} — {p.adversario?.nome || "A definir"} ({qtd} gol{qtd!==1?"s":""})</option>;
+            return <option key={p.id_partida} value={p.id_partida}>{fmtData(p.data)} — {p.adversario?.nome || t("publico.a_definir")} ({t(qtd!==1?"publico.gol_plur":"publico.gol_sing",{n:qtd})})</option>;
           })}
         </select>
       </div>
@@ -1197,31 +1206,31 @@ function Gols({ temporada }) {
         <div style={{ overflowX:"auto" }}>
           <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {["Data","Adversário","Jogador","Período","Minuto","Pênalti","Gol Contra","Assistente"].map(h => <th key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:11, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
+              {[t("publico.data"),t("publico.adversario"),t("publico.jogador"),t("publico.periodo"),t("publico.minuto"),t("publico.penalti"),t("publico.gol_contra"),t("publico.assistente")].map(h => <th key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:11, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {lista.map((g,i) => (
                 <tr key={i} style={{ background:i%2===0?C.surface:C.bg }}
                   onMouseEnter={e=>e.currentTarget.style.background=C.surf2}
                   onMouseLeave={e=>e.currentTarget.style.background=i%2===0?C.surface:C.bg}>
-                  <td data-label="Data" style={{ padding:"12px 14px", color:C.dim, fontSize:13, whiteSpace:"nowrap" }}>{fmtData(g.data_partida)}</td>
-                  <td data-label="Adversário" style={{ padding:"12px 14px", fontWeight:700 }}>{g.adversario}</td>
+                  <td data-label={t("publico.data")} style={{ padding:"12px 14px", color:C.dim, fontSize:13, whiteSpace:"nowrap" }}>{fmtData(g.data_partida)}</td>
+                  <td data-label={t("publico.adversario")} style={{ padding:"12px 14px", fontWeight:700 }}>{g.adversario}</td>
                   <td className="td-titulo" style={{ padding:"12px 14px" }}>
                     <span style={{ color:C.gold, fontWeight:700 }}>⚽ {g.jogador}</span>
                     {g.gol_contra==="Sim" && <span style={{ marginLeft:6 }}><Badge label="GC" cor={C.loss}/></span>}
                     {g.penalti==="Sim" && <span style={{ marginLeft:6 }}><Badge label="P" cor={C.draw}/></span>}
                   </td>
-                  <td data-label="Período" style={{ padding:"12px 14px", textAlign:"center" }}>{g.periodo}°</td>
-                  <td data-label="Minuto" style={{ padding:"12px 14px", textAlign:"center", fontWeight:700 }}>{g.minuto}'</td>
-                  <td data-label="Pênalti" style={{ padding:"12px 14px", textAlign:"center" }}>{g.penalti==="Sim"?<Badge label="Sim" cor={C.draw}/>:<span style={{color:C.dim,fontSize:13}}>Não</span>}</td>
-                  <td data-label="Gol Contra" style={{ padding:"12px 14px", textAlign:"center" }}>{g.gol_contra==="Sim"?<Badge label="Sim" cor={C.loss}/>:<span style={{color:C.dim,fontSize:13}}>Não</span>}</td>
-                  <td data-label="Assistente" style={{ padding:"12px 14px", color:g.assistente?C.win:C.dim }}>{g.assistente?`🅰️ ${g.assistente}`:"—"}</td>
+                  <td data-label={t("publico.periodo")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.periodo}°</td>
+                  <td data-label={t("publico.minuto")} style={{ padding:"12px 14px", textAlign:"center", fontWeight:700 }}>{g.minuto}'</td>
+                  <td data-label={t("publico.penalti")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.penalti==="Sim"?<Badge label={t("comum.sim")} cor={C.draw}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
+                  <td data-label={t("publico.gol_contra")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.gol_contra==="Sim"?<Badge label={t("comum.sim")} cor={C.loss}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
+                  <td data-label={t("publico.assistente")} style={{ padding:"12px 14px", color:g.assistente?C.win:C.dim }}>{g.assistente?`🅰️ ${g.assistente}`:"—"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <div style={{ padding:"10px 16px", borderTop:`1px solid ${C.border}`, fontSize:12, color:C.dim }}>{lista.length} gol{lista.length!==1?"s":""} exibido{lista.length!==1?"s":""}</div>
+        <div style={{ padding:"10px 16px", borderTop:`1px solid ${C.border}`, fontSize:12, color:C.dim }}>{t(lista.length!==1?"publico.gols_exibidos_plur":"publico.gols_exibidos_sing",{n:lista.length})}</div>
       </Card>
     </div>
   );
@@ -1229,14 +1238,15 @@ function Gols({ temporada }) {
 
 // ── APP PRINCIPAL ─────────────────────────────────────────────
 const TABS = [
-  { label:"Visão Geral", icon:"📊" },
-  { label:"Calendário",  icon:"📅" },
-  { label:"Elenco",      icon:"👕" },
-  { label:"Estatísticas",icon:"📈" },
-  { label:"Gols",        icon:"⚽" },
+  { chave:"publico.tab_visao", icon:"📊" },
+  { chave:"publico.tab_calendario",  icon:"📅" },
+  { chave:"publico.tab_elenco",      icon:"👕" },
+  { chave:"publico.tab_estatisticas",icon:"📈" },
+  { chave:"publico.tab_gols",        icon:"⚽" },
 ];
 
 function TimeApp({ time, onVoltar }) {
+  const { t } = useIdioma();
   const [tab, setTab] = useState(0);
   const { data: temporadas } = useQuery(
     () => sb(`temporada?id_time=eq.${time.id_time}&select=*&publico=eq.true&order=data_inicio.desc`),
@@ -1248,7 +1258,7 @@ function TimeApp({ time, onVoltar }) {
     const lista = temporadas || [];
     if (!lista.length) { if (temporadaSel) setTemporadaSel(null); return; }
     const escolhida = manual && manual.idTime === time.id_time
-      ? lista.find(t => t.id_temporada === manual.idTemporada) : null;
+      ? lista.find(tp => tp.id_temporada === manual.idTemporada) : null;
     setTemporadaSel(escolhida || temporadaPadrao(lista)); // sem manual: ATUAL
     // eslint-disable-next-line
   }, [temporadas, manual, time.id_time]);
@@ -1256,7 +1266,7 @@ function TimeApp({ time, onVoltar }) {
   const screens = temporadaSel ? [
     <VisaoGeral   key="vg"    temporada={temporadaSel}/>,
     <Calendario   key="cal"   temporada={temporadaSel}/>,
-    <Elenco       key="el"    time={time}/>,
+    <Elenco       key="el"    time={time} temporada={temporadaSel}/>,
     <Estatisticas key="st"    time={time} temporada={temporadaSel}/>,
     <Gols         key="gols"  temporada={temporadaSel}/>,
   ] : [<Spinner key="s"/>];
@@ -1272,17 +1282,17 @@ function TimeApp({ time, onVoltar }) {
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:13, fontWeight:800, textTransform:"uppercase", color:C.cream, lineHeight:1.1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{time.nome}</div>
         </div>
-        <button onClick={async()=>{ const url=`${window.location.origin}/?time=${time.id_time}`; try{ if(navigator.share){ await navigator.share({title:time.nome,text:`Acompanhe o ${time.nome} no Nerd do Campo`,url}); } else { await navigator.clipboard.writeText(url); alert("Link do time copiado!"); } }catch(e){} }}
-          style={{flexShrink:0,background:"none",border:`1px solid ${C.gold}`,borderRadius:8,color:C.gold,fontFamily:"inherit",fontWeight:700,fontSize:11,padding:"6px 10px",cursor:"pointer"}}>🔗 Compartilhar</button>
+        <button onClick={async()=>{ const url=`${window.location.origin}/?time=${time.id_time}`; try{ if(navigator.share){ await navigator.share({title:time.nome,text:t("publico.compartilhar_texto",{nome:time.nome}),url}); } else { await navigator.clipboard.writeText(url); alert(t("publico.link_copiado")); } }catch(e){} }}
+          style={{flexShrink:0,background:"none",border:`1px solid ${C.gold}`,borderRadius:8,color:C.gold,fontFamily:"inherit",fontWeight:700,fontSize:11,padding:"6px 10px",cursor:"pointer"}}>{t("publico.compartilhar")}</button>
         {(temporadas||[]).length > 0 && (
           <select
             value={temporadaSel?.id_temporada || ""}
-            onChange={e => { const t = (temporadas||[]).find(x => String(x.id_temporada) === e.target.value); if (t) { setManual({ idTime: time.id_time, idTemporada: t.id_temporada }); setTemporadaSel(t); } }}
+            onChange={e => { const tp = (temporadas||[]).find(x => String(x.id_temporada) === e.target.value); if (tp) { setManual({ idTime: time.id_time, idTemporada: tp.id_temporada }); setTemporadaSel(tp); } }}
             style={{ flexShrink:0, maxWidth:170, background:C.gold, color:"#0B3D2E", border:`1px solid ${C.gold}`,
               borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontWeight:800, fontSize:12,
               cursor:"pointer", textTransform:"uppercase", outline:"none" }}>
-            {(temporadas||[]).map(t => (
-              <option key={t.id_temporada} value={t.id_temporada}>{t.nome}</option>
+            {(temporadas||[]).map(tp => (
+              <option key={tp.id_temporada} value={tp.id_temporada}>{tp.nome}</option>
             ))}
           </select>
         )}
@@ -1301,8 +1311,8 @@ function TimeApp({ time, onVoltar }) {
 
       {/* Menu inferior fixo */}
       <nav style={{ position:"fixed", bottom:0, left:0, right:0, background:"#091F15", borderTop:`2px solid ${C.gold}`, display:"flex", zIndex:100, boxShadow:"0 -4px 20px #00000066" }}>
-        {TABS.map((t,i) => (
-          <button key={t.label} onClick={()=>setTab(i)} style={{
+        {TABS.map((tab,i) => (
+          <button key={tab.chave} onClick={()=>setTab(i)} style={{
             flex:1, background:"transparent",
             color: tab===i ? C.gold : C.dim,
             border:"none", padding:"8px 4px 10px",
@@ -1313,8 +1323,8 @@ function TimeApp({ time, onVoltar }) {
             borderTop: tab===i ? `2px solid ${C.gold}` : "2px solid transparent",
             marginTop:-2,
           }}>
-            <span style={{ fontSize:20 }}>{t.icon}</span>
-            <span>{t.label}</span>
+            <span style={{ fontSize:20 }}>{tab.icon}</span>
+            <span>{t(tab.chave)}</span>
           </button>
         ))}
       </nav>
@@ -1434,8 +1444,8 @@ function ModalSolicitacao({ onClose }) {
       if (!form.id_tipo_time) return t("cadastro.erro.modalidade");
       const tipoSel = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(form.id_tipo_time));
       if (tipoSel?.eh_turma_fechada && !form.id_subtipo) return t("cadastro.erro.modalidade_turma");
-      if (!form.id_cidade) return "Escolha a cidade do time.";
-      if (form.data_fundacao && form.data_fundacao > hojeLocalYMD()) return "A data de fundação não pode estar no futuro.";
+      if (!form.id_cidade) return t("cadastro.erro.cidade");
+      if (form.data_fundacao && form.data_fundacao > hojeLocalYMD()) return t("cadastro.erro.fundacao_futuro");
     }
     return "";
   }
@@ -1652,8 +1662,8 @@ function ModalSolicitacao({ onClose }) {
                 if(!form.id_tipo_time){setErro(t("cadastro.erro.modalidade"));return;}
                 const _ts=(tipos||[]).find(tp=>String(tp.id_tipo_time)===String(form.id_tipo_time));
                 if(_ts?.eh_turma_fechada&&!form.id_subtipo){setErro(t("cadastro.erro.modalidade_turma"));return;}
-                if(!form.id_cidade){setErro("Escolha a cidade do time para continuar.");return;}
-                if(form.data_fundacao&&form.data_fundacao>hojeLocalYMD()){setErro("A data de fundação não pode estar no futuro.");return;}
+                if(!form.id_cidade){setErro(t("cadastro.erro.cidade_continuar"));return;}
+                if(form.data_fundacao&&form.data_fundacao>hojeLocalYMD()){setErro(t("cadastro.erro.fundacao_futuro"));return;}
                 setErro(""); setStep(2);
               }}
               style={{ background: C.gold,
@@ -1680,7 +1690,7 @@ function ModalSolicitacao({ onClose }) {
             <div>
               <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.email")}</div>
               <input type="email" value={form.email_responsavel} onChange={e => set("email_responsavel", e.target.value)}
-                placeholder="seu@email.com"
+                placeholder={t("comum.email_ph")}
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
               <div style={{ fontSize:10, color:C.dim, marginTop:4 }}>{t("cadastro.email_acesso")}</div>
             </div>
@@ -1764,7 +1774,7 @@ function AppConteudo() {
     // eslint-disable-next-line
   }, []);
   useEffect(() => {
-    document.title = timeSel ? `${timeSel.nome} — Nerd do Campo` : "Nerd do Campo — organize seu time de futebol amador";
+    document.title = timeSel ? `${timeSel.nome} — Nerd do Campo` : traduzirSalvo("publico.titulo_site");
     const url = timeSel ? `${window.location.pathname}?time=${timeSel.id_time}` : window.location.pathname;
     window.history.replaceState(null,"",url);
   }, [timeSel]);
@@ -1772,7 +1782,7 @@ function AppConteudo() {
     sb(`config_sistema?chave=eq.sistema_manutencao&select=valor&limit=1`)
   );
 
-  if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>⚽ Carregando o Nerd do Campo…</div>;
+  if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>{traduzirSalvo("shell.carregando")}</div>;
   if (["true","1"].includes(String(manut?.[0]?.valor ?? "").trim().toLowerCase())) return <TelaManutencao/>;
 
   return (<>

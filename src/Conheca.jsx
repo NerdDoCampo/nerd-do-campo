@@ -18,15 +18,16 @@ async function sb(path) {
 
 // Bloco da conta de demonstração (usado no /conheca e no app público)
 function BlocoDemo({ titulo, texto, rodape }) {
+  const { t } = useIdioma();
   return (
     <div style={{ border:`1px dashed ${C.gold}`, background:`${C.gold}12`, borderRadius:12, padding:"14px 16px", margin:"18px auto", maxWidth:520, textAlign:"left" }}>
       <div style={{ fontSize:14, fontWeight:800, color:C.gold, marginBottom:5 }}>{titulo}</div>
       <div style={{ fontSize:12.5, color:C.cream, lineHeight:1.5, marginBottom:10 }}>{texto}</div>
       <div style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 11px", marginBottom:10 }}>
-        <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>Entre com um toque na tela seguinte — sem digitar e-mail nem senha. É uma conta de demonstração compartilhada: não coloque dados reais nela.</div>
+        <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>{t("publico.demo_aviso")}</div>
       </div>
       <a href="/admin" style={{ display:"block", background:C.gold, color:"#0B3D2E", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, textAlign:"center", textDecoration:"none" }}>
-        Abrir a demonstração
+        {t("publico.demo_abrir")}
       </a>
       {rodape && <div style={{ fontSize:10.5, color:C.dim, marginTop:8, fontStyle:"italic", lineHeight:1.4 }}>{rodape}</div>}
     </div>
@@ -376,7 +377,7 @@ function ConhecaConteudo() {
 
         {/* Manual do usuário — disponível para quem quer se aprofundar antes */}
         <div style={{ textAlign:"center", marginBottom:40 }}>
-          <a href={`/manual.pdf?v=1.48.0`} target="_blank" rel="noopener noreferrer"
+          <a href={`/manual.pdf?v=1.49.0`} target="_blank" rel="noopener noreferrer"
             style={{ display:"inline-flex", alignItems:"center", gap:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 24px", color:C.cream, textDecoration:"none", fontSize:14, fontWeight:700 }}>
             <span style={{ fontSize:24 }}>📖</span>
             <span style={{ textAlign:"left" }}>
