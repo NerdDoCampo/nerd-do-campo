@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo} from "./i18n";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.52.0";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.53.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -227,11 +227,29 @@ function _carimbarAtividade() {
       .catch(()=>{}); // silencioso: não atrapalha a ação principal se falhar
   } catch(e) { /* silencioso */ }
 }
+async function _escrita(path, opts, permitirZero) {
+  const res = await sb(path, { ...opts, prefer: "return=representation" });
+  // Sucesso falso: PATCH/DELETE sem linha atingida (RLS/id errado) é erro,
+  // salvo limpeza em massa explicitamente marcada com permitirZero.
+  if (!permitirZero) exigirLinhas(res, traduzirSalvo("comum.nada_alterado"));
+  return res;
+}
 const api = {
   get:    (path)         => sb(path),
+  // PostgREST corta em 1.000 linhas sem avisar: pagina até acabar.
+  getAll: async (path) => {
+    const todos = []; const pagina = 1000;
+    for (let offset = 0; ; offset += pagina) {
+      const sep = path.includes("?") ? "&" : "?";
+      const lote = await sb(`${path}${sep}limit=${pagina}&offset=${offset}`);
+      if (!Array.isArray(lote)) return lote;
+      todos.push(...lote);
+      if (lote.length < pagina) return todos;
+    }
+  },
   post:   (path, body)   => { const r = sb(path, { method: "POST",   body: JSON.stringify(body) }); if (!String(path).startsWith("rpc/marcar_atividade")) _carimbarAtividade(); return r; },
-  patch:  (path, body)   => { const r = sb(path, { method: "PATCH",  body: JSON.stringify(body) }); _carimbarAtividade(); return r; },
-  delete: (path, opts)   => { const r = sb(path, { method: "DELETE",  prefer: opts?.prefer || "return=minimal" }); _carimbarAtividade(); return r; },
+  patch:  (path, body, opts) => { const r = _escrita(path, { method: "PATCH", body: JSON.stringify(body) }, opts?.permitirZero); _carimbarAtividade(); return r; },
+  delete: (path, opts)   => { const r = _escrita(path, { method: "DELETE" }, opts?.permitirZero); _carimbarAtividade(); return r; },
 };
 // PostgREST: PATCH/DELETE que não atinge nenhuma linha (RLS, id errado) volta
 // 200/204 com [] — sem isto o app mostra "sucesso" e nada muda (botão silencioso).
@@ -1439,6 +1457,24 @@ function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
   );
 }
 
+// Importação parcial sem duplicar: cada linha é independente; as que
+// gravam saem da lista (e ganham o id criado), as que falham ficam para
+// corrigir e confirmar de novo sem recriar as que já entraram.
+async function processarImportacao(dados, processarLinha) {
+  const restantes = []; const erros = []; let ok = 0;
+  for (let i = 0; i < (dados||[]).length; i++) {
+    const row = dados[i];
+    try { await processarLinha(row); ok++; }
+    catch (e) { restantes.push(row); erros.push({ linha: row._linha || i + 2, mensagem: e.message }); }
+  }
+  return { ok, restantes, erros };
+}
+function resultadoParcialImportacao(resultado, res) {
+  return { ...resultado, _parcial: true, _dados: res.restantes, erros: res.erros, validos: res.restantes.length,
+    resumo: { upd: res.restantes.filter(r => r.id_partida || r.id_jogador || r.id_adversario || r.id_campo || r.id || r.id_posicao || r.id_temporada).length,
+              new: res.restantes.filter(r => !(r.id_partida || r.id_jogador || r.id_adversario || r.id_campo || r.id || r.id_posicao || r.id_temporada)).length } };
+}
+
 function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
   const { t } = useIdioma();
   if (!resultado) return null;
@@ -1460,6 +1496,14 @@ function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
                 <div style={{ color:"#E53935", fontWeight:700, marginBottom:4 }}>⚠️ {t(erros.length!==1?"comum.import_erro_plur":"comum.import_erro_sing", { n: erros.length })}</div>
                 <div style={{ fontSize:12, color:"#8FAF9A" }}>{t("comum.corrija_planilha")}</div>
               </div>
+              {resultado._parcial && validos > 0 && (
+                <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
+                  <button onClick={onClose} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
+                  <button onClick={onConfirmar} disabled={salvando} style={{ background:"#E8A020", border:"none", borderRadius:8, padding:"9px 18px", color:"#0B3D2E", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:salvando?"not-allowed":"pointer", textTransform:"uppercase" }}>
+                    {salvando?t("comum.importando"):t("link.tentar_novo")}
+                  </button>
+                </div>
+              )}
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
                 {erros.map((e,i) => (
                   <div key={i} style={{ background:"#174D36", borderRadius:6, padding:"8px 12px", fontSize:13 }}>
@@ -1767,19 +1811,55 @@ function MenuAcoes({ acoes }) {
   );
 }
 
+const _leiturasFalhadas = new Set();
+function _avisarLeitura() { try { window.dispatchEvent(new CustomEvent("ndc-erro-leitura")); } catch(e) {} }
 function useQuery(fetcher, deps = []) {
   const [data, setData]       = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);
-    try { setData(await fetcher()); }
-    catch (e) { setError(e.message); }
-    finally { setLoading(false); }
-  }, deps);
   const _seq = useRef(0);
-  useEffect(() => { setData(null); const seq=++_seq.current; (async()=>{ setLoading(true); try{ const r=await fetcher(); if(_seq.current===seq) setData(r); }catch(e){ if(_seq.current===seq) setError(e.message); }finally{ if(_seq.current===seq) setLoading(false); } })(); }, [load]);
+  const load = useCallback(async () => {
+    const seq = ++_seq.current;
+    setLoading(true); setError(null);
+    try {
+      const r = await fetcher();
+      if (_seq.current === seq) { setData(r); _leiturasFalhadas.delete(load); _avisarLeitura(); }
+      return r;
+    } catch (e) {
+      if (_seq.current === seq) { setError(e.message); _leiturasFalhadas.add(load); _avisarLeitura(); }
+      return null;
+    } finally { if (_seq.current === seq) setLoading(false); }
+  }, deps);
+  useEffect(() => { setData(null); load(); }, [load]);
+  useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
   return { data, loading, error, reload: load };
+}
+function ErroLeitura({ onRetry }) {
+  const { t } = useIdioma();
+  return (
+    <div role="alert" style={{ background:"#E5393522", border:"1px solid #E5393555", borderRadius:12, padding:"18px 20px", display:"flex", flexDirection:"column", gap:12, alignItems:"flex-start" }}>
+      <div style={{ color:"#FF8A80", fontWeight:700 }}>⚠️ {t("comum.erro_leitura")}</div>
+      {onRetry && <Btn onClick={onRetry}>{t("link.tentar_novo")}</Btn>}
+    </div>
+  );
+}
+function AvisoErroLeitura() {
+  const { t } = useIdioma();
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const h = () => setTick(x => x + 1);
+    window.addEventListener("ndc-erro-leitura", h);
+    return () => window.removeEventListener("ndc-erro-leitura", h);
+  }, []);
+  if (_leiturasFalhadas.size === 0) return null;
+  return (
+    <div role="alert" style={{ position:"fixed", top:12, left:12, right:12, zIndex:10000, margin:"0 auto", maxWidth:720,
+      background:"#3D1414", border:"1px solid #E53935", borderRadius:12, padding:"12px 16px",
+      display:"flex", gap:12, alignItems:"center", justifyContent:"space-between", boxShadow:"0 8px 30px #00000088" }}>
+      <span style={{ color:"#FFCDD2", fontSize:13, fontWeight:700 }}>⚠️ {t("comum.erro_leitura")}</span>
+      <Btn onClick={() => { [..._leiturasFalhadas].forEach(fn => fn()); }} style={{ flexShrink:0 }}>{t("link.tentar_novo")}</Btn>
+    </div>
+  );
 }
 
 const _semAcento = (s) => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -2288,7 +2368,8 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
       if (!idCampoPrincipal && temporada?.id_time) {
         try { idCampoPrincipal = (await api.get(`time?id_time=eq.${temporada.id_time}&select=id_campo&limit=1`))?.[0]?.id_campo || null; } catch (e) { /* segue sem; campo da planilha/adversário ainda vale */ }
       }
-      for (const row of resultadoImportPartida._dados) {
+      const _totalPartidas = resultadoImportPartida._dados.length;
+      const _resImp = await processarImportacao(resultadoImportPartida._dados, async (row) => {
         const adv = row._adv;
         const campo = (campos||[]).find(c => c.nome.toUpperCase() === String(row.campo||"").trim().toUpperCase());
         const partes = String(row.data||"").split("/");
@@ -2318,6 +2399,7 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
         else {
           const criada = await api.post("partida", body);
           idPartidaImportada = Array.isArray(criada) ? criada[0]?.id_partida : criada?.id_partida;
+          row.id_partida = idPartidaImportada; // retry vira atualização, não duplica
         }
         // REGRA 11 (importação): toda partida importada/atualizada ganha a
         // participação do jogador 0 — sem ela o modo simples de gols não
@@ -2325,10 +2407,15 @@ function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show:
         // a importação, mas é contada e avisada no fim (nada de silêncio).
         try { await garantirParticipacaoJogadorZero(idPartidaImportada); }
         catch (e) { falhasJogadorZero++; }
+      });
+      if (_resImp.erros.length) {
+        setResultadoImportPartida(resultadoParcialImportacao(resultadoImportPartida, _resImp));
+        onShow && onShow(tr("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error");
+        reload(); return;
       }
       onShow && onShow(falhasJogadorZero
-        ? tr(resultadoImportPartida._dados.length === 1 ? "jogos.importadas_sem_zero_sing" : "jogos.importadas_sem_zero_plur", { n: resultadoImportPartida._dados.length, falhas: falhasJogadorZero })
-        : tr(resultadoImportPartida._dados.length === 1 ? "jogos.importadas_sing" : "jogos.importadas_plur", { n: resultadoImportPartida._dados.length }), falhasJogadorZero ? "error" : undefined);
+        ? tr(_totalPartidas === 1 ? "jogos.importadas_sem_zero_sing" : "jogos.importadas_sem_zero_plur", { n: _totalPartidas, falhas: falhasJogadorZero })
+        : tr(_totalPartidas === 1 ? "jogos.importadas_sing" : "jogos.importadas_plur", { n: _totalPartidas }), falhasJogadorZero ? "error" : undefined);
       setResultadoImportPartida(null); reload();
     } catch(e) { onShow && onShow(e.message, "error"); }
   }
@@ -3545,9 +3632,9 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
         const ids = (parts || []).map(p => p.id_participacao);
         if (ids.length) {
           // 1) deletar gols dessas participações
-          await api.delete(`gol?id_participacao=in.(${ids.join(",")})`);
+          await api.delete(`gol?id_participacao=in.(${ids.join(",")})`, { permitirZero:true });
           // 2) deletar as participações
-          await api.delete(`participacao?id_partida=eq.${partida.id_partida}`);
+          await api.delete(`participacao?id_partida=eq.${partida.id_partida}`, { permitirZero:true });
         }
         // 3) zerar adversário, placar, campo e link da partida (o link vem do campo)
         await api.patch(`partida?id_partida=eq.${partida.id_partida}`, {
@@ -4099,7 +4186,7 @@ function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteTitulare
       }
       // campo exclusivo (ex: capitão): só um por partida — desmarca os outros antes
       if (exclusivo && novo === "S" && pa.id_partida) {
-        await api.patch(`participacao?id_partida=eq.${pa.id_partida}&id_participacao=neq.${pa.id_participacao}`, { [field]: "N" });
+        await api.patch(`participacao?id_partida=eq.${pa.id_partida}&id_participacao=neq.${pa.id_participacao}`, { [field]: "N" }, { permitirZero:true });
       }
       await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { [field]: novo });
       setVal(novo);
@@ -5170,20 +5257,20 @@ function CrudMensalidades({ idTime, show, readOnly }) {
   const time = times?.[0];
 
   const { data: jogadores } = useQuery(
-    () => api.get(`jogador?id_time=eq.${time?.id_time}&id_jogador=gt.0&select=id_jogador,nome,apelido,camisa,foto_url,data_inicio,data_fim,telefone&order=nome.asc`),
+    () => api.getAll(`jogador?id_time=eq.${time?.id_time}&id_jogador=gt.0&select=id_jogador,nome,apelido,camisa,foto_url,data_inicio,data_fim,telefone&order=nome.asc,id_jogador.asc`),
     [time?.id_time]
   );
 
-  const { data: pagamentos, reload: reloadPag } = useQuery(
-    () => api.get(`mensalidade?id_time=eq.${time?.id_time}&mes=eq.${mesSel}&ano=eq.${anoSel}&select=*`),
+  const { data: pagamentos, reload: reloadPag, error: erroPag } = useQuery(
+    () => api.getAll(`mensalidade?id_time=eq.${time?.id_time}&mes=eq.${mesSel}&ano=eq.${anoSel}&select=*&order=id_mensalidade.asc`),
     [time?.id_time, mesSel, anoSel]
   );
 
   // Relatório — inadimplentes: qualquer saldo devedor até o mês ATUAL
   // (não pago ou parcial). O rótulo promete "todos em dia" — pendência
   // do mês corrente também entra, senão o gestor para de cobrar.
-  const { data: todasMens, reload: reloadTodasMens } = useQuery(
-    () => api.get(`mensalidade?id_time=eq.${time?.id_time}&select=*&order=ano.desc,mes.desc`),
+  const { data: todasMens, reload: reloadTodasMens, error: erroTodasMens } = useQuery(
+    () => api.getAll(`mensalidade?id_time=eq.${time?.id_time}&select=*&order=ano.desc,mes.desc,id_mensalidade.desc`),
     [time?.id_time]
   );
 
@@ -5230,6 +5317,8 @@ function CrudMensalidades({ idTime, show, readOnly }) {
     return {...j,debitos,qualifica,totalDev:debitos.reduce((sum,m)=>sum+Math.max(0,m.valor_esperado-m.valor_pago),0)};
   }).filter(j=>j.qualifica);
 
+  if (erroPag || erroTodasMens) return <ErroLeitura onRetry={() => { reloadPag(); reloadTodasMens(); }}/>;
+
   function abrirModal(jog) {
     const valorPadrao = time?.valor_mensalidade || 0;
     setFormPag({
@@ -5273,7 +5362,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
         else await api.post(`movimento_caixa`, body);
       } else if (temMov) {
         // status virou nao_pago/isento → remove o movimento
-        await api.delete(`movimento_caixa?id_mensalidade=eq.${id_mensalidade}`);
+        await api.delete(`movimento_caixa?id_mensalidade=eq.${id_mensalidade}`, { permitirZero:true });
       }
     } catch(e) {
       // Não bloqueia o fluxo principal da mensalidade (que já foi salva),
@@ -6184,7 +6273,7 @@ function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.52.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.53.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -6332,8 +6421,8 @@ function CrudCaixa({ idTime, show, readOnly }) {
   const { data: timeData } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=saldo_inicial,nome`) : Promise.resolve([]), [idTime]);
   const saldoInicial = Number(timeData?.[0]?.saldo_inicial || 0);
 
-  const { data: movimentos, loading, reload } = useQuery(
-    () => idTime ? api.get(`movimento_caixa?id_time=eq.${idTime}&select=*,tipo_movimento(descricao),evento(nome,id_temporada),partida(data,adversario(nome)),encontro(data)&order=data_movimento.asc,id_movimento.asc`) : Promise.resolve([]),
+  const { data: movimentos, loading, reload, error: erroMovs } = useQuery(
+    () => idTime ? api.getAll(`movimento_caixa?id_time=eq.${idTime}&select=*,tipo_movimento(descricao),evento(nome,id_temporada),partida(data,adversario(nome)),encontro(data)&order=data_movimento.asc,id_movimento.asc`) : Promise.resolve([]),
     [idTime]
   );
   const { data: temporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]), [idTime]);
@@ -6352,6 +6441,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
   const { data: tiposManual } = useQuery(() => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&status=eq.Ativo&select=*&order=descricao.asc`) : Promise.resolve([]), [idTime]);
 
   if (loading) return <Spinner/>;
+  if (erroMovs) return <ErroLeitura onRetry={reload}/>;
 
   const movs = movimentos || [];
   const totalReceitas = movs.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0);
@@ -6723,8 +6813,8 @@ function RelatorioFinanceiro({ idTime, show }) {
   const hoje = new Date();
   const { data: timeData } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=saldo_inicial,nome`) : Promise.resolve([]), [idTime]);
   const { data: temporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]), [idTime]);
-  const { data: movimentos, loading } = useQuery(
-    () => idTime ? api.get(`movimento_caixa?id_time=eq.${idTime}&select=*,tipo_movimento(descricao),evento(nome),partida(data,adversario(nome)),encontro(data)&order=data_movimento.asc`) : Promise.resolve([]),
+  const { data: movimentos, loading, error: erroMovs, reload: reloadMovs } = useQuery(
+    () => idTime ? api.getAll(`movimento_caixa?id_time=eq.${idTime}&select=*,tipo_movimento(descricao),evento(nome),partida(data,adversario(nome)),encontro(data)&order=data_movimento.asc,id_movimento.asc`) : Promise.resolve([]),
     [idTime]
   );
 
@@ -6823,6 +6913,7 @@ function RelatorioFinanceiro({ idTime, show }) {
   function exportarPDF() { window.print(); }
 
   if (loading) return <div style={{ color:C.dim, padding:20 }}>{tr("relfin.carregando")}</div>;
+  if (erroMovs) return <ErroLeitura onRetry={reloadMovs}/>;
 
   return (
     <div className="relatorio-print">
@@ -7106,7 +7197,7 @@ function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
     else await api.post(`movimento_caixa`, body);
   }
   async function removerReceitaVendedor(v) {
-    await api.delete(`movimento_caixa?id_evento_vendedor=eq.${v.id_evento_vendedor}`);
+    await api.delete(`movimento_caixa?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { permitirZero:true });
   }
 
   async function acertar(v) {
@@ -7444,14 +7535,14 @@ function CrudEventos({ idTime, show, readOnly }) {
   const { confirmar, dialogo } = useConfirm();
   // idTime recebido por prop (filtrado pelo usuário logado no componente pai)
   const { data: _timeEvento } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,cidade:id_cidade_sede(nome,estado)&limit=1`) : Promise.resolve([]), [idTime]);
-  const { data: eventos, loading, reload } = useQuery(
-    () => idTime ? api.get(`evento?id_time=eq.${idTime}&select=*,temporada(nome)&order=data_evento.desc,id_evento.desc`) : Promise.resolve([]),
+  const { data: eventos, loading, reload, error: erroEventos } = useQuery(
+    () => idTime ? api.getAll(`evento?id_time=eq.${idTime}&select=*,temporada(nome)&order=data_evento.desc,id_evento.desc`) : Promise.resolve([]),
     [idTime]
   );
   const { data: temporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]), [idTime]);
   const { data: tiposMov } = useQuery(() => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&status=eq.Ativo&select=*&order=descricao.asc`) : Promise.resolve([]), [idTime]);
-  const { data: movsEvento, reload: reloadMovs } = useQuery(
-    () => idTime ? api.get(`movimento_caixa?id_time=eq.${idTime}&origem=in.(evento,venda_evento)&select=*,tipo_movimento(descricao)`) : Promise.resolve([]),
+  const { data: movsEvento, reload: reloadMovs, error: erroMovsEvento } = useQuery(
+    () => idTime ? api.getAll(`movimento_caixa?id_time=eq.${idTime}&origem=in.(evento,venda_evento)&select=*,tipo_movimento(descricao)&order=id_movimento.asc`) : Promise.resolve([]),
     [idTime]
   );
   // Confirmações de presença por evento (contador nos cards). tipo="evento", id_ref=id_evento.
@@ -7531,16 +7622,16 @@ function CrudEventos({ idTime, show, readOnly }) {
   }
 
   async function encerrar(ev) {
-    const resultado = ev.modo==="direto" ? Number(ev.resultado_direto||0) : resultadoCalculado(ev.id_evento);
-    const atingiu = resultado >= Number(ev.meta||0);
-
     // Se o evento controla venda, verifica vendedores ainda em aberto.
+    // Erro de leitura NÃO vira "nenhum vendedor": aborta sem encerrar.
     let vendAbertos = [];
     if (ev.controla_venda) {
       try {
-        vendAbertos = await api.get(`evento_vendedor?id_evento=eq.${ev.id_evento}&status=eq.aberto&select=*`) || [];
-      } catch(e) { vendAbertos = []; }
+        vendAbertos = await api.getAll(`evento_vendedor?id_evento=eq.${ev.id_evento}&status=eq.aberto&select=*&order=id_evento_vendedor.asc`) || [];
+      } catch(e) { show(tr("eventos.erro_buscar_vendedores"), "error"); return; }
     }
+    const resultado = ev.modo==="direto" ? Number(ev.resultado_direto||0) : resultadoCalculado(ev.id_evento);
+    const atingiu = resultado >= Number(ev.meta||0);
     const valorUnit = Number(ev.valor_unitario||0);
     const entregueDe = (v) => Number(v.vendidos||0)*valorUnit + Number(v.complemento||0);
     const totalAbertos = vendAbertos.reduce((s,v)=>s+entregueDe(v),0);
@@ -7597,7 +7688,14 @@ function CrudEventos({ idTime, show, readOnly }) {
         show(tr("eventos.encerrar_falhas", { ok: okCount, falhas: falhas.length }), "error");
         return;
       }
-      await api.patch(`evento?id_evento=eq.${ev.id_evento}`, { status:"encerrado", resultado_final:resultado, meta_atingida:atingiu });
+      // Resultado final recalculado DEPOIS do acerto dos vendedores
+      // (lançamentos novos entram); erro aqui também não encerra.
+      let resultadoFinal = resultado;
+      if (ev.modo !== "direto") {
+        const movsFinais = await api.getAll(`movimento_caixa?id_evento=eq.${ev.id_evento}&select=natureza,valor&order=id_movimento.asc`);
+        resultadoFinal = (movsFinais||[]).reduce((acc,m) => acc + (m.natureza==="receita" ? Number(m.valor||0) : -Number(m.valor||0)), 0);
+      }
+      await api.patch(`evento?id_evento=eq.${ev.id_evento}`, { status:"encerrado", resultado_final:resultadoFinal, meta_atingida:resultadoFinal >= Number(ev.meta||0) });
       setProcessando(null);
       show(vendAbertos.length>0 ? tr(vendAbertos.length===1 ? "eventos.encerrado_vendedores_sing" : "eventos.encerrado_vendedores_plur", { n: vendAbertos.length }) : tr("eventos.encerrado_ok")); reload();
     } catch(e){ setProcessando(null); show(tr("eventos.erro_encerrar", { msg: e.message }), "error"); reload(); }
@@ -7650,6 +7748,7 @@ function CrudEventos({ idTime, show, readOnly }) {
   }
 
   if (loading) return <Spinner/>;
+  if (erroEventos || erroMovsEvento) return <ErroLeitura onRetry={() => { reload(); reloadMovs(); }}/>;
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
@@ -8342,6 +8441,7 @@ function AdminAppConteudo() {
         .form-grid-3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;}
         .form-grid-auto{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px;}
       `}</style>
+      <AvisoErroLeitura/>
       <Toast {...(toast||{msg:null})} onClose={close} />
 
       {/* Header */}
@@ -8786,7 +8886,7 @@ function CrudJogadores({ idTime, show, readOnly }) {
     setSaving(true);
     try {
       const id_time_val = idTime || null;
-      for (const row of resultadoImport._dados) {
+      const _resImp = await processarImportacao(resultadoImport._dados, async (row) => {
         const pos = (_idTimeJ ? posicoes : posicoes||[]).find ? 
           posicoes.find(p => nomeNormalizado(p.nome) === nomeNormalizado(row.posicao)) : null;
         const body = {
@@ -8802,8 +8902,9 @@ function CrudJogadores({ idTime, show, readOnly }) {
           id_time: id_time_val,
         };
         if (row.id_jogador) await api.patch(`jogador?id_jogador=eq.${row.id_jogador}`, body);
-        else await api.post("jogador", body);
-      }
+        else { const _criado = await api.post("jogador", body); row.id_jogador = (Array.isArray(_criado) ? _criado[0]?.id_jogador : _criado?.id_jogador) || row.id_jogador; }
+      });
+      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(t("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
       show(t("cadjogadores.importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
@@ -9015,12 +9116,13 @@ function CrudAdversarios({ idTime, show, readOnly }) {
     setSaving(true);
     try {
       const id_time_val = idTime || null;
-      for (const row of resultadoImport._dados) {
+      const _resImp = await processarImportacao(resultadoImport._dados, async (row) => {
         const campo = (campos||[]).find(c => c.nome.toUpperCase() === String(row.campo||"").trim().toUpperCase());
         const body = { nome: String(row.nome||"").trim(), id_campo: campo?.id_campo||null, contato: row.contato||null, observacoes: row.observacoes||null, id_time: id_time_val };
         if (row.id_adversario) await api.patch(`adversario?id_adversario=eq.${row.id_adversario}`, body);
-        else await api.post("adversario", body);
-      }
+        else { const _criado = await api.post("adversario", body); row.id_adversario = (Array.isArray(_criado) ? _criado[0]?.id_adversario : _criado?.id_adversario) || row.id_adversario; }
+      });
+      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(t("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
       show(t("comum.registros_importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
@@ -9173,7 +9275,7 @@ function CrudCampos({ idTime, show, readOnly }) {
   async function confirmarImport() {
     setSaving(true);
     try {
-      for (const row of resultadoImport._dados) {
+      const _resImp = await processarImportacao(resultadoImport._dados, async (row) => {
         const cidadeNome = String(row.cidade||"").trim().toUpperCase();
         const ufRow = String(row.uf||"").trim().toUpperCase();
         let cidade = null;
@@ -9184,8 +9286,9 @@ function CrudCampos({ idTime, show, readOnly }) {
         }
         const body = { nome: String(row.nome||"").trim(), endereco: row.endereco||null, id_cidade: cidade?.id_cidade||null, id_time: idTime||null };
         if (row.id_campo) await api.patch(`campo?id_campo=eq.${row.id_campo}`, body);
-        else await api.post("campo", body);
-      }
+        else { const _criado = await api.post("campo", body); row.id_campo = (Array.isArray(_criado) ? _criado[0]?.id_campo : _criado?.id_campo) || row.id_campo; }
+      });
+      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(t("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
       show(t("comum.registros_importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
@@ -9330,7 +9433,7 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
     const dados = resultadoImport?._dados || [];
     setSaving(true);
     try {
-      for (const row of dados) {
+      const _resImp = await processarImportacao(dados, async (row) => {
         const body = {
           nome: String(row["nome"]||"").trim(),
           cor: String(row["cor"]||"").trim() || null,
@@ -9340,8 +9443,9 @@ function CrudTimesInternos({ idTime, show, readOnly }) {
           id_time: idTime,
         };
         if (row["id"]) await api.patch(`time_interno?id_time_interno=eq.${row["id"]}`, body);
-        else await api.post("time_interno", body);
-      }
+        else { const _criado = await api.post("time_interno", body); row["id"] = (Array.isArray(_criado) ? _criado[0]?.id_time_interno : _criado?.id_time_interno) || row["id"]; }
+      });
+      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(tr("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
       show(tr("comum.importacao_concluida")); setResultadoImport(null); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
@@ -10329,20 +10433,21 @@ function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload, show,
     const dados = resultadoImport?._dados || [];
     setSaving(true);
     try {
-      for (const row of dados) {
+      const _resImp = await processarImportacao(dados, async (row) => {
         const na = String(row["time_a"]||"").trim().toUpperCase();
         const nb = String(row["time_b"]||"").trim().toUpperCase();
         const ta = (timesInternos||[]).find(ti => ti.nome.toUpperCase() === na);
         const tb = (timesInternos||[]).find(ti => ti.nome.toUpperCase() === nb);
-        if (!ta || !tb) continue;
+        if (!ta || !tb) return;
         const body = {
           id_encontro: idEncontro, id_time_interno_a: ta.id_time_interno, id_time_interno_b: tb.id_time_interno,
           placar_a: Number(row["placar_a"])||0, placar_b: Number(row["placar_b"])||0,
           ordem: row["ordem"] ? Number(row["ordem"]) : null, observacao: String(row["observacao"]||"").trim()||null,
         };
         if (row["id"]) await api.patch(`encontro_jogo?id_encontro_jogo=eq.${row["id"]}`, body);
-        else await api.post("encontro_jogo", body);
-      }
+        else { const _criado = await api.post("encontro_jogo", body); row["id"] = (Array.isArray(_criado) ? _criado[0]?.id_encontro_jogo : _criado?.id_encontro_jogo) || row["id"]; }
+      });
+      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(tr("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
       show(tr("encontro.jogos_importados")); setResultadoImport(null); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
@@ -10465,11 +10570,11 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
     const dados = resultadoImport?._dados || [];
     setSaving(true);
     try {
-      for (const row of dados) {
-        const idJog = Number(row["id_jogador"]); if (!idJog) continue;
+      const _resImp = await processarImportacao(dados, async (row) => {
+        const idJog = Number(row["id_jogador"]); if (!idJog) return;
         const tiNome = String(row["time_interno"]||"").trim().toUpperCase();
         const ti = (timesInternos||[]).find(ti2 => ti2.nome.toUpperCase() === tiNome);
-        const existente = (parts||[]).find(p => p.id_jogador === idJog);
+        const existente = row.id_encontro_part ? { id_encontro_part: row.id_encontro_part } : (parts||[]).find(p => p.id_jogador === idJog);
         const body = {
           id_encontro: idEncontro, id_jogador: idJog,
           id_time_interno: ti ? ti.id_time_interno : (existente?.id_time_interno || null),
@@ -10478,8 +10583,9 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
           cartao_vermelho: Number(row["vermelhos"])||0, observacao: String(row["observacao"]||"").trim()||null,
         };
         if (existente) await api.patch(`encontro_participacao?id_encontro_part=eq.${existente.id_encontro_part}`, body);
-        else await api.post("encontro_participacao", body);
-      }
+        else { const _criado = await api.post("encontro_participacao", body); row.id_encontro_part = Array.isArray(_criado) ? _criado[0]?.id_encontro_part : _criado?.id_encontro_part; }
+      });
+      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(tr("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
       show(tr("encontro.stats_importadas")); setResultadoImport(null); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
@@ -10663,15 +10769,16 @@ function CrudPosicoes({ idTime, show, readOnly }) {
       // sem ele a posição nascia órfã e nunca aparecia para time nenhum.
       const existentes = new Set(posicoesSelecionaveis(posicoes).map(p => nomeNormalizado(p.nome)));
       let importadas = 0, puladas = 0;
-      for (const row of resultadoImport._dados) {
+      const _resImp = await processarImportacao(resultadoImport._dados, async (row) => {
         const nome = String(row.nome||"").trim();
-        if (!nome) { puladas++; continue; }
-        if (!row.id_posicao && existentes.has(nomeNormalizado(nome))) { puladas++; continue; }
+        if (!nome) { puladas++; return; }
+        if (!row.id_posicao && existentes.has(nomeNormalizado(nome))) { puladas++; return; }
         const body = { nome, id_posicao_pai: row.id_grupo ? Number(row.id_grupo) : null, ordem: row.ordem ? Number(row.ordem) : null, descricao: row.descricao||null, id_tipo_time: _tipoTimeP || null };
         if (row.id_posicao) await api.patch(`posicao?id_posicao=eq.${row.id_posicao}`, body);
-        else await api.post("posicao", body);
+        else { const _criado = await api.post("posicao", body); row.id_posicao = (Array.isArray(_criado) ? _criado[0]?.id_posicao : _criado?.id_posicao) || row.id_posicao; }
         existentes.add(nomeNormalizado(nome)); importadas++;
-      }
+      });
+      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(t("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
       show(puladas
         ? `${importadas} posição(ões) importada(s); ${puladas} pulada(s) por já existir(em) com esse nome.`
         : t("comum.registros_importados", { n: importadas }));
@@ -10794,15 +10901,16 @@ function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
     setSaving(true);
     try {
       const id_time_val = idTime || null;
-      for (const row of resultadoImport._dados) {
+      const _resImp = await processarImportacao(resultadoImport._dados, async (row) => {
         const body = { nome: String(row.nome||"").trim(), data_inicio: row.data_inicio||null, data_fim: row.data_fim||null, publico: row.publico !== "NAO" && row.publico !== false, tecnico: row.tecnico||null, presidente: row.presidente||null, vice_presidente: row.vice_presidente||null, financeiro: row.financeiro||null, vice_financeiro: row.vice_financeiro||null, marca_jogos: row.marca_jogos||null, resp_redes_sociais: row.resp_redes_sociais||null, resp_eventos: row.resp_eventos||null, id_time: id_time_val,
           // REGRA 5 (importação): temporada NOVA nasce com o escudo padrão
           // do time (ou o da planilha, se vier). Atualização não mexe no
           // escudo já cadastrado da temporada.
           ...(row.id_temporada ? {} : { escudo_url: row.escudo_url || times?.[0]?.escudo_url || null }) };
         if (row.id_temporada) await api.patch(`temporada?id_temporada=eq.${row.id_temporada}`, body);
-        else await api.post("temporada", body);
-      }
+        else { const _criado = await api.post("temporada", body); row.id_temporada = (Array.isArray(_criado) ? _criado[0]?.id_temporada : _criado?.id_temporada) || row.id_temporada; }
+      });
+      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(tr("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
       show(tr(resultadoImport._dados.length === 1 ? "temporada.importadas_sing" : "temporada.importadas_plur", { n: resultadoImport._dados.length })); setResultadoImport(null); reload(); onMudou && onMudou();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
   }
@@ -11320,7 +11428,7 @@ function ConfigTime({ idTime, show, readOnly }) {
       // preservando o histórico das partidas (participacao não é tocada).
       if (zerarPosicoes) {
         try {
-          await api.patch(`jogador?id_time=eq.${form.id_time}&id_jogador=gt.0`, { id_posicao: null });
+          await api.patch(`jogador?id_time=eq.${form.id_time}&id_jogador=gt.0`, { id_posicao: null }, { permitirZero:true });
           show(t("config.tipo_alterado"));
         } catch(e) {
           show(t("config.erro_limpar_posicoes"), "error");

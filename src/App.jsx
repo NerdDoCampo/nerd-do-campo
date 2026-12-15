@@ -108,19 +108,47 @@ function Spinner() {
   );
 }
 
+const _leiturasFalhadas = new Set();
+function _avisarLeitura() { try { window.dispatchEvent(new CustomEvent("ndc-erro-leitura")); } catch(e) {} }
 function useQuery(fetcher, deps = []) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);
-    try { setData(await fetcher()); }
-    catch (e) { setError(e.message); }
-    finally { setLoading(false); }
-  }, deps);
   const _seq = useRef(0);
-  useEffect(() => { setData(null); const seq=++_seq.current; (async()=>{ setLoading(true); try{ const r=await fetcher(); if(_seq.current===seq) setData(r); }catch(e){ if(_seq.current===seq) setError(e.message); }finally{ if(_seq.current===seq) setLoading(false); } })(); }, [load]);
-  return { data, loading, error };
+  const load = useCallback(async () => {
+    const seq = ++_seq.current;
+    setLoading(true); setError(null);
+    try {
+      const r = await fetcher();
+      if (_seq.current === seq) { setData(r); _leiturasFalhadas.delete(load); _avisarLeitura(); }
+      return r;
+    } catch (e) {
+      if (_seq.current === seq) { setError(e.message); _leiturasFalhadas.add(load); _avisarLeitura(); }
+      return null;
+    } finally { if (_seq.current === seq) setLoading(false); }
+  }, deps);
+  useEffect(() => { setData(null); load(); }, [load]);
+  useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
+  return { data, loading, error, reload: load };
+}
+function AvisoErroLeitura() {
+  const { t } = useIdioma();
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const h = () => setTick(x => x + 1);
+    window.addEventListener("ndc-erro-leitura", h);
+    return () => window.removeEventListener("ndc-erro-leitura", h);
+  }, []);
+  if (_leiturasFalhadas.size === 0) return null;
+  return (
+    <div role="alert" style={{ position:"fixed", top:12, left:12, right:12, zIndex:10000, margin:"0 auto", maxWidth:720,
+      background:"#3D1414", border:"1px solid #E53935", borderRadius:12, padding:"12px 16px",
+      display:"flex", gap:12, alignItems:"center", justifyContent:"space-between", boxShadow:"0 8px 30px #00000088" }}>
+      <span style={{ color:"#FFCDD2", fontSize:13, fontWeight:700 }}>⚠️ {t("comum.erro_leitura")}</span>
+      <button onClick={() => { [..._leiturasFalhadas].forEach(fn => fn()); }}
+        style={{ flexShrink:0, background:C.gold, color:"#0B3D2E", border:"none", borderRadius:8, padding:"9px 16px", fontFamily:"inherit", fontWeight:800, cursor:"pointer", textTransform:"uppercase", fontSize:12 }}>{t("link.tentar_novo")}</button>
+    </div>
+  );
 }
 
 function resultado(p) {
@@ -1853,6 +1881,7 @@ function AppConteudo() {
   if (["true","1"].includes(String(manut?.[0]?.valor ?? "").trim().toLowerCase())) return <TelaManutencao/>;
 
   return (<>
+      <AvisoErroLeitura/>
       <style>{`
         /* ── v1.47.1 mobile opção A: sem rolagem lateral, toque ≥44px, tabelas → cards ── */
         html, body { overflow-x:clip; max-width:100vw; }

@@ -81,11 +81,27 @@ async function sb(path, opts = {}, _jaTentou = false) {
   return txt ? JSON.parse(txt) : null;
 }
 
+async function _escrita(p, opts, permitirZero) {
+  const res = await sb(p, { ...opts, prefer:"return=representation" });
+  if (!permitirZero && (!Array.isArray(res) || res.length === 0))
+    throw new Error("Nada foi alterado — você pode não ter permissão ou o registro já foi removido.");
+  return res;
+}
 const api = {
   get:    (p)      => sb(p),
+  getAll: async (p) => {
+    const todos = []; const pagina = 1000;
+    for (let offset = 0; ; offset += pagina) {
+      const sep = p.includes("?") ? "&" : "?";
+      const lote = await sb(`${p}${sep}limit=${pagina}&offset=${offset}`);
+      if (!Array.isArray(lote)) return lote;
+      todos.push(...lote);
+      if (lote.length < pagina) return todos;
+    }
+  },
   post:   (p, b)   => sb(p, { method:"POST",   body:JSON.stringify(b) }),
-  patch:  (p, b)   => sb(p, { method:"PATCH",  body:JSON.stringify(b) }),
-  delete: (p)      => sb(p, { method:"DELETE", prefer:"return=minimal" }),
+  patch:  (p, b, opts) => _escrita(p, { method:"PATCH", body:JSON.stringify(b) }, opts?.permitirZero),
+  delete: (p, opts)    => _escrita(p, { method:"DELETE" }, opts?.permitirZero),
 };
 
 // ── Paleta ────────────────────────────────────────────────────
@@ -234,18 +250,27 @@ async function copiarTexto(texto) {
   }
 }
 
+const _leiturasFalhadas = new Set();
+function _avisarLeitura() { try { window.dispatchEvent(new CustomEvent("ndc-erro-leitura")); } catch(e) {} }
 function useQuery(fetcher, deps=[], opts={}) {
   const [data, setData]       = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);
-    try { setData(await fetcher()); }
-    catch(e) { setError(e.message); }
-    finally { setLoading(false); }
-  }, deps);
   const _seq = useRef(0);
-  useEffect(() => { setData(null); const seq=++_seq.current; (async()=>{ setLoading(true); try{ const r=await fetcher(); if(_seq.current===seq) setData(r); }catch(e){ if(_seq.current===seq) setError(e.message); }finally{ if(_seq.current===seq) setLoading(false); } })(); }, [load]);
+  const load = useCallback(async () => {
+    const seq = ++_seq.current;
+    setLoading(true); setError(null);
+    try {
+      const r = await fetcher();
+      if (_seq.current === seq) { setData(r); _leiturasFalhadas.delete(load); _avisarLeitura(); }
+      return r;
+    } catch(e) {
+      if (_seq.current === seq) { setError(e.message); _leiturasFalhadas.add(load); _avisarLeitura(); }
+      return null;
+    } finally { if (_seq.current === seq) setLoading(false); }
+  }, deps);
+  useEffect(() => { setData(null); load(); }, [load]);
+  useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
   useEffect(() => {
     if (!opts.refetchInterval) return;
     const id = setInterval(() => { load(); }, opts.refetchInterval);
@@ -254,6 +279,23 @@ function useQuery(fetcher, deps=[], opts={}) {
   return { data, loading, error, reload: load };
 }
 
+function AvisoErroLeitura() {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const h = () => setTick(x => x + 1);
+    window.addEventListener("ndc-erro-leitura", h);
+    return () => window.removeEventListener("ndc-erro-leitura", h);
+  }, []);
+  if (_leiturasFalhadas.size === 0) return null;
+  return (
+    <div role="alert" style={{ position:"fixed", top:12, left:12, right:12, zIndex:10000, margin:"0 auto", maxWidth:720,
+      background:"#3D1414", border:"1px solid #E53935", borderRadius:12, padding:"12px 16px",
+      display:"flex", gap:12, alignItems:"center", justifyContent:"space-between", boxShadow:"0 8px 30px #00000088" }}>
+      <span style={{ color:"#FFCDD2", fontSize:13, fontWeight:700 }}>⚠️ Não foi possível carregar os dados. Nada aqui deve ser lido como vazio ou zerado — tente de novo.</span>
+      <Btn onClick={() => { [..._leiturasFalhadas].forEach(fn => fn()); }} style={{ flexShrink:0 }}>Tentar de novo</Btn>
+    </div>
+  );
+}
 function useToast() {
   const [toast, setToast] = useState(null);
   const timerRef = useRef(null);
@@ -352,8 +394,8 @@ function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0,
   const dAtivo = new Date(hoje.getTime() - faixaAtivo*24*60*60*1000).toISOString();
   const dRisco = new Date(hoje.getTime() - faixaRisco*24*60*60*1000).toISOString();
   // contagens leves (só ids) por faixa de atividade
-  const { data: ativosRec } = useQuery(() => api.get(`time?select=id_time&ultima_atividade=gte.${dAtivo}&limit=100000`), [dAtivo]);
-  const { data: inativos90 } = useQuery(() => api.get(`time?select=id_time&ultima_atividade=lt.${dRisco}&limit=100000`), [dRisco]);
+  const { data: ativosRec } = useQuery(() => api.getAll(`time?select=id_time&ultima_atividade=gte.${dAtivo}&order=id_time.asc`), [dAtivo]);
+  const { data: inativos90 } = useQuery(() => api.getAll(`time?select=id_time&ultima_atividade=lt.${dRisco}&order=id_time.asc`), [dRisco]);
   const nAtivos = (ativosRec||[]).length;
   const nInativos = (inativos90||[]).length;
   const nAtencao = Math.max(0, totalTimes - nAtivos - nInativos);
@@ -496,8 +538,8 @@ function DashboardSuper() {
     [buscaTime, limiteTimes, ordemCampo, ordemDir, filtroNivel, filtroStatusTime, filtroUf, filtroAtividade]
   );
   // contagem total de times (query leve, sem trazer os dados) — usa header via select mínimo
-  const { data: totalTimesData } = useQuery(() => api.get(`time?select=id_time&limit=100000`), []);
-  const { data: usuarios } = useQuery(() => api.get(`usuario_time?select=*&order=criado_em.desc&limit=2000`));
+  const { data: totalTimesData } = useQuery(() => api.getAll(`time?select=id_time&order=id_time.asc`), []);
+  const { data: usuarios } = useQuery(() => api.getAll(`usuario_time?select=*&order=criado_em.desc,id.desc`));
   const { data: solPendentes, reload: reloadPendentes } = useQuery(() => api.get(`solicitacao_time?select=id&status=eq.pendente`));
   const { data: solAdminPend, reload: reloadSolAdmin } = useQuery(() => api.get(`solicitacao_admin?select=id&status=eq.pendente`));
   const { data: errosAbertos, reload: reloadErros } = useQuery(() => api.get(`log_erro?select=hash&resolvido=eq.false&limit=1000`));
@@ -833,8 +875,8 @@ function UsuariosTable({ times, reload, show, onPermissoes }) {
     api.post(`rpc/listar_usuarios_time`, {})
   );
   // Telefone por admin (usuario_time.telefone) com fallback no telefone do time / da solicitação
-  const { data: _telAdmins } = useQuery(() => api.get(`usuario_time?select=id,telefone&telefone=not.is.null&limit=5000`));
-  const { data: _telTimes } = useQuery(() => api.get(`time?select=id_time,telefone&telefone=not.is.null&limit=2000`));
+  const { data: _telAdmins } = useQuery(() => api.getAll(`usuario_time?select=id,telefone&telefone=not.is.null&order=id.asc`));
+  const { data: _telTimes } = useQuery(() => api.getAll(`time?select=id_time,telefone&telefone=not.is.null&order=id_time.asc`));
   const { data: _telSol } = useQuery(() => api.get(`solicitacao_time?select=telefone,id_time_criado&id_time_criado=not.is.null&telefone=not.is.null&limit=2000`));
   const mapaTelAdmin = useMemo(() => {
     const m = {}; (_telAdmins||[]).forEach(u => { if (u.telefone) m[u.id] = u.telefone; });
@@ -1500,7 +1542,7 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
       } catch { /* best-effort: falha aqui não deve travar o fluxo */ }
 
       // 4. Permissões escolhidas pelo admin solicitante (limpa antes p/ retentativa)
-      try { await api.delete(`usuario_permissao?user_id=eq.${user_id}&id_time=eq.${id_time}`); } catch {}
+      try { await api.delete(`usuario_permissao?user_id=eq.${user_id}&id_time=eq.${id_time}`, { permitirZero:true }); } catch {}
       const permsPedidas = Array.isArray(modalSol.permissoes) ? modalSol.permissoes : [];
       for (const m of MODULOS_ADMIN) {
         const p = permsPedidas.find(x => x.modulo === m.id);
@@ -1767,7 +1809,7 @@ function CrudSolicitacoes({ show, onMudou }) {
       } catch { /* best-effort: falha aqui não deve travar o fluxo */ }
 
       // 4. Salvar permissões (limpa antes, caso seja uma retentativa)
-      try { await api.delete(`usuario_permissao?user_id=eq.${user_id}&id_time=eq.${id_time}`); } catch {}
+      try { await api.delete(`usuario_permissao?user_id=eq.${user_id}&id_time=eq.${id_time}`, { permitirZero:true }); } catch {}
       for (const m of MODULOS_ADMIN) {
         const p = permsForm[m.id];
         await api.post(`usuario_permissao`, {
@@ -2493,7 +2535,7 @@ function CrudMensalidadeTimes({ show }) {
   const { data: timesPorTel } = useQuery(() => {
     const d = soDigitos(telConfirmado);
     if (d.length < 8) return Promise.resolve([]); // evita busca com número curto demais
-    return api.get(`time?select=id_time,telefone&telefone=not.is.null&limit=2000`);
+    return api.getAll(`time?select=id_time,telefone&telefone=not.is.null&order=id_time.asc`);
   }, [telConfirmado]);
   // resolve os id_time ligados ao número (união das duas trilhas)
   const idsPorTelefone = useMemo(() => {
@@ -2535,11 +2577,11 @@ function CrudMensalidadeTimes({ show }) {
     api.get(`config_sistema?chave=like.mensalidade_nivel_*&select=*`)
   );
   const { data: pagamentos, reload: reloadPag } = useQuery(() =>
-    api.get(`mensalidade_time?mes=eq.${mesSel}&ano=eq.${anoSel}&select=*`),
+    api.getAll(`mensalidade_time?mes=eq.${mesSel}&ano=eq.${anoSel}&select=*&order=id_mensalidade_time.asc`),
     [mesSel, anoSel]
   );
   const { data: todasMensTimes } = useQuery(() =>
-    api.get(`mensalidade_time?select=*&order=ano.desc,mes.desc`)
+    api.getAll(`mensalidade_time?select=*&order=ano.desc,mes.desc,id_mensalidade_time.desc`)
   );
 
   function valorNivel(n) {
@@ -3088,7 +3130,7 @@ function AjudaSuper() {
           Guia completo de gestão do sistema: times, mensalidades, solicitações,
           tipos, configurações, permissões e os fluxos do dia a dia.
         </div>
-        <a href="/manual-super.pdf?v=1.52.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual-super.pdf?v=1.53.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -3482,7 +3524,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.52.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.53.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
@@ -3550,6 +3592,7 @@ export default function SuperApp() {
           <Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>{ SESSION_TOKEN=null; REFRESH_TOKEN=null; sessionStorage.removeItem("ndc_super_token"); sessionStorage.removeItem("ndc_super_refresh"); setSession(null); }}>Sair</Btn>
         </div>
       </header>
+      <AvisoErroLeitura/>
       <main className="super-main" style={{ maxWidth:1400, margin:"0 auto", padding:"28px 24px" }}>
         <DashboardSuper/>
       </main>
