@@ -39,5 +39,5 @@ def gerar(html_path, pdf_path, titulo):
     pdf.output(pdf_path)
     print(pdf_path, pdf.pages_count, 'paginas')
 
-gerar('docs/manuais/manual-usuario.html', 'public/manual.pdf', 'Manual do Usuário v1.46.1')
-gerar('docs/manuais/manual-super.html', 'public/manual-super.pdf', 'Manual do Super Admin v1.46.1')
+gerar('docs/manuais/manual-usuario.html', 'public/manual.pdf', 'Manual do Usuário v1.47.0')
+gerar('docs/manuais/manual-super.html', 'public/manual-super.pdf', 'Manual do Super Admin v1.47.0')

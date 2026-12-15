@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo } from "./i18n";
 const localeNerd = () => { try { const x=localStorage.getItem("nerd_idioma"); return x === "en" ? "en-US" : x === "es" ? "es-ES" : "pt-BR"; } catch(e) { return "pt-BR"; } };
-const APP_VERSION = process.env.REACT_APP_VERSION || "1.46.1";
+const APP_VERSION = process.env.REACT_APP_VERSION || "1.47.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1636,17 +1636,17 @@ function Modal({ title, children, onClose, size = "md" }) {
     <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} className="ndc-modal-overlay"
       style={{ position: "fixed", inset: 0, background: "#00000088", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 500, padding: 24 }}>
       <style>{`
-        @media(max-width:560px){
-          .ndc-modal-card{ max-width:100% !important; width:100% !important; max-height:100dvh !important;
-            height:100dvh; border-radius:0 !important; }
-          .ndc-modal-overlay{ padding:0 !important; }
+        @media(max-width:768px){
+          .ndc-modal-card{ max-width:92vw !important; width:100% !important; max-height:90dvh !important; }
+          .ndc-modal-overlay{ padding:12px !important; }
+          .ndc-modal-fechar{min-width:44px; min-height:44px;}
         }
       `}</style>
       <Card className="ndc-modal-card" style={{ width: "100%", maxWidth: larguras[size] || 560, maxHeight: "90vh", overflowY: "auto" }}>
         <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline: "none" }} className="ndc-modal-card-inner">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: `1px solid ${C.border}` }}>
             <span id={titleId} style={{ fontWeight: 700, fontSize: 16, textTransform: "uppercase", letterSpacing: "0.06em" }}>{title}</span>
-            <button onClick={onClose} aria-label={t("comum.fechar")} style={{ background: "none", border: "none", color: C.dim, fontSize: 20, cursor: "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
+            <button className="ndc-modal-fechar" onClick={onClose} aria-label={t("comum.fechar")} style={{ background: "none", border: "none", color: C.dim, fontSize: 20, cursor: "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
           </div>
           <div style={{ padding: 20 }}>{children}</div>
         </div>
@@ -3658,7 +3658,7 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
             ? <div style={{ color: C.dim, fontSize: 13 }}>{tr("jogos.nenhum_jogador_add")}</div>
             : (
               <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+                <table className="tabela-cards" style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
                   <thead>
                     <tr style={{ background: C.surf2 }}>
                       {[["#", null], [tr("comum.jogador"), null], [tr("jogos.col_posicao"), null], [tr("jogos.col_titular"), null], [tr("jogos.col_capitao"), null], ["🟨", tr("jogos.col_amarelo_title")], ["🟥", tr("jogos.col_vermelho_title")], [tr("jogos.badge_gc"), tr("jogos.col_gc_title")], ["", null]].map(([h, tit], hi) => (
@@ -3669,15 +3669,15 @@ function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporada }) {
                   <tbody>
                     {(participacoes || []).map((pa, i) => (
                       <tr key={pa.id_participacao} style={{ background: i % 2 === 0 ? C.surface : C.bg }}>
-                        <td style={{ padding: "10px 12px" }}><CamisaCell pa={pa} reload={reloadPart} show={show} readOnly={readOnly} /></td>
-                        <td style={{ padding: "10px 12px", fontWeight: 700 }}>{pa.jogador?.apelido || pa.jogador?.nome}</td>
-                        <td style={{ padding: "10px 12px" }}><PosicaoCell pa={pa} posicoes={posicoes} reload={reloadPart} show={show} readOnly={readOnly} /></td>
-                        <td style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="titular" reload={reloadPart} show={show} idTime={idTime} limiteTitulares={limiteTitularesFicha} titularesAtuais={(participacoes||[]).filter(x=>x.titular==="S"&&x.id_jogador>0).length} /></td>
-                        <td style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="capitao" reload={reloadPart} show={show} exclusivo /></td>
-                        <td style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_amarelo" reload={reloadPart} show={show} /></td>
-                        <td style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_vermelho" reload={reloadPart} show={show} /></td>
-                        <td style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="gols_contra" reload={reloadPart} show={show} /></td>
-                        <td style={{ padding: "10px 12px" }}>
+                        <td data-label="#" style={{ padding: "10px 12px" }}><CamisaCell pa={pa} reload={reloadPart} show={show} readOnly={readOnly} /></td>
+                        <td className="td-titulo" style={{ padding: "10px 12px", fontWeight: 700 }}>{pa.jogador?.apelido || pa.jogador?.nome}</td>
+                        <td data-label={tr("jogos.col_posicao")} style={{ padding: "10px 12px" }}><PosicaoCell pa={pa} posicoes={posicoes} reload={reloadPart} show={show} readOnly={readOnly} /></td>
+                        <td data-label={tr("jogos.col_titular")} style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="titular" reload={reloadPart} show={show} idTime={idTime} limiteTitulares={limiteTitularesFicha} titularesAtuais={(participacoes||[]).filter(x=>x.titular==="S"&&x.id_jogador>0).length} /></td>
+                        <td data-label={tr("jogos.col_capitao")} style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="capitao" reload={reloadPart} show={show} exclusivo /></td>
+                        <td data-label="🟨" style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_amarelo" reload={reloadPart} show={show} /></td>
+                        <td data-label="🟥" style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_vermelho" reload={reloadPart} show={show} /></td>
+                        <td data-label={tr("jogos.badge_gc")} style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="gols_contra" reload={reloadPart} show={show} /></td>
+                        <td className="td-acoes" style={{ padding: "10px 12px" }}>
                           <button onClick={() => !readOnly && removerParticipacao(pa.id_participacao)} aria-label={tr("jogos.remover_jogador_aria")} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>
                         </td>
                       </tr>
@@ -5401,21 +5401,21 @@ function CrudMensalidades({ idTime, show, readOnly }) {
             const saldo    = esperado - pago;
             return (
               <tr key={j.id_jogador} style={{ background:i%2===0?C.surface:C.bg, transition:"background 0.1s" }}>
-                <td style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{j.camisa||"—"}</td>
-                <td style={{ padding:"11px 14px", fontWeight:700 }}>
+                <td data-label="#" style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{j.camisa||"—"}</td>
+                <td className="td-titulo" style={{ padding:"11px 14px", fontWeight:700 }}>
                   {j.apelido ? <>{j.apelido} <span style={{ color:C.dim, fontWeight:400, fontSize:11 }}>({j.nome})</span></> : j.nome}
                 </td>
-                <td style={{ padding:"11px 14px" }}>
+                <td data-label={tr("comum.status")} style={{ padding:"11px 14px" }}>
                   <span style={{ background:cfg.cor+"22", color:cfg.cor, border:`1px solid ${cfg.cor}44`, borderRadius:6, padding:"2px 10px", fontSize:11, fontWeight:700, whiteSpace:"nowrap", display:"inline-block" }}>
                     {cfg.icon} {tr(cfg.chave)}
                   </span>
                 </td>
-                <td style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" ? "—" : fm(esperado)}</td>
-                <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fm(pago) : "—"}</td>
-                <td style={{ padding:"11px 14px", color: saldo>0 ? C.loss : C.win, fontWeight:700 }}>
+                <td data-label={tr("mensal.esperado")} style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" ? "—" : fm(esperado)}</td>
+                <td data-label={tr("mensal.status_pago")} style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fm(pago) : "—"}</td>
+                <td data-label={tr("comum.saldo")} style={{ padding:"11px 14px", color: saldo>0 ? C.loss : C.win, fontWeight:700 }}>
                   {j.status==="isento" ? "—" : saldo>0 ? `-${fm(saldo)}` : saldo<0 ? tr("mensal.credito", { valor: fm(-saldo) }) : "✓"}
                 </td>
-                <td style={{ padding:"11px 14px", display:"flex", gap:6 }}>
+                <td className="td-acoes" style={{ padding:"11px 14px", display:"flex", gap:8 }}>
                   {!readOnly && j.status !== "pago" && j.status !== "isento" && (
                     <Btn style={{ fontSize:11, padding:"4px 10px", background:C.winBg, color:"white" }}
                       onClick={() => marcarPago(j)}>{tr("mensal.pago_btn")}</Btn>
@@ -5433,7 +5433,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
             <div>
               <div style={{ fontSize:11, color:cor, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${cor}`, paddingLeft:10 }}>{titulo} ({dados.length})</div>
               <Card style={{ padding:0, overflow:"hidden" }}>
-                <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+                <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
                   <thead><tr style={{ background:C.surf2 }}>
                     {["#",tr("comum.jogador"),tr("comum.status"),tr("mensal.esperado"),tr("mensal.status_pago"),tr("comum.saldo"),tr("comum.acoes")].map(h => (
                       <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
@@ -5441,7 +5441,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
                   </tr></thead>
                   <tbody>
                     {dados.length === 0
-                      ? <tr><td colSpan={7} style={{ padding:"18px 14px", textAlign:"center", color:C.dim, fontSize:13 }}>{tr("mensal.nenhum_nesta_situacao")}</td></tr>
+                      ? <tr><td className="td-vazio" colSpan={7} style={{ padding:"18px 14px", textAlign:"center", color:C.dim, fontSize:13 }}>{tr("mensal.nenhum_nesta_situacao")}</td></tr>
                       : dados.map((j, i) => <Linha key={j.id_jogador} j={j} i={i} />)}
                   </tbody>
                 </table></div>
@@ -5478,7 +5478,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
               {tr("mensal.nenhum_inadimplente")}
             </div>
           ) : (
-            <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+            <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
               <thead><tr style={{ background:C.surf2 }}>
                 {[tr("comum.jogador"),tr("mensal.meses_aberto"),tr("mensal.debito_total"),tr("comum.detalhes")].map(h => (
                   <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
@@ -5487,10 +5487,10 @@ function CrudMensalidades({ idTime, show, readOnly }) {
               <tbody>
                 {inadimplentes.map((j,i) => (
                   <tr key={j.id_jogador} style={{ background:i%2===0?C.surface:C.bg }}>
-                    <td style={{ padding:"12px 14px", fontWeight:700, color:C.cream }}>
+                    <td className="td-titulo" style={{ padding:"12px 14px", fontWeight:700, color:C.cream }}>
                       {j.apelido||j.nome}
                     </td>
-                    <td style={{ padding:"12px 14px" }}>
+                    <td data-label={tr("mensal.meses_aberto")} style={{ padding:"12px 14px" }}>
                       <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
                         {j.debitos.map(d => (
                           <span key={`${d.ano}-${d.mes}`} style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700 }}>
@@ -5499,7 +5499,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
                         ))}
                       </div>
                     </td>
-                    <td style={{ padding:"12px 14px", color:C.loss, fontWeight:800, fontSize:15 }}>
+                    <td data-label={tr("mensal.debito_total")} style={{ padding:"12px 14px", color:C.loss, fontWeight:800, fontSize:15 }}>
                       {fm(j.totalDev)}
                     </td>
                     <td style={{ padding:"12px 14px" }}>
@@ -5524,7 +5524,7 @@ function CrudMensalidades({ idTime, show, readOnly }) {
             <button onClick={() => setAnoSel(a=>a+1)} aria-label={tr("mensal.proximo_ano")}
               style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:6, color:C.dim, cursor:"pointer", padding:"4px 12px", fontFamily:"inherit", fontSize:16 }}>›</button>
           </div>
-          <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+          <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {[tr("mensal.mes"),tr("mensal.pagos"),tr("mensal.parciais"),tr("mensal.nao_pagos"),tr("mensal.isentos"),tr("mensal.arrecadado"),tr("mensal.pendente")].map(h => (
                 <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
@@ -5544,15 +5544,15 @@ function CrudMensalidades({ idTime, show, readOnly }) {
                 return (
                   <tr key={m} style={{ background: ehAtual ? C.gold+"11" : idx%2===0?C.surface:C.bg,
                     cursor:"pointer" }} onClick={() => { setMesSel(m); setAbaRel("mensal"); }}>
-                    <td style={{ padding:"11px 14px", fontWeight: ehAtual ? 800 : 400, color: ehAtual ? C.gold : C.cream }}>
+                    <td className="td-titulo" style={{ padding:"11px 14px", fontWeight: ehAtual ? 800 : 400, color: ehAtual ? C.gold : C.cream }}>
                       {mes} {ehAtual && tr("mensal.atual")}
                     </td>
-                    <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pagos}</td>
-                    <td style={{ padding:"11px 14px", color:C.gold }}>{parciais}</td>
-                    <td style={{ padding:"11px 14px", color:C.loss }}>{nao_pagos}</td>
-                    <td style={{ padding:"11px 14px", color:C.dim }}>{isentos}</td>
-                    <td style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{arrec>0?fm(arrec):"—"}</td>
-                    <td style={{ padding:"11px 14px", color:pend>0?C.loss:C.dim }}>{pend>0?fm(pend):"—"}</td>
+                    <td data-label={tr("mensal.pagos")} style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pagos}</td>
+                    <td data-label={tr("mensal.parciais")} style={{ padding:"11px 14px", color:C.gold }}>{parciais}</td>
+                    <td data-label={tr("mensal.nao_pagos")} style={{ padding:"11px 14px", color:C.loss }}>{nao_pagos}</td>
+                    <td data-label={tr("mensal.isentos")} style={{ padding:"11px 14px", color:C.dim }}>{isentos}</td>
+                    <td data-label={tr("mensal.arrecadado")} style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{arrec>0?fm(arrec):"—"}</td>
+                    <td data-label={tr("mensal.pendente")} style={{ padding:"11px 14px", color:pend>0?C.loss:C.dim }}>{pend>0?fm(pend):"—"}</td>
                   </tr>
                 );
               })}
@@ -6140,7 +6140,7 @@ function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.46.1" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.47.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -6605,7 +6605,7 @@ function CrudCaixa({ idTime, show, readOnly }) {
           </span>
         </div>
         <div style={{ overflowX:"auto" }}>
-          <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+          <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {[tr("comum.data"),tr("comum.descricao"),tr("comum.origem"),tr("comum.valor"), temFiltro?tr("caixa.acum_selecao"):tr("comum.saldo"),tr("comum.obs_curta"),tr("comum.lancado_por"),""].map(h=>(
                 <th key={h} className={(h===tr("comum.obs_curta")||h===tr("comum.lancado_por"))?"col-ocultar-mobile":undefined} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>
@@ -6614,22 +6614,22 @@ function CrudCaixa({ idTime, show, readOnly }) {
             <tbody>
               {extrato.map((m,i) => (
                 <tr key={m.id_movimento} style={{ background:i%2===0?C.surface:C.bg }}>
-                  <td style={{ padding:"10px 14px", color:C.dim, fontSize:12, whiteSpace:"nowrap" }}>{new Date(m.data_movimento+"T12:00:00").toLocaleDateString(localeAtual(idioma))}</td>
-                  <td style={{ padding:"10px 14px", color:C.cream }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao) || "—"}</td>
-                  <td style={{ padding:"10px 14px", color:C.dim, fontSize:12 }}>{origemLabel(m)}</td>
-                  <td style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.natureza==="receita"?C.win:C.loss }}>
+                  <td data-label={tr("comum.data")} style={{ padding:"10px 14px", color:C.dim, fontSize:12, whiteSpace:"nowrap" }}>{new Date(m.data_movimento+"T12:00:00").toLocaleDateString(localeAtual(idioma))}</td>
+                  <td className="td-titulo" style={{ padding:"10px 14px", color:C.cream, fontWeight:700 }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao) || "—"}</td>
+                  <td data-label={tr("comum.origem")} style={{ padding:"10px 14px", color:C.dim, fontSize:12 }}>{origemLabel(m)}</td>
+                  <td data-label={tr("comum.valor")} style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.natureza==="receita"?C.win:C.loss }}>
                     {m.natureza==="receita"?"+":"−"} {fm(m.valor)}
                   </td>
-                  <td style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.saldoAcc>=0?C.cream:C.loss }}>{fm(m.saldoAcc)}</td>
+                  <td data-label={temFiltro?tr("caixa.acum_selecao"):tr("comum.saldo")} style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.saldoAcc>=0?C.cream:C.loss }}>{fm(m.saldoAcc)}</td>
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, maxWidth:160 }}>{m.observacao || "—"}</td>
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, whiteSpace:"nowrap" }}>{m.registrado_por || "—"}</td>
-                  <td style={{ padding:"10px 14px", whiteSpace:"nowrap" }}>{!readOnly && m.origem==="manual" && (<>
+                  <td className="td-acoes" style={{ padding:"10px 14px", whiteSpace:"nowrap" }}>{!readOnly && m.origem==="manual" && (<>
                     <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setErroManual("");setModalManual("editar");}}>{tr("comum.editar")}</Btn>{" "}
                     <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(tr("caixa.excluir_manual_confirma"), { perigoso:true, textoOk:tr("comum.excluir") })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), tr("caixa.nao_excluido")); show(tr("caixa.excluido")); reload(); }catch(e){ show(erroCaixaAmigavel(e, tr),"error"); } }}>{tr("comum.excluir")}</Btn>
                   </>)}</td>
                 </tr>
               ))}
-              {extrato.length===0 && <tr><td colSpan={7} style={{ padding:24, textAlign:"center", color:C.dim }}>{tr("caixa.nenhum_registrado")}</td></tr>}
+              {extrato.length===0 && <tr><td className="td-vazio" colSpan={7} style={{ padding:24, textAlign:"center", color:C.dim }}>{tr("caixa.nenhum_registrado")}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -8169,7 +8169,7 @@ function AdminAppConteudo() {
   const time = times?.[0];
   const ehTurmaFechada = !!_tipoDoTime?.[0]?.eh_turma_fechada;
 
-  function navMenu(id) { setMenu(id); setPartida(null); setNovaPartida(false); setMenuAberto(false); }
+  function navMenu(id) { setMenu(id); setPartida(null); setNovaPartida(false); setMenuAberto(false); try { window.scrollTo({ top: 0 }); } catch (e) { /* sem janela: ignora */ } }
   // Menu base + item de Times Internos (só para turma fechada). Aditivo: times tradicionais não veem.
   const MENU_COM_TURMA = ehTurmaFechada
     ? (() => {
@@ -8237,10 +8237,49 @@ function AdminAppConteudo() {
           .admin-sidebar .menu-grupo{display:block !important; width:100% !important;}
           .admin-sidebar .menu-grupo-titulo{display:block !important;}
           .admin-sidebar button{width:100% !important; white-space:normal !important; flex-shrink:0;}
-          .admin-main{padding:16px 12px !important;}
+          .admin-main{padding:16px 12px 96px !important;}
           .admin-main table{max-width:100%;}
           input, select, textarea{max-width:100% !important; box-sizing:border-box !important;}
+          /* ── v1.47 mobile opção A: alvos de toque ≥44px e respiro ── */
+          .admin-main button, .admin-sidebar button{min-height:44px;}
+          .admin-main input:not([type=checkbox]):not([type=radio]), .admin-main select, .admin-main textarea{min-height:44px;}
+          .menu-toggle{min-width:44px; min-height:44px;}
+          .header-time-select{min-height:44px; font-size:13px !important;}
+          .header-time-unico{display:block !important; max-width:38vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+          /* Rodapé não-fixo no mobile (barra inferior ocupa o lugar) */
+          .admin-footer{position:static !important; padding-bottom:88px !important;}
+          /* ── Tabelas → cards empilhados (opção A). Mesma tabela/handlers;
+                só a apresentação muda. Rótulo da coluna vem de data-label. ── */
+          .tabela-cards{display:block; width:100%;}
+          .tabela-cards thead{display:none;}
+          .tabela-cards tbody{display:block; padding:10px;}
+          .tabela-cards tr{display:block; background:${C.surface} !important; border:1px solid ${C.border};
+            border-radius:12px; padding:10px 14px; margin-bottom:10px;}
+          .tabela-cards tr:last-child{margin-bottom:0;}
+          .tabela-cards td{display:flex !important; align-items:center; justify-content:space-between;
+            gap:12px; padding:6px 0 !important; border:none !important; text-align:right;
+            white-space:normal !important; max-width:none !important;}
+          .tabela-cards td::before{content:attr(data-label); font-size:10px; color:${C.dim};
+            text-transform:uppercase; letter-spacing:0.06em; font-weight:700; text-align:left; flex-shrink:0;}
+          .tabela-cards td:not([data-label])::before, .tabela-cards td[data-label=""]::before{content:none;}
+          .tabela-cards td.td-titulo{font-size:16px; justify-content:flex-start;}
+          .tabela-cards td.td-titulo::before{content:none;}
+          .tabela-cards td.td-acoes{justify-content:flex-start; gap:8px; padding-top:10px !important;}
+          .tabela-cards td.td-acoes::before{content:none;}
+          .tabela-cards td.td-acoes button{flex:1; min-height:48px;}
+          .tabela-cards td.td-vazio{justify-content:center; text-align:center;}
+          .tabela-cards td.col-ocultar-mobile{display:none !important;}
+          .tabela-cards td input[type=number]{width:72px !important; text-align:center;}
+          /* ── Barra inferior de navegação (só mobile) ── */
+          .barra-inferior{display:flex !important;}
         }
+        .barra-inferior{display:none; position:fixed; left:0; right:0; bottom:0; z-index:120;
+          background:#091F15; border-top:1px solid ${C.border}; padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+          box-shadow:0 -4px 20px #00000066;}
+        .barra-inferior button{flex:1; min-height:52px; background:none; border:none; cursor:pointer;
+          display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+          font-family:inherit; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:${C.dim};}
+        .barra-inferior button.ativo{color:${C.gold};}
         /* ── Empilhamento de campos: só telas realmente estreitas (retrato/celular pequeno) ── */
         @media(max-width:560px){
           .form-grid-2, .form-grid-3, .form-grid-auto{grid-template-columns:1fr !important;}
@@ -8306,7 +8345,7 @@ function AdminAppConteudo() {
             ? <img src={time.escudo_url} alt={time.nome} style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
             : null
           }
-          <span className="header-time-nome" style={{ fontSize:12, color:C.dim }}>{time?.nome || ""}</span>
+          <span className={(isSuperadmin || meusTimes.length > 1) ? "header-time-nome" : "header-time-nome header-time-unico"} style={{ fontSize:12, color:C.dim }}>{time?.nome || ""}</span>
           {isSuperadmin && time?.observacao_super && (
             <span title={time.observacao_super}
               style={{ fontSize:11, color:C.gold, background:C.gold+"22", border:`1px solid ${C.gold}66`, borderRadius:6, padding:"2px 8px", maxWidth:260, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", cursor:"help" }}>
@@ -8484,7 +8523,7 @@ function AdminAppConteudo() {
           </>)}
         </main>
       </div>
-      <footer style={{ position:"sticky", bottom:0, zIndex:90, background:"#091F15", borderTop:`1px solid ${C.border}`,
+      <footer className="admin-footer" style={{ position:"sticky", bottom:0, zIndex:90, background:"#091F15", borderTop:`1px solid ${C.border}`,
         padding:"8px 20px", textAlign:"center", fontSize:12, color:C.dim, lineHeight:1.5 }}>
         <div>
           {t("footer.bug_antes")} <b style={{color:C.cream}}>{t("footer.bug_negrito")}</b>{t("footer.bug_depois")}{" "}
@@ -8499,6 +8538,28 @@ function AdminAppConteudo() {
           {canEdit("time") && <>{t("footer.admins_solicitar")}</>}
         </div>
       </footer>
+      {/* Barra inferior mobile: Início / Jogos / Financeiro / Mais (gaveta).
+          Respeita permissão (só itens do MENU) e tipo do time (Encontros na turma). */}
+      <nav className="barra-inferior" aria-label={t("header.menu_principal")}>
+        {MENU.some(m => m.id === "inicio") && (
+          <button className={menu === "inicio" ? "ativo" : ""} aria-current={menu === "inicio" ? "page" : undefined} onClick={() => navMenu("inicio")}>
+            <span aria-hidden="true" style={{ fontSize:18 }}>🏠</span>{t("menu.inicio")}
+          </button>
+        )}
+        {MENU.some(m => m.id === "partidas") && (
+          <button className={menu === "partidas" ? "ativo" : ""} aria-current={menu === "partidas" ? "page" : undefined} onClick={() => navMenu("partidas")}>
+            <span aria-hidden="true" style={{ fontSize:18 }}>⚽</span>{ehTurmaFechada ? t("menu.encontros") : t("menu.grupo.jogos")}
+          </button>
+        )}
+        {MENU.some(m => m.id === "mensalidades") && (
+          <button className={["mensalidades","caixa","eventos","tiposmov","relatorio"].includes(menu) ? "ativo" : ""} aria-current={menu === "mensalidades" ? "page" : undefined} onClick={() => navMenu("mensalidades")}>
+            <span aria-hidden="true" style={{ fontSize:18 }}>💰</span>{t("menu.grupo.financeiro")}
+          </button>
+        )}
+        <button aria-haspopup="true" aria-expanded={menuAberto} onClick={() => setMenuAberto(true)}>
+          <span aria-hidden="true" style={{ fontSize:18 }}>•••</span>{t("menu.mais")}
+        </button>
+      </nav>
     </div>
   );
 }
@@ -8594,7 +8655,7 @@ function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readO
                     <span title={nomeForcaJ || undefined} style={{ color:C.gold, letterSpacing:"1px", fontSize:12 }}>{NIVEIS_FORCA[j.forca||2]?.estrelas || "⭐⭐"}</span>
                   </div>
                 </div>
-                <div style={{ display:"flex", flexDirection:"column", gap:6, flexShrink:0 }}>
+                <div style={{ display:"flex", flexDirection:"column", gap:8, flexShrink:0 }}>
                   <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => onEditar(j)}>{t("comum.editar")}</Btn>
                   {!j.data_fim && !readOnly && <Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => onInativar(j)}>{t("comum.inativar")}</Btn>}
                   {j.data_fim && !readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", color:C.win, borderColor:C.win }} onClick={() => onReativar(j)}>{t("comum.reativar")}</Btn>}
@@ -9399,27 +9460,27 @@ function ListaEncontros({ idTime, temporada, show, readOnly }) {
         {!readOnly && <Btn onClick={() => setNovo(true)}>{tr("encontro.novo_btn")}</Btn>}
       </div>
       <Card style={{ padding:0, overflow:"hidden" }}>
-        <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
+        <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {[tr("comum.data"),tr("comum.local"),tr("encontro.col_jogos"),tr("encontro.col_lavagem"),tr("encontro.col_situacao"),""].map((h,hi) => <th key={hi} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
           </tr></thead>
           <tbody>
             {(encontros||[]).map((e,i) => (
               <tr key={e.id_encontro} style={{ background: i%2===0?C.surface:C.bg, cursor:"pointer" }} onClick={() => setEncontroSel(e)} tabIndex={0} aria-label={tr("encontro.abrir_aria", { data: fmtData(e.data) })} onKeyDown={ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setEncontroSel(e); } }}>
-                <td style={{ padding:"11px 14px", fontWeight:700, whiteSpace:"nowrap" }}>{fmtData(e.data)} {fmtHora(e.data)}</td>
-                <td style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{e.campo?.nome || "—"}</td>
-                <td style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{e._njogos != null ? e._njogos : ""}</td>
-                <td style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{nomeResponsavel(e.id_responsavel_lavagem) || "—"}</td>
-                <td style={{ padding:"11px 14px", fontSize:12 }}>
+                <td className="td-titulo" style={{ padding:"11px 14px", fontWeight:700, whiteSpace:"nowrap" }}>{fmtData(e.data)} {fmtHora(e.data)}</td>
+                <td data-label={tr("comum.local")} style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{e.campo?.nome || "—"}</td>
+                <td data-label={tr("encontro.col_jogos")} style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{e._njogos != null ? e._njogos : ""}</td>
+                <td data-label={tr("encontro.col_lavagem")} style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{nomeResponsavel(e.id_responsavel_lavagem) || "—"}</td>
+                <td data-label={tr("encontro.col_situacao")} style={{ padding:"11px 14px", fontSize:12 }}>
                   {e.status === "pendente_conferencia"
                     ? <span style={{ background:C.gold+"22", color:C.gold, fontWeight:700, padding:"2px 8px", borderRadius:5, fontSize:11 }}>{tr("encontro.pendente_conferencia")}</span>
                     : <span style={{ color:C.win }}>OK</span>}
                 </td>
-                <td style={{ padding:"11px 14px" }}><Btn variant="secondary" style={{ fontSize:11, padding:"5px 10px" }} onClick={(ev) => { ev.stopPropagation(); setEncontroSel(e); }}>{tr("encontro.abrir")}</Btn></td>
+                <td className="td-acoes" style={{ padding:"11px 14px" }}><Btn variant="secondary" style={{ fontSize:11, padding:"5px 10px" }} onClick={(ev) => { ev.stopPropagation(); setEncontroSel(e); }}>{tr("encontro.abrir")}</Btn></td>
               </tr>
             ))}
             {(encontros||[]).length === 0 && (
-              <tr><td colSpan={6} style={{ padding:"20px 14px", textAlign:"center", color:C.dim, fontSize:13 }}>{tr("encontro.nenhum")}</td></tr>
+              <tr><td className="td-vazio" colSpan={6} style={{ padding:"20px 14px", textAlign:"center", color:C.dim, fontSize:13 }}>{tr("encontro.nenhum")}</td></tr>
             )}
           </tbody>
         </table></div>
@@ -10444,28 +10505,28 @@ function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, mapaTI,
         )}
       </div>
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
-      <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+      <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
         <thead><tr style={{ background:C.surf2 }}>
           {[[tr("comum.jogador"),null],[tr("encontro.col_time_interno"),null],[tr("comum.gols"),null],[tr("comum.assist_curta"),null],[tr("encontro.col_g_contra"),tr("jogos.col_gc_title")],["🟨",tr("jogos.col_amarelo_title")],["🟥",tr("jogos.col_vermelho_title")],["",null]].map(([h,tit],hi) => <th key={hi} title={tit || undefined} style={{ padding:"7px 8px", textAlign:"left", fontSize:10, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
         </tr></thead>
         <tbody>
           {(parts||[]).map(p => (
             <tr key={p.id_encontro_part} style={{ borderBottom:`1px solid ${C.border}` }}>
-              <td style={{ padding:"6px 8px", fontWeight:700, whiteSpace:"nowrap" }}>{p.jogador?.apelido || p.jogador?.nome || "?"}</td>
-              <td style={{ padding:"6px 8px" }}>
+              <td className="td-titulo" style={{ padding:"6px 8px", fontWeight:700, whiteSpace:"nowrap" }}>{p.jogador?.apelido || p.jogador?.nome || "?"}</td>
+              <td data-label={tr("encontro.col_time_interno")} style={{ padding:"6px 8px" }}>
                 <select disabled={readOnly} value={p.id_time_interno||""} aria-label={tr("encontro.time_interno_de_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} onChange={e => atualizarCampo(p, "id_time_interno", e.target.value)} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:12 }}>
                   <option value="">—</option>{timesInternos.map(ti => <option key={ti.id_time_interno} value={ti.id_time_interno}>{ti.nome}</option>)}
                 </select>
               </td>
               {["gols","assistencias","gols_contra","cartao_amarelo","cartao_vermelho"].map(campo => (
-                <td key={campo} style={{ padding:"6px 8px" }}>
+                <td key={campo} data-label={{ gols: tr("comum.gols"), assistencias: tr("comum.assist_curta"), gols_contra: tr("encontro.col_g_contra"), cartao_amarelo: "🟨", cartao_vermelho: "🟥" }[campo] || campo} style={{ padding:"6px 8px" }}>
                   <input disabled={readOnly} type="number" min="0" defaultValue={p[campo]||0} aria-label={tr("encontro.campo_de_aria", { campo: { gols: tr("comum.gols"), assistencias: tr("comum.assistencias"), gols_contra: tr("jogos.col_gc_title"), cartao_amarelo: tr("jogos.col_amarelo_title"), cartao_vermelho: tr("jogos.col_vermelho_title") }[campo] || campo, nome: p.jogador?.apelido || p.jogador?.nome || "" })} onBlur={e => atualizarCampo(p, campo, e.target.value)} style={{ width:46, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:12 }} />
                 </td>
               ))}
-              <td style={{ padding:"6px 8px" }}>{!readOnly && <button aria-label={tr("encontro.remover_presenca_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} style={{ background:C.surf2, border:"none", borderRadius:8, color:C.cream, fontFamily:"inherit", fontWeight:700, fontSize:11, padding:"3px 7px", cursor:"pointer" }} onClick={() => removerPresenca(p.id_encontro_part)}>✕</button>}</td>
+              <td className="td-acoes" style={{ padding:"6px 8px" }}>{!readOnly && <button aria-label={tr("encontro.remover_presenca_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} style={{ background:C.surf2, border:"none", borderRadius:8, color:C.cream, fontFamily:"inherit", fontWeight:700, fontSize:11, padding:"3px 7px", cursor:"pointer" }} onClick={() => removerPresenca(p.id_encontro_part)}>✕</button>}</td>
             </tr>
           ))}
-          {(parts||[]).length === 0 && <tr><td colSpan={8} style={{ padding:"14px 8px", textAlign:"center", color:C.dim, fontSize:13 }}>{tr("encontro.ninguem_registrado")}</td></tr>}
+          {(parts||[]).length === 0 && <tr><td className="td-vazio" colSpan={8} style={{ padding:"14px 8px", textAlign:"center", color:C.dim, fontSize:13 }}>{tr("encontro.ninguem_registrado")}</td></tr>}
         </tbody>
       </table></div>
 

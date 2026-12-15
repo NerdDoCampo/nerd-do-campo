@@ -243,6 +243,7 @@ const DICT = {
     "menu.avaliar": "Avaliar o app",
     "menu.ajuda": "Ajuda",
     "menu.sair": "Sair",
+    "menu.mais": "Mais",
     // ── CADASTROS (início) ──
     "cadadversarios.novo_btn": "+ Novo Adversário",
     "cadadversarios.cadastrar": "+ Cadastrar adversário",
@@ -1766,6 +1767,7 @@ const DICT = {
     "menu.avaliar": "Rate the app",
     "menu.ajuda": "Help",
     "menu.sair": "Log out",
+    "menu.mais": "More",
     // ── CADASTROS (início) ──
     "cadadversarios.novo_btn": "+ New Opponent",
     "cadadversarios.cadastrar": "+ Add opponent",
@@ -3289,6 +3291,7 @@ const DICT = {
     "menu.avaliar": "Calificá la app",
     "menu.ajuda": "Ayuda",
     "menu.sair": "Salir",
+    "menu.mais": "Más",
     // ── CADASTROS (início) ──
     "cadadversarios.novo_btn": "+ Nuevo Rival",
     "cadadversarios.cadastrar": "+ Registrar rival",
