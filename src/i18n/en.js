@@ -1200,7 +1200,7 @@ export default {
     "jogos.titulares_zero_confirma": "No starters were lined up, but the team plays with {limite}. Save the score without a lineup anyway?",
     "jogos.titulares_menos_confirma": "The lineup has {atuais} starters, but the team plays with {limite}. Confirm anyway? (E.g. players were missing on the day.)",
     "jogos.placar_inteiro": "The score must be a whole number greater than or equal to zero.",
-    "jogos.placar_nao_bate_confirma": "The score ({gm} x {gs}) doesn't match the recorded goals ({soma} for{contra}). Save anyway?",
+    "jogos.placar_nao_bate_confirma": "The score ({gm} x {gs}) doesn't match the recorded goals for ({soma}). Save anyway?",
     "jogos.placar_nao_bate_contra": ", {n} against",
     "jogos.cancelar_partida_confirma": "Cancel this match?",
     "jogos.sim_cancelar": "Yes, cancel",
@@ -2146,4 +2146,12 @@ export default {
     "craque.registrando": "Saving...",
     "craque.confirmar_voto": "🏆 Confirm my vote",
     // ── CADASTROS (fim)
+    "encontro.import_placar_invalido": "Invalid score/order: use whole numbers, no negatives.",
+    "encontro.import_id_outro_encontro": "This id belongs to a game from another meetup; export from this meetup or clear the id.",
+    "encontro.import_sem_jogador": "Row without id_jogador.",
+    "encontro.import_jogador_outro_time": "Player is not on this team; check id_jogador.",
+    "encontro.import_numero_invalido": "Invalid goals/assists/cards: use whole numbers, no negatives.",
+    "eventos.badge_vencido": "⏰ Past due — close it",
+    "publico.visao_time_privado": "PRIVATE: your team is private, the public cannot see this screen.",
+    "publico.visao_temporada_privada": "PRIVATE: this season is private, the public cannot see this screen.",
 };

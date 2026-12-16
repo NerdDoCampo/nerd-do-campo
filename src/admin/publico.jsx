@@ -165,7 +165,7 @@ export function FichaPartidaPublica({ partida, onVoltar }) {
     [partida.id_partida]
   );
   const { data: gols, loading: loadGols } = useQuery(
-    () => sb(`gol?select=*,participacao!inner(id_jogador,jogador(nome,apelido,camisa))&participacao.id_partida=eq.${partida.id_partida}&participacao.id_jogador=gt.0&order=periodo.asc,minuto.asc`),
+    () => sb(`gol?select=*,participacao!inner(id_jogador,jogador(nome,apelido,camisa))&participacao.id_partida=eq.${partida.id_partida}&order=periodo.asc,minuto.asc`),
     [partida.id_partida]
   );
 
@@ -200,13 +200,14 @@ export function FichaPartidaPublica({ partida, onVoltar }) {
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
             {(gols||[]).map((g,i) => {
               const j = g.participacao?.jogador;
-              const nome = j?.apelido || j?.nome || "—";
+              const ehAdv = g.participacao?.id_jogador === 0;
+              const nome = ehAdv ? t("jogos.gol_contra_favor") : (j?.apelido || j?.nome || "—");
               return (
                 <div key={i} style={{ display:"flex", alignItems:"center", gap:12, padding:"8px 0", borderBottom:i<gols.length-1?`1px solid ${C.border}`:"none" }}>
                   <span style={{ fontSize:20 }}>⚽</span>
                   <div style={{ flex:1 }}>
                     <span style={{ fontWeight:700, color:C.gold }}>{nome}</span>
-                    {g.gol_contra==="S" && <span style={{ marginLeft:6, fontSize:11, color:C.loss }}>(GC)</span>}
+                    {!ehAdv && g.gol_contra==="S" && <span style={{ marginLeft:6, fontSize:11, color:C.loss }}>(GC)</span>}
                     {g.penalti==="S" && <span style={{ marginLeft:6, fontSize:11, color:C.draw }}>(P)</span>}
                   </div>
                   <span style={{ fontSize:13, color:C.dim }}>{g.periodo}° · {g.minuto}'</span>
@@ -584,13 +585,13 @@ export function Gols({ temporada }) {
                   <td data-label={t("publico.adversario")} style={{ padding:"12px 14px", fontWeight:700 }}>{g.adversario}</td>
                   <td className="td-titulo" style={{ padding:"12px 14px" }}>
                     <span style={{ color:C.gold, fontWeight:700 }}>⚽ {g.jogador}</span>
-                    {g.gol_contra==="Sim" && <span style={{ marginLeft:6 }}><BadgeA label="GC" cor={C.loss}/></span>}
-                    {g.penalti==="Sim" && <span style={{ marginLeft:6 }}><BadgeA label="P" cor={C.draw}/></span>}
+                    {g.gol_contra==="S" && <span style={{ marginLeft:6 }}><BadgeA label="GC" cor={C.loss}/></span>}
+                    {g.penalti==="S" && <span style={{ marginLeft:6 }}><BadgeA label="P" cor={C.draw}/></span>}
                   </td>
                   <td data-label={t("publico.periodo")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.periodo}°</td>
                   <td data-label={t("publico.minuto")} style={{ padding:"12px 14px", textAlign:"center", fontWeight:700 }}>{g.minuto}'</td>
-                  <td data-label={t("publico.penalti")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.penalti==="Sim"?<BadgeA label={t("comum.sim")} cor={C.draw}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
-                  <td data-label={t("publico.gol_contra")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.gol_contra==="Sim"?<BadgeA label={t("comum.sim")} cor={C.loss}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
+                  <td data-label={t("publico.penalti")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.penalti==="S"?<BadgeA label={t("comum.sim")} cor={C.draw}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
+                  <td data-label={t("publico.gol_contra")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.gol_contra==="S"?<BadgeA label={t("comum.sim")} cor={C.loss}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
                   <td data-label={t("publico.assistente")} style={{ padding:"12px 14px", color:g.assistente?C.win:C.dim }}>{g.assistente?`🅰️ ${g.assistente}`:"—"}</td>
                 </tr>
               ))}
@@ -657,6 +658,11 @@ export function VisaoAppPublico({ time, temporadas, onNavegar }) {
           <div>
             <div style={{ fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase" }}>{tr("publico.visao_app_publico")}</div>
             <div style={{ fontSize:11, color:C.dim }}>{tr("publico.como_publico_ve",{nome:time?.nome||""})}</div>
+            {(time?.publico === false || temporadaSel?.publico === false) && (
+              <div role="status" style={{ marginTop:6, fontSize:12, fontWeight:800, color:"#ff8a87" }}>
+                🔒 {tr(time?.publico === false ? "publico.visao_time_privado" : "publico.visao_temporada_privada")}
+              </div>
+            )}
           </div>
         </div>
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
-import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome } from "../regras";
+import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia } from "../regras";
 import { C, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, garantirParticipacaoJogadorZero, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 
@@ -383,7 +383,7 @@ export function CompartilharResultado({ partida, gols, jogadores, time, temporad
   );
   // Modo simplificado grava gols/assistências em participacao (não cria registros na tabela gol).
   const { data: participacoesPartida } = useQuery(
-    () => partida?.id_partida ? api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=gt.0&select=gols,assistencias,jogador(nome,apelido)`) : Promise.resolve([]),
+    () => partida?.id_partida ? api.get(`participacao?id_partida=eq.${partida.id_partida}&select=id_jogador,gols,gols_contra,assistencias,jogador(nome,apelido)`) : Promise.resolve([]),
     [partida?.id_partida]
   );
 
@@ -391,7 +391,7 @@ export function CompartilharResultado({ partida, gols, jogadores, time, temporad
 
   // agrupa gols e assistências do jogo por jogador → "Fulano (2), Beltrano"
   function listaGols() {
-    const cont = contarGolsPorNome(gols, participacoesPartida, nomeCurto);
+    const cont = contarGolsPorNome(gols, participacoesPartida, nomeCurto, tr("jogos.gol_contra_favor"));
     return Object.entries(cont).map(([n,q]) => q>1 ? `${n} (${q})` : n).join(", ");
   }
   function listaAssist() {
@@ -606,7 +606,7 @@ export function ConvocarPartida({ partida, time, idTime, show }) {
       if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
-    const expira = partida.data ? new Date(dataParede(partida.data).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (regra original de 1 dia + 15 dias para ajustes pós-jogo)
+    const expira = partida.data ? new Date(dataParede(partida.data).getTime() + 1*24*60*60*1000).toISOString() : null; // 1 dia após a data: confirmação encerra no fim do dia do jogo
     try {
       await api.post("link_confirmacao", { token, tipo:"partida", id_ref: partida.id_partida, id_time: idTime, expira_em: expira });
     } catch(e) {
@@ -821,7 +821,7 @@ export function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local,
       if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
-    const expira = data ? new Date(dataParede(data).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
+    const expira = data ? new Date(dataParede(data).getTime() + 1*24*60*60*1000).toISOString() : null; // 1 dia após a data: confirmação encerra no fim do dia
     try {
       await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
     } catch(e) {
@@ -1208,6 +1208,12 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
     () => api.get(`gol?select=*,participacao!inner(id_partida,id_jogador,jogador(nome,apelido)),jogador(nome,apelido)&participacao.id_partida=eq.${partida.id_partida}&order=periodo.asc,minuto.asc`),
     [partida.id_partida]
   );
+  // Jogador 0 (adversário) fora da query de escalação, mas o gol contra
+  // a nosso favor dele conta nos marcados na conferência do placar.
+  const { data: zeroFicha, reload: reloadZeroFicha } = useQuery(
+    () => api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=eq.0&select=id_participacao,id_jogador,gols,gols_contra&limit=1`),
+    [partida.id_partida]
+  );
   const idTimeP = idTime; // recebido por prop (filtrado pelo usuário logado)
   const { data: tiposMovP } = useQuery(() => idTimeP ? api.get(`tipo_movimento?id_time=eq.${idTimeP}&status=eq.Ativo&select=*&order=descricao.asc`) : Promise.resolve([]), [idTimeP]);
   const { data: movsPartida, reload: reloadMovsP } = useQuery(
@@ -1252,10 +1258,13 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
     }
     const gm=gmVazio?0:Number(placar.gols_marcados), gs=gsVazio?0:Number(placar.gols_sofridos);
     if(!Number.isInteger(gm)||!Number.isInteger(gs)||gm<0||gs<0){show(tr("jogos.placar_inteiro"),"error");return;}
-    const somaGols=(participacoes||[]).reduce((sum,x)=>sum+(x.gols||0),0)+(gols||[]).length;
-    const somaContra=(participacoes||[]).reduce((sum,x)=>sum+(x.gols_contra||0),0);
-    if((somaGols>0&&somaGols!==gm)||(somaContra>0&&somaContra!==gs)){
-      if(!(await confirmar(tr("jogos.placar_nao_bate_confirma", { gm, gs, soma: somaGols, contra: somaContra ? tr("jogos.placar_nao_bate_contra", { n: somaContra }) : "" }),{textoOk:tr("jogos.salvar_assim_mesmo")}))) return;
+    // Conferência só dos marcados (inclui gol contra a nosso favor do
+    // jogador 0); sofrido vem só do placar, gol contra do próprio
+    // jogador é informativo e não entra na conta.
+    const _conf=somaPlacarConferencia([...(participacoes||[]), ...(zeroFicha||[])], gols);
+    const somaGols=_conf.marcados;
+    if(somaGols>0&&somaGols!==gm){
+      if(!(await confirmar(tr("jogos.placar_nao_bate_confirma", { gm, gs, soma: somaGols }),{textoOk:tr("jogos.salvar_assim_mesmo")}))) return;
     }
     setSavingPlacar(true);
     try {
@@ -1495,7 +1504,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
               jogadores={jogadores || []}
               readOnly={readOnly}
               show={show}
-              onMudou={() => reloadPart()}
+              onMudou={() => { reloadPart(); reloadZeroFicha(); }}
             />
           );
         }
@@ -2248,7 +2257,7 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
     setGerando(true);
     try {
       const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)+Math.random().toString(36).slice(2)));
-      const expira = dataRef && dataParede(dataRef) ? new Date(dataParede(dataRef).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
+      const expira = dataRef && dataParede(dataRef) ? new Date(dataParede(dataRef).getTime() + 1*24*60*60*1000).toISOString() : null; // 1 dia após a data: confirmação encerra no fim do dia
       exigirLinhas(await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), tr("link.erro_criar"));
       show(tr("link.gerado")); reload();
     } catch (e) { show(tr("link.erro_gerar", { erro: e.message }), "error"); } finally { setGerando(false); }

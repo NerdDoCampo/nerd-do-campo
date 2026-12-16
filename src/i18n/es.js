@@ -1200,7 +1200,7 @@ export default {
     "jogos.titulares_zero_confirma": "No se alineó ningún titular, pero el equipo juega con {limite}. ¿Guardar el marcador sin alineación igual?",
     "jogos.titulares_menos_confirma": "La alineación tiene {atuais} titulares, pero el equipo juega con {limite}. ¿Confirmar igual? (Ej.: faltaron jugadores ese día.)",
     "jogos.placar_inteiro": "El marcador debe ser un número entero mayor o igual a cero.",
-    "jogos.placar_nao_bate_confirma": "El marcador ({gm} x {gs}) no coincide con los goles cargados ({soma} a favor{contra}). ¿Guardar igual?",
+    "jogos.placar_nao_bate_confirma": "El marcador ({gm} x {gs}) no coincide con los goles cargados a favor ({soma}). ¿Guardar igual?",
     "jogos.placar_nao_bate_contra": ", {n} en contra",
     "jogos.cancelar_partida_confirma": "¿Cancelar este partido?",
     "jogos.sim_cancelar": "Sí, cancelar",
@@ -2146,4 +2146,12 @@ export default {
     "craque.registrando": "Registrando...",
     "craque.confirmar_voto": "🏆 Confirmar mi voto",
     // ── CADASTROS (fim)
+    "encontro.import_placar_invalido": "Marcador/orden inválido: usá números enteros, sin negativos.",
+    "encontro.import_id_outro_encontro": "Este id es de un partido de otro encuentro; exportá de este encuentro o borrá el id.",
+    "encontro.import_sem_jogador": "Fila sin id_jogador.",
+    "encontro.import_jogador_outro_time": "El jugador no es de este equipo; revisá el id_jogador.",
+    "encontro.import_numero_invalido": "Goles/asistencias/tarjetas inválidos: usá números enteros, sin negativos.",
+    "eventos.badge_vencido": "⏰ Vencido — cerralo",
+    "publico.visao_time_privado": "PRIVADO: tu equipo está privado, el público no ve esta pantalla.",
+    "publico.visao_temporada_privada": "PRIVADO: esta temporada está privada, el público no ve esta pantalla.",
 };

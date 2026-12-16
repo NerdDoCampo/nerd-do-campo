@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } from "../i18n";
-import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC } from "../regras";
+import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido } from "../regras";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.67.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.68.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -756,7 +756,7 @@ export async function lerExcel(file) {
         const uteis = (rows||[]).filter(r=>Object.values(r).some(v=>String(v||"").trim()!==""));
         if(!uteis.length) { reject(new Error(traduzirSalvo("comum.arquivo_vazio"))); return; }
         const cabecalhos = Object.keys(uteis[0]||{});
-        if(!cabecalhos.some(c=>["nome","descricao","data"].includes(String(c).trim().toLowerCase()))) { reject(new Error(traduzirSalvo("comum.formato_nao_reconhecido", { cols: cabecalhos.join(", ")||"—" }))); return; }
+        if(!cabecalhoImportacaoValido(cabecalhos)) { reject(new Error(traduzirSalvo("comum.formato_nao_reconhecido", { cols: cabecalhos.join(", ")||"—" }))); return; }
         uteis.forEach(r=>{ if(r.id!==undefined&&r.id!==""){ ["id_jogador","id_adversario","id_campo","id_temporada","id_partida","id_time_interno","id_evento"].forEach(k=>{ if(r[k]===undefined||r[k]==="") r[k]=r.id; }); } });
         resolve(uteis);
       } catch (err) { reject(err?.message?.includes("importado")||err?.message?.includes("imported")||err?.message?.includes("importó")?err:new Error(traduzirSalvo("comum.arquivo_vazio"))); }

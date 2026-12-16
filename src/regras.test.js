@@ -7,6 +7,7 @@ import {
   mesNumero, valorVigenteMensalidade, saldoJogadorMensalidade,
   excecaoVigenteJogador, valorVigenteJogador,
   escudoNovaTemporada, STATUS_SOLICITACAO_ADMIN, podeCancelarSolicitacaoAdmin,
+  somaPlacarConferencia, eventoVencido, confirmacaoVencida, cabecalhoImportacaoValido, inteiroPlanilha,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -154,6 +155,21 @@ describe("gols e assistências, duas fontes", () => {
     const parts = [{ jogador: { nome: "Beto" }, gols: 5, assistencias: 5 }];
     expect(contarGolsPorNome(gols, parts, nomeDe)).toEqual({ Ana: 2 });
     expect(contarAssistPorNome(gols, parts, [{ id_jogador: 2, nome: "Cida" }], nomeDe)).toEqual({ Cida: 1 });
+  });
+  test("gol contra próprio fora dos autores; jogador 0 entra a nosso favor", () => {
+    const gols = [
+      { participacao: { id_jogador: 1, jogador: { nome: "Ana" } }, gol_contra: "N" },
+      { participacao: { id_jogador: 2, jogador: { nome: "Beto" } }, gol_contra: "S" },
+      { participacao: { id_jogador: 0, jogador: null }, gol_contra: "S" },
+    ];
+    expect(contarGolsPorNome(gols, [], nomeDe, "Gol contra a nosso favor"))
+      .toEqual({ Ana: 1, "Gol contra a nosso favor": 1 });
+    const parts = [
+      { id_jogador: 1, jogador: { nome: "Ana" }, gols: 2, gols_contra: 1 },
+      { id_jogador: 0, jogador: null, gols: 0, gols_contra: 1 },
+    ];
+    expect(contarGolsPorNome([], parts, nomeDe, "Gol contra a nosso favor"))
+      .toEqual({ Ana: 2, "Gol contra a nosso favor": 1 });
   });
   test("simples quando não há detalhado", () => {
     const parts = [
@@ -328,5 +344,45 @@ describe("decisões do dono v1.65", () => {
     expect(podeCancelarSolicitacaoAdmin("aprovado")).toBe(false);
     expect(podeCancelarSolicitacaoAdmin("recusado")).toBe(false);
     expect(podeCancelarSolicitacaoAdmin("cancelada")).toBe(false);
+  });
+});
+
+describe("dados que mentem v1.68", () => {
+  test("placar 3x1: jogador 0 conta marcado; gol contra próprio não entra em cálculo", () => {
+    // Placar 3x1: João fez 2, um gol nosso foi feito por jogador deles
+    // (jogador 0) e o zagueiro (id 2) tem 1 gol contra só informativo.
+    const parts=[{id_jogador:1,gols:2,gols_contra:0},{id_jogador:2,gols:0,gols_contra:1},{id_jogador:0,gols:0,gols_contra:1}];
+    const det=[{id_jogador:1,gol_contra:"N"},{id_jogador:1,gol_contra:"N"},{id_jogador:2,gol_contra:"S"},{id_jogador:0,gol_contra:"S"}];
+    // detalhado manda (não dobra com o simples): 2 + 1 a favor = 3 marcados;
+    // sofrido não é calculado (vem só do placar).
+    expect(somaPlacarConferencia(parts,det)).toEqual({marcados:3});
+    // simples: gols dos nossos + gol contra a favor do jogador 0;
+    // gols_contra do próprio jogador (id 2) fica fora.
+    expect(somaPlacarConferencia(parts,[])).toEqual({marcados:3});
+    expect(somaPlacarConferencia([],[])).toEqual({marcados:0});
+    // só gol contra próprio registrado: nenhum marcado, nenhuma conferência de sofrido
+    expect(somaPlacarConferencia([{id_jogador:2,gols:0,gols_contra:2}],[])).toEqual({marcados:0});
+    expect(somaPlacarConferencia([],[{id_jogador:2,gol_contra:"S"}])).toEqual({marcados:0});
+  });
+  test("evento passado aberto está vencido; encerrado/futuro não", () => {
+    expect(eventoVencido({status:"aberto",data_evento:"2026-12-01"},"2026-12-15")).toBe(true);
+    expect(eventoVencido({status:"encerrado",data_evento:"2026-12-01"},"2026-12-15")).toBe(false);
+    expect(eventoVencido({status:"aberto",data_evento:"2026-12-20"},"2026-12-15")).toBe(false);
+    expect(eventoVencido({status:"aberto"},"2026-12-15")).toBe(false);
+  });
+  test("confirmação vence no fim do dia do jogo", () => {
+    expect(confirmacaoVencida("2026-12-10T20:00:00", new Date(2026,11,10,23,59))).toBe(false);
+    expect(confirmacaoVencida("2026-12-10T20:00:00", new Date(2026,11,11,0,1))).toBe(true);
+    expect(confirmacaoVencida(null)).toBe(false);
+  });
+  test("cabeçalho de exportação de encontros é aceito na importação", () => {
+    expect(cabecalhoImportacaoValido(["id","time_a","placar_a","placar_b","time_b"])).toBe(true);
+    expect(cabecalhoImportacaoValido(["id_jogador","jogador","camisa","gols"])).toBe(true);
+    expect(cabecalhoImportacaoValido(["foo","bar"])).toBe(false);
+  });
+  test("inteiro de planilha recusa negativo e decimal", () => {
+    expect(inteiroPlanilha("")).toBe(0); expect(inteiroPlanilha("3")).toBe(3);
+    expect(inteiroPlanilha("-1")).toBeNull(); expect(inteiroPlanilha("1.5")).toBeNull();
+    expect(inteiroPlanilha("abc")).toBeNull();
   });
 });
