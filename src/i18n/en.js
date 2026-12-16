@@ -452,6 +452,8 @@ export default {
     "demo.banner": "👀 Read-only demo — explore everything. To really make changes, create your free team.",
     "demo.criar_time": "Create my free team",
     "demo.erro_salvar": "The demo is look-only 👀 Create your free team to really make changes.",
+    "jogos.conferencia_carregando": "Goal check: loading the records…",
+    "jogos.conferencia_erro": "Goal check unavailable right now — the records could not be loaded. Nothing here is a divergence.",
     "jogos.conferencia_ok": "✅ Goal check: {marcados} of {placar} goals recorded — account closed.",
     "jogos.conferencia_faltam": "⚠️ Goal check: {marcados} of {placar} goals recorded — {n} missing. You can save anyway and complete it later.",
     "jogos.conferencia_excedem": "⚠️ Goal check: {marcados} goals recorded for a score of {placar} — {n} extra. Check it when you can; nothing is blocked.",

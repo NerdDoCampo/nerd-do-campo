@@ -4,7 +4,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.81.3";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.82.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1269,42 +1269,50 @@ export function MenuAcoes({ acoes }) {
 const _leiturasFalhadas = new Set();
 export function _avisarLeitura() { try { window.dispatchEvent(new CustomEvent("ndc-erro-leitura")); } catch(e) {} }
 export function useQuery(fetcher, deps = []) {
-  const [data, setData]       = useState(null);
+  // v1.82: dado carrega a geração (identidade do load = dependências)
+  // que o produziu. Trocar time/temporada/mês aposenta o dado anterior
+  // já no render — ele nunca aparece como se fosse do novo — e reload
+  // durante leitura em curso NÃO é ignorado: dispara leitura nova e
+  // só a última geração escreve (resposta antiga que chega depois é
+  // descartada pelo _seq). Erro de reload não zera dado da MESMA
+  // geração (erro nunca vira vazio/zerado).
+  const [estado, setEstado]   = useState({ chave: null, data: null });
   const [loading, setLoading] = useState(true);
-  const [error, setError]     = useState(null);
+  const [erroEstado, setErroEstado] = useState({ chave: null, msg: null });
   const _seq = useRef(0);
-  const _emCurso = useRef(null);
   const load = useCallback(() => {
-    // v1.77: reload concorrente é a mesma leitura (dedup); dado anterior
-    // fica na tela durante o reload (refreshing) e erro de reload NÃO
-    // zera o dado — erro nunca vira vazio/zerado.
-    if (_emCurso.current) return _emCurso.current;
     const seq = ++_seq.current;
-    setLoading(true); setError(null);
-    _emCurso.current = (async () => {
+    setLoading(true); setErroEstado({ chave: load, msg: null });
+    return (async () => {
       try {
         const r = await fetcher();
-        if (_seq.current === seq) { setData(r); _leiturasFalhadas.delete(load); _avisarLeitura(); }
+        if (_seq.current === seq) { setEstado({ chave: load, data: r }); _leiturasFalhadas.delete(load); _avisarLeitura(); }
         return r;
       } catch (e) {
-        if (_seq.current === seq) { setError(e.message); _leiturasFalhadas.add(load); _avisarLeitura(); }
+        if (_seq.current === seq) {
+          // geração concluiu com erro: dado da MESMA geração fica,
+          // de geração anterior não ressuscita como atual
+          setEstado(prev => ({ chave: load, data: prev.chave === load ? prev.data : null }));
+          setErroEstado({ chave: load, msg: e.message }); _leiturasFalhadas.add(load); _avisarLeitura();
+        }
         return null;
       } finally {
         if (_seq.current === seq) setLoading(false);
-        _emCurso.current = null;
       }
     })();
-    return _emCurso.current;
   }, deps);
+  const data = estado.chave === load ? estado.data : null;
+  const carregando = loading || estado.chave !== load;
+  const error = erroEstado.chave === load ? erroEstado.msg : null;
   // Troca de dependência (ex.: outro time) limpa: dado do anterior não
   // pode aparecer como se fosse do novo.
-  useEffect(() => { setData(null); load(); }, [load]);
+  useEffect(() => { load(); }, [load]);
   // Troca de dependência aposenta a leitura anterior: se ela tinha
   // falhado, sai do banner global — senão o aviso fica preso para
   // sempre e o "tentar de novo" repete a consulta velha (v1.80.0).
   useEffect(() => () => { if (_leiturasFalhadas.delete(load)) _avisarLeitura(); }, [load]);
   useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
-  return { data, loading, refreshing: loading && data !== null, error, reload: load };
+  return { data, loading: carregando, refreshing: carregando && data !== null, error, reload: load };
 }
 export function ErroLeitura({ onRetry }) {
   const { t } = useIdioma();

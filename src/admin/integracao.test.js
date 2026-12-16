@@ -142,3 +142,59 @@ describe("hotfix v1.79.1: banner de leitura não fica preso", () => {
     act(() => root.unmount()); container.remove();
   });
 });
+
+describe("v1.82 useQuery por geração: dado anterior nunca é o atual", () => {
+  test("trocar dependência aposenta dado e resposta antiga tardia é descartada", async () => {
+    const resolvers = {};
+    const fetcherDe = (id) => () => new Promise((res) => { resolvers[id] = () => res([{ id }]); });
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    function Sonda({ idTime }) {
+      const q = useQuery(fetcherDe(idTime), [idTime]);
+      return <div>{q.loading ? "carregando" : "pronto"}:{JSON.stringify(q.data)}</div>;
+    }
+    act(() => { root.render(<Sonda idTime={1} />); });
+    await act(async () => { resolvers[1](); });
+    expect(container.textContent).toContain('pronto:[{"id":1}]');
+    // troca de time: dado do time 1 some já no render, sem esperar efeito
+    act(() => { root.render(<Sonda idTime={2} />); });
+    expect(container.textContent).toContain("carregando:null");
+    // volta pro 1 antes do 2 responder; resposta do 2 chega depois e
+    // NÃO pode sobrescrever a geração atual
+    act(() => { root.render(<Sonda idTime={1} />); });
+    await act(async () => { resolvers[1](); });
+    expect(container.textContent).toContain('pronto:[{"id":1}]');
+    await act(async () => { resolvers[2](); });
+    expect(container.textContent).toContain('pronto:[{"id":1}]');
+    act(() => root.unmount()); container.remove();
+  });
+
+  test("reload durante leitura em curso não é ignorado (pós-escrita)", async () => {
+    let chamadas = 0;
+    const pendentes = [];
+    const fetcher = jest.fn(() => new Promise((res) => {
+      const n = ++chamadas;
+      pendentes.push(() => res([{ n }]));
+    }));
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    let atual = null;
+    function Sonda() {
+      atual = useQuery(fetcher, []);
+      return <div>{JSON.stringify(atual.data)}</div>;
+    }
+    act(() => { root.render(<Sonda />); });
+    // reload com a primeira leitura ainda em curso: dispara outra
+    let promessaReload;
+    act(() => { promessaReload = atual.reload(); });
+    expect(chamadas).toBe(2);
+    await act(async () => { pendentes[1](); await promessaReload; });
+    expect(container.textContent).toContain('[{"n":2}]');
+    // a primeira, tardia, não sobrescreve
+    await act(async () => { pendentes[0](); });
+    expect(container.textContent).toContain('[{"n":2}]');
+    act(() => root.unmount()); container.remove();
+  });
+});

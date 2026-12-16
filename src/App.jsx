@@ -128,35 +128,44 @@ function Spinner() {
 const _leiturasFalhadas = new Set();
 function _avisarLeitura() { try { window.dispatchEvent(new CustomEvent("ndc-erro-leitura")); } catch(e) {} }
 function useQuery(fetcher, deps = []) {
-  const [data, setData] = useState(null);
+  // v1.82: dado carrega a geração (identidade do load = dependências)
+  // que o produziu. Trocar time/temporada/mês aposenta o dado anterior
+  // já no render — ele nunca aparece como se fosse do novo — e reload
+  // durante leitura em curso NÃO é ignorado: dispara leitura nova e
+  // só a última geração escreve (resposta antiga que chega depois é
+  // descartada pelo _seq). Erro de reload não zera dado da MESMA
+  // geração (erro nunca vira vazio/zerado).
+  const [estado, setEstado]   = useState({ chave: null, data: null });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [erroEstado, setErroEstado] = useState({ chave: null, msg: null });
   const _seq = useRef(0);
-  const _emCurso = useRef(null);
   const load = useCallback(() => {
-    // v1.77: dedup de reload, dado anterior fica no reload (refreshing)
-    // e erro não zera dado — erro nunca vira vazio.
-    if (_emCurso.current) return _emCurso.current;
     const seq = ++_seq.current;
-    setLoading(true); setError(null);
-    _emCurso.current = (async () => {
+    setLoading(true); setErroEstado({ chave: load, msg: null });
+    return (async () => {
       try {
         const r = await fetcher();
-        if (_seq.current === seq) { setData(r); _leiturasFalhadas.delete(load); _avisarLeitura(); }
+        if (_seq.current === seq) { setEstado({ chave: load, data: r }); _leiturasFalhadas.delete(load); _avisarLeitura(); }
         return r;
       } catch (e) {
-        if (_seq.current === seq) { setError(e.message); _leiturasFalhadas.add(load); _avisarLeitura(); }
+        if (_seq.current === seq) {
+          // geração concluiu com erro: dado da MESMA geração fica,
+          // de geração anterior não ressuscita como atual
+          setEstado(prev => ({ chave: load, data: prev.chave === load ? prev.data : null }));
+          setErroEstado({ chave: load, msg: e.message }); _leiturasFalhadas.add(load); _avisarLeitura();
+        }
         return null;
       } finally {
         if (_seq.current === seq) setLoading(false);
-        _emCurso.current = null;
       }
     })();
-    return _emCurso.current;
   }, deps);
-  useEffect(() => { setData(null); load(); }, [load]);
+  const data = estado.chave === load ? estado.data : null;
+  const carregando = loading || estado.chave !== load;
+  const error = erroEstado.chave === load ? erroEstado.msg : null;
+  useEffect(() => { load(); }, [load]);
   useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
-  return { data, loading, refreshing: loading && data !== null, error, reload: load };
+  return { data, loading: carregando, refreshing: carregando && data !== null, error, reload: load };
 }
 function AvisoErroLeitura() {
   const { t } = useIdioma();

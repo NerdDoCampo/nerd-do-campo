@@ -45,13 +45,28 @@ function AdminAppConteudo() {
   const [session, setSession]       = useState(obterSessionToken() ? {access_token: obterSessionToken()} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
   // v1.66: sair revoga a sessão no Auth antes de limpar o navegador.
+  // v1.82: sair/trocar conta limpa TODA a identidade na mesma aba —
+  // isSuperadmin só virava true e o próximo usuário comum herdava a
+  // UI de super e o seletor de todos os times até recarregar.
+  function limparIdentidade() {
+    setIsSuperadmin(false);
+    setMeusTimes([]);
+    setIdTime(null);
+    setPartida(null);
+    setNovaPartida(false);
+    setMenu("inicio");
+    setMenuAberto(false);
+    setDeveTrocarSenha(false);
+    setTimeInativo(false);
+    setSessaoExpirou(false);
+    try { sessionStorage.removeItem("ndc_id_time"); } catch (e) { /* best-effort */ }
+  }
   async function sair() {
     await revogarSessaoAtual();
     limparTokensSessao();
     sessionStorage.removeItem("ndc_token");
     sessionStorage.removeItem("ndc_refresh");
-    setDeveTrocarSenha(false);
-    setTimeInativo(false);
+    limparIdentidade();
     setSession(null);
   }
   const [idTime, setIdTime]         = useState(() => {
@@ -141,7 +156,7 @@ function AdminAppConteudo() {
   }
 
   useEffect(() => {
-    const handler = () => { setSessaoExpirou(true); setSession(null); setDeveTrocarSenha(false); };
+    const handler = () => { limparIdentidade(); setSessaoExpirou(true); setSession(null); };
     window.addEventListener("ndc-sessao-expirada", handler);
     return () => window.removeEventListener("ndc-sessao-expirada", handler);
   }, []);
@@ -183,15 +198,19 @@ function AdminAppConteudo() {
   }, [session]);
 
   // Buscar time do usuário logado
+  const _uidAnterior = useRef(null);
   useEffect(() => {
     const uid = session?.user?.id;
     if (!uid) return; // espera o id do usuário estar disponível (evita query com user_id vazio = erro 400)
+    if (_uidAnterior.current && _uidAnterior.current !== uid) limparIdentidade();
+    _uidAnterior.current = uid;
     api.get(`usuario_time?user_id=eq.${uid}&select=id,user_id,id_time,role,criado_em,telefone,deve_trocar_senha,eh_dono,time(id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico,id_tipo_time,id_cidade_sede,valor_mensalidade,status,nivel_mensalidade,saldo_inicial,raio_busca_km,destaque,id_subtipo,ultima_atividade,modo_gol,cobranca_desde_ano,cobranca_desde_mes,saldo_inicial_data)`)
       .then(data => {
         if (data?.length) {
           setDeveTrocarSenha(data.some(ut => ut.deve_trocar_senha === true));
           // Superadmin: vê tudo (tem vínculo com role superadmin)
           const sa = data.find(ut => ut.role === 'superadmin');
+          setIsSuperadmin(!!sa);
           if (sa) {
             setIsSuperadmin(true);
             // Mantém o time que o super estava observando se a página foi atualizada.
@@ -222,9 +241,11 @@ function AdminAppConteudo() {
             });
           }
         } else {
+          setIsSuperadmin(false);
+          setMeusTimes([]);
           setDeveTrocarSenha(false);
         }
-      }).catch(() => setDeveTrocarSenha(false));
+      }).catch(() => { setIsSuperadmin(false); setDeveTrocarSenha(false); });
   }, [session]);
 
   const { data: times, reload: reloadTimes, error: _errTimes }      = useQuery(() => 

@@ -1,0 +1,108 @@
+-- v1.82 número não mente (auditoria v1.80.1, achado alto 4)
+-- Idempotente. Rodar no dev; produção só com o sim do dono, antes/junto
+-- do código v1.82.
+--
+-- vw_estatisticas_jogadores_base somava as DUAS fontes de gols
+-- (participacao.gols + tabela gol) e contava partida cancelada:
+-- artilharia histórica dobrava em modo misto. Agora vale a mesma
+-- regra única por partida da v1.80 (contaUnicaArtilharia): havendo
+-- gol detalhado na partida, o simples daquela partida é ignorado;
+-- sem detalhado, vale o simples. Partida cancelada fora de tudo;
+-- gols/assistências/gol contra só de partida jogada (placar lançado).
+-- Regras do dono preservadas: jogador 0 fora da artilharia (gol nosso
+-- de adversário entra na conferência do placar, não no ranking);
+-- gol contra do próprio jogador é coluna informativa, fora dos gols
+-- marcados; gol sofrido vem só do placar (não entra nesta view).
+-- Divergência entre fontes continua só avisando na tela — sem
+-- unificação (decisão do dono).
+
+create or replace view public.vw_estatisticas_jogadores_base as
+ SELECT j.id_jogador,
+    j.camisa,
+    COALESCE(j.apelido, j.nome) AS jogador,
+    j.nome AS nome_completo,
+    pos.nome AS posicao,
+    j.id_time,
+    COALESCE(part.total_partidas, 0::bigint) AS total_partidas,
+    COALESCE(part.partidas_titular, 0::bigint) AS partidas_titular,
+    COALESCE(part.partidas_reserva, 0::bigint) AS partidas_reserva,
+    COALESCE(part.partidas_capitao, 0::bigint) AS partidas_capitao,
+    COALESCE(part.cartoes_amarelos, 0::bigint) AS cartoes_amarelos,
+    COALESCE(part.cartoes_vermelhos, 0::bigint) AS cartoes_vermelhos,
+    COALESCE(det.gols_det, 0::bigint) + COALESCE(part.gols_simples, 0::bigint) AS gols_marcados,
+    COALESCE(det.gols_penalti, 0::bigint) AS gols_penalti,
+    COALESCE(det.gols_contra_det, 0::bigint) + COALESCE(part.gols_contra_sim, 0::bigint) AS gols_contra,
+    COALESCE(det.gols_1tempo, 0::bigint) AS gols_1tempo,
+    COALESCE(det.gols_2tempo, 0::bigint) AS gols_2tempo,
+    COALESCE(adet.assist_det, 0::bigint) + COALESCE(part.assist_simples, 0::bigint) AS assistencias,
+    det.minuto_medio_gol
+   FROM jogador j
+     LEFT JOIN posicao pos ON j.id_posicao = pos.id_posicao
+     LEFT JOIN ( SELECT pa.id_jogador,
+            count(DISTINCT pa.id_partida) AS total_partidas,
+            count(DISTINCT
+                CASE
+                    WHEN pa.titular = 'S'::bpchar THEN pa.id_partida
+                    ELSE NULL::integer
+                END) AS partidas_titular,
+            count(DISTINCT
+                CASE
+                    WHEN pa.titular = 'N'::bpchar THEN pa.id_partida
+                    ELSE NULL::integer
+                END) AS partidas_reserva,
+            count(DISTINCT
+                CASE
+                    WHEN pa.capitao = 'S'::bpchar THEN pa.id_partida
+                    ELSE NULL::integer
+                END) AS partidas_capitao,
+            COALESCE(sum(pa.cartao_amarelo), 0::bigint) AS cartoes_amarelos,
+            COALESCE(sum(pa.cartao_vermelho), 0::bigint) AS cartoes_vermelhos,
+            -- simples só conta onde NÃO há detalhado na partida e a
+            -- partida foi jogada (fonte única por partida, v1.80)
+            COALESCE(sum(CASE WHEN p.gols_marcados IS NOT NULL AND NOT detp.tem_det
+                              THEN pa.gols ELSE 0 END), 0::bigint) AS gols_simples,
+            COALESCE(sum(CASE WHEN p.gols_marcados IS NOT NULL AND NOT detp.tem_det
+                              THEN pa.assistencias ELSE 0 END), 0::bigint) AS assist_simples,
+            COALESCE(sum(CASE WHEN p.gols_marcados IS NOT NULL AND NOT detp.tem_det
+                              THEN pa.gols_contra ELSE 0 END), 0::bigint) AS gols_contra_sim
+           FROM participacao pa
+             JOIN partida p ON p.id_partida = pa.id_partida
+             JOIN LATERAL (SELECT EXISTS (
+                     SELECT 1 FROM gol g
+                       JOIN participacao px ON px.id_participacao = g.id_participacao
+                      WHERE px.id_partida = pa.id_partida) AS tem_det) detp ON true
+          WHERE COALESCE(p.cancelada, 'N'::bpchar) <> 'S'::bpchar
+          GROUP BY pa.id_jogador) part ON part.id_jogador = j.id_jogador
+     LEFT JOIN ( SELECT pa.id_jogador,
+            count(*) FILTER (WHERE g.gol_contra = 'N'::bpchar OR g.gol_contra IS NULL) AS gols_det,
+            count(*) FILTER (WHERE g.penalti = 'S'::bpchar
+                               AND (g.gol_contra = 'N'::bpchar OR g.gol_contra IS NULL)) AS gols_penalti,
+            count(*) FILTER (WHERE g.gol_contra = 'S'::bpchar) AS gols_contra_det,
+            count(*) FILTER (WHERE g.periodo = 1 AND (g.gol_contra = 'N'::bpchar OR g.gol_contra IS NULL)) AS gols_1tempo,
+            count(*) FILTER (WHERE g.periodo = 2 AND (g.gol_contra = 'N'::bpchar OR g.gol_contra IS NULL)) AS gols_2tempo,
+            round(avg(
+                CASE
+                    WHEN g.gol_contra = 'N'::bpchar OR g.gol_contra IS NULL THEN g.minuto
+                    ELSE NULL::integer
+                END), 1) AS minuto_medio_gol
+           FROM participacao pa
+             JOIN gol g ON pa.id_participacao = g.id_participacao
+             JOIN partida p ON p.id_partida = pa.id_partida
+          WHERE COALESCE(p.cancelada, 'N'::bpchar) <> 'S'::bpchar
+            AND p.gols_marcados IS NOT NULL
+          GROUP BY pa.id_jogador) det ON det.id_jogador = j.id_jogador
+     LEFT JOIN ( SELECT g.id_assistente AS id_jogador,
+            count(*) AS assist_det
+           FROM gol g
+             JOIN participacao pa ON pa.id_participacao = g.id_participacao
+             JOIN partida p ON p.id_partida = pa.id_partida
+          WHERE g.id_assistente IS NOT NULL
+            AND COALESCE(p.cancelada, 'N'::bpchar) <> 'S'::bpchar
+            AND p.gols_marcados IS NOT NULL
+          GROUP BY g.id_assistente) adet ON adet.id_jogador = j.id_jogador
+  WHERE j.id_jogador > 0;
+
+-- Base segue fechada: quem lê é a wrapper vw_estatisticas_jogadores
+-- (filtro superadmin/acesso/público), como na v1.50.
+revoke all on table public.vw_estatisticas_jogadores_base from public, anon, authenticated;
+grant select on table public.vw_estatisticas_jogadores_base to service_role;
