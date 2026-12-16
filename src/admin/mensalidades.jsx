@@ -30,7 +30,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   const time = times?.[0];
 
   const { data: jogadores } = useQuery(
-    () => api.getAll(`jogador?id_time=eq.${time?.id_time}&id_jogador=gt.0&select=id_jogador,nome,apelido,camisa,foto_url,data_inicio,data_fim,telefone&order=nome.asc,id_jogador.asc`),
+    () => api.getAll(`jogador?id_time=eq.${time?.id_time}&id_jogador=gt.0&select=id_jogador,nome,apelido,camisa,foto_url,data_inicio,data_fim&order=nome.asc,id_jogador.asc`),
     [time?.id_time]
   );
 

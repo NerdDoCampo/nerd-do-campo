@@ -4,10 +4,10 @@ import EN from "./i18n/en";
 import ES from "./i18n/es";
 
 test("manual por idioma aponta pro PDF certo", () => {
-  expect(manualDoIdioma("pt", "1.71.1")).toBe("/manual.pdf?v=1.71.1");
-  expect(manualDoIdioma("en", "1.71.1")).toBe("/manual-en.pdf?v=1.71.1");
-  expect(manualDoIdioma("es", "1.71.1")).toBe("/manual-es.pdf?v=1.71.1");
-  expect(manualDoIdioma("xx", "1.71.1")).toBe("/manual.pdf?v=1.71.1");
+  expect(manualDoIdioma("pt", "1.72.0")).toBe("/manual.pdf?v=1.72.0");
+  expect(manualDoIdioma("en", "1.72.0")).toBe("/manual-en.pdf?v=1.72.0");
+  expect(manualDoIdioma("es", "1.72.0")).toBe("/manual-es.pdf?v=1.72.0");
+  expect(manualDoIdioma("xx", "1.72.0")).toBe("/manual.pdf?v=1.72.0");
 });
 
 test("dicionários com paridade total de chaves", () => {
