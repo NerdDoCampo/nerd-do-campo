@@ -1207,7 +1207,7 @@ export default {
     "jogos.titulares_zero_confirma": "Nenhum titular foi escalado, mas o time joga com {limite}. Salvar o placar sem escalação mesmo assim?",
     "jogos.titulares_menos_confirma": "A escalação tem {atuais} titulares, mas o time joga com {limite}. Confirmar mesmo assim? (Ex: faltaram jogadores no dia.)",
     "jogos.placar_inteiro": "Placar precisa ser número inteiro maior ou igual a zero.",
-    "jogos.placar_nao_bate_confirma": "O placar ({gm} x {gs}) não bate com os gols lançados ({soma} a favor{contra}). Salvar mesmo assim?",
+    "jogos.placar_nao_bate_confirma": "O placar ({gm} x {gs}) não bate com os gols lançados a favor ({soma}). Salvar mesmo assim?",
     "jogos.placar_nao_bate_contra": ", {n} contra",
     "jogos.cancelar_partida_confirma": "Cancelar esta partida?",
     "jogos.sim_cancelar": "Sim, cancelar",

@@ -1200,7 +1200,7 @@ export default {
     "jogos.titulares_zero_confirma": "No se alineó ningún titular, pero el equipo juega con {limite}. ¿Guardar el marcador sin alineación igual?",
     "jogos.titulares_menos_confirma": "La alineación tiene {atuais} titulares, pero el equipo juega con {limite}. ¿Confirmar igual? (Ej.: faltaron jugadores ese día.)",
     "jogos.placar_inteiro": "El marcador debe ser un número entero mayor o igual a cero.",
-    "jogos.placar_nao_bate_confirma": "El marcador ({gm} x {gs}) no coincide con los goles cargados ({soma} a favor{contra}). ¿Guardar igual?",
+    "jogos.placar_nao_bate_confirma": "El marcador ({gm} x {gs}) no coincide con los goles cargados a favor ({soma}). ¿Guardar igual?",
     "jogos.placar_nao_bate_contra": ", {n} en contra",
     "jogos.cancelar_partida_confirma": "¿Cancelar este partido?",
     "jogos.sim_cancelar": "Sí, cancelar",

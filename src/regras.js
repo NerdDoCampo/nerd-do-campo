@@ -125,15 +125,26 @@ export function extratoAcumulado(movimentos, saldoInicial){
 
 // ── Gols/assistências: duas fontes, comportamento atual do card ──
 // Se há registro detalhado (tabela gol), ele manda; senão vale o
-// modo simples (participacao.gols/.assistencias). Jogador 0 é o
-// adversário (gol contra) e não entra na lista de autores do time
-// quando a participação vem filtrada id_jogador>0 de quem chama.
-export function contarGolsPorNome(golsDetalhados, participacoes, nomeDe){
+// modo simples (participacao.gols/.assistencias).
+// Regra do dono: jogador 0 é o adversário — gol dele é gol NOSSO feito
+// por jogador deles (gol contra a nosso favor) e conta nos marcados,
+// agrupado sob `rotuloGolContraFavor`. Gol contra do PRÓPRIO jogador
+// (gol_contra="S" / participacao.gols_contra) é só informativo da
+// temporada: não entra em cálculo nenhum, nem como gol do autor.
+export function contarGolsPorNome(golsDetalhados, participacoes, nomeDe, rotuloGolContraFavor){
   const cont={};
+  const soma=(n,q)=>{ if(n && q>0) cont[n]=(cont[n]||0)+q; };
   if((golsDetalhados||[]).length>0){
-    (golsDetalhados||[]).forEach(g=>{ const n=nomeDe(g.participacao?.jogador); if(n) cont[n]=(cont[n]||0)+1; });
+    (golsDetalhados||[]).forEach(g=>{
+      const idJog=g.participacao?.id_jogador;
+      if(idJog===0) soma(rotuloGolContraFavor,1);
+      else if(g.gol_contra!=="S") soma(nomeDe(g.participacao?.jogador),1);
+    });
   } else {
-    (participacoes||[]).forEach(p=>{ const q=Number(p.gols)||0; if(q>0){ const n=nomeDe(p.jogador); if(n) cont[n]=(cont[n]||0)+q; } });
+    (participacoes||[]).forEach(p=>{
+      if(p.id_jogador===0) soma(rotuloGolContraFavor, Number(p.gols_contra)||0);
+      else soma(nomeDe(p.jogador), Number(p.gols)||0);
+    });
   }
   return cont;
 }
@@ -265,25 +276,27 @@ export const STATUS_SOLICITACAO_ADMIN = ["pendente","aprovado","recusado","cance
 export function podeCancelarSolicitacaoAdmin(status){ return status === "pendente"; }
 
 // ── v1.68 dados que mentem rodada 2 ──
-// Conferência do placar: detalhado manda quando existe (não soma com o
-// simples, senão dobra); gol contra detalhado conta nos sofridos, nunca
-// nos marcados; jogador 0 (adversário) só registra gol do adversário.
+// Conferência do placar (regra do dono): confere SÓ os marcados contra
+// gols_marcados. Sofrido vem só do placar (gols_sofridos) — nunca é
+// somado de registro nenhum. Detalhado manda quando existe (não soma
+// com o simples, senão dobra). Jogador 0 (adversário): gol dele é gol
+// nosso feito por jogador deles, conta nos marcados. Gol contra do
+// próprio jogador é só informativo da temporada e não entra na conta.
 export function somaPlacarConferencia(participacoes, golsDetalhados){
   const parts = participacoes || [];
   const det = golsDetalhados || [];
   if (det.length) {
-    let marcados = 0, sofridos = 0;
+    let marcados = 0;
     det.forEach(g => {
       const idJog = g.id_jogador ?? g.participacao?.id_jogador;
-      if (g.gol_contra === "S" || idJog === 0) sofridos++;
-      else marcados++;
+      if (idJog === 0 || g.gol_contra !== "S") marcados++;
     });
-    // gol contra simples lançado à mão soma aos sofridos se não há detalhe dele
-    return { marcados, sofridos };
+    return { marcados };
   }
   return {
-    marcados: parts.filter(p => p.id_jogador > 0).reduce((s,p)=>s+(Number(p.gols)||0),0),
-    sofridos: parts.reduce((s,p)=>s+(Number(p.gols_contra)||0),0),
+    marcados: parts.reduce((s,p)=>s+(p.id_jogador===0
+      ? (Number(p.gols_contra)||0)
+      : (Number(p.gols)||0)),0),
   };
 }
 // Evento aberto cuja data já passou não está "em andamento": está vencido

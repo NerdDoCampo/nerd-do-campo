@@ -165,7 +165,7 @@ export function FichaPartidaPublica({ partida, onVoltar }) {
     [partida.id_partida]
   );
   const { data: gols, loading: loadGols } = useQuery(
-    () => sb(`gol?select=*,participacao!inner(id_jogador,jogador(nome,apelido,camisa))&participacao.id_partida=eq.${partida.id_partida}&participacao.id_jogador=gt.0&order=periodo.asc,minuto.asc`),
+    () => sb(`gol?select=*,participacao!inner(id_jogador,jogador(nome,apelido,camisa))&participacao.id_partida=eq.${partida.id_partida}&order=periodo.asc,minuto.asc`),
     [partida.id_partida]
   );
 
@@ -200,13 +200,14 @@ export function FichaPartidaPublica({ partida, onVoltar }) {
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
             {(gols||[]).map((g,i) => {
               const j = g.participacao?.jogador;
-              const nome = j?.apelido || j?.nome || "—";
+              const ehAdv = g.participacao?.id_jogador === 0;
+              const nome = ehAdv ? t("jogos.gol_contra_favor") : (j?.apelido || j?.nome || "—");
               return (
                 <div key={i} style={{ display:"flex", alignItems:"center", gap:12, padding:"8px 0", borderBottom:i<gols.length-1?`1px solid ${C.border}`:"none" }}>
                   <span style={{ fontSize:20 }}>⚽</span>
                   <div style={{ flex:1 }}>
                     <span style={{ fontWeight:700, color:C.gold }}>{nome}</span>
-                    {g.gol_contra==="S" && <span style={{ marginLeft:6, fontSize:11, color:C.loss }}>(GC)</span>}
+                    {!ehAdv && g.gol_contra==="S" && <span style={{ marginLeft:6, fontSize:11, color:C.loss }}>(GC)</span>}
                     {g.penalti==="S" && <span style={{ marginLeft:6, fontSize:11, color:C.draw }}>(P)</span>}
                   </div>
                   <span style={{ fontSize:13, color:C.dim }}>{g.periodo}° · {g.minuto}'</span>
