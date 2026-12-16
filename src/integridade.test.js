@@ -141,3 +141,25 @@ describe("demo somente leitura honesta v1.81.2 (bateria v1.81.1)", () => {
     expect(ler("src/Admin.jsx")).toContain('readOnly={!canEdit("avaliar")}');
   });
 });
+
+describe("apuração/resumo sem token v1.81.3 (bateria v1.81.2)", () => {
+  test("RPCs de leitura da vitrine liberadas pra demo na trava do front", () => {
+    const comp = ler("src/admin/compartilhado.jsx");
+    for (const rpc of ["rpc/craque_apurar_ref", "rpc/link_confirmacao_resumo", "rpc/links_confirmacao_eventos"]) {
+      expect(comp).toContain(`"${rpc}"`);
+    }
+    expect(comp).toContain("export const RPC_LEITURA_DEMO");
+  });
+  test("erro de apuração/resumo aparece, nunca vira zerado/vazio mascarado", () => {
+    const jogos = ler("src/admin/jogos.jsx");
+    expect(jogos).toContain("tallyErro");
+    expect(jogos).toContain("erroResumo");
+    expect(jogos).toContain('"craque.aberta_votos_ro_plur"');
+    expect(jogos).toContain('tr(readOnly ? "link.nenhuma_resposta_ro"');
+    for (const lang of ["pt", "en", "es"]) {
+      const dic = ler(`src/i18n/${lang}.js`);
+      expect(dic).toContain('"craque.aberta_votos_ro_plur"');
+      expect(dic).toContain('"link.nenhuma_resposta_ro"');
+    }
+  });
+});

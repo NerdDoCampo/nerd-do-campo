@@ -4,7 +4,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.81.2";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.81.3";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -165,7 +165,11 @@ export function emailUsuarioLogado() {
 // verdade é no banco (pode_modulo); aqui a tentativa de salvar vira
 // convite de cadastro em vez de erro seco de permissão.
 export function ehDemoLogado(){ return ehContaDemo(emailUsuarioLogado()); }
-const RPC_LEITURA_DEMO = ["rpc/aniversariantes_time","rpc/listar_usuarios_time","rpc/totais_mensalidade_sistema"];
+// RPCs de LEITURA via POST que a demo pode chamar. v1.81.3: as RPCs sem
+// token da vitrine (v1.81.1) ficaram fora da lista e a trava bloqueava a
+// própria apuração/resumo no front — ficha com erro persistente e Craque
+// zerado mascarado. Toda RPC nova de leitura entra aqui.
+export const RPC_LEITURA_DEMO = ["rpc/aniversariantes_time","rpc/listar_usuarios_time","rpc/totais_mensalidade_sistema","rpc/craque_apurar_ref","rpc/link_confirmacao_resumo","rpc/links_confirmacao_eventos"];
 export function escritaBloqueadaDemo(path, metodo){
   if (!ehDemoLogado()) return false;
   const m = String(metodo || "GET").toUpperCase();

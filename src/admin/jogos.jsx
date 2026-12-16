@@ -2230,7 +2230,7 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
   // o mais recente, mas as respostas de qualquer um deles contam na lista.
   // Somente leitura (demo): resumo sem token via RPC; token só quem edita lê
   // (policy sel_editor). Quem tem o link confirma presença — não vaza na vitrine.
-  const { data: resumoRO, reload: reloadRO } = useQuery(
+  const { data: resumoRO, error: erroResumoRO, loading: carregandoResumoRO, reload: reloadRO } = useQuery(
     () => (readOnly && tipo && idRef) ? api.post("rpc/link_confirmacao_resumo", { p_tipo: tipo, p_id_ref: idRef }) : Promise.resolve(null),
     [readOnly, tipo, idRef]
   );
@@ -2238,6 +2238,8 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
     () => (!readOnly && tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,token,tipo,id_ref,id_time,expira_em,criado_em&order=id_link.desc`) : Promise.resolve([]),
     [readOnly, tipo, idRef]
   );
+  // v1.81.3: falha/sem permissão no resumo NUNCA vira "nenhum link" (vazio mascarado)
+  const erroResumo = readOnly ? (erroResumoRO || (resumoRO?.erro ? tr("comum.erro_leitura") : null)) : null;
   const links = readOnly ? (resumoRO?.links || []) : linksEdit;
   const reload = readOnly ? reloadRO : reloadEdit;
   const [gerando, setGerando] = useState(false);
@@ -2312,7 +2314,11 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
     <Wrap style={embutido ? {} : { background:C.surf2 }}>
       {dialogo}
       <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:10 }}>{tr("link.titulo")}</div>
-      {!link ? (
+      {erroResumo ? (
+        <div role="alert" style={{ fontSize:13, color:C.loss }}>⚠️ {tr("comum.erro_leitura")} <button onClick={reloadRO} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:13, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></div>
+      ) : readOnly && carregandoResumoRO && !resumoRO ? (
+        <div style={{ fontSize:13, color:C.dim }}>{tr("link.carregando_respostas")}</div>
+      ) : !link ? (
         readOnly
           ? <div style={{ fontSize:13, color:C.dim }}>{tr("link.nenhum")}</div>
           : (
@@ -2337,13 +2343,13 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
             {erroConfs ? (
               <span role="alert" style={{ color:C.loss }}>{tr("link.erro_respostas", { erro: erroConfs })} <button onClick={reloadConfs} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:12, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></span>
             ) : carregandoConfs && !confsLink ? tr("link.carregando_respostas")
-            : respostas.length === 0 ? tr("link.nenhuma_resposta")
+            : respostas.length === 0 ? tr(readOnly ? "link.nenhuma_resposta_ro" : "link.nenhuma_resposta")
             : grupos.filter(g => g.lista.length > 0).map(g => (
                 <span key={g.status}><b style={{color:g.cor}}>{g.titulo} ({g.lista.length}):</b> {g.lista.map(rotulo).join(", ")}<br/></span>
               ))}
           </div>
           <div style={{ fontSize:11, color:C.dim }}>
-            {(() => { const efetiva = expiracaoEfetivaLink(link.expira_em, dataRef); return efetiva ? tr("link.expira", { data: `${new Date(efetiva).toLocaleDateString(localeAtual(idioma))} ${new Date(efetiva).toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit"})}` }) : tr("link.sem_expiracao"); })()} {tr("link.qualquer_pessoa")}
+            {(() => { const efetiva = expiracaoEfetivaLink(link.expira_em, dataRef); return efetiva ? tr("link.expira", { data: `${new Date(efetiva).toLocaleDateString(localeAtual(idioma))} ${new Date(efetiva).toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit"})}` }) : tr("link.sem_expiracao"); })()} {!readOnly && tr("link.qualquer_pessoa")}
           </div>
         </div>
       )}
@@ -2362,6 +2368,8 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
   const { confirmar, dialogo } = useConfirm();
   const [token, setToken] = useState(null);
   const [tally, setTally] = useState(null);
+  const [tallyErro, setTallyErro] = useState(null);
+  const [tallyCarregando, setTallyCarregando] = useState(false);
   const [abrindo, setAbrindo] = useState(false);
   const [modalCoroar, setModalCoroar] = useState(false);
   const [escolhaCraque, setEscolhaCraque] = useState(null);
@@ -2377,21 +2385,24 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
   // Somente leitura (demo): nunca buscar o token — quem tem o link vota.
   useEffect(() => { if (idRef && !readOnly) carregarToken(); /* eslint-disable-next-line */ }, [idRef, readOnly]);
 
-  // apuração (quando aberta/encerrada)
+  // apuração (quando aberta/encerrada) — v1.81.3: falha aparece como erro
+  // com tentar de novo, nunca como 0 votos (zerado mascarado da bateria).
   async function apurar(tk) {
-    const tkUso = tk || token; if (!tkUso) return;
+    const tkUso = tk || token; if (!tkUso && !readOnly) return;
+    setTallyCarregando(true); setTallyErro(null);
     try {
-      const r = await api.post("rpc/craque_apurar", { p_token: tkUso });
-      if (!r?.erro) setTally(r.resultado || []);
-    } catch { /* best-effort */ }
+      const r = readOnly
+        ? await api.post("rpc/craque_apurar_ref", { p_tipo: tipo, p_id_ref: idRef })
+        : await api.post("rpc/craque_apurar", { p_token: tkUso });
+      if (r?.erro) throw new Error(r.erro);
+      setTally(r?.resultado || []);
+    } catch (e) { setTallyErro(e.message || tr("comum.erro_leitura")); }
+    finally { setTallyCarregando(false); }
   }
   useEffect(() => {
     if (estado !== "aberta" && estado !== "encerrada") return;
-    if (readOnly) {
-      // Apuração sem token (RPC gated por 'ver'); token só quem edita lê.
-      api.post("rpc/craque_apurar_ref", { p_tipo: tipo, p_id_ref: idRef })
-        .then(r => { if (r && !r.erro) setTally(r.resultado || []); }).catch(() => {});
-    } else if (token) apurar(token);
+    if (readOnly) apurar(null); // sem token (RPC gated por 'ver')
+    else if (token) apurar(token);
     /* eslint-disable-next-line */
   }, [token, estado, readOnly, tipo, idRef]);
 
@@ -2568,8 +2579,11 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
       ) : estado === "aberta" ? (
         <>
           <div style={{ background: C.surf2, borderRadius: 8, padding: "10px 12px", fontSize: 12, color: C.dim, marginBottom: 14 }}>
-            {tr("craque.aberta_status_antes")}<b style={{ color: C.win }}>{tr("craque.aberta_negrito")}</b>{tr((tally || []).reduce((s, x) => s + Number(x.votos), 0) === 1 ? "craque.aberta_votos_sing" : "craque.aberta_votos_plur", { n: (tally || []).reduce((s, x) => s + Number(x.votos), 0) })}
+            {tr("craque.aberta_status_antes")}<b style={{ color: C.win }}>{tr("craque.aberta_negrito")}</b>{tallyErro ? "" : tallyCarregando && !tally ? tr("craque.apurando") : tr((tally || []).reduce((s, x) => s + Number(x.votos), 0) === 1 ? (readOnly ? "craque.aberta_votos_ro_sing" : "craque.aberta_votos_sing") : (readOnly ? "craque.aberta_votos_ro_plur" : "craque.aberta_votos_plur"), { n: (tally || []).reduce((s, x) => s + Number(x.votos), 0) })}
           </div>
+          {tallyErro && (
+            <div role="alert" style={{ fontSize:13, color:C.loss, marginBottom:14 }}>⚠️ {tr("comum.erro_leitura")} <button onClick={() => apurar(token)} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:13, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></div>
+          )}
           {ord.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
               {ord.map((x, i) => (
