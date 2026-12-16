@@ -9,7 +9,7 @@ const SUPABASE_KEY = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiI
 const C = {
   bg: "#0B3D2E", surface: "#103D2A", surf2: "#174D36",
   border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0",
-  dim: "#8FAF9A", win: "#4CAF50", loss: "#E53935",
+  dim: "#A8C3B2", win: "#81C784", loss: "#FF9E94",
 };
 
 async function rpc(fn, body) {
@@ -91,7 +91,7 @@ function CraqueInner() {
     return (
       <div style={wrap}>
         <div style={{ ...card, textAlign: "center", marginTop: 30 }}>
-          <div style={{ fontSize: 13, color: C.gold, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase" }}>{jogo.tipo === "encontro" ? t("craque.do_encontro") : t("craque.da_partida")}</div>
+          <h1 style={{ fontSize: 13, color: C.gold, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", margin: 0 }}>{jogo.tipo === "encontro" ? t("craque.do_encontro") : t("craque.da_partida")}</h1>
           <div style={{ fontSize: 54, margin: "10px 0" }}>🏆</div>
           {craque ? (
             <>
@@ -121,7 +121,7 @@ function CraqueInner() {
   return (
     <div style={wrap}>
       <div style={{ marginBottom: 10 }}><SeletorIdioma C={C} /></div>
-      <div style={{ fontSize: 22, fontWeight: 900, color: C.gold, marginBottom: 4 }}>🏆 {jogo.tipo === "encontro" ? t("craque.do_encontro") : t("craque.da_partida")}</div>
+      <h1 style={{ fontSize: 22, fontWeight: 900, color: C.gold, margin: "0 0 4px" }}>🏆 {jogo.tipo === "encontro" ? t("craque.do_encontro") : t("craque.da_partida")}</h1>
       <div style={{ fontSize: 13, color: C.dim, marginBottom: 20 }}>{jogo.titulo} {dataFmt && `· ${dataFmt}`}</div>
 
       <div style={card}>

@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
+import { useModalAcessivel } from "./modalAcessivel";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
 // ── Supabase ──────────────────────────────────────────────────
@@ -73,7 +74,7 @@ function BlocoDemo({ titulo, texto, rodape }) {
 const C = {
   bg: "#0B3D2E", surface: "#103D2A", surf2: "#174D36",
   border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0",
-  dim: "#8FAF9A", win: "#4CAF50", loss: "#E53935", draw: "#E8A020",
+  dim: "#A8C3B2", win: "#81C784", loss: "#FF9E94", draw: "#E8A020",
 };
 
 function Logo({ size = 44 }) {
@@ -226,6 +227,8 @@ function SeletorTimes({ onSelect }) {
     try { return new URLSearchParams(window.location.search).get("cadastro") === "1"; } catch(e) { return false; }
   });
   const [imgAmpliada, setImgAmpliada] = useState(null); // {src, titulo} da imagem de recurso ampliada
+  const refLightbox = useRef(null);
+  useModalAcessivel(refLightbox, () => setImgAmpliada(null), !!imgAmpliada);
   const [buscaNome, setBuscaNome] = useState("");
   const [mostrarDemo, setMostrarDemo] = useState(false); // diretório nasce sem os [DEMO]
   const ehDemo = (tm) => /\[\s*demo\s*\]/i.test(String(tm?.nome||""));
@@ -335,9 +338,9 @@ function SeletorTimes({ onSelect }) {
                 border:`3px solid ${C.gold}`, position:"relative",
                 boxShadow:`0 8px 32px ${C.gold}44` }}/>
           </div>
-          <div style={{ fontSize:34, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8, color:C.cream }}>
+          <h1 style={{ fontSize:34, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", margin:"0 0 8px", color:C.cream }}>
             Nerd do Campo
-          </div>
+          </h1>
           <div style={{ fontSize:13, color:C.gold, letterSpacing:"0.12em", textTransform:"uppercase", fontWeight:700, marginBottom:20 }}>
             {t("home.subtitulo")}
           </div>
@@ -571,7 +574,7 @@ function SeletorTimes({ onSelect }) {
         <div style={{ marginBottom:8 }}>{t("home.footer.assinatura")}</div>
         <div style={{ marginBottom:10, fontSize:13 }}>
           {t("home.footer.duvidas")}{" "}
-          <a href="mailto:nerddocampo10@gmail.com" style={{ color:C.gold, textDecoration:"none", fontWeight:700 }}>nerddocampo10@gmail.com</a>{" "}{t("home.footer.ou_whatsapp")}{" "}<a href="https://wa.me/5551994418950" target="_blank" rel="noopener noreferrer" style={{ color:"#4CAF50", textDecoration:"none", fontWeight:700 }}>(51) 99441-8950</a>
+          <a href="mailto:nerddocampo10@gmail.com" style={{ color:C.gold, textDecoration:"none", fontWeight:700 }}>nerddocampo10@gmail.com</a>{" "}{t("home.footer.ou_whatsapp")}{" "}<a href="https://wa.me/5551994418950" target="_blank" rel="noopener noreferrer" style={{ color:"#81C784", textDecoration:"none", fontWeight:700 }}>(51) 99441-8950</a>
         </div>
         <div style={{ marginBottom:10 }}>
           <a href="/admin" style={{ color:C.gold, textDecoration:"none", fontWeight:700, fontSize:13, border:`1px solid ${C.gold}`, borderRadius:8, padding:"8px 18px", display:"inline-block" }}>{t("home.footer.area_gestor")}</a>
@@ -585,8 +588,8 @@ function SeletorTimes({ onSelect }) {
 
       {/* Lightbox: imagem do recurso ampliada */}
       {imgAmpliada && (
-        <div onClick={() => setImgAmpliada(null)}
-          style={{ position:"fixed", inset:0, background:"#000000dd", zIndex:200, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:24, cursor:"zoom-out" }}>
+        <div ref={refLightbox} tabIndex={-1} role="dialog" aria-modal="true" aria-label={imgAmpliada.titulo} onClick={() => setImgAmpliada(null)}
+          style={{ position:"fixed", inset:0, background:"#000000dd", zIndex:200, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:24, cursor:"zoom-out", outline:"none" }}>
           <div style={{ color:C.gold, fontSize:14, fontWeight:800, marginBottom:14, textAlign:"center" }}>{imgAmpliada.titulo}</div>
           <img src={imgAmpliada.src} alt={imgAmpliada.titulo}
             onError={e => { e.currentTarget.style.display="none"; e.currentTarget.nextSibling.style.display="flex"; }}
@@ -1240,9 +1243,14 @@ function Estatisticas({ time, temporada }) {
         <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {COLS.map(c => (
-              <th key={c.key} scope="col" tabIndex={0} aria-sort={sortKey===c.key?(asc?"ascending":"descending"):undefined} title={c.key==="cartoes_amarelos"?t("jogos.col_amarelo_title"):c.key==="cartoes_vermelhos"?t("jogos.col_vermelho_title"):undefined} onClick={()=>{if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}}}
-                style={{ padding:"12px 14px", textAlign:c.align||"left", fontSize:11, textTransform:"uppercase", letterSpacing:"0.08em", color:sortKey===c.key?C.gold:C.dim, fontWeight:700, cursor:"pointer", userSelect:"none", whiteSpace:"nowrap" }}>
-                {c.label} {sortKey===c.key?(asc?"↑":"↓"):""}
+              <th key={c.key} scope="col" aria-sort={sortKey===c.key?(asc?"ascending":"descending"):undefined}
+                style={{ padding:0, textAlign:c.align||"left", background:C.surf2 }}>
+                <button type="button" title={c.key==="cartoes_amarelos"?t("jogos.col_amarelo_title"):c.key==="cartoes_vermelhos"?t("jogos.col_vermelho_title"):undefined}
+                  aria-label={t("publico.ordenar_por", { coluna: c.key==="cartoes_amarelos"?t("jogos.col_amarelo_title"):c.key==="cartoes_vermelhos"?t("jogos.col_vermelho_title"):c.label })}
+                  onClick={()=>{if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}}
+                  style={{ display:"block", width:"100%", padding:"12px 14px", background:"none", border:"none", textAlign:c.align||"left", fontSize:11, fontFamily:"inherit", textTransform:"uppercase", letterSpacing:"0.08em", color:sortKey===c.key?C.cream:C.dim, fontWeight:700, cursor:"pointer", userSelect:"none", whiteSpace:"nowrap" }}>
+                  {c.label} {sortKey===c.key?<span aria-hidden="true" style={{ color:C.gold }}>{asc?"↑":"↓"}</span>:""}
+                </button>
               </th>
             ))}
           </tr></thead>
@@ -1367,11 +1375,11 @@ function TimeApp({ time, onVoltar }) {
 
       {/* Header compacto */}
       <header style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 12px", display:"flex", alignItems:"center", gap:10, height:56, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 24px #00000066" }}>
-        <button onClick={onVoltar} style={{ background:"none", border:"none", cursor:"pointer", padding:"4px 8px 4px 0", color:C.dim, fontSize:24, lineHeight:1, flexShrink:0 }}>‹</button>
+        <button onClick={onVoltar} aria-label={t("comum.voltar")} style={{ background:"none", border:"none", cursor:"pointer", padding:"4px 8px 4px 0", color:C.dim, fontSize:24, lineHeight:1, flexShrink:0, minWidth:44, minHeight:44 }}>‹</button>
         <img src="/logo.webp" alt="Nerd do Campo" style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover", flexShrink:0 }}/>
         {(temporadaSel?.escudo_url || time.escudo_url) && <img src={temporadaSel?.escudo_url || time.escudo_url} alt={time.nome} style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>}
         <div style={{ flex:1, minWidth:0 }}>
-          <div style={{ fontSize:13, fontWeight:800, textTransform:"uppercase", color:C.cream, lineHeight:1.1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{time.nome}</div>
+          <h1 style={{ fontSize:13, fontWeight:800, textTransform:"uppercase", color:C.cream, lineHeight:1.1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", margin:0 }}>{time.nome}</h1>
         </div>
         <button onClick={async()=>{ const url=`${window.location.origin}/?time=${time.id_time}`; try{ if(navigator.share){ await navigator.share({title:time.nome,text:t("publico.compartilhar_texto",{nome:time.nome}),url}); mostrarToast(t("publico.compartilhado")); } else { await navigator.clipboard.writeText(url); mostrarToast(t("publico.link_copiado")); } }catch(e){ if(e?.name!=="AbortError") mostrarToast(t("publico.compartilhar_erro")); } }}
           style={{flexShrink:0,background:"none",border:`1px solid ${C.gold}`,borderRadius:8,color:C.gold,fontFamily:"inherit",fontWeight:700,fontSize:11,padding:"6px 10px",cursor:"pointer"}}>{t("publico.compartilhar")}</button>
@@ -1402,9 +1410,9 @@ function TimeApp({ time, onVoltar }) {
 
       {toast && <div role="status" aria-live="polite" style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:84, zIndex:200, background:C.surface, border:`1px solid ${C.gold}`, color:C.cream, borderRadius:10, padding:"11px 18px", fontSize:13, fontWeight:700, boxShadow:"0 8px 28px #00000088", maxWidth:"92vw", textAlign:"center" }}>{toast}</div>}
       {/* Menu inferior fixo */}
-      <nav style={{ position:"fixed", bottom:0, left:0, right:0, background:"#091F15", borderTop:`2px solid ${C.gold}`, display:"flex", zIndex:100, boxShadow:"0 -4px 20px #00000066" }}>
+      <nav aria-label={t("header.menu_principal")} style={{ position:"fixed", bottom:0, left:0, right:0, background:"#091F15", borderTop:`2px solid ${C.gold}`, display:"flex", zIndex:100, boxShadow:"0 -4px 20px #00000066", paddingBottom:"env(safe-area-inset-bottom)" }}>
         {TABS.map((tab,i) => (
-          <button key={tab.chave} onClick={()=>setTab(i)} style={{
+          <button key={tab.chave} onClick={()=>setTab(i)} aria-current={tab===i ? "page" : undefined} style={{
             flex:1, background:"transparent",
             color: tab===i ? C.gold : C.dim,
             border:"none", padding:"8px 4px 10px",
@@ -1415,7 +1423,7 @@ function TimeApp({ time, onVoltar }) {
             borderTop: tab===i ? `2px solid ${C.gold}` : "2px solid transparent",
             marginTop:-2,
           }}>
-            <span style={{ fontSize:20 }}>{tab.icon}</span>
+            <span aria-hidden="true" style={{ fontSize:20 }}>{tab.icon}</span>
             <span>{t(tab.chave)}</span>
           </button>
         ))}
@@ -1463,7 +1471,7 @@ function BlocoAvaliacoes() {
       <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:16, marginBottom:24, paddingBottom:20, borderBottom:`1px solid ${C.border}` }}>
         <div style={{ fontSize:56, fontWeight:900, color:C.gold, lineHeight:1 }}>{media}</div>
         <div>
-          <div style={{ fontSize:26, color:C.gold, letterSpacing:2 }}>{estrelas(Math.round(media))}</div>
+          <div role="img" aria-label={t("avaliar.nota_aria", { n: Math.round(media) })} style={{ fontSize:26, color:C.gold, letterSpacing:2 }}>{estrelas(Math.round(media))}</div>
           <div style={{ fontSize:14, color:C.dim, marginTop:3 }}>{lista.length} {t("aval.count")}</div>
         </div>
       </div>
@@ -1472,7 +1480,7 @@ function BlocoAvaliacoes() {
         const escudo = av.time?.escudo_url;
         return (
           <div key={av.id} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", marginBottom:12 }}>
-            <div style={{ fontSize:16, color:C.gold, letterSpacing:1, marginBottom:9 }}>{estrelas(av.nota)}</div>
+            <div role="img" aria-label={t("avaliar.nota_aria", { n: av.nota })} style={{ fontSize:16, color:C.gold, letterSpacing:1, marginBottom:9 }}>{estrelas(av.nota)}</div>
             <div style={{ fontSize:14, color:C.cream, lineHeight:1.55, marginBottom:12 }}>"{av.texto}"</div>
             <div style={{ display:"flex", alignItems:"center", gap:11 }}>
               {av.publicar_identidade && escudo
@@ -1515,6 +1523,10 @@ function ModalSolicitacao({ onClose }) {
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const tsAbertura = useState(() => Date.now())[0];      // anti-bot: tempo mínimo de preenchimento
   const [erro, setErro]     = useState("");
+  const refModal = useRef(null);
+  const tituloModalId = useId();
+  // Escape fecha, exceto enquanto entra no painel (fechar não é seguro).
+  useModalAcessivel(refModal, entrando ? null : onClose);
   const { data: tipos } = useQuery(() => sb(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
   const { data: _posPorTipo } = useQuery(() => sb(`posicao?select=id_tipo_time,nome,data_fim`).catch(() => []));
   const _qtdPosPorTipo = {};
@@ -1596,9 +1608,9 @@ function ModalSolicitacao({ onClose }) {
 
   if (entrando) return (
     <div style={{ position:"fixed", inset:0, background:"#00000099", zIndex:1000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
-      <div style={{ background:C.surface, borderRadius:16, padding:40, maxWidth:400, width:"100%", textAlign:"center", border:`1px solid ${C.gold}66` }}>
+      <div ref={refModal} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={tituloModalId} style={{ background:C.surface, borderRadius:16, padding:40, maxWidth:400, width:"100%", textAlign:"center", border:`1px solid ${C.gold}66`, outline:"none" }}>
         <div style={{ fontSize:56, marginBottom:16 }}>🎉</div>
-        <div style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:12 }}>{t("cadastro.entrando.titulo")}</div>
+        <div id={tituloModalId} style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:12 }}>{t("cadastro.entrando.titulo")}</div>
         <div style={{ fontSize:13, color:C.dim, lineHeight:1.6 }}>
           {t("cadastro.entrando.texto1")} <b style={{color:C.gold}}>{t("cadastro.entrando.texto2")}</b><br/>
           {t("cadastro.entrando.texto3")}
@@ -1609,9 +1621,9 @@ function ModalSolicitacao({ onClose }) {
 
   if (enviado) return (
     <div style={{ position:"fixed", inset:0, background:"#00000099", zIndex:1000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
-      <div style={{ background:C.surface, borderRadius:16, padding:40, maxWidth:400, width:"100%", textAlign:"center", border:`1px solid ${C.border}` }}>
+      <div ref={refModal} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={tituloModalId} style={{ background:C.surface, borderRadius:16, padding:40, maxWidth:400, width:"100%", textAlign:"center", border:`1px solid ${C.border}`, outline:"none" }}>
         <div style={{ fontSize:56, marginBottom:16 }}>✅</div>
-        <div style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:12 }}>{t("cadastro.enviado.titulo")}</div>
+        <div id={tituloModalId} style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:12 }}>{t("cadastro.enviado.titulo")}</div>
         <div style={{ fontSize:13, color:C.dim, lineHeight:1.7, marginBottom:20 }}>
           {t("cadastro.enviado.texto1")} <b style={{ color:C.cream }}>{form.nome_time}</b>.
           {" "}{t("cadastro.enviado.texto2")} <b style={{ color:C.gold }}>{form.email_responsavel}</b>.
@@ -1631,15 +1643,15 @@ function ModalSolicitacao({ onClose }) {
 
   return (
     <div style={{ position:"fixed", inset:0, background:"#00000099", zIndex:1000, display:"flex", alignItems:"center", justifyContent:"center", padding:16, overflowY:"auto" }}>
-      <div style={{ background:C.surface, borderRadius:16, padding:28, maxWidth:520, width:"100%", border:`1px solid ${C.border}`, margin:"auto" }}>
+      <div ref={refModal} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={tituloModalId} style={{ background:C.surface, borderRadius:16, padding:28, maxWidth:520, width:"100%", border:`1px solid ${C.border}`, margin:"auto", outline:"none" }}>
         {/* Header */}
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:20 }}>
           <div>
-            <div style={{ fontSize:18, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("cadastro.titulo")}</div>
+            <div id={tituloModalId} style={{ fontSize:18, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("cadastro.titulo")}</div>
             <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{t("cadastro.passo", { n: step })}</div>
           </div>
-          <button onClick={onClose}
-            style={{ background:"none", border:"none", color:C.dim, cursor:"pointer", fontSize:22, lineHeight:1 }}>✕</button>
+          <button onClick={onClose} aria-label={t("comum.fechar")}
+            style={{ background:"none", border:"none", color:C.dim, cursor:"pointer", fontSize:22, lineHeight:1, minWidth:44, minHeight:44 }}>✕</button>
         </div>
 
         {/* Progress */}

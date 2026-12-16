@@ -131,6 +131,23 @@
       @media (max-width: 480px) {
         .header-time-nome { display: none !important; }
       }
+      /* v1.69 acessibilidade/mobile fino (vale para todas as rotas):
+         - campo com fonte < 16px faz o iOS dar zoom ao focar; no mobile
+           todo input/select/textarea fica com 16px (desktop não muda);
+         - foco visível dourado para quem navega por teclado;
+         - respeita quem pediu menos animação no sistema. */
+      @media (max-width: 768px) {
+        input, select, textarea { font-size: 16px !important; }
+      }
+      :focus-visible { outline: 2px solid #E8A020; outline-offset: 2px; border-radius: 8px; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
     </style>
     <!-- XLSX (planilha) NÃO carrega mais aqui: entra sob demanda no Admin (v1.52) -->
   </head>

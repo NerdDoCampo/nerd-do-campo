@@ -687,11 +687,26 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
         {t("avaliar.intro")}
       </div>
 
-      <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>{t("avaliar.que_nota")}</div>
-      <div style={{ marginBottom:6 }}>
+      <div id="avaliar-que-nota" style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>{t("avaliar.que_nota")}</div>
+      <div role="radiogroup" aria-labelledby="avaliar-que-nota" style={{ marginBottom:6, display:"flex" }}
+        onKeyDown={(e) => {
+          if (!["ArrowRight","ArrowUp","ArrowLeft","ArrowDown"].includes(e.key)) return;
+          e.preventDefault();
+          const delta = (e.key === "ArrowRight" || e.key === "ArrowUp") ? 1 : -1;
+          const nova = Math.min(5, Math.max(1, (nota || 0) + delta));
+          setNota(nova);
+          const alvo = e.currentTarget.querySelector(`[data-estrela="${nova}"]`);
+          if (alvo) alvo.focus();
+        }}>
         {[1,2,3,4,5].map(n => (
-          <span key={n} onClick={() => setNota(n)} onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)}
-            style={{ fontSize:44, cursor:"pointer", color: n <= estrelaAtiva ? C.gold : C.border, letterSpacing:6, transition:"color .1s" }}>★</span>
+          <button key={n} type="button" role="radio" aria-checked={nota === n} data-estrela={n}
+            tabIndex={nota === n || (!nota && n === 1) ? 0 : -1}
+            aria-label={t("avaliar.estrela_aria", { n })}
+            onClick={() => setNota(n)} onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)}
+            onFocus={() => setHover(n)} onBlur={() => setHover(0)}
+            style={{ background:"none", border:"none", padding:"0 3px", minWidth:44, minHeight:44, fontSize:44, lineHeight:1, cursor:"pointer", color: n <= estrelaAtiva ? C.gold : C.border, transition:"color .1s" }}>
+            <span aria-hidden="true">★</span>
+          </button>
         ))}
       </div>
       <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>{nota ? t("avaliar.deu_nota", { n: nota }) : t("avaliar.toque_estrelas")}</div>
@@ -1139,7 +1154,7 @@ export function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.68.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual.pdf?v=1.69.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
