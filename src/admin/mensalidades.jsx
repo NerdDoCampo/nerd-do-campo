@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useIdioma } from "../i18n";
 import { normalizarStatusMensalidade, saldoJogadorMensalidade, anoMesDeNumero, valorVigenteMensalidade, valorVigenteJogador, excecaoVigenteJogador, mesNumero } from "../regras";
-import { C, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, f, Card, Btn, Input, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeMes, fmtMoeda, obterTipoMovimentoSistema, sincronizarMovimentoUnico } from "./compartilhado";
+import { C, emailUsuarioLogado, api, sb, exigirLinhas, hojeLocalYMD, f, Card, Btn, Input, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeMes, fmtMoeda, obterTipoMovimentoSistema, sincronizarMovimentoUnico } from "./compartilhado";
 
 export const STATUS_CFG = {
   pago:      { chave:"mensal.status_pago",     cor: C.win,  icon:"✅" },
@@ -47,18 +47,16 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
     [time?.id_time]
   );
 
-  // Fase 1 v1.59 (invisível): base histórica + cálculo novo em paralelo.
-  // Busca tolerante: sem a tabela/colunas (SQL ainda não rodado) cai no
-  // comportamento antigo sem quebrar a tela. Nada aqui muda o que é exibido.
-  const { data: baseHistorica, reload: reloadBase } = useQuery(
+  // Base histórica (vigências + marco + exceção individual). v1.67:
+  // falha de leitura NÃO cai em silêncio no comportamento antigo (valor
+  // atual para todo o passado) — vira erro de leitura com tentar de novo.
+  const { data: baseHistorica, reload: reloadBase, error: erroBase } = useQuery(
     () => time?.id_time ? Promise.all([
-      api.get(`mensalidade_vigencia?id_time=eq.${time.id_time}&select=ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc`).catch(()=>null),
-      api.get(`time?id_time=eq.${time.id_time}&select=cobranca_desde_ano,cobranca_desde_mes&limit=1`).catch(()=>null),
-      // v1.62: exceção individual por jogador (tolerante sem o SQL)
-      api.getAll(`jogador_mensalidade_vigencia?id_time=eq.${time.id_time}&select=id_jogador,ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc`).catch(()=>null),
-    ]).then(([vigencias, marco, vigJogadores]) => (vigencias || vigJogadores)
-      ? { vigencias: vigencias||[], vigJogadores: vigJogadores||[],
-          marco: marco?.[0]?.cobranca_desde_ano ? { ano:marco[0].cobranca_desde_ano, mes:marco[0].cobranca_desde_mes } : null } : null)
+      api.getAll(`mensalidade_vigencia?id_time=eq.${time.id_time}&select=ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc`),
+      api.get(`time?id_time=eq.${time.id_time}&select=cobranca_desde_ano,cobranca_desde_mes&limit=1`),
+      api.getAll(`jogador_mensalidade_vigencia?id_time=eq.${time.id_time}&select=id_jogador,ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc,id_jogador.asc`),
+    ]).then(([vigencias, marco, vigJogadores]) => ({ vigencias: vigencias||[], vigJogadores: vigJogadores||[],
+          marco: marco?.[0]?.cobranca_desde_ano ? { ano:marco[0].cobranca_desde_ano, mes:marco[0].cobranca_desde_mes } : null }))
       : Promise.resolve(null),
     [time?.id_time]
   );
@@ -91,7 +89,8 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   const cobrancasMes = (mes,ano) => {
     if(_mesNum(ano,mes)<_inicioCobranca) return [];
     return (jogadores||[]).filter(j=>_elegivel(j,mes,ano)).map(j=>{
-      const pag=(todasMens||[]).find(m=>m.id_jogador===j.id_jogador&&m.mes===mes&&m.ano===ano)||null;
+      const pag=(todasMens||[]).filter(m=>m.id_jogador===j.id_jogador&&m.mes===mes&&m.ano===ano)
+        .sort((a,b)=>(Number(b.id_mensalidade)||0)-(Number(a.id_mensalidade)||0))[0]||null;
       const excecao=excecaoVigenteJogador(vigJogDe(j),ano,mes);
       const esp=pag?.valor_esperado??valorJogMes(j,mes,ano), pg=pag?.valor_pago||0;
       let status=normalizarStatusMensalidade(pag?.status||"nao_pago",esp,pg);
@@ -110,6 +109,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   const totalEsperado = jogadoresComStatus.filter(j => j.status !== "isento").reduce((s,j)=>s+(j.valor_esperado||0),0);
   const totalRecebido = jogadoresComStatus.reduce((s,j)=>s+(j.valor_pago||0),0);
   const totalPendente = jogadoresComStatus.reduce((s,j)=>s+(j.saldoTotal?.deve||0),0);
+  const totalCredito = jogadoresComStatus.reduce((s,j)=>s+(j.saldoTotal?.credito||0),0);
   const inadimplentes = (jogadores||[]).map(j=>{
     const saldo=saldoDe(j,hoje.getFullYear(),hoje.getMonth()+1);
     return {...j, saldo, debitos:saldo.mesesAbertos, totalDev:saldo.deve};
@@ -118,11 +118,13 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   async function salvarMarco(){
     const novo={ ano:Number(marcoForm.ano), mes:Number(marcoForm.mes) };
     if(!novo.ano || novo.mes<1 || novo.mes>12){ show(tr("mensal.marco_invalido"),"error"); return; }
-    const antes=(jogadores||[]).map(j=>saldoDe(j,hoje.getFullYear(),hoje.getMonth()+1).deve);
-    const depois=(jogadores||[]).map(j=>saldoDe(j,hoje.getFullYear(),hoje.getMonth()+1,novo).deve);
-    const afetados=depois.filter((d,i)=>Math.abs(d-antes[i])>0.005).length;
-    const totalAntes=antes.reduce((s,v)=>s+v,0), totalDepois=depois.reduce((s,v)=>s+v,0);
-    if(!(await confirmar(tr("mensal.marco_aviso",{ mes:nomeMes(idioma,novo.mes), ano:novo.ano, n:afetados, antes:fm(totalAntes), depois:fm(totalDepois) }),{ textoOk:tr("mensal.marco_salvar") }))) return;
+    if(_mesNum(novo.ano,novo.mes) > _mesNum(hoje.getFullYear(),hoje.getMonth()+1)){ show(tr("mensal.marco_futuro"),"error"); return; }
+    const saldosAntes=(jogadores||[]).map(j=>saldoDe(j,hoje.getFullYear(),hoje.getMonth()+1));
+    const saldosDepois=(jogadores||[]).map(j=>saldoDe(j,hoje.getFullYear(),hoje.getMonth()+1,novo));
+    const afetados=saldosDepois.filter((d,i)=>Math.abs(d.saldo-saldosAntes[i].saldo)>0.005).length;
+    const totalAntes=saldosAntes.reduce((s,v)=>s+v.deve,0), totalDepois=saldosDepois.reduce((s,v)=>s+v.deve,0);
+    const creditoAntes=saldosAntes.reduce((s,v)=>s+v.credito,0), creditoDepois=saldosDepois.reduce((s,v)=>s+v.credito,0);
+    if(!(await confirmar(tr("mensal.marco_aviso",{ mes:nomeMes(idioma,novo.mes), ano:novo.ano, n:afetados, antes:fm(totalAntes), depois:fm(totalDepois), creditoAntes:fm(creditoAntes), creditoDepois:fm(creditoDepois) }),{ textoOk:tr("mensal.marco_salvar") }))) return;
     setSaving(true);
     try{
       await api.patch(`time?id_time=eq.${time.id_time}`,{ cobranca_desde_ano:novo.ano, cobranca_desde_mes:novo.mes });
@@ -131,7 +133,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
     finally{ setSaving(false); }
   }
 
-  if (erroPag || erroTodasMens) return <ErroLeitura onRetry={() => { reloadPag(); reloadTodasMens(); }}/>;
+  if (erroPag || erroTodasMens || erroBase) return <ErroLeitura onRetry={() => { reloadPag(); reloadTodasMens(); reloadBase && reloadBase(); }}/>;
 
   function abrirModal(jog) {
     const valorPadrao = valorJogMes(jog,mesSel,anoSel);
@@ -152,43 +154,65 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
 
   function setFP(k, v) { setFormPag(f => ({ ...f, [k]: v })); }
 
-  // Sincroniza o movimento de caixa de uma mensalidade (Opção A)
-  // pago/parcial → cria ou atualiza movimento de receita; nao_pago/isento → remove
+  // Sincroniza o movimento de caixa de uma mensalidade (fallback sem RPC).
+  // v1.67: erro PROPAGA — quem chama não mostra sucesso por cima.
   async function sincronizarMovimentoMensalidade(id_mensalidade, dados, nomeJogador) {
-    if (!id_mensalidade) return;
-    try {
-      const geraReceita = (dados.status === "pago" || dados.status === "parcial") && Number(dados.valor_pago) > 0;
-
-      if (geraReceita) {
-        // tipo do sistema pelo código interno (renomear na tela não quebra)
-        const idTipo = await obterTipoMovimentoSistema(dados.id_time, "mensalidade", "Mensalidade");
-        const body = {
-          id_time: dados.id_time, id_tipo_movimento: idTipo, natureza: "receita",
-          valor: Number(dados.valor_pago), data_movimento: dados.data_pagamento || hojeLocalYMD(),
-          observacao: `Mensalidade ${String(dados.mes).padStart(2,"0")}/${dados.ano}${nomeJogador?` — ${nomeJogador}`:""}`,
-          origem: "mensalidade", id_mensalidade,
-          registrado_por: emailUsuarioLogado(),
-        };
-        await sincronizarMovimentoUnico("id_mensalidade", id_mensalidade, body);
-      } else {
-        // status virou nao_pago/isento → remove o movimento
-        await api.delete(`movimento_caixa?id_mensalidade=eq.${id_mensalidade}`, { permitirZero:true });
-      }
-    } catch(e) {
-      // Não bloqueia o fluxo principal da mensalidade (que já foi salva),
-      // mas avisa que o lançamento no caixa não foi sincronizado.
-      console.warn("Falha ao sincronizar movimento da mensalidade:", e?.message);
-      show(tr("mensal.erro_caixa_sync"), "error");
+    if (!id_mensalidade) throw new Error("mensalidade sem id");
+    const geraReceita = (dados.status === "pago" || dados.status === "parcial") && Number(dados.valor_pago) > 0;
+    if (geraReceita) {
+      const idTipo = await obterTipoMovimentoSistema(dados.id_time, "mensalidade", "Mensalidade");
+      const body = {
+        id_time: dados.id_time, id_tipo_movimento: idTipo, natureza: "receita",
+        valor: Number(dados.valor_pago), data_movimento: dados.data_pagamento || hojeLocalYMD(),
+        observacao: `Mensalidade ${String(dados.mes).padStart(2,"0")}/${dados.ano}${nomeJogador?` — ${nomeJogador}`:""}`,
+        origem: "mensalidade", id_mensalidade,
+        registrado_por: emailUsuarioLogado(),
+      };
+      await sincronizarMovimentoUnico("id_mensalidade", id_mensalidade, body);
+    } else {
+      await api.delete(`movimento_caixa?id_mensalidade=eq.${id_mensalidade}`, { permitirZero:true });
     }
+  }
+
+  // v1.67: mensalidade + caixa numa transação só (RPC). Duas abas salvando
+  // o mesmo jogador/mês: a trava única (id_jogador, mes, ano) faz a segunda
+  // atualizar o mesmo registro — nunca duplica registro nem movimento.
+  // Sem a RPC (banco ainda sem o SQL v1.67), cai no upsert + sincronização
+  // com erro propagado.
+  async function salvarMensalidadeComCaixa(body, nomeJogador, idExistente) {
+    try {
+      const r = await sb("rpc/salvar_mensalidade_caixa", { method:"POST", body: JSON.stringify({
+        p_id_time: body.id_time, p_id_jogador: body.id_jogador, p_mes: body.mes, p_ano: body.ano,
+        p_status: body.status, p_valor_esperado: body.valor_esperado, p_valor_pago: body.valor_pago,
+        p_data_pagamento: body.data_pagamento, p_observacoes: body.observacoes ?? null,
+        p_nome_jogador: nomeJogador || null, p_registrado_por: emailUsuarioLogado(),
+      })});
+      return r?.id_mensalidade;
+    } catch(e) {
+      if (!/PGRST202|salvar_mensalidade_caixa|schema cache|Could not find/i.test(e?.message || "")) throw e;
+    }
+    let idMens = idExistente;
+    try {
+      const salvo = exigirLinhas(await sb("mensalidade?on_conflict=id_jogador,mes,ano",
+        { method:"POST", prefer:"resolution=merge-duplicates,return=representation", body: JSON.stringify(body) }));
+      idMens = salvo?.[0]?.id_mensalidade;
+    } catch(e) {
+      if (!/on_conflict|unique|constraint/i.test(e?.message || "")) throw e;
+      if (idMens) { await api.patch(`mensalidade?id_mensalidade=eq.${idMens}`, body); }
+      else { const criado = exigirLinhas(await api.post(`mensalidade`, body)); idMens = criado?.[0]?.id_mensalidade; }
+    }
+    try {
+      await sincronizarMovimentoMensalidade(idMens, body, nomeJogador);
+    } catch(e) {
+      const erro = new Error(tr("mensal.erro_caixa_sync")); erro.syncCaixa = true; throw erro;
+    }
+    return idMens;
   }
 
   async function salvarPagamento() {
     const esp=Number(formPag.valor_esperado)||0, pgBruto=Number(formPag.valor_pago)||0;
     if(esp<0||pgBruto<0){show(tr("mensal.valores_negativos"),"error");return;}
     if(formPag.status==="parcial"&&pgBruto<=0){show(tr("mensal.parcial_sem_valor"),"error");return;}
-    // REGRA 13 (salvar): status final sai dos valores, não só do botão —
-    // pago menor que o esperado vira parcial (zero vira não pago) e
-    // parcial que cobre o esperado vira pago.
     const statusFinal=normalizarStatusMensalidade(formPag.status,esp,pgBruto);
     const pg=(statusFinal==="nao_pago"||statusFinal==="isento")?0:pgBruto;
     const dataPag=(statusFinal==="pago"||statusFinal==="parcial")?(formPag.data_pagamento||hojeLocalYMD()):null;
@@ -206,55 +230,36 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
         observacoes:   formPag.observacoes || null,
         atualizado_em: new Date().toISOString(),
       };
-
-      const existe = modalJog.pag?.id_mensalidade;
-      let idMens = existe;
-      if (existe) {
-        await api.patch(`mensalidade?id_mensalidade=eq.${existe}`, body);
-      } else {
-        const criado = await api.post(`mensalidade`, body);
-        idMens = Array.isArray(criado) ? criado?.[0]?.id_mensalidade : criado?.id_mensalidade;
-      }
-      await sincronizarMovimentoMensalidade(idMens, body, modalJog.apelido || modalJog.nome);
+      await salvarMensalidadeComCaixa(body, modalJog.apelido || modalJog.nome, modalJog.pag?.id_mensalidade);
       show(statusFinal!==formPag.status
         ? (statusFinal==="parcial" ? tr("mensal.salvo_parcial", { pago: fm(pg), esperado: fm(esp), falta: fm(Math.max(0,esp-pg)) })
           : statusFinal==="nao_pago" ? tr("mensal.salvo_nao_pago")
           : tr("mensal.salvo_pago"))
         : tr("mensal.pagamento_salvo"));
-      setModalJog(null); reloadPag(); reloadTodasMens && reloadTodasMens();
-    } catch(e) { show(tr("mensal.erro_salvar_pagamento"), "error"); }
-    finally { setSaving(false); }
+      setModalJog(null);
+    } catch(e) { show(e.syncCaixa ? e.message : tr("mensal.erro_salvar_pagamento"), "error"); }
+    finally { setSaving(false); reloadPag(); reloadTodasMens && reloadTodasMens(); }
   }
 
   async function marcarPago(jog, opts = {}) {
     const espPago = jog.pag?.valor_esperado ?? valorJogMes(jog,mesSel,anoSel);
-    // Quita o saldo total (mês + parcial antigo − crédito), não só o mês.
     const falta = jog.saldoTotal?.deve ?? Math.max(0, espPago-(jog.pag?.valor_pago||0));
     const pagoTotal = (jog.pag?.valor_pago||0) + falta;
     const body = {
       id_jogador: jog.id_jogador, id_time: time?.id_time,
-      // REGRA 13: um clique paga o esperado inteiro; status passa pela
-      // mesma normalização dos outros caminhos (nunca "pago devendo").
       mes: mesSel, ano: anoSel, status: normalizarStatusMensalidade("pago", espPago, pagoTotal),
       valor_esperado: espPago, valor_pago: pagoTotal,
       data_pagamento: hojeLocalYMD(),
+      observacoes: jog.pag?.observacoes || null,
       atualizado_em: new Date().toISOString(),
     };
     try {
-      let idMens = jog.pag?.id_mensalidade;
-      if (idMens) {
-        exigirLinhas(await api.patch(`mensalidade?id_mensalidade=eq.${idMens}`, body), tr("mensal.erro_marcar_pago_nome", { nome: jog.apelido||jog.nome }));
-      } else {
-        const criado = exigirLinhas(await api.post(`mensalidade`, body));
-        idMens = criado?.[0]?.id_mensalidade;
-      }
-      await sincronizarMovimentoMensalidade(idMens, body, jog.apelido || jog.nome);
+      await salvarMensalidadeComCaixa(body, jog.apelido || jog.nome, jog.pag?.id_mensalidade);
       if (!opts.silencioso) { show(tr("mensal.marcado_pago_nome", { nome: jog.apelido||jog.nome })); reloadPag(); reloadTodasMens && reloadTodasMens(); }
     } catch(e) {
-      // Em lote, quem chama precisa saber da falha — engolir aqui fazia o
-      // "marcar todos" contar falha como sucesso.
       if (opts.silencioso) throw e;
-      show(tr("mensal.erro_marcar_pago", { msg: e.message }), "error");
+      show(e.syncCaixa ? e.message : tr("mensal.erro_marcar_pago", { msg: e.message }), "error");
+      reloadPag(); reloadTodasMens && reloadTodasMens();
     }
   }
 
@@ -309,9 +314,10 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
             </div>
             <div style={{ display:"flex", gap:12, flex:"1 1 280px" }}>
               {[
-                { label:tr("mensal.esperado"), valor: fm(totalEsperado), cor: C.cream },
-                { label:tr("mensal.recebido"), valor: fm(totalRecebido), cor: C.win },
-                { label:tr("mensal.pendente"), valor: fm(totalPendente), cor: totalPendente>0 ? C.loss : C.win },
+                { label:tr("mensal.esperado_mes"), valor: fm(totalEsperado), cor: C.cream },
+                { label:tr("mensal.recebido_mes"), valor: fm(totalRecebido), cor: C.win },
+                { label:tr("mensal.pendente_acumulado"), valor: fm(totalPendente), cor: totalPendente>0 ? C.loss : C.win },
+                ...(totalCredito>0.005 ? [{ label:tr("mensal.credito_total"), valor: fm(totalCredito), cor: C.gold }] : []),
               ].map(s => (
                 <div key={s.label} style={{ textAlign:"center", background:C.surf2, borderRadius:8, padding:"10px 16px", flex:1 }}>
                   <div style={{ fontSize:16, fontWeight:800, color:s.cor }}>{s.valor}</div>
@@ -469,7 +475,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
           </div>
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {[tr("mensal.mes"),tr("mensal.pagos"),tr("mensal.parciais"),tr("mensal.nao_pagos"),tr("mensal.isentos"),tr("mensal.arrecadado"),tr("mensal.pendente")].map(h => (
+              {[tr("mensal.mes"),tr("mensal.pagos"),tr("mensal.parciais"),tr("mensal.nao_pagos"),tr("mensal.isentos"),tr("mensal.arrecadado"),tr("mensal.pendente_acumulado")].map(h => (
                 <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
               ))}
             </tr></thead>
@@ -482,8 +488,12 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                 const nao_pagos= mens.filter(p=>p.status==="nao_pago").length;
                 const isentos  = mens.filter(p=>p.status==="isento").length;
                 const arrec    = mens.reduce((s,p)=>s+(p.valor_pago||0), 0);
-                const pend     = mens.filter(p=>p.status!=="isento").reduce((s,p)=>s+Math.max(0,(p.valor_esperado||0)-(p.valor_pago||0)), 0);
-                const ehAtual  = m===mesSel && anoSel===hoje.getFullYear();
+                // Pendente = saldo acumulado até aquele mês (crédito e parcial
+                // antigo já abatidos), o mesmo número da aba mensal/inadimplentes.
+                // Mês futuro não é inadimplência: fica sem pendente.
+                const futuro   = _mesNum(anoSel,m) > _mesNum(hoje.getFullYear(),hoje.getMonth()+1);
+                const pend     = futuro ? null : mens.reduce((s,p)=>s+(p.saldoTotal?.deve||0), 0);
+                const ehAtual  = m===hoje.getMonth()+1 && anoSel===hoje.getFullYear();
                 return (
                   <tr key={m} style={{ background: ehAtual ? C.gold+"11" : idx%2===0?C.surface:C.bg,
                     cursor:"pointer" }} onClick={() => { setMesSel(m); setAbaRel("mensal"); }}>
@@ -495,7 +505,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                     <td data-label={tr("mensal.nao_pagos")} style={{ padding:"11px 14px", color:C.loss }}>{nao_pagos}</td>
                     <td data-label={tr("mensal.isentos")} style={{ padding:"11px 14px", color:C.dim }}>{isentos}</td>
                     <td data-label={tr("mensal.arrecadado")} style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{arrec>0?fm(arrec):"—"}</td>
-                    <td data-label={tr("mensal.pendente")} style={{ padding:"11px 14px", color:pend>0?C.loss:C.dim }}>{pend>0?fm(pend):"—"}</td>
+                    <td data-label={tr("mensal.pendente_acumulado")} style={{ padding:"11px 14px", color:pend>0?C.loss:C.dim }}>{pend>0?fm(pend):"—"}</td>
                   </tr>
                 );
               })}

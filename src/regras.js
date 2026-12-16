@@ -176,15 +176,20 @@ export function mesNumero(ano, mes){ return Number(ano)*12 + Number(mes); }
 export function anoMesDeNumero(n){ const ano=Math.floor((n-1)/12); return { ano, mes:n-ano*12 }; }
 
 // Valor vigente naquele mês: última vigência com início <= mês.
-// Sem vigência aplicável, cai no valor atual do time (comportamento antigo).
+// v1.67: mês ANTES da primeira vigência conhecida usa o valor dessa
+// primeira vigência (o mais antigo que se conhece), nunca o valor atual —
+// recuar o marco não pode cobrar o passado pelo preço de hoje. Só sem
+// nenhuma vigência (base histórica inexistente) cai no valor atual.
 export function valorVigenteMensalidade(vigencias, ano, mes, valorAtual){
   const alvo=mesNumero(ano,mes);
-  let melhor=null;
+  let melhor=null, primeira=null;
   (vigencias||[]).forEach(v=>{
     const n=mesNumero(v.ano_inicio ?? v.ano, v.mes_inicio ?? v.mes);
+    if(!primeira || n<primeira.n) primeira={ n, valor:Number(v.valor)||0 };
     if(n<=alvo && (!melhor || n>melhor.n)) melhor={ n, valor:Number(v.valor)||0 };
   });
-  return melhor ? melhor.valor : (Number(valorAtual)||0);
+  if(melhor) return melhor.valor;
+  return primeira ? primeira.valor : (Number(valorAtual)||0);
 }
 
 // ── v1.62: mensalidade individual do jogador (exceção com vigência) ──
@@ -218,7 +223,10 @@ export function valorVigenteJogador(vigenciasJogador, vigencias, ano, mes, valor
 export function saldoJogadorMensalidade({ marco, ate, vigencias, vigenciasJogador, valorAtual, registros, elegivelMes }){
   const ini=mesNumero(marco.ano, marco.mes), fim=mesNumero(ate.ano, ate.mes);
   const porMes={};
-  (registros||[]).forEach(r=>{ porMes[mesNumero(r.ano,r.mes)]=r; });
+  // Duplicado pré-existente (antes da trava única v1.67): vale o registro
+  // mais recente (maior id), deterministicamente — tela e saldo leem o mesmo.
+  (registros||[]).forEach(r=>{ const n=mesNumero(r.ano,r.mes);
+    if(!porMes[n] || (Number(r.id_mensalidade)||0) >= (Number(porMes[n].id_mensalidade)||0)) porMes[n]=r; });
   let devido=0, pago=0; const meses=[];
   for(let n=ini;n<=fim;n++){
     const { ano, mes }=anoMesDeNumero(n);

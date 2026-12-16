@@ -211,6 +211,21 @@ describe("financeiro v1.59 fase 1 (vigência/marco/saldo)", () => {
     expect(valorVigenteMensalidade(vig,2026,12,50)).toBe(50);
     expect(valorVigenteMensalidade([],2026,10,50)).toBe(50);
   });
+  test("v1.67: mês antes da primeira vigência usa o valor mais antigo conhecido, não o atual", () => {
+    const vig2=[{ano_inicio:2026,mes_inicio:6,valor:30},{ano_inicio:2026,mes_inicio:12,valor:50}];
+    expect(valorVigenteMensalidade(vig2,2026,1,50)).toBe(30);
+    expect(valorVigenteMensalidade(vig2,2025,12,50)).toBe(30);
+    const r=saldoJogadorMensalidade({marco:{ano:2026,mes:4},ate:{ano:2026,mes:6},
+      vigencias:vig2,valorAtual:50,registros:[]});
+    expect(r.deve).toBe(90); // abr+mai+jun a 30, nunca a 50
+  });
+  test("v1.67: duplicado pré-existente lê o registro mais recente, uma vez só", () => {
+    const r=saldoJogadorMensalidade({marco:{ano:2026,mes:1},ate:{ano:2026,mes:1},
+      vigencias:[{ano_inicio:2026,mes_inicio:1,valor:50}],valorAtual:50,
+      registros:[{id_mensalidade:1,ano:2026,mes:1,status:"nao_pago",valor_esperado:50,valor_pago:0},
+                 {id_mensalidade:2,ano:2026,mes:1,status:"pago",valor_esperado:50,valor_pago:50}]});
+    expect(r.devido).toBe(50); expect(r.pago).toBe(50); expect(r.deve).toBe(0);
+  });
   test("crédito abate mês seguinte: pagou 70, deve 30", () => {
     const r=saldoJogadorMensalidade({marco:{ano:2026,mes:1},ate:{ano:2026,mes:2},
       vigencias:[{ano_inicio:2026,mes_inicio:1,valor:50}],valorAtual:50,

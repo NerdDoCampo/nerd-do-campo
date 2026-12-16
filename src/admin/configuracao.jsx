@@ -119,13 +119,24 @@ export function ConfigTime({ idTime, show, readOnly }) {
   const [textoConfirma, setTextoConfirma] = useState("");
   const [dirty, setDirty] = useState(false); // há alterações não salvas?
   const [pedirAdmin, setPedirAdmin] = useState(false); // modal de solicitar novo admin
+  const [mensalidadeTocada, setMensalidadeTocada] = useState(false);
   const _proxMes = anoMesDeNumero(mesNumero(new Date().getFullYear(), new Date().getMonth()+1)+1);
   const [vigenciaForm, setVigenciaForm] = useState({ mes:_proxMes.mes, ano:_proxMes.ano });
   const { data: vigencias, reload: reloadVigencias } = useQuery(() => idTime ? api.get(`mensalidade_vigencia?id_time=eq.${idTime}&select=ano_inicio,mes_inicio,valor,origem&order=ano_inicio.asc,mes_inicio.asc`).catch(()=>null) : Promise.resolve(null), [idTime]);
   const _hojeCfg = new Date();
   const valorVigenteAtual = vigencias ? valorVigenteMensalidade(vigencias,_hojeCfg.getFullYear(),_hojeCfg.getMonth()+1,times?.[0]?.valor_mensalidade||0) : (times?.[0]?.valor_mensalidade||0);
   const { data: solicitacoesPend, reload: reloadSolic } = useQuery(() => idTime ? api.get(`solicitacao_admin?id_time=eq.${idTime}&status=eq.pendente&select=id,email,criado_em&order=criado_em.desc`).catch(()=>[]) : Promise.resolve([]), [idTime]);
-  const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setDirty(true); };
+  const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setDirty(true); if (k === "valor_mensalidade") setMensalidadeTocada(true); };
+  // v1.67: o campo da mensalidade mostra o valor VIGENTE de hoje. Antes
+  // carregava time.valor_mensalidade (gravado); quando um reajuste futuro
+  // entrava em vigor, salvar outro campo propunha voltar ao valor velho.
+  useEffect(() => {
+    if (vigencias && form && !mensalidadeTocada
+        && Number(form.valor_mensalidade || 0) !== Number(valorVigenteAtual)) {
+      setForm(f => (f ? { ...f, valor_mensalidade: valorVigenteAtual } : f));
+    }
+    // eslint-disable-next-line
+  }, [vigencias]);
   // É turma fechada? (pelo tipo selecionado no form)
   const tipoSelecionado = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(form?.id_tipo_time));
   const ehTurmaFechada = !!tipoSelecionado?.eh_turma_fechada;
@@ -183,7 +194,7 @@ export function ConfigTime({ idTime, show, readOnly }) {
     const _mensOriginal = valorVigenteAtual;
     if (form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(_mensOriginal)) {
       const ef={ ano:Number(vigenciaForm.ano), mes:Number(vigenciaForm.mes) };
-      if(!ef.ano || ef.mes<1 || ef.mes>12 || mesNumero(ef.ano,ef.mes) < mesNumero(_hojeCfg.getFullYear(),_hojeCfg.getMonth()+1)) { show(t("config.vigencia_passado"),"error"); return; }
+      if(!ef.ano || ef.mes<1 || ef.mes>12 || ef.ano > _hojeCfg.getFullYear()+5 || mesNumero(ef.ano,ef.mes) < mesNumero(_hojeCfg.getFullYear(),_hojeCfg.getMonth()+1)) { show(t("config.vigencia_passado"),"error"); return; }
       if (!(await confirmar(t("config.trocar_mensalidade_vigencia", { de: fmtMoeda(_mensOriginal), para: fmtMoeda(form.valor_mensalidade), mes:ef.mes, ano:ef.ano }), { textoOk:t("config.trocar_mensalidade_ok") }))) return;
     }
     // Detecta troca de tipo OU de subtipo — ambas zeram posições dos jogadores
@@ -252,9 +263,19 @@ export function ConfigTime({ idTime, show, readOnly }) {
       }
       await api.patch(`time?id_time=eq.${form.id_time}`, body);
       if (vigencias && form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(valorVigenteAtual)) {
-        await sb(`mensalidade_vigencia?on_conflict=id_time,ano_inicio,mes_inicio`, { method:"POST",
-          prefer:"resolution=merge-duplicates",
-          body: JSON.stringify({ id_time:Number(form.id_time), ano_inicio:Number(vigenciaForm.ano), mes_inicio:Number(vigenciaForm.mes), valor:Number(form.valor_mensalidade), origem:"reajuste" }) });
+        // v1.67: vigência + valor gravado do time numa transação (RPC).
+        // Sem a RPC (banco sem o SQL v1.67), volta ao upsert da vigência.
+        try {
+          await sb("rpc/salvar_reajuste_mensalidade", { method:"POST", body: JSON.stringify({
+            p_id_time:Number(form.id_time), p_ano_inicio:Number(vigenciaForm.ano),
+            p_mes_inicio:Number(vigenciaForm.mes), p_valor:Number(form.valor_mensalidade) }) });
+        } catch(e) {
+          if (!/PGRST202|salvar_reajuste_mensalidade|schema cache|Could not find/i.test(e?.message || "")) throw e;
+          await sb(`mensalidade_vigencia?on_conflict=id_time,ano_inicio,mes_inicio`, { method:"POST",
+            prefer:"resolution=merge-duplicates",
+            body: JSON.stringify({ id_time:Number(form.id_time), ano_inicio:Number(vigenciaForm.ano), mes_inicio:Number(vigenciaForm.mes), valor:Number(form.valor_mensalidade), origem:"reajuste" }) });
+        }
+        setMensalidadeTocada(false);
         reloadVigencias && reloadVigencias();
       }
       // Se trocou o tipo de time: zera a posição dos jogadores (cadastro atual),

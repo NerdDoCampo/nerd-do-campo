@@ -552,7 +552,39 @@ export function CrudEventos({ idTime, show, readOnly }) {
         id_temporada: form.id_temporada?Number(form.id_temporada):null,
         observacoes: form.observacoes||null, id_time: idTime,
       };
-      if (modal==="editar") await api.patch(`evento?id_evento=eq.${form.id_evento}`, body);
+      if (modal==="editar") {
+        await api.patch(`evento?id_evento=eq.${form.id_evento}`, body);
+        // v1.67: mudar valor unitário/data/nome de evento aberto muda o
+        // "entregue" de quem já acertou — resincroniza o caixa de cada
+        // vendedor acertado, senão evento e caixa dessincronizam em silêncio.
+        if (controlaVenda) {
+          try {
+            const acertados = await api.getAll(`evento_vendedor?id_evento=eq.${form.id_evento}&status=eq.acertado&select=*&order=id_evento_vendedor.asc`) || [];
+            for (const v of acertados) {
+              let nome = v.nome_convidado || "Atleta";
+              if (!v.nome_convidado && v.id_jogador) {
+                try { const j = await api.get(`jogador?id_jogador=eq.${v.id_jogador}&select=nome,apelido&limit=1`); nome = j?.[0]?.apelido || j?.[0]?.nome || "Atleta"; } catch (e) { /* nome é só observação */ }
+              }
+              const entregue = Number(v.vendidos||0)*body.valor_unitario + Number(v.complemento||0);
+              const metaValor = Number(v.meta_unidades||0)*body.valor_unitario;
+              const faltante = metaValor>0 ? Math.max(0, metaValor-entregue) : 0;
+              const partes = [`${Number(v.vendidos||0)} cartões`];
+              if (Number(v.complemento||0) > 0) partes.push(`+ ${fm(v.complemento)} complemento`);
+              let obs = `Venda de cartões — ${body.nome} — ${nome} (${partes.join(" ")})`;
+              if (faltante > 0) obs += ` — faltaram ${fm(faltante)}`;
+              const idTipo = await obterTipoMovimentoSistema(idTime, "venda_cartoes", "Venda de cartões");
+              await sincronizarMovimentoUnico("id_evento_vendedor", v.id_evento_vendedor, {
+                id_time:idTime, id_tipo_movimento:idTipo, natureza:"receita", valor:entregue,
+                data_movimento: body.data_evento || hojeLocalYMD(), observacao:obs,
+                origem:"venda_evento", id_evento:form.id_evento, id_evento_vendedor:v.id_evento_vendedor,
+                registrado_por: emailUsuarioLogado() });
+            }
+          } catch(e) {
+            show(tr("eventos.erro_resincronizar"), "error");
+            setModal(null); reload(); return;
+          }
+        }
+      }
       else await api.post(`evento`, body);
       show(tr("eventos.salvo")); setModal(null); reload();
     } catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
