@@ -4,7 +4,7 @@ import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.75.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.76.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -301,6 +301,13 @@ export const api = {
   patch:  (path, body, opts) => { const r = _escrita(path, { method: "PATCH", body: JSON.stringify(body) }, opts?.permitirZero); _carimbarAtividade(); return r; },
   delete: (path, opts)   => { const r = _escrita(path, { method: "DELETE" }, opts?.permitirZero); _carimbarAtividade(); return r; },
 };
+// v1.76: RPC transacional — uma chamada, tudo-ou-nada no banco.
+// Retorno sem ok:true é erro (nada de sucesso falso).
+export async function rpcTransacional(nome, params) {
+  const r = await api.post(`rpc/${nome}`, params);
+  if (!r || r.ok !== true) throw new Error(traduzirSalvo("comum.nada_alterado"));
+  return r;
+}
 // PostgREST: PATCH/DELETE que não atinge nenhuma linha (RLS, id errado) volta
 // 200/204 com [] — sem isto o app mostra "sucesso" e nada muda (botão silencioso).
 // ── Financeiro v1.61 fase 4: tipo do sistema por código interno ──
@@ -818,21 +825,18 @@ export function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
 // Importação parcial sem duplicar: cada linha é independente; as que
 // gravam saem da lista (e ganham o id criado), as que falham ficam para
 // corrigir e confirmar de novo sem recriar as que já entraram.
-export async function processarImportacao(dados, processarLinha) {
-  const restantes = []; const erros = []; let ok = 0;
-  for (let i = 0; i < (dados||[]).length; i++) {
-    const row = dados[i];
-    try { await processarLinha(row); ok++; }
-    catch (e) { restantes.push(row); erros.push({ linha: row._linha || i + 2, mensagem: e.message }); }
-  }
-  return { ok, restantes, erros };
+// v1.76: importação transacional falhou = NADA foi importado (tudo-ou-nada,
+// como a dica da tela promete). Todas as linhas ficam p/ corrigir e tentar
+// de novo; o erro da RPC nomeia a linha ("linha X: ...").
+export function resultadoFalhaImportacao(resultado, e) {
+  const dados = resultado?._dados || [];
+  const mensagem = String(e?.message || e || "");
+  const linha = Number((mensagem.match(/linha (\d+):/) || [])[1]) || dados[0]?._linha || 2;
+  return { ...resultado, _parcial: true, _dados: dados,
+    erros: [{ linha, mensagem }], validos: dados.length,
+    resumo: { upd: dados.filter(r => r.id_partida || r.id_jogador || r.id_adversario || r.id_campo || r.id || r.id_posicao || r.id_temporada).length,
+              new: dados.filter(r => !(r.id_partida || r.id_jogador || r.id_adversario || r.id_campo || r.id || r.id_posicao || r.id_temporada)).length } };
 }
-export function resultadoParcialImportacao(resultado, res) {
-  return { ...resultado, _parcial: true, _dados: res.restantes, erros: res.erros, validos: res.restantes.length,
-    resumo: { upd: res.restantes.filter(r => r.id_partida || r.id_jogador || r.id_adversario || r.id_campo || r.id || r.id_posicao || r.id_temporada).length,
-              new: res.restantes.filter(r => !(r.id_partida || r.id_jogador || r.id_adversario || r.id_campo || r.id || r.id_posicao || r.id_temporada)).length } };
-}
-
 export function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
   const { t } = useIdioma();
   const refModal = React.useRef(null);

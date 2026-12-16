@@ -55,3 +55,15 @@ describe("token de link (v1.73)", () => {
     expect(a).not.toBe(b);
   });
 });
+
+describe("importação transacional (v1.76)", () => {
+  const { resultadoFalhaImportacao } = require("./compartilhado");
+  test("falha mantém todas as linhas e nomeia a linha do erro", () => {
+    const resultado = { _dados: [{ id_jogador: 1 }, { nome: "Novo" }], erros: [], validos: 2 };
+    const r = resultadoFalhaImportacao(resultado, new Error("linha 3: jogador de outro time"));
+    expect(r._parcial).toBe(true);
+    expect(r._dados).toHaveLength(2);
+    expect(r.erros).toEqual([{ linha: 3, mensagem: "linha 3: jogador de outro time" }]);
+    expect(r.resumo).toEqual({ upd: 1, new: 1 });
+  });
+});
