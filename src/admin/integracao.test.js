@@ -5,7 +5,8 @@
  */
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { api, useQuery } from "./compartilhado";
+import { api, useQuery, AvisoErroLeitura } from "./compartilhado";
+import { IdiomaProvider } from "../i18n";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -111,6 +112,33 @@ describe("tela não mente (v1.77)", () => {
     await act(async () => { await atual.reload(); });
     expect(container.textContent).toContain("erro:sem rede");
     expect(container.textContent).toContain('[{"n":1}]');
+    act(() => root.unmount()); container.remove();
+  });
+});
+
+describe("hotfix v1.79.1: banner de leitura não fica preso", () => {
+  test("falha com dependência antiga sai do banner quando a nova leitura acerta", async () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    function Sonda({ idTime }) {
+      const q = useQuery(
+        () => idTime ? Promise.resolve([{ id: idTime }]) : Promise.reject(new Error("eq.undefined")),
+        [idTime]
+      );
+      return <div>{q.error ? `erro:${q.error}` : `ok:${JSON.stringify(q.data)}`}</div>;
+    }
+    const tela = (idTime) => (
+      <IdiomaProvider><AvisoErroLeitura/><Sonda idTime={idTime}/></IdiomaProvider>
+    );
+    act(() => { root.render(tela(null)); });
+    await act(async () => {});
+    expect(container.textContent).toContain("erro:eq.undefined");
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    act(() => { root.render(tela(59)); });
+    await act(async () => {});
+    expect(container.textContent).toContain('ok:[{"id":59}]');
+    expect(container.querySelector('[role="alert"]')).toBeNull();
     act(() => root.unmount()); container.remove();
   });
 });

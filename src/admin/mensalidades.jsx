@@ -30,12 +30,12 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   const time = times?.[0];
 
   const { data: jogadores } = useQuery(
-    () => api.getAll(`jogador?id_time=eq.${time?.id_time}&id_jogador=gt.0&select=id_jogador,nome,apelido,camisa,foto_url,data_inicio,data_fim&order=nome.asc,id_jogador.asc`),
+    () => time?.id_time ? api.getAll(`jogador?id_time=eq.${time.id_time}&id_jogador=gt.0&select=id_jogador,nome,apelido,camisa,foto_url,data_inicio,data_fim&order=nome.asc,id_jogador.asc`) : Promise.resolve([]),
     [time?.id_time]
   );
 
   const { data: pagamentos, reload: reloadPag, error: erroPag } = useQuery(
-    () => api.getAll(`mensalidade?id_time=eq.${time?.id_time}&mes=eq.${mesSel}&ano=eq.${anoSel}&select=id_mensalidade,id_jogador,id_time,mes,ano,status,valor_esperado,valor_pago,data_pagamento,observacoes,criado_em,atualizado_em&order=id_mensalidade.asc`),
+    () => time?.id_time ? api.getAll(`mensalidade?id_time=eq.${time.id_time}&mes=eq.${mesSel}&ano=eq.${anoSel}&select=id_mensalidade,id_jogador,id_time,mes,ano,status,valor_esperado,valor_pago,data_pagamento,observacoes,criado_em,atualizado_em&order=id_mensalidade.asc`) : Promise.resolve([]),
     [time?.id_time, mesSel, anoSel]
   );
 
@@ -43,7 +43,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   // (não pago ou parcial). O rótulo promete "todos em dia" — pendência
   // do mês corrente também entra, senão o gestor para de cobrar.
   const { data: todasMens, reload: reloadTodasMens, error: erroTodasMens } = useQuery(
-    () => api.getAll(`mensalidade?id_time=eq.${time?.id_time}&select=id_mensalidade,id_jogador,id_time,mes,ano,status,valor_esperado,valor_pago,data_pagamento,observacoes,criado_em,atualizado_em&order=ano.desc,mes.desc,id_mensalidade.desc`),
+    () => time?.id_time ? api.getAll(`mensalidade?id_time=eq.${time.id_time}&select=id_mensalidade,id_jogador,id_time,mes,ano,status,valor_esperado,valor_pago,data_pagamento,observacoes,criado_em,atualizado_em&order=ano.desc,mes.desc,id_mensalidade.desc`) : Promise.resolve([]),
     [time?.id_time]
   );
 
@@ -272,7 +272,8 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
     setSaving(false); reloadPag(); reloadTodasMens && reloadTodasMens();
     show(falhas.length ? tr(ok===1 ? "mensal.marcados_falhas_sing" : "mensal.marcados_falhas_plur", { n: ok, nomes: falhas.join(", ") }) : tr(ok===1 ? "mensal.marcados_sing" : "mensal.marcados_plur", { n: ok }), falhas.length?"error":"success");
   }
-  if (!time) return <Spinner/>;
+  // Sem dado carregado, spinner — nunca cards zerados como se fosse real.
+  if (!time || !jogadores || !pagamentos || !todasMens || !baseHistorica) return <Spinner/>;
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>

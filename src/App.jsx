@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
-import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina } from "./regras";
+import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
@@ -244,7 +244,8 @@ function CardTime({ t: time, onSelect, destaque = false }) {
 }
 
 function SeletorTimes({ onSelect }) {
-  const { t } = useIdioma();
+  const { t, idioma } = useIdioma();
+  const precoZero = precoZeroPartes(idioma);
   const [dataRef, setDataRef] = useState(""); // vazio = sem filtro de data
   const [ufRef, setUfRef] = useState("");       // estado de referência do filtro de raio
   const [cidadeRef, setCidadeRef] = useState(""); // id da cidade de referência
@@ -413,9 +414,9 @@ function SeletorTimes({ onSelect }) {
             {/* Destaque do preço — a bola no lugar do zero */}
             <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:5, marginBottom:8, flexWrap:"wrap" }}>
               <span style={{ fontSize:15, color:C.dim, marginRight:6 }}>{t("home.preco.pergunta")}</span>
-              <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>R$</span>
+              <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>{precoZero.simbolo}</span>
               <span style={{ fontSize:38, lineHeight:1 }} role="img" aria-label={t("login.zero")}>⚽</span>
-              <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>,00</span>
+              <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>{precoZero.separador}</span>
               <span style={{ fontSize:15, color:C.gold, fontWeight:800, marginLeft:6 }}>{t("home.preco.zero")}</span>
             </div>
             <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>{t("home.preco.legenda")}</div>

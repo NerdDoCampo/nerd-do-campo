@@ -11,7 +11,7 @@ import {
   proximaPartidaInicio, ordenarGolsPublico,
   resolverPermissoes, rotaPermiteAnalytics,
   agregarEstatisticas, montarGolsPublico, expiracaoLinkConfirmacao, expiracaoEfetivaLink, publicoImportado,
-  celulaPlanilhaSegura, montarCsv, erroArquivoPlanilha, planoPaginacao, caminhoPagina,
+  celulaPlanilhaSegura, montarCsv, erroArquivoPlanilha, planoPaginacao, caminhoPagina, precoZeroPartes,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -526,5 +526,14 @@ describe("tela não mente (v1.77)", () => {
       .toBe("partida?id_temporada=in.(1,2)&order=data.asc&limit=1000&offset=1000");
     expect(caminhoPagina("cidade?limit=2000&order=nome.asc", 1000, 1000))
       .toBe("cidade?limit=1000&order=nome.asc&offset=1000");
+  });
+});
+
+describe("hotfix v1.79.1 bateria", () => {
+  test("preço zero segue a moeda do idioma (sem R$ em EN/ES)", () => {
+    expect(precoZeroPartes("pt")).toEqual({ simbolo: "R$", separador: ",00" });
+    expect(precoZeroPartes("en")).toEqual({ simbolo: "$", separador: ".00" });
+    expect(precoZeroPartes("es")).toEqual({ simbolo: "$", separador: ",00" });
+    expect(precoZeroPartes(undefined)).toEqual({ simbolo: "R$", separador: ",00" });
   });
 });

@@ -4,7 +4,7 @@ import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.79.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.79.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1279,6 +1279,10 @@ export function useQuery(fetcher, deps = []) {
   // Troca de dependência (ex.: outro time) limpa: dado do anterior não
   // pode aparecer como se fosse do novo.
   useEffect(() => { setData(null); load(); }, [load]);
+  // Troca de dependência aposenta a leitura anterior: se ela tinha
+  // falhado, sai do banner global — senão o aviso fica preso para
+  // sempre e o "tentar de novo" repete a consulta velha (v1.79.1).
+  useEffect(() => () => { if (_leiturasFalhadas.delete(load)) _avisarLeitura(); }, [load]);
   useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
   return { data, loading, refreshing: loading && data !== null, error, reload: load };
 }
