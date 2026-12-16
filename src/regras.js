@@ -240,3 +240,18 @@ export function saldoJogadorMensalidade({ marco, ate, vigencias, vigenciasJogado
   return { devido:Math.round(devido*100)/100, pago:Math.round(pago*100)/100, saldo,
            deve:Math.max(0,-saldo), credito:Math.max(0,saldo), meses, mesesAbertos };
 }
+
+// Decisão do dono (v1.65): temporada nova nasce com o escudo PADRÃO DO
+// TIME, nunca herdando o escudo (possivelmente comemorativo) da última
+// temporada. Na importação, escudo explícito da planilha vence; sem ele,
+// vale o padrão do time. Sem escudo do time, nasce sem escudo.
+export function escudoNovaTemporada(time, escudoExplicito){
+  return escudoExplicito || time?.escudo_url || null;
+}
+
+// Status da solicitação de novo admin (confirmado pelo dono na v1.65):
+// pendente -> aprovado | recusado (superadmin) ou cancelada (quem pediu,
+// pelo admin do time). Cancelada é estado final e fica no histórico;
+// só solicitação pendente pode ser cancelada.
+export const STATUS_SOLICITACAO_ADMIN = ["pendente","aprovado","recusado","cancelada"];
+export function podeCancelarSolicitacaoAdmin(status){ return status === "pendente"; }

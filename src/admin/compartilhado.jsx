@@ -3,7 +3,7 @@ import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } fro
 import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC } from "../regras";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.64.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.66.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -201,6 +201,22 @@ export function encerrarSessao() {
   sessionStorage.removeItem("ndc_refresh");
   sessionStorage.removeItem("ndc_id_time");
   window.dispatchEvent(new CustomEvent("ndc-sessao-expirada"));
+}
+
+// v1.66: sair revoga a sessão no Auth (refresh token deixa de valer), não só
+// limpa o navegador. Best-effort com teto de espera: sair nunca trava a tela.
+export async function revogarSessaoAtual() {
+  if (!SESSION_TOKEN) return;
+  try {
+    await Promise.race([
+      fetch(`${SUPABASE_URL}/auth/v1/logout?scope=local`, {
+        method: "POST",
+        headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
+        body: "{}",
+      }),
+      new Promise(r => setTimeout(r, 2000)),
+    ]);
+  } catch (e) { /* sem rede: limpeza local acontece de qualquer forma */ }
 }
 
 export async function sb(path, opts = {}, _jaTentou = false) {
@@ -677,19 +693,15 @@ export async function carregarTodasCidades() {
   return todas;
 }
 
-// v1.52: biblioteca de planilha (XLSX) sob demanda — antes o script da CDN
-// bloqueava o carregamento de TODAS as páginas, mesmo sem importar/exportar.
+// v1.52: biblioteca de planilha (XLSX) sob demanda. v1.66: empacotada no
+// próprio site (chunk lazy do build), sem script de CDN executando no Admin
+// logado e sem depender de integridade de terceiro.
 let _xlsxPromise = null;
 export function carregarXLSX() {
-  if (window.XLSX) return Promise.resolve(window.XLSX);
   if (!_xlsxPromise) {
-    _xlsxPromise = new Promise((resolve, reject) => {
-      const el = document.createElement("script");
-      el.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
-      el.onload = () => (window.XLSX ? resolve(window.XLSX) : reject(new Error("xlsx")));
-      el.onerror = () => { _xlsxPromise = null; reject(new Error("xlsx")); };
-      document.head.appendChild(el);
-    });
+    _xlsxPromise = import("xlsx")
+      .then(mod => mod.default || mod)
+      .catch(e => { _xlsxPromise = null; throw e; });
   }
   return _xlsxPromise;
 }

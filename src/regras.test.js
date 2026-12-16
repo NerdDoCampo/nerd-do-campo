@@ -6,6 +6,7 @@ import {
   sanitizarTextoLog, urlSegura,
   mesNumero, valorVigenteMensalidade, saldoJogadorMensalidade,
   excecaoVigenteJogador, valorVigenteJogador,
+  escudoNovaTemporada, STATUS_SOLICITACAO_ADMIN, podeCancelarSolicitacaoAdmin,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -293,5 +294,24 @@ describe("mensalidade individual v1.62 (exceção com vigência)", () => {
       vigencias:vigTime2,vigenciasJogador:vigJog,valorAtual:80,
       registros:[{ano:2026,mes:1,status:"pago",valor_esperado:25,valor_pago:50}]});
     expect(r.deve).toBe(0); expect(r.credito).toBe(0);
+  });
+});
+
+describe("decisões do dono v1.65", () => {
+  test("temporada nova nasce com o escudo padrão do time, não o da última", () => {
+    const time = { escudo_url: "padrao.png" };
+    // mesmo existindo temporada anterior com escudo comemorativo, ela não entra
+    expect(escudoNovaTemporada(time)).toBe("padrao.png");
+    expect(escudoNovaTemporada(time, "planilha.png")).toBe("planilha.png");
+    expect(escudoNovaTemporada({ escudo_url: null })).toBeNull();
+    expect(escudoNovaTemporada(null)).toBeNull();
+    expect(escudoNovaTemporada(undefined, "")).toBeNull();
+  });
+  test("solicitação de admin: cancelada é status final, só pendente cancela", () => {
+    expect(STATUS_SOLICITACAO_ADMIN).toEqual(["pendente","aprovado","recusado","cancelada"]);
+    expect(podeCancelarSolicitacaoAdmin("pendente")).toBe(true);
+    expect(podeCancelarSolicitacaoAdmin("aprovado")).toBe(false);
+    expect(podeCancelarSolicitacaoAdmin("recusado")).toBe(false);
+    expect(podeCancelarSolicitacaoAdmin("cancelada")).toBe(false);
   });
 });
