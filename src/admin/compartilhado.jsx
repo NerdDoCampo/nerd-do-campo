@@ -4,7 +4,7 @@ import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.74.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.75.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -320,9 +320,11 @@ export async function obterTipoMovimentoSistema(idTime, codigo, descricao) {
     const criado = await api.post(`tipo_movimento`, { descricao, natureza:"receita", status:"Ativo", id_time:idTime, codigo });
     return (Array.isArray(criado) ? criado?.[0]?.id_tipo_movimento : criado?.id_tipo_movimento) || null;
   } catch(e) {
+    // v1.75: nunca criar tipo do sistema sem codigo (era a origem do
+    // tipo Mensalidade órfão). Conflito = outra aba criou: relê.
     try {
-      const criado = await api.post(`tipo_movimento`, { descricao, natureza:"receita", status:"Ativo", id_time:idTime });
-      return (Array.isArray(criado) ? criado?.[0]?.id_tipo_movimento : criado?.id_tipo_movimento) || null;
+      const deNovo = await api.get(`tipo_movimento?id_time=eq.${idTime}&codigo=eq.${codigo}&select=id_tipo_movimento&limit=1`);
+      return deNovo?.[0]?.id_tipo_movimento || null;
     } catch(e2) { return null; } // sem categoria não bloqueia a receita
   }
 }

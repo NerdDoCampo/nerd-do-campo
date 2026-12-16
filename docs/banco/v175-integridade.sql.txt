@@ -1,0 +1,269 @@
+-- v1.75.0 integridade declarativa (auditoria v1.71.1, plano item 5 +
+-- checks de valor/data do item 7). Idempotente: rodar 2x sem efeito
+-- colateral. Mesmo arquivo no dev e em produção (com sim do dono).
+-- Ordem em produção: SQL antes ou depois do código (front novo só
+-- depende de default false na temporada nova, que ele mesmo grava).
+
+begin;
+
+-- ── 1. Tipo Mensalidade (e Venda de cartões) com código ─────────────
+-- Backfill: tipo criado pelo trigger antigo nasceu sem codigo; a RPC
+-- procurava por codigo e a inserção batia no unique de nome.
+update public.tipo_movimento t
+   set codigo = 'mensalidade'
+ where t.codigo is null
+   and t.natureza = 'receita'
+   and lower(trim(t.descricao)) = 'mensalidade'
+   and not exists (select 1 from public.tipo_movimento x
+                    where x.id_time = t.id_time and x.codigo = 'mensalidade');
+
+update public.tipo_movimento t
+   set codigo = 'venda_cartoes'
+ where t.codigo is null
+   and t.natureza = 'receita'
+   and lower(trim(t.descricao)) in ('venda de cartões', 'venda de cartoes')
+   and not exists (select 1 from public.tipo_movimento x
+                    where x.id_time = t.id_time and x.codigo = 'venda_cartoes');
+
+-- Trigger de tipos padrão: Mensalidade já nasce com codigo.
+create or replace function public.criar_tipos_padrao_time()
+ returns trigger
+ language plpgsql
+as $function$
+begin
+  insert into tipo_movimento (id_time, descricao, natureza, codigo) values
+    (new.id_time, 'Pagamento de juiz',         'despesa', null),
+    (new.id_time, 'Gasolina / Transporte',     'despesa', null),
+    (new.id_time, 'Aluguel de ônibus',         'despesa', null),
+    (new.id_time, 'Lavagem de uniforme',       'despesa', null),
+    (new.id_time, 'Material esportivo',        'despesa', null),
+    (new.id_time, 'Aluguel de campo',          'despesa', null),
+    (new.id_time, 'Premiação',                 'despesa', null),
+    (new.id_time, 'Venda de alimentos/bebidas','receita', null),
+    (new.id_time, 'Rifa',                      'receita', null),
+    (new.id_time, 'Doação',                    'receita', null),
+    (new.id_time, 'Patrocínio',                'receita', null),
+    (new.id_time, 'Mensalidade',               'receita', 'mensalidade')
+  on conflict (id_time, descricao, natureza) do nothing;
+  return new;
+end;
+$function$;
+
+-- RPC: busca por codigo, cai pro nome (gravando o codigo) e só então cria.
+create or replace function public.salvar_mensalidade_caixa(p_id_time integer, p_id_jogador integer, p_mes integer, p_ano integer, p_status text, p_valor_esperado numeric, p_valor_pago numeric, p_data_pagamento date, p_observacoes text, p_nome_jogador text, p_registrado_por text)
+ returns json
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare
+  v_id_mensalidade integer;
+  v_id_tipo integer;
+  v_gera_receita boolean;
+begin
+  if auth.uid() is null or not public.pode_modulo(p_id_time, 'mensalidades', 'editar') then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  if p_mes < 1 or p_mes > 12 or p_ano < 2000 or p_ano > 2100
+     or p_status not in ('pago','parcial','nao_pago','isento')
+     or coalesce(p_valor_esperado,0) < 0 or coalesce(p_valor_pago,0) < 0 then
+    raise exception 'dados_invalidos' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.jogador j
+                  where j.id_jogador = p_id_jogador and j.id_time = p_id_time) then
+    raise exception 'jogador_fora_do_time' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.mensalidade m
+              where m.id_jogador = p_id_jogador and m.mes = p_mes and m.ano = p_ano
+                and m.id_time is distinct from p_id_time) then
+    raise exception 'mensalidade_de_outro_time' using errcode = '42501';
+  end if;
+
+  insert into public.mensalidade
+    (id_jogador, id_time, mes, ano, status, valor_esperado, valor_pago,
+     data_pagamento, observacoes, atualizado_em)
+  values
+    (p_id_jogador, p_id_time, p_mes, p_ano, p_status,
+     coalesce(p_valor_esperado,0), coalesce(p_valor_pago,0),
+     p_data_pagamento, p_observacoes, now())
+  on conflict (id_jogador, mes, ano) do update
+    set status = excluded.status,
+        valor_esperado = excluded.valor_esperado,
+        valor_pago = excluded.valor_pago,
+        data_pagamento = excluded.data_pagamento,
+        observacoes = excluded.observacoes,
+        atualizado_em = now()
+  returning id_mensalidade into v_id_mensalidade;
+
+  v_gera_receita := p_status in ('pago','parcial') and coalesce(p_valor_pago,0) > 0;
+  if v_gera_receita then
+    select id_tipo_movimento into v_id_tipo from public.tipo_movimento
+     where id_time = p_id_time and codigo = 'mensalidade' limit 1;
+    if v_id_tipo is null then
+      -- tipo do trigger antigo, sem codigo: adota e grava o codigo
+      select id_tipo_movimento into v_id_tipo from public.tipo_movimento
+       where id_time = p_id_time and natureza = 'receita'
+         and lower(trim(descricao)) = 'mensalidade'
+       order by id_tipo_movimento limit 1;
+      if v_id_tipo is not null then
+        update public.tipo_movimento set codigo = 'mensalidade'
+         where id_tipo_movimento = v_id_tipo and codigo is null;
+      end if;
+    end if;
+    if v_id_tipo is null then
+      insert into public.tipo_movimento (descricao, natureza, status, id_time, codigo)
+      values ('Mensalidade', 'receita', 'Ativo', p_id_time, 'mensalidade')
+      on conflict (id_time, codigo) where codigo is not null do nothing
+      returning id_tipo_movimento into v_id_tipo;
+      if v_id_tipo is null then
+        select id_tipo_movimento into v_id_tipo from public.tipo_movimento
+         where id_time = p_id_time
+           and (codigo = 'mensalidade'
+                or (natureza = 'receita' and lower(trim(descricao)) = 'mensalidade'))
+         order by (codigo = 'mensalidade') desc, id_tipo_movimento limit 1;
+      end if;
+    end if;
+    insert into public.movimento_caixa
+      (id_time, id_tipo_movimento, natureza, valor, data_movimento,
+       observacao, origem, id_mensalidade, registrado_por)
+    values
+      (p_id_time, v_id_tipo, 'receita', p_valor_pago,
+       coalesce(p_data_pagamento, current_date),
+       'Mensalidade ' || lpad(p_mes::text, 2, '0') || '/' || p_ano::text
+         || case when p_nome_jogador is not null and p_nome_jogador <> ''
+                 then ' — ' || p_nome_jogador else '' end,
+       'mensalidade', v_id_mensalidade, p_registrado_por)
+    on conflict (id_mensalidade) where id_mensalidade is not null do update
+      set id_time = excluded.id_time,
+          id_tipo_movimento = excluded.id_tipo_movimento,
+          natureza = excluded.natureza,
+          valor = excluded.valor,
+          data_movimento = excluded.data_movimento,
+          observacao = excluded.observacao,
+          origem = excluded.origem,
+          registrado_por = excluded.registrado_por;
+  else
+    delete from public.movimento_caixa where id_mensalidade = v_id_mensalidade;
+  end if;
+
+  return json_build_object('ok', true, 'id_mensalidade', v_id_mensalidade);
+end $function$;
+
+-- ── 2. Unique do movimento de vendedor ──────────────────────────────
+-- Dedupe antes: mantém o movimento mais antigo (é o que
+-- sincronizarMovimentoUnico atualiza); duplicado contava receita 2x.
+-- Duplicado pode estar em evento já encerrado (trigger barra delete);
+-- a limpeza da migração roda sem trigger e religa em seguida.
+set local session_replication_role = replica;
+delete from public.movimento_caixa m
+ using public.movimento_caixa o
+ where m.id_evento_vendedor is not null
+   and o.id_evento_vendedor = m.id_evento_vendedor
+   and o.id_movimento < m.id_movimento;
+set local session_replication_role = origin;
+
+create unique index if not exists uniq_mov_vendedor
+  on public.movimento_caixa (id_evento_vendedor)
+  where id_evento_vendedor is not null;
+
+drop index if exists public.idx_movimento_venda_vendedor;
+
+-- ── 3. Insert público controlado ────────────────────────────────────
+-- solicitacao_time: quem insere é a Edge Function (service_role, fora
+-- da RLS). Anônimo direto só envenenava a fila e disparava webhook.
+drop policy if exists ins_time on public.solicitacao_time;
+create policy ins_time on public.solicitacao_time
+  as permissive for insert to public
+  with check (public.is_superadmin());
+
+-- log_erro: monitor do front insere sem login, mas só erro de verdade:
+-- não resolvido, app conhecido, mensagem presente, carimbo de agora.
+-- Tamanhos já têm checks le_*_len.
+drop policy if exists log_erro_insert on public.log_erro;
+create policy log_erro_insert on public.log_erro
+  as permissive for insert to public
+  with check (
+    resolvido = false
+    and app in ('publico','admin','super','conheca','confirmar','craque','recuperar')
+    and mensagem is not null and length(trim(mensagem)) > 0
+    and criado_em >= now() - interval '1 day'
+    and criado_em <= now() + interval '5 minutes'
+  );
+
+-- avaliacao: vínculo tem que ser com o time avaliado (antes bastava
+-- ter vínculo com qualquer time) e nasce pendente sem moderação.
+drop policy if exists aval_insert on public.avaliacao;
+create policy aval_insert on public.avaliacao
+  as permissive for insert to public
+  with check (
+    user_id = auth.uid()
+    and status = 'pendente'
+    and moderado_em is null
+    and (id_time is null or exists (
+      select 1 from public.usuario_time ut
+       where ut.user_id = auth.uid() and ut.id_time = avaliacao.id_time))
+  );
+
+-- ── 4. Público nasce privado ────────────────────────────────────────
+-- Quem já está público continua (escolha já feita/exposta); nulo vira
+-- privado, default false e NOT NULL fecham a exposição por omissão.
+update public."time" set publico = false where publico is null;
+alter table public."time" alter column publico set default false;
+alter table public."time" alter column publico set not null;
+
+update public.temporada set publico = false where publico is null;
+alter table public.temporada alter column publico set default false;
+alter table public.temporada alter column publico set not null;
+
+-- ── 5. Checks de valor/data ─────────────────────────────────────────
+-- NOT VALID + VALIDATE: linha nova já nasce barrada; se houver legado
+-- violando, o validate avisa sem derrubar o resto do script.
+do $$
+declare
+  c record;
+begin
+  for c in
+    select * from (values
+      ('movimento_caixa', 'ck_mov_valor_nao_negativo',
+       'valor >= 0'),
+      ('mensalidade', 'ck_mens_valores_nao_negativos',
+       'coalesce(valor_esperado,0) >= 0 and coalesce(valor_pago,0) >= 0'),
+      ('mensalidade', 'ck_mens_ano_faixa',
+       'ano >= 2000 and ano <= 2100'),
+      ('mensalidade_time', 'ck_mens_time_ano_faixa',
+       'ano >= 2000 and ano <= 2100'),
+      ('mensalidade_time', 'ck_mens_time_valores_nao_negativos',
+       'coalesce(valor_esperado,0) >= 0 and coalesce(valor_pago,0) >= 0'),
+      ('mensalidade_vigencia', 'ck_mens_vig_ano_faixa',
+       'ano_inicio >= 2000 and ano_inicio <= 2100'),
+      ('jogador_mensalidade_vigencia', 'ck_jog_vig_ano_faixa',
+       'ano_inicio >= 2000 and ano_inicio <= 2100'),
+      ('evento', 'ck_evento_valores_nao_negativos',
+       'coalesce(meta,0) >= 0 and coalesce(valor_unitario,0) >= 0 and coalesce(meta_padrao,0) >= 0'),
+      ('evento_vendedor', 'ck_vendedor_nao_negativo',
+       'meta_unidades >= 0 and vendidos >= 0 and complemento >= 0'),
+      ('evento_vendedor', 'ck_vendedor_status',
+       'status in (''aberto'',''acertado'')'),
+      ('partida', 'ck_partida_placar_nao_negativo',
+       'coalesce(gols_marcados,0) >= 0 and coalesce(gols_sofridos,0) >= 0'),
+      ('temporada', 'ck_temporada_datas',
+       'data_inicio is null or data_fim is null or data_inicio <= data_fim'),
+      ('time', 'ck_time_valores_nao_negativos',
+       '(valor_mensalidade is null or valor_mensalidade >= 0) and (saldo_inicial is null or saldo_inicial >= 0)')
+    ) as v(tabela, nome, expr)
+  loop
+    if not exists (select 1 from pg_constraint
+                    where connamespace = 'public'::regnamespace
+                      and conname = c.nome) then
+      execute format('alter table public.%I add constraint %I check (%s) not valid',
+                     c.tabela, c.nome, c.expr);
+    end if;
+    begin
+      execute format('alter table public.%I validate constraint %I', c.tabela, c.nome);
+    exception when others then
+      raise notice 'v1.75: constraint % nao validada (legado violando): %', c.nome, sqlerrm;
+    end;
+  end loop;
+end $$;
+
+commit;
