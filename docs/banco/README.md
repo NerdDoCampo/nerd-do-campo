@@ -142,3 +142,18 @@ Functions versionadas em `supabase/functions/` (ver `supabase/README.md`).
   na extração.
 - **Segredos e variáveis de ambiente** (chaves do projeto, secrets das Edge
   Functions, token do webhook): nenhum foi gravado, de propósito.
+
+**Atualização v1.83 (2026-12-16):** o SQL da v1.73 (isolamento entre times)
+e o hotfix v1.73.1, que faltavam no repo, foram versionados como
+[`v173-isolamento.sql.txt`](v173-isolamento.sql.txt) e
+[`v1731-hotfix.sql.txt`](v1731-hotfix.sql.txt) (cópias dos SQLs de produção
+executados na época). Com isso a cadeia de deltas versionados cobre
+v1.73 → v1.73.1 → v1.75 → v1.76 → v1.78 → v1.80 → v1.81 → v1.81.1 → v1.82
+sobre o snapshot de produção da v1.74 (a v1.74 foi a própria fotografia;
+v1.77/v1.79 foram só front). Conferência somente leitura do catálogo de
+**produção** em 2026-12-16: 40 tabelas, 25 views, 77 funções, 150 policies
+em `public`, 16 em `storage`, view da v1.82 e `eh_conta_demo()` presentes.
+O snapshot continua sendo a fotografia da v1.74 — para reproduzir a
+produção atual, snapshot + deltas na ordem acima; regenerar a fotografia
+inteira segue o procedimento "Como regenerar" (não foi refeita na v1.83
+para não trocar um snapshot ensaiado por um não ensaiado).

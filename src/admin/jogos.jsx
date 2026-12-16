@@ -2339,14 +2339,14 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
   return (
     <Wrap style={embutido ? {} : { background:C.surf2 }}>
       {dialogo}
-      <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:10 }}>{tr("link.titulo")}</div>
+      <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:10 }}>{tr(readOnly ? "link.titulo_ro" : "link.titulo")}</div>
       {erroResumo ? (
         <div role="alert" style={{ fontSize:13, color:C.loss }}>⚠️ {tr("comum.erro_leitura")} <button onClick={reloadRO} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:13, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></div>
       ) : readOnly && carregandoResumoRO && !resumoRO ? (
         <div style={{ fontSize:13, color:C.dim }}>{tr("link.carregando_respostas")}</div>
       ) : !link ? (
         readOnly
-          ? <div style={{ fontSize:13, color:C.dim }}>{tr("link.nenhum")}</div>
+          ? <div style={{ fontSize:13, color:C.dim }}>{tr("link.nenhum_ro")}</div>
           : (
             <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
               <div style={{ fontSize:13, color:C.dim, flex:1, minWidth:180 }}>{tr("link.gerar_desc")}</div>
@@ -2599,7 +2599,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
         </div>
       ) : estado == null || estado === undefined ? (
         <>
-          <div style={{ color: C.dim, fontSize: 13, marginBottom: 14 }}>{tr("craque.abrir_desc")}</div>
+          <div style={{ color: C.dim, fontSize: 13, marginBottom: 14 }}>{tr(readOnly ? "craque.sem_votacao_ro" : "craque.abrir_desc")}</div>
           {!readOnly && <Btn onClick={abrirVotacao} disabled={abrindo}>{abrindo ? tr("craque.abrindo") : tr("craque.abrir_btn")}</Btn>}
         </>
       ) : estado === "aberta" ? (

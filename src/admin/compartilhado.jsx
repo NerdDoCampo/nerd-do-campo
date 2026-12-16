@@ -4,7 +4,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.82.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.83.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -199,7 +199,8 @@ export async function sbAuth(path, body) {
     headers: { apikey: ANON, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  return res.json();
+  const dados = await res.json().catch(() => ({}));
+  return { ...dados, _status: res.status, _ok: res.ok };
 }
 
 // Busca o usuário atual a partir do access_token (usado ao reidratar após refresh da página).
@@ -1737,15 +1738,22 @@ export function Login({ onLogin, aviso }) {
     const mail = typeof emailArg === "string" ? emailArg : email;
     const pass = typeof senhaArg === "string" ? senhaArg : senha;
     setErro(""); setLoading(true);
-    const res = await sbAuth("token?grant_type=password", { email: mail, password: pass });
-    setLoading(false);
+    let res;
+    try {
+      res = await sbAuth("token?grant_type=password", { email: mail, password: pass });
+    } catch (e) {
+      setErro(t("login.erro_servidor"));
+      return;
+    } finally {
+      setLoading(false);
+    }
     if (res.access_token) {
       SESSION_TOKEN = res.access_token;
       sessionStorage.setItem("ndc_token", res.access_token);
       if (res.refresh_token) { REFRESH_TOKEN = res.refresh_token; sessionStorage.setItem("ndc_refresh", res.refresh_token); }
       onLogin(res);
     }
-    else setErro(t("login.erro_credenciais"));
+    else setErro([400,401,422].includes(res._status) ? t("login.erro_credenciais") : t("login.erro_servidor"));
   }
 
   async function enviarRecuperacao() {
@@ -1755,7 +1763,8 @@ export function Login({ onLogin, aviso }) {
     try {
       // Dispara o e-mail de recuperação. O redirect_to leva o usuário de volta
       // à raiz do app, onde a tela de redefinição de senha assume.
-      await sbAuth("recover", { email: emailRec.trim().toLowerCase(), redirect_to: window.location.origin });
+      const resRec = await sbAuth("recover", { email: emailRec.trim().toLowerCase(), redirect_to: window.location.origin });
+      if (!resRec._ok) throw new Error("recover");
       // O Supabase responde OK mesmo se o e-mail não existir (por segurança). Mensagem genérica.
       setMsgRec({ tipo:"ok", txt:t("login.recuperacao_enviada") });
     } catch (e) {
