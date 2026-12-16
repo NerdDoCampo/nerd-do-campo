@@ -271,7 +271,7 @@ function ConhecaConteudo() {
       style={{ background:C.gold, border:"none", borderRadius:10, color:"#0B3D2E", fontFamily:"inherit", fontWeight:800,
         fontSize: grande?16:14, padding: grande?"15px 38px":"12px 28px", cursor:"pointer", textTransform:"uppercase",
         letterSpacing:"0.06em", boxShadow:`0 6px 20px ${C.gold}44`, textDecoration:"none", display:"inline-block" }}>
-      {t("home.cta.principal")}
+      {t("conheca.cta.criar")}
     </a>
   );
 
@@ -309,8 +309,16 @@ function ConhecaConteudo() {
         @media(max-width:560px){
           .form-grid-2, .form-grid-3, .form-grid-auto{grid-template-columns:1fr !important;}
         }
+        /* v1.79: botao fixo de cadastro so no celular */
+        .conheca-sticky{display:none;}
+        @media(max-width:768px){
+          .conheca-sticky{display:block; position:fixed; left:0; right:0; bottom:0; z-index:50;
+            background:rgba(9,31,21,.96); border-top:1px solid ${C.border};
+            padding:12px 20px calc(12px + env(safe-area-inset-bottom));}
+          .conheca-main{padding-bottom:110px !important;}
+        }
       `}</style>
-      <main style={{ maxWidth:880, margin:"0 auto", padding:"32px 20px 60px" }}>
+      <main className="conheca-main" style={{ maxWidth:880, margin:"0 auto", padding:"32px 20px 60px" }}>
 
         {/* topo */}
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:24 }}>
@@ -318,15 +326,43 @@ function ConhecaConteudo() {
           <SeletorIdioma C={C}/>
         </div>
 
-        <div style={{ textAlign:"center", marginBottom:44 }}>
+        {/* v1.79 opcao A: dor primeiro, demo clicavel no topo, gratis explicado */}
+        <div style={{ textAlign:"center", marginBottom:36 }}>
           <img src="/logo.webp" alt="Nerd do Campo" style={{ width:84, height:84, borderRadius:"50%", objectFit:"cover", margin:"0 auto 18px", display:"block" }}/>
-          <h1 style={{ fontSize:30, fontWeight:800, color:C.cream, margin:"0 0 10px", lineHeight:1.25 }}>{t("conheca.titulo")}</h1>
+          <h1 style={{ fontSize:30, fontWeight:800, color:C.cream, margin:"0 0 10px", lineHeight:1.25 }}>
+            {t("conheca.titulo")}<span style={{ color:C.gold }}>{t("conheca.titulo_destaque")}</span>.
+          </h1>
           <div style={{ fontSize:15, color:C.dim, maxWidth:560, margin:"0 auto", lineHeight:1.6 }}>
             {t("conheca.subtitulo")}
           </div>
-          {/* v1.54: CTA de cadastro no topo, sem precisar rolar até o rodapé */}
-          <div style={{ marginTop:24 }}>
+          <div style={{ marginTop:24, display:"flex", flexDirection:"column", alignItems:"center", gap:12 }}>
             <BtnQuero grande />
+            <a href="/admin" style={{ border:`1px dashed ${C.gold}`, background:`${C.gold}12`, color:C.gold, borderRadius:10, padding:"13px 28px", fontSize:14, fontWeight:700, textAlign:"center", textDecoration:"none", display:"inline-block" }}>
+              {t("conheca.demo.ver")}
+            </a>
+          </div>
+          <div style={{ fontSize:13, color:C.dim, maxWidth:480, margin:"16px auto 0", lineHeight:1.55 }}>
+            <strong style={{ color:C.cream }}>{t("conheca.gratis.negrito")}</strong>{t("conheca.gratis.texto")}
+          </div>
+        </div>
+
+        {/* v1.79: provas visuais com telas reais do sistema */}
+        <div style={{ marginBottom:40 }}>
+          <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:800, marginBottom:18, borderBottom:`1px solid ${C.border}`, paddingBottom:10 }}>{t("conheca.prova.titulo")}</div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(240px, 1fr))", gap:16 }}>
+            {[
+              ["/recurso-financeiro.webp", t("conheca.prova1.titulo"), t("conheca.prova1.legenda")],
+              ["/recurso-presenca.webp", t("conheca.prova2.titulo"), t("conheca.prova2.legenda")],
+              ["/recurso-estatisticas.webp", t("conheca.prova3.titulo"), t("conheca.prova3.legenda")],
+            ].map(([img, tit, leg]) => (
+              <figure key={tit} style={{ margin:0, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, overflow:"hidden" }}>
+                <img src={img} alt={tit} loading="lazy" decoding="async" style={{ width:"100%", height:180, objectFit:"cover", objectPosition:"top", display:"block" }}/>
+                <figcaption style={{ padding:"14px 16px" }}>
+                  <div style={{ fontSize:15, fontWeight:800, color:C.gold, marginBottom:5 }}>{tit}</div>
+                  <div style={{ fontSize:13, color:C.dim, lineHeight:1.55 }}>{leg}</div>
+                </figcaption>
+              </figure>
+            ))}
           </div>
         </div>
 
@@ -381,7 +417,7 @@ function ConhecaConteudo() {
 
         {/* Manual do usuário — disponível para quem quer se aprofundar antes */}
         <div style={{ textAlign:"center", marginBottom:40 }}>
-          <a href={manualDoIdioma(idioma, "1.78.0")} target="_blank" rel="noopener noreferrer"
+          <a href={manualDoIdioma(idioma, "1.79.0")} target="_blank" rel="noopener noreferrer"
             style={{ display:"inline-flex", alignItems:"center", gap:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 24px", color:C.cream, textDecoration:"none", fontSize:14, fontWeight:700 }}>
             <span style={{ fontSize:24 }}>📖</span>
             <span style={{ textAlign:"left" }}>
@@ -423,6 +459,12 @@ function ConhecaConteudo() {
         </div>
 
       </main>
+      {/* v1.79: cadastro sempre a um toque no celular */}
+      <div className="conheca-sticky">
+        <a href="/?cadastro=1" style={{ display:"block", background:C.gold, color:"#0B3D2E", fontWeight:800, textAlign:"center", borderRadius:12, padding:"15px 12px", textDecoration:"none", textTransform:"uppercase", letterSpacing:"0.04em", fontSize:14 }}>
+          {t("conheca.cta.criar")}
+        </a>
+      </div>
     </div>
   );
 }
