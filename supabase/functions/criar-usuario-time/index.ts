@@ -81,6 +81,9 @@ Deno.serve(async (req)=>{
         error: "E-mail inválido."
       }, 400);
     }
+    if (email === "vemtestar@nerddocampo.com.br") {
+      return json({ success: false, error: "E-mail reservado para a demonstração." }, 403);
+    }
     if (senha.length < 6) {
       return json({
         success: false,
@@ -92,24 +95,20 @@ Deno.serve(async (req)=>{
     let user_id = null;
     let ja_existia = false;
     // listUsers é paginado; procuramos o e-mail
-    const { data: listData, error: listErr } = await admin.auth.admin.listUsers();
-    if (listErr) return json({
-      success: false,
-      error: "Erro ao listar usuários: " + listErr.message
-    }, 500);
-    const existente = listData?.users?.find((u)=>(u.email || "").toLowerCase() === email);
+    let existente = null;
+    for (let page = 1; page <= 20 && !existente; page++) {
+      const { data: listData, error: listErr } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (listErr) return json({
+        success: false,
+        error: "Erro ao listar usuários: " + listErr.message
+      }, 500);
+      existente = listData?.users?.find((u)=>(u.email || "").toLowerCase() === email) || null;
+      if (!listData?.users?.length || listData.users.length < 1000) break;
+    }
     if (existente) {
+      // v1.81: aprovar quem ja tem conta NUNCA troca a senha dele.
       user_id = existente.id;
       ja_existia = true;
-      // Atualiza a senha para a definida agora (caso o superadmin queira redefinir)
-      const { error: updErr } = await admin.auth.admin.updateUserById(user_id, {
-        password: senha,
-        email_confirm: true
-      });
-      if (updErr) return json({
-        success: false,
-        error: "Usuário existe, mas não foi possível redefinir a senha: " + updErr.message
-      }, 500);
     } else {
       // 4) Criar o usuário já confirmado, com a senha definida
       const { data: created, error: createErr } = await admin.auth.admin.createUser({

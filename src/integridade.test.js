@@ -27,7 +27,9 @@ describe("versão consistente (bump completo)", () => {
   test("links dos manuais apontam pra versão atual", () => {
     expect(ler("src/admin/acompanhar.jsx")).toContain(`manualDoIdioma(idioma, "${versao}")`);
     expect(ler("src/Conheca.jsx")).toContain(`manualDoIdioma(idioma, "${versao}")`);
-    expect(ler("src/Super.jsx")).toContain(`/manual-super.pdf?v=${versao}`);
+    expect(ler("src/Super.jsx")).toContain("functions/v1/manual-super");
+    expect(ler("src/Super.jsx")).not.toContain("manual-super.pdf");
+    expect(fs.existsSync(path.join(process.cwd(), "public/manual-super.pdf"))).toBe(false);
   });
 
   test("título e versão dos manuais HTML", () => {
@@ -63,5 +65,29 @@ describe("contrato de consulta (v1.78)", () => {
     andar("src");
     const ofensores = arquivos.filter(a => /select=\*|\(\*\)/.test(ler(a)));
     expect(ofensores).toEqual([]);
+  });
+});
+
+describe("segurança v1.81 (auditoria v1.80.1)", () => {
+  test("demo recusada no autocadastro e na criação de usuário", () => {
+    expect(ler("supabase/functions/criar-time-self/index.ts")).toContain("vemtestar@nerddocampo.com.br");
+    expect(ler("supabase/functions/criar-usuario-time/index.ts")).toContain("vemtestar@nerddocampo.com.br");
+  });
+  test("aprovação não reseta senha de usuário existente", () => {
+    expect(ler("supabase/functions/criar-usuario-time/index.ts")).not.toContain("updateUserById");
+    expect(ler("src/Super.jsx")).toContain("vinculoExistia");
+    expect(ler("src/Super.jsx")).not.toContain("usuario_permissao?user_id=eq.${user_id}&id_time=eq.${id_time}`, { permitirZero:true }");
+  });
+  test("notificação exige segredo e lê conteúdo do banco", () => {
+    const f = ler("supabase/functions/notificar-solicitacao/index.ts");
+    expect(f).toContain("NOTIFICACAO_SECRET");
+    expect(f).toContain("x-notificacao-secret");
+    expect(f).toContain("solicitacao_time?id=eq.");
+  });
+  test("SQL v1.81 trava demo no Auth e exclui demo de superadmin", () => {
+    const sql = ler("docs/banco/v181-seguranca.sql.txt");
+    expect(sql).toContain("trg_proteger_conta_demo");
+    expect(sql).toContain("not public.eh_conta_demo()");
+    expect(sql).toContain("__NOTIFICACAO_SECRET__");
   });
 });

@@ -76,6 +76,10 @@ Deno.serve(async (req)=>{
     success: false,
     error: "nome do time deve ter entre 3 e 60 caracteres"
   }, 400);
+  if (email === "vemtestar@nerddocampo.com.br") return json({
+    success: false,
+    error: "e-mail reservado para a demonstração"
+  }, 403);
   if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 120) return json({
     success: false,
     error: "e-mail inválido"

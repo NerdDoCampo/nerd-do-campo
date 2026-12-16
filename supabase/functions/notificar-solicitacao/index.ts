@@ -18,11 +18,33 @@ const esc = (v)=>String(v ?? "—").replace(/[<>&]/g, (c)=>({
     })[c]);
 serve(async (req)=>{
   try {
+    // v1.81: so o trigger do banco chama. Segredo compartilhado no header
+    // (secret NOTIFICACAO_SECRET; o trigger envia x-notificacao-secret).
+    // Sem secret configurado, falha fechado: nao envia.
+    const segredo = Deno.env.get("NOTIFICACAO_SECRET") || "";
+    const recebido = req.headers.get("x-notificacao-secret") || "";
+    let igual = segredo.length > 0 && recebido.length === segredo.length;
+    for (let i = 0; igual && i < segredo.length; i++) {
+      if (recebido.charCodeAt(i) !== segredo.charCodeAt(i)) igual = false;
+    }
+    if (!igual) return new Response("Nao autorizado", { status: 401 });
     const payload = await req.json();
-    const sol = payload?.record;
-    if (!sol) return new Response("Sem dados", {
+    const idSol = payload?.record?.id;
+    if (!idSol) return new Response("Sem dados", {
       status: 400
     });
+    // Conteudo vem do banco, nunca do payload: mesmo com o segredo,
+    // ninguem forja nome/e-mail no aviso.
+    const busca = await fetch(
+      `${Deno.env.get("SUPABASE_URL")}/rest/v1/solicitacao_time?id=eq.${encodeURIComponent(idSol)}&select=*&limit=1`,
+      { headers: {
+          apikey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+          Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`
+        } }
+    );
+    const linhas = busca.ok ? await busca.json() : [];
+    const sol = Array.isArray(linhas) ? linhas[0] : null;
+    if (!sol) return new Response("Solicitacao nao encontrada", { status: 404 });
     const ehSelf = sol.origem === "self" && sol.status === "aprovado";
     const quando = new Date(sol.criado_em || Date.now()).toLocaleString("pt-BR", {
       timeZone: "America/Sao_Paulo"
