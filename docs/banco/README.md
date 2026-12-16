@@ -1,0 +1,141 @@
+# Banco de dados — snapshot versionável da estrutura
+
+## O que é
+
+[`schema.sql.txt`](schema.sql.txt) é a fotografia da **estrutura** do banco do
+Nerd do Campo (DDL = comandos que criam tabelas, funções, policies etc.).
+Não tem nenhum dado de linha, senha ou token.
+
+- **Origem:** Supabase **DEV**, ref `rvkzzmguvooeqjossjzb`, schema `public`
+  mais buckets e policies do schema `storage`.
+- **Data da extração:** 2026-12-16 (America/Sao_Paulo), somente leitura,
+  direto do catálogo do Postgres (`pg_class`, `pg_proc`, `pg_policies` e as
+  funções `pg_get_functiondef` / `pg_get_viewdef` / `pg_get_triggerdef` /
+  `pg_get_constraintdef` / `pg_get_indexdef`).
+- **Por que `.sql.txt` e não `.sql`:** o `push_dev.py` exclui arquivos `.sql`
+  do envio ao GitHub. Com `.txt` o snapshot é versionado de verdade. Para
+  executar, copie/renomeie para `.sql` no ambiente de destino.
+- **Não é a produção.** É o dev na data acima. Antes de usar para qualquer
+  restauração real, regenere a partir do ambiente certo e compare o diff.
+
+## Conteúdo (contagens na extração)
+
+| Item | Quantidade |
+| --- | ---: |
+| Tabelas (`public`) | 37 |
+| Views | 24 |
+| Funções (`public`) | 37 |
+| Triggers (`public`) | 9 |
+| Policies RLS em `public` | 137 |
+| Policies RLS em `storage` | 13 |
+| Índices (54 avulsos + 48 de PK/unique) | 102 |
+| Constraints (37 PK, 11 unique, 45 check, 67 FK) | 160 |
+| Sequences (28 de serial/`OWNED BY` + 6 de identidade) | 34 |
+| Extensões | 6 |
+| Buckets de storage | 4 |
+| Grants de coluna | 147 |
+| Enums/domínios próprios | 0 |
+
+Inclui ainda: defaults e colunas identity, comentários de coluna, RLS
+habilitado nas 37 tabelas (nenhuma com `force`), grants de schema, tabela,
+view, coluna, sequence e função para `anon` / `authenticated` /
+`service_role` / `public` (com `revoke` antes de cada bloco de grants, para
+não sobrar privilégio que os *default privileges* de um projeto Supabase
+novo concedem automaticamente), e os *default privileges* do schema
+`public` no fim.
+
+Todos os objetos de `public` pertencem ao papel `postgres` no dev; por isso
+não há `ALTER ... OWNER TO` no arquivo — restaure conectado como `postgres`.
+
+## Como regenerar
+
+Com a CLI do Supabase (preferido), a partir de uma máquina com acesso ao
+projeto — **nunca** grave a connection string nem a senha no repositório:
+
+```bash
+supabase db dump --db-url "postgresql://postgres:<SENHA>@db.<PROJECT-REF>.supabase.co:5432/postgres" \
+  --schema public --file schema-novo.sql
+```
+
+Ou com `pg_dump` direto (somente estrutura, sem dados, sem owner):
+
+```bash
+pg_dump -h db.<PROJECT-REF>.supabase.co -U postgres -d postgres \
+  --schema-only --schema=public --no-owner --no-privileges \
+  -f schema-novo.sql
+```
+
+Atenção às diferenças de método:
+
+- `pg_dump`/`supabase db dump` geram o DDL na ordem deles e incluem coisas
+  que este snapshot trata à parte (grants, *default privileges*). Com
+  `--no-privileges` os grants somem — se regenerar assim, confira os grants
+  separadamente, porque aqui eles fazem parte da segurança (ex.: `anon` sem
+  `select` de tabela em várias tabelas, só grants de coluna).
+- Dump do schema `storage` inteiro traz as tabelas internas gerenciadas pelo
+  Supabase; deste snapshot só interessam os **buckets** (configuração) e as
+  **policies**. Regenere esses dois itens e compare.
+- Depois de regenerar, compare com o arquivo atual (`diff`) e só substitua
+  entendendo cada diferença. Atualize a data e as contagens neste README e
+  no cabeçalho do arquivo.
+
+## Ordem de restauração
+
+Pré-requisito: um projeto Supabase novo (schemas `auth`/`storage` e papéis
+`anon`/`authenticated`/`service_role` já existem) e conexão como `postgres`.
+Num Postgres puro, esses papéis e schemas teriam de ser criados antes, e
+funções que usam `auth.uid()` não funcionariam sem o schema `auth`.
+
+O arquivo já está na ordem de execução; rode de cima para baixo:
+
+1. Extensões (seção 1) — algumas são gerenciadas pelo Supabase
+   (`supabase_vault`, `pg_net`); se o `create extension` falhar num projeto
+   novo, habilite pelo painel (Database → Extensions) e siga.
+2. Tipos, sequences e funções (seções 2–4). As funções vêm antes das
+   tabelas com `check_function_bodies = false`, porque várias leem tabelas
+   que ainda não existem nesse ponto.
+3. Tabelas, `OWNED BY`, comentários e constraints (seções 5–7).
+4. Índices avulsos (seção 8; os de PK/unique nascem na seção 7).
+5. Views em ordem de dependência entre elas (seção 9).
+6. Triggers (seção 10) — **antes de rodar**, troque os placeholders do
+   trigger de webhook `nova-solicitacao`: `<PROJECT-REF>` pelo ref do
+   projeto de destino e `<SUBSTITUIR-TOKEN-NA-RESTAURACAO>` pelo token
+   válido daquele projeto. No dev esse trigger guardava a URL do próprio
+   projeto e um token Bearer; nenhum dos dois foi gravado aqui.
+7. RLS e policies de `public` (seções 11–12).
+8. Buckets e policies de storage (seções 13–14).
+9. Grants (seções 15–18) e, por último, *default privileges* (seção 19,
+   que valem só para objetos criados depois).
+
+Este snapshot **não foi testado numa restauração de verdade** (a extração
+foi somente leitura). Trate a primeira restauração como ensaio: rode num
+projeto descartável, confira erros seção a seção e corrija o arquivo com o
+que aprender.
+
+## Ressalvas — o que NÃO está aqui
+
+- **Dados.** Nenhuma linha de nenhuma tabela. Restaurar a estrutura não
+  traz times, jogadores, usuários nem nada. Os valores atuais das sequences
+  também não estão: depois de carregar dados, ajuste com `setval` para não
+  colidir com IDs existentes.
+- **Edge Functions.** Não moram no banco e não estão neste snapshot.
+  Conhecidas pelo código e pelo trigger de webhook, precisam ser
+  redeployadas à parte (código-fonte e secrets delas não estão no repo):
+  - `criar-time-self` — chamada em `src/App.jsx`;
+  - `criar-usuario-time` — chamada em `src/Super.jsx`;
+  - `notificar-solicitacao` — chamada pelo trigger `nova-solicitacao`
+    (webhook em `solicitacao_time`), ver placeholder na seção 10.
+- **Auth.** Configuração de autenticação (provedores, Site URL, URLs de
+  redirect, templates de e-mail, usuários) não vem do schema `public`.
+- **Arquivos do storage.** Só a configuração dos 4 buckets
+  (`comprovantes` privado; `escudos`, `jogadores`, `uniformes` públicos,
+  com limites de tamanho e tipos de arquivo). Os arquivos em si, não.
+- **Schemas gerenciados pelo Supabase** (`auth`, `storage` interno,
+  `realtime`, `graphql`, `vault`, `extensions`, `supabase_functions`):
+  fora do snapshot, exceto buckets/policies de storage. Os 11 triggers
+  internos de `storage` e os 6 event triggers são do Supabase
+  (`supabase_storage_admin`/`supabase_admin`) e já vêm num projeto novo.
+  A publicação `supabase_realtime` não tinha nenhuma tabela de `public`
+  na extração.
+- **Segredos e variáveis de ambiente** (chaves do projeto, secrets das Edge
+  Functions, token do webhook): nenhum foi gravado, de propósito.
