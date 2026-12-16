@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
+import { useModalAcessivel } from "./modalAcessivel";
 
 // Formatação regional usada nos painéis do Super.
 const localeNerd = () => {
@@ -150,10 +151,10 @@ const api = {
 const C = {
   bg:"#0B1A2E", surface:"#0F2340", surf2:"#163060",
   border:"#1E3A5F", gold:"#E8A020", cream:"#F0E8D0",
-  dim:"#7A9ABF",
-  // win passa AA sobre os fundos azuis (5,7:1); loss não passava (3,7:1) →
-  // loss é cor de TEXTO (AA), lossBg guarda o vermelho saturado para FUNDOS.
-  win:"#4CAF50", loss:"#FF8A80", lossBg:"#E53935",
+  // v1.69 contraste AA sobre surf2 (fundo mais claro): dim 6,3:1,
+  // win 6,4:1, loss 6,5:1. winBg/lossBg = fundo de botão c/ texto branco.
+  dim:"#9DB8D9",
+  win:"#81C784", winBg:"#2E7D32", loss:"#FF9E94", lossBg:"#C62828",
 };
 
 // ── Atoms (acessíveis — mesmo padrão do Admin v1.23.0, paleta azul) ──
@@ -198,10 +199,11 @@ function Toast({ msg, type, onClose }) {
   if (!msg) return null;
   const cor = type==="error"?C.loss:C.win;
   return (
-    <div role={type==="error"?"alert":"status"} aria-live={type==="error"?"assertive":"polite"}
-      style={{ position:"fixed", bottom:24, right:16, left:16, margin:"0 0 0 auto", maxWidth:480, width:"fit-content",
+    <div role={type==="error"?"alert":"status"} aria-live={type==="error"?"assertive":"polite"} className="ndc-toast"
+      style={{ position:"fixed", bottom:"calc(24px + env(safe-area-inset-bottom))", right:16, left:16, margin:"0 0 0 auto", maxWidth:480, width:"fit-content",
         background:C.surf2, border:`1px solid ${cor}`, borderRadius:10, padding:"12px 16px", color:cor,
         fontWeight:700, fontSize:14, zIndex:9999, boxShadow:"0 4px 20px #00000088", display:"flex", alignItems:"center", gap:12 }}>
+      <style>{`@media (max-width:768px){.ndc-toast{bottom:calc(88px + env(safe-area-inset-bottom)) !important;}}`}</style>
       <span>{type==="error"?"❌":"✅"} {msg}</span>
       {onClose && (
         <button onClick={onClose} aria-label="Fechar aviso"
@@ -210,30 +212,12 @@ function Toast({ msg, type, onClose }) {
     </div>
   );
 }
-// Pilha de modais: Escape fecha só o de cima (confirmação dentro de modal)
-const _modalStack = [];
 function Modal({ title, children, onClose, size="md" }) {
   const ref = useRef(null);
   const titleId = useId();
   const larguras = { sm:420, md:560, lg:760 };
-
-  useEffect(() => {
-    const meuId = {};
-    _modalStack.push(meuId);
-    const anterior = document.activeElement;
-    const overflowOriginal = document.body.style.overflow;
-    document.body.style.overflow = "hidden"; // trava o scroll do fundo (iOS)
-    ref.current?.focus();
-    const onKey = (e) => { if (e.key === "Escape" && _modalStack[_modalStack.length-1] === meuId) onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      const i = _modalStack.indexOf(meuId);
-      if (i >= 0) _modalStack.splice(i, 1);
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflowOriginal;
-      anterior?.focus?.(); // devolve o foco a quem abriu
-    };
-  }, []);
+  // v1.69: foco inicial, armadilha de Tab, Escape e devolução de foco.
+  useModalAcessivel(ref, onClose);
 
   return (
     <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} className="ndc-modal-overlay"
@@ -367,7 +351,7 @@ function BadgePendentes() {
       background:"#F4433622", border:"1px solid #F4433644",
       borderRadius:8, padding:"3px 10px", animation:"pulse 2s infinite" }}>
       <div style={{ width:8, height:8, borderRadius:"50%", background:"#F44336" }}/>
-      <span style={{ fontSize:11, color:"#F44336", fontWeight:800 }}>
+      <span style={{ fontSize:11, color:"#FF9E94", fontWeight:800 }}>
         {total} solicitação{total > 1 ? "ões" : ""} pendente{total > 1 ? "s" : ""}
       </span>
     </div>
@@ -1293,7 +1277,7 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
                 <tr key={m.id} style={{ background: i%2===0 ? C.surface : C.bg }}>
                   <td style={{ padding:"11px 14px", fontWeight:600, color:C.cream }}>{m.label}</td>
                   <td style={{ padding:"11px 14px", textAlign:"center" }}>
-                    <button onClick={() => toggle(m.id, 'pode_ver')}
+                    <button type="button" role="switch" aria-checked={p.pode_ver} aria-label={`${m.label}: ver`} onClick={() => toggle(m.id, 'pode_ver')}
                       style={{ width:36, height:20, borderRadius:10, border:"none", cursor:"pointer",
                         background: p.pode_ver ? C.win : C.dim, position:"relative", transition:"background 0.2s" }}>
                       <span style={{ position:"absolute", top:2, left: p.pode_ver ? 18 : 2,
@@ -1301,7 +1285,7 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
                     </button>
                   </td>
                   <td style={{ padding:"11px 14px", textAlign:"center" }}>
-                    <button onClick={() => p.pode_ver && toggle(m.id, 'pode_editar')}
+                    <button type="button" role="switch" aria-checked={!!(p.pode_editar && p.pode_ver)} aria-label={`${m.label}: editar`} aria-disabled={!p.pode_ver} onClick={() => p.pode_ver && toggle(m.id, 'pode_editar')}
                       style={{ width:36, height:20, borderRadius:10, border:"none",
                         cursor: p.pode_ver ? "pointer" : "not-allowed",
                         background: p.pode_editar && p.pode_ver ? C.gold : C.dim,
@@ -1394,7 +1378,7 @@ function GestaoAvaliacoes({ show, onMudou }) {
         return (
           <div key={av.id} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:12, padding:16, marginBottom:12 }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8, flexWrap:"wrap", gap:8 }}>
-              <span style={{ fontSize:20, color:C.gold, letterSpacing:2 }}>{estrelas(av.nota)}</span>
+              <span role="img" aria-label={`Nota ${av.nota} de 5`} style={{ fontSize:20, color:C.gold, letterSpacing:2 }}>{estrelas(av.nota)}</span>
               <span style={{ fontSize:11, fontWeight:800, color:cfg.cor, border:`1px solid ${cfg.cor}`, borderRadius:6, padding:"3px 10px" }}>{cfg.label}</span>
             </div>
             <div style={{ fontSize:14, color:C.cream, lineHeight:1.55, marginBottom:12 }}>"{av.texto}"</div>
@@ -1507,7 +1491,7 @@ function CrudErros({ show, onMudou }) {
                 {g.times.size > 0 && <> · time(s): {[...g.times].join(", ")}</>}
               </div>
             </div>
-            <span style={{ fontSize:11, fontWeight:700, color: g.resolvido ? "#4CAF50" : "#F44336", border:`1px solid ${g.resolvido ? "#4CAF50" : "#F44336"}55`, background:`${g.resolvido ? "#4CAF50" : "#F44336"}18`, borderRadius:6, padding:"3px 10px", whiteSpace:"nowrap" }}>{g.resolvido ? "✅ Resolvido" : "🔴 Aberto"}</span>
+            <span style={{ fontSize:11, fontWeight:700, color: g.resolvido ? "#81C784" : "#FF9E94", border:`1px solid ${g.resolvido ? "#4CAF50" : "#F44336"}55`, background:`${g.resolvido ? "#4CAF50" : "#F44336"}18`, borderRadius:6, padding:"3px 10px", whiteSpace:"nowrap" }}>{g.resolvido ? "✅ Resolvido" : "🔴 Aberto"}</span>
           </div>
           <div style={{ display:"flex", gap:8, marginTop:12, flexWrap:"wrap" }}>
             <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={() => setAberto(aberto === g.hash ? null : g.hash)}>
@@ -1641,9 +1625,9 @@ Abraço do Nerd!`,
   const lista = (solicitacoes||[]).filter(s => filtro === "todos" || s.status === filtro);
   const STATUS_SOL = {
     pendente:  { label:"⏳ Pendente",  cor:"#E8A020" },
-    aprovado:  { label:"✅ Aprovado",  cor:"#4CAF50" },
-    recusado:  { label:"❌ Recusado",  cor:"#F44336" },
-    cancelada: { label:"🚫 Cancelada", cor:"#8FAF9A" },
+    aprovado:  { label:"✅ Aprovado",  cor:"#81C784" },
+    recusado:  { label:"❌ Recusado",  cor:"#FF9E94" },
+    cancelada: { label:"🚫 Cancelada", cor:"#A8C3B2" },
   };
   const fmtTel = (t) => { const d = String(t||"").replace(/\D/g,""); if (d.length < 10) return t||"—"; const ddd = d.slice(0, d.length-9 > 0 ? 2 : 2); return `(${d.slice(0,2)}) ${d.slice(2)}`; };
 
@@ -1934,8 +1918,8 @@ nerddocampo.com.br/admin`;
 
   const STATUS_SOL = {
     pendente:  { label:"⏳ Pendente",  cor:"#E8A020" },
-    aprovado:  { label:"✅ Aprovado",  cor:"#4CAF50" },
-    recusado:  { label:"❌ Recusado",  cor:"#F44336" },
+    aprovado:  { label:"✅ Aprovado",  cor:"#81C784" },
+    recusado:  { label:"❌ Recusado",  cor:"#FF9E94" },
   };
 
   return (
@@ -2056,7 +2040,7 @@ nerddocampo.com.br/admin`;
                       <tr key={m.id} style={{ background:i%2===0?C.surface:C.bg }}>
                         <td style={{ padding:"8px 12px", color:C.cream, fontWeight:600 }}>{m.label}</td>
                         <td style={{ padding:"8px 12px", textAlign:"center" }}>
-                          <button onClick={() => togglePerm(m.id, 'pode_ver')}
+                          <button type="button" role="switch" aria-checked={p.ver} aria-label={`${m.label}: ver`} onClick={() => togglePerm(m.id, 'pode_ver')}
                             style={{ width:32, height:18, borderRadius:9, border:"none", cursor:"pointer",
                               background:p.ver?C.win:C.dim, position:"relative" }}>
                             <span style={{ position:"absolute", top:1, left:p.ver?14:2,
@@ -2064,7 +2048,7 @@ nerddocampo.com.br/admin`;
                           </button>
                         </td>
                         <td style={{ padding:"8px 12px", textAlign:"center" }}>
-                          <button onClick={() => p.ver && togglePerm(m.id, 'pode_editar')}
+                          <button type="button" role="switch" aria-checked={!!(p.editar && p.ver)} aria-label={`${m.label}: editar`} aria-disabled={!p.ver} onClick={() => p.ver && togglePerm(m.id, 'pode_editar')}
                             style={{ width:32, height:18, borderRadius:9, border:"none",
                               cursor:p.ver?"pointer":"not-allowed",
                               background:p.editar&&p.ver?C.gold:C.dim,
@@ -2294,7 +2278,7 @@ function ConfigSistema({ show }) {
               </div>
               <div style={{ display:"flex", alignItems:"center", gap:10, flexShrink:0 }}>
                 <span style={{ fontSize:11, color: ativo ? C.win : C.dim, fontWeight:700 }}>{ativo ? "Ativo" : "Inativo"}</span>
-                <button onClick={() => toggle(cfg)} disabled={saving === cfg.chave}
+                <button type="button" role="switch" aria-checked={ativo} aria-label={meta.label} onClick={() => toggle(cfg)} disabled={saving === cfg.chave}
                   style={{ width:48, height:26, borderRadius:13, border:"none", cursor:"pointer",
                     background: ativo ? C.win : C.dim, position:"relative", opacity: saving === cfg.chave ? 0.5 : 1 }}>
                   <span style={{ position:"absolute", top:3, left: ativo ? 24 : 3,
@@ -2949,7 +2933,7 @@ function CrudMensalidadeTimes({ show }) {
                 </div>
                 <div style={{ display:"flex", gap:8 }}>
                   <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px" }} onClick={() => setSelecionados(new Set())}>Limpar</Btn>
-                  <Btn style={{ fontSize:12, padding:"6px 14px", background:C.win, color:"white" }} onClick={marcarPagoLote} disabled={salvandoLote}>
+                  <Btn style={{ fontSize:12, padding:"6px 14px", background:C.winBg, color:"white" }} onClick={marcarPagoLote} disabled={salvandoLote}>
                     {salvandoLote ? "Dando baixa..." : `✅ Dar baixa em ${timesSelec.length}`}
                   </Btn>
                 </div>
@@ -2999,7 +2983,7 @@ function CrudMensalidadeTimes({ show }) {
                   </td>
                   <td className="td-acoes" style={{ padding:"11px 14px", display:"flex", gap:6 }}>
                     {t.status !== "pago" && t.status !== "isento" && (
-                      <Btn style={{ fontSize:11, padding:"4px 10px", background:C.win, color:"white" }}
+                      <Btn style={{ fontSize:11, padding:"4px 10px", background:C.winBg, color:"white" }}
                         onClick={() => marcarPago(t)}>✅ Pago</Btn>
                     )}
                     <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }}
@@ -3214,7 +3198,7 @@ function AjudaSuper() {
           Guia completo de gestão do sistema: times, mensalidades, solicitações,
           tipos, configurações, permissões e os fluxos do dia a dia.
         </div>
-        <a href="/manual-super.pdf?v=1.68.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual-super.pdf?v=1.69.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -3608,7 +3592,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.68.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.69.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
@@ -3665,11 +3649,11 @@ export default function SuperApp() {
       `}</style>
       <header className="super-header" style={{ background:"#060F1E", borderBottom:`3px solid ${C.gold}`, padding:"0 24px", display:"flex", alignItems:"center", gap:16, height:64, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 20px #00000066" }}>
         <img src="/logo.webp" alt="Nerd do Campo" style={{ width:36, height:36, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
-        <div className="super-header-titulo" style={{ fontSize:18, fontWeight:800, letterSpacing:"0.06em", textTransform:"uppercase", color:C.cream }}>Nerd do Campo</div>
+        <h1 className="super-header-titulo" style={{ fontSize:18, fontWeight:800, letterSpacing:"0.06em", textTransform:"uppercase", color:C.cream, margin:0 }}>Nerd do Campo</h1>
         <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px" }}>Super Admin</div>
         <BadgePendentes/>
         {process.env.REACT_APP_ENV === "development" && (
-          <div style={{ fontSize:10, color:"#ff6b6b", textTransform:"uppercase", background:"#ff6b6b22", border:"1px solid #ff6b6b44", borderRadius:6, padding:"2px 8px", fontWeight:700 }}>🧪 DEV</div>
+          <div style={{ fontSize:10, color:"#FF9E94", textTransform:"uppercase", background:"#ff6b6b22", border:"1px solid #ff6b6b44", borderRadius:6, padding:"2px 8px", fontWeight:700 }}>🧪 DEV</div>
         )}
         <div className="super-header-versao" style={{ fontSize:10, color:C.dim }}>v{APP_VERSION}</div>
         <div style={{ marginLeft:"auto" }}>

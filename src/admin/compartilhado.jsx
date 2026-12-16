@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } from "../i18n";
 import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido } from "../regras";
+import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.68.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.69.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -15,11 +16,13 @@ export const DEMO_SENHA = "teste2026";
 export const C = {
   bg:      "#0B3D2E", surface: "#103D2A", surf2: "#174D36",
   border:  "#1F5C3E", gold: "#E8A020",    cream: "#F0E8D0",
-  dim:     "#8FAF9A",
-  // win/loss são cores de TEXTO (contraste AA sobre os fundos escuros).
-  // winBg/lossBg são as versões saturadas, para FUNDOS de botão/preenchimento.
-  win:     "#6FCF73", winBg: "#4CAF50",
-  loss:    "#FF8A80", lossBg: "#E53935",
+  // v1.69 contraste AA (≥4,5:1) também sobre surf2, o fundo mais claro:
+  // dim 5,2:1 · win 4,9:1 · loss 4,9:1 · gold 5,5:1 (bg/surface).
+  dim:     "#A8C3B2",
+  // win/loss são cores de TEXTO. winBg/lossBg são fundos de botão com
+  // texto branco (5,1:1 e 5,6:1) — não usar como cor de texto.
+  win:     "#81C784", winBg: "#2E7D32",
+  loss:    "#FF9E94", lossBg: "#C62828",
   draw:    "#E8A020",
 };
 
@@ -377,8 +380,8 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-      {label && <label style={{ fontSize:11, color:"#8FAF9A", textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{label}</label>}
-      {erro && <div role="alert" style={{ fontSize:12, color:"#FF8A80", background:"#FF8A8018", border:"1px solid #FF8A8055", borderRadius:8, padding:"7px 10px" }}>⚠️ {erro}</div>}
+      {label && <label style={{ fontSize:11, color:"#A8C3B2", textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{label}</label>}
+      {erro && <div role="alert" style={{ fontSize:12, color:"#FF9E94", background:"#FF9E9418", border:"1px solid #FF9E9455", borderRadius:8, padding:"7px 10px" }}>⚠️ {erro}</div>}
       <div style={{ display:"flex", alignItems:"center", gap:12 }}>
         {value ? (
           <img src={value} alt="preview" style={{ width:64, height:64, borderRadius:8, objectFit:"cover", border:"2px solid #1F5C3E" }}/>
@@ -392,7 +395,7 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
           </button>
           {value && (
             <button onClick={() => onUpload("")}
-              style={{ background:"none", border:"none", color:"#E53935", fontSize:12, cursor:"pointer", fontFamily:"inherit", textAlign:"left" }}>
+              style={{ background:"none", border:"none", color:"#FF9E94", fontSize:12, cursor:"pointer", fontFamily:"inherit", textAlign:"left" }}>
               ✕ {t("comum.remover")}
             </button>
           )}
@@ -778,7 +781,7 @@ export function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
         📤 {loadingImport?t("comum.validando"):t("comum.importar")}
       </button>
       <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={e => { if(e.target.files[0]) onImportar(e.target.files[0]); e.target.value=""; }} style={{ display:"none" }}/>
-      <span style={{ fontSize:11, color:"#8FAF9A", alignSelf:"center" }}>{t("comum.importar_dica")}</span>
+      <span style={{ fontSize:11, color:"#A8C3B2", alignSelf:"center" }}>{t("comum.importar_dica")}</span>
     </div>
   );
 }
@@ -803,24 +806,27 @@ export function resultadoParcialImportacao(resultado, res) {
 
 export function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
   const { t } = useIdioma();
+  const refModal = React.useRef(null);
+  const tituloId = React.useId();
+  useModalAcessivel(refModal, onClose, !!resultado);
   if (!resultado) return null;
   const { erros, validos, mensagem, resumo } = resultado;
   const temErros = (erros && erros.length > 0) || !validos;
   return (
     <div style={{ position:"fixed", inset:0, background:"#00000088", display:"flex", alignItems:"center", justifyContent:"center", zIndex:600, padding:24 }}>
-      <div style={{ background:"#103D2A", borderRadius:12, border:"1px solid #1F5C3E", width:"100%", maxWidth:600, maxHeight:"80vh", display:"flex", flexDirection:"column" }}>
+      <div ref={refModal} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={tituloId} style={{ background:"#103D2A", borderRadius:12, border:"1px solid #1F5C3E", width:"100%", maxWidth:600, maxHeight:"80vh", display:"flex", flexDirection:"column", outline:"none" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 20px", borderBottom:"1px solid #1F5C3E" }}>
-          <span style={{ fontWeight:700, fontSize:16, textTransform:"uppercase", color:temErros?"#E53935":"#4CAF50" }}>
+          <span id={tituloId} style={{ fontWeight:700, fontSize:16, textTransform:"uppercase", color:temErros?"#FF9E94":"#81C784" }}>
             {temErros?t("comum.nada_importar"):`✅ ${t("comum.pronto_importar")}`}
           </span>
-          <button onClick={onClose} aria-label={t("comum.fechar")} style={{ background:"none", border:"none", color:"#8FAF9A", fontSize:20, cursor:"pointer" }}>✕</button>
+          <button onClick={onClose} aria-label={t("comum.fechar")} style={{ background:"none", border:"none", color:"#A8C3B2", fontSize:20, cursor:"pointer", minWidth:44, minHeight:44 }}>✕</button>
         </div>
         <div style={{ padding:20, overflowY:"auto", display:"flex", flexDirection:"column", gap:16 }}>
           {temErros ? (
             <>
               <div style={{ background:"#E5393522", border:"1px solid #E5393555", borderRadius:8, padding:"12px 16px" }}>
-                <div style={{ color:"#E53935", fontWeight:700, marginBottom:4 }}>⚠️ {t(erros.length!==1?"comum.import_erro_plur":"comum.import_erro_sing", { n: erros.length })}</div>
-                <div style={{ fontSize:12, color:"#8FAF9A" }}>{t("comum.corrija_planilha")}</div>
+                <div style={{ color:"#FF9E94", fontWeight:700, marginBottom:4 }}>⚠️ {t(erros.length!==1?"comum.import_erro_plur":"comum.import_erro_sing", { n: erros.length })}</div>
+                <div style={{ fontSize:12, color:"#A8C3B2" }}>{t("comum.corrija_planilha")}</div>
               </div>
               {resultado._parcial && validos > 0 && (
                 <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
@@ -842,8 +848,8 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
           ) : (
             <>
               <div style={{ background:"#4CAF5022", border:"1px solid #4CAF5055", borderRadius:8, padding:"12px 16px" }}>
-                <div style={{ color:"#4CAF50", fontWeight:700, marginBottom:4 }}>✅ {t(validos!==1?"comum.import_validado_plur":"comum.import_validado_sing", { n: validos })}</div>
-                <div style={{ fontSize:12, color:"#8FAF9A" }}>{resumo ? t("comum.resumo_upd_new", resumo) : mensagem}</div>
+                <div style={{ color:"#81C784", fontWeight:700, marginBottom:4 }}>✅ {t(validos!==1?"comum.import_validado_plur":"comum.import_validado_sing", { n: validos })}</div>
+                <div style={{ fontSize:12, color:"#A8C3B2" }}>{resumo ? t("comum.resumo_upd_new", resumo) : mensagem}</div>
               </div>
               <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
                 <button onClick={onClose} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
@@ -992,11 +998,12 @@ export function Toast({ msg, type, onClose }) {
   if (!msg) return null;
   const cor = type === "error" ? C.loss : C.win;
   return (
-    <div role={type === "error" ? "alert" : "status"} aria-live={type === "error" ? "assertive" : "polite"}
-      style={{ position: "fixed", bottom: 24, right: 16, left: 16, margin: "0 0 0 auto", maxWidth: 480, width: "fit-content",
+    <div role={type === "error" ? "alert" : "status"} aria-live={type === "error" ? "assertive" : "polite"} className="ndc-toast"
+      style={{ position: "fixed", bottom: "calc(24px + env(safe-area-inset-bottom))", right: 16, left: 16, margin: "0 0 0 auto", maxWidth: 480, width: "fit-content",
         background: C.surf2, border: `1px solid ${cor}`, borderRadius: 10, padding: "12px 16px", color: cor,
         fontWeight: 700, fontSize: 14, zIndex: 9999, boxShadow: "0 4px 20px #00000088",
         display: "flex", alignItems: "center", gap: 12 }}>
+      <style>{`@media (max-width:768px), (max-height:600px) and (orientation:landscape){.ndc-toast{bottom:calc(88px + env(safe-area-inset-bottom)) !important;}}`}</style>
       <span>{type === "error" ? "❌" : "✅"} {msg}</span>
       {onClose && (
         <button onClick={onClose} aria-label={t("comum.fechar_aviso")}
@@ -1007,31 +1014,13 @@ export function Toast({ msg, type, onClose }) {
     </div>
   );
 }
-// pilha de modais abertos — garante que o Escape feche só o modal de cima (ex: confirmação dentro de outro modal)
-const _modalStack = [];
 export function Modal({ title, children, onClose, size = "md" }) {
   const { t } = useIdioma();
   const ref = React.useRef(null);
   const titleId = React.useId();
   const larguras = { sm: 420, md: 560, lg: 760 };
-
-  React.useEffect(() => {
-    const meuId = {};
-    _modalStack.push(meuId);
-    const anterior = document.activeElement;
-    const overflowOriginal = document.body.style.overflow;
-    document.body.style.overflow = "hidden"; // trava o scroll do fundo (importante no iOS)
-    ref.current?.focus();
-    const onKey = (e) => { if (e.key === "Escape" && _modalStack[_modalStack.length - 1] === meuId) onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      const i = _modalStack.indexOf(meuId);
-      if (i >= 0) _modalStack.splice(i, 1);
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflowOriginal;
-      anterior?.focus?.(); // devolve o foco a quem abriu
-    };
-  }, []);
+  // v1.69: foco inicial, armadilha de Tab, Escape e devolução de foco.
+  useModalAcessivel(ref, onClose);
 
   return (
     <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} className="ndc-modal-overlay"
@@ -1164,7 +1153,7 @@ export function ErroLeitura({ onRetry }) {
   const { t } = useIdioma();
   return (
     <div role="alert" style={{ background:"#E5393522", border:"1px solid #E5393555", borderRadius:12, padding:"18px 20px", display:"flex", flexDirection:"column", gap:12, alignItems:"flex-start" }}>
-      <div style={{ color:"#FF8A80", fontWeight:700 }}>⚠️ {t("comum.erro_leitura")}</div>
+      <div style={{ color:"#FF9E94", fontWeight:700 }}>⚠️ {t("comum.erro_leitura")}</div>
       {onRetry && <Btn onClick={onRetry}>{t("link.tentar_novo")}</Btn>}
     </div>
   );
@@ -1389,7 +1378,7 @@ export function BlocoAvaliacoesLogin() {
       <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:16, marginBottom:22, paddingBottom:18, borderBottom:`1px solid ${C.border}` }}>
         <div style={{ fontSize:52, fontWeight:900, color:C.gold, lineHeight:1 }}>{media}</div>
         <div>
-          <div style={{ fontSize:24, color:C.gold, letterSpacing:2 }}>{estrelas(Math.round(mediaNum))}</div>
+          <div role="img" aria-label={t("avaliar.nota_aria", { n: Math.round(mediaNum) })} style={{ fontSize:24, color:C.gold, letterSpacing:2 }}>{estrelas(Math.round(mediaNum))}</div>
           <div style={{ fontSize:13, color:C.dim, marginTop:3 }}>{lista.length} {t("aval.count")}</div>
         </div>
       </div>
@@ -1397,7 +1386,7 @@ export function BlocoAvaliacoesLogin() {
         const escudo = av.time?.escudo_url;
         return (
           <div key={av.id} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", marginBottom:12 }}>
-            <div style={{ fontSize:16, color:C.gold, letterSpacing:1, marginBottom:9 }}>{estrelas(av.nota)}</div>
+            <div role="img" aria-label={t("avaliar.nota_aria", { n: av.nota })} style={{ fontSize:16, color:C.gold, letterSpacing:1, marginBottom:9 }}>{estrelas(av.nota)}</div>
             <div style={{ fontSize:14, color:C.cream, lineHeight:1.55, marginBottom:12 }}>"{av.texto}"</div>
             <div style={{ display:"flex", alignItems:"center", gap:11 }}>
               {av.publicar_identidade && escudo
@@ -1430,6 +1419,8 @@ export function BlocoAvaliacoesLogin() {
 export function VitrineCaptacao() {
   const { t } = useIdioma();
   const [imgAmpliada, setImgAmpliada] = useState(null);
+  const refLightbox = React.useRef(null);
+  useModalAcessivel(refLightbox, () => setImgAmpliada(null), !!imgAmpliada);
   return (
     <div style={{ width:"100%", maxWidth:820, margin:"32px auto 0" }}>
       <div style={{ marginBottom:24, background:`linear-gradient(135deg, ${C.surface}, ${C.surf2})`, border:`1px solid ${C.border}`, borderRadius:16, padding:"32px 28px", textAlign:"center" }}>
@@ -1486,8 +1477,8 @@ export function VitrineCaptacao() {
       </div>
 
       {imgAmpliada && (
-        <div onClick={() => setImgAmpliada(null)}
-          style={{ position:"fixed", inset:0, background:"#000000dd", zIndex:9999, display:"flex", alignItems:"center", justifyContent:"center", padding:20, cursor:"zoom-out" }}>
+        <div ref={refLightbox} tabIndex={-1} role="dialog" aria-modal="true" aria-label={imgAmpliada.titulo} onClick={() => setImgAmpliada(null)}
+          style={{ position:"fixed", inset:0, background:"#000000dd", zIndex:9999, display:"flex", alignItems:"center", justifyContent:"center", padding:20, cursor:"zoom-out", outline:"none" }}>
           <div style={{ maxWidth:"100%", maxHeight:"100%", textAlign:"center" }}>
             <div style={{ color:C.gold, fontSize:15, fontWeight:800, marginBottom:10 }}>{imgAmpliada.titulo}</div>
             <img src={imgAmpliada.src} alt={imgAmpliada.titulo} style={{ maxWidth:"100%", maxHeight:"80vh", borderRadius:10, border:`2px solid ${C.gold}` }}/>

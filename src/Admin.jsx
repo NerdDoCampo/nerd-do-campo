@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
 import { VisaoAppPublico } from "./admin/publico";
@@ -51,6 +51,62 @@ function AdminAppConteudo() {
   const [isSuperadmin, setIsSuperadmin] = useState(false);
   const [menu, setMenu] = useState("inicio");
   const [menuAberto, setMenuAberto] = useState(false); // gaveta do menu no mobile
+  // v1.69 gaveta acessível: fechada no mobile sai da tabulação e do
+  // leitor de tela (inert + visibility + aria-hidden); Escape fecha e o
+  // foco volta para o botão que abriu (☰ ou "Mais" da barra inferior).
+  const sidebarRef = useRef(null);
+  const mainRef = useRef(null);
+  const abridorMenuRef = useRef(null);
+  const [ehMobile, setEhMobile] = useState(() => {
+    try { return window.matchMedia("(max-width:768px), (max-height:600px) and (orientation:landscape)").matches; }
+    catch (e) { return false; }
+  });
+  useEffect(() => {
+    let mq;
+    try { mq = window.matchMedia("(max-width:768px), (max-height:600px) and (orientation:landscape)"); }
+    catch (e) { return undefined; }
+    const onChange = (ev) => setEhMobile(ev.matches);
+    setEhMobile(mq.matches);
+    if (mq.addEventListener) mq.addEventListener("change", onChange);
+    else if (mq.addListener) mq.addListener(onChange);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+      else if (mq.removeListener) mq.removeListener(onChange);
+    };
+  }, []);
+  const focoGavetaRef = useRef(false);
+  // Sem lista de dependências de propósito: a sidebar só monta depois do
+  // login, e o inert precisa valer já nesse primeiro render dela.
+  useEffect(() => {
+    const el = sidebarRef.current;
+    if (!el) return;
+    const inerte = ehMobile && !menuAberto;
+    try { el.inert = inerte; } catch (e) { /* navegador antigo: visibility cobre */ }
+    if (inerte && el.contains(document.activeElement)) {
+      try { abridorMenuRef.current?.focus({ preventScroll: true }); } catch (e) { /* sem abridor */ }
+    }
+    if (menuAberto && ehMobile && !focoGavetaRef.current) {
+      focoGavetaRef.current = true;
+      const primeiro = el.querySelector("button");
+      try { primeiro?.focus({ preventScroll: true }); } catch (e) { /* best-effort */ }
+    }
+    if (!menuAberto) focoGavetaRef.current = false;
+  });
+  useEffect(() => {
+    if (!menuAberto) return undefined;
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      try { abridorMenuRef.current?.focus({ preventScroll: true }); } catch (err) { /* sem abridor */ }
+      setMenuAberto(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuAberto]);
+  function abrirMenu(e) { abridorMenuRef.current = e?.currentTarget || null; setMenuAberto(true); }
+  function fecharMenu() {
+    try { abridorMenuRef.current?.focus({ preventScroll: true }); } catch (e) { /* sem abridor */ }
+    setMenuAberto(false);
+  }
   // tour de boas-vindas: mostra uma vez por navegador
   const [mostrarTour, setMostrarTour] = useState(false);
   useEffect(() => {
@@ -304,7 +360,11 @@ function AdminAppConteudo() {
   const time = times?.[0];
   const ehTurmaFechada = !!_tipoDoTime?.[0]?.eh_turma_fechada;
 
-  function navMenu(id) { setMenu(id); setPartida(null); setNovaPartida(false); setMenuAberto(false); try { window.scrollTo({ top: 0 }); } catch (e) { /* sem janela: ignora */ } }
+  function navMenu(id) {
+    if (menuAberto) { try { mainRef.current?.focus({ preventScroll: true }); } catch (e) { /* best-effort */ } }
+    setMenu(id); setPartida(null); setNovaPartida(false); setMenuAberto(false);
+    try { window.scrollTo({ top: 0 }); } catch (e) { /* sem janela: ignora */ }
+  }
   // Menu base + item de Times Internos (só para turma fechada). Aditivo: times tradicionais não veem.
   const MENU_COM_TURMA = ehTurmaFechada
     ? (() => {
@@ -324,10 +384,10 @@ function AdminAppConteudo() {
   const MENU = MENU_COM_TURMA.filter(m => canVer(permDoModulo(m.id)));
 
   const secTitle = (label) => (
-    <div style={{ fontSize:18, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:20, display:"flex", alignItems:"center", gap:10 }}>
-      <div style={{ width:4, height:24, background:C.gold, borderRadius:2 }}/>
-      {label}
-    </div>
+    <h2 style={{ fontSize:18, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.06em", margin:"0 0 20px", display:"flex", alignItems:"center", gap:10 }}>
+      <span aria-hidden="true" style={{ width:4, height:24, background:C.gold, borderRadius:2, flexShrink:0 }}/>
+      <span>{label}</span>
+    </h2>
   );
 
   return (
@@ -338,6 +398,7 @@ function AdminAppConteudo() {
         html, body { overflow-x:clip; max-width:100vw; }
         /* ── Foco visível para navegação por teclado (WCAG 2.4.7) — não aparece no toque/clique ── */
         :focus-visible{outline:2px solid ${C.gold} !important;outline-offset:2px;border-radius:8px;}
+        .admin-main:focus-visible{outline:none !important;}
         /* ── Navegação mobile: retrato (largura) OU paisagem de celular (altura baixa) ── */
         @media (max-width:768px), (max-height:600px) and (orientation:landscape){
           .admin-header{padding:0 12px !important; gap:8px !important;}
@@ -364,11 +425,12 @@ function AdminAppConteudo() {
             position:fixed !important; left:0 !important; top:0 !important;
             height:100dvh !important; max-height:none !important; width:82vw !important; max-width:300px !important;
             display:block !important; padding:14px 0 !important;
-            transform:translateX(-100%); transition:transform .25s ease; z-index:200;
+            transform:translateX(-100%); visibility:hidden;
+            transition:transform .25s ease, visibility 0s linear .25s; z-index:200;
             border-right:1px solid ${C.border}; overflow-y:auto !important; overflow-x:hidden !important;
             box-shadow:4px 0 24px #0009;
           }
-          .admin-sidebar.aberta{transform:translateX(0);}
+          .admin-sidebar.aberta{transform:translateX(0); visibility:visible; transition:transform .25s ease;}
           .admin-sidebar .menu-grupo{display:block !important; width:100% !important;}
           .admin-sidebar .menu-grupo-titulo{display:block !important;}
           .admin-sidebar button{width:100% !important; white-space:normal !important; flex-shrink:0;}
@@ -379,7 +441,7 @@ function AdminAppConteudo() {
           .admin-main button, .admin-sidebar button{min-height:44px;}
           .admin-main input:not([type=checkbox]):not([type=radio]), .admin-main select, .admin-main textarea{min-height:44px;}
           .menu-toggle{min-width:44px; min-height:44px;}
-          .header-time-select{min-height:44px; font-size:13px !important;}
+          .header-time-select{min-height:44px; font-size:16px !important;}
           .header-time-unico{display:block !important; max-width:38vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
           /* Rodapé não-fixo no mobile (barra inferior ocupa o lugar) */
           .admin-footer{position:static !important; padding-bottom:88px !important;}
@@ -440,13 +502,13 @@ function AdminAppConteudo() {
 
       {/* Header */}
       <header className="admin-header" style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 24px", display:"flex", alignItems:"center", gap:16, height:64, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 20px #00000066" }}>
-        <button className="menu-toggle" aria-label={t("header.abrir_menu")} aria-expanded={menuAberto} onClick={() => setMenuAberto(true)}
+        <button className="menu-toggle" aria-label={t("header.abrir_menu")} aria-expanded={menuAberto} aria-controls="menu-lateral" onClick={abrirMenu}
           style={{ display:"none", background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontSize:20, lineHeight:1, padding:"5px 11px", cursor:"pointer", flexShrink:0 }}>☰</button>
         <img src="/logo.webp" alt="Nerd do Campo" style={{ width:36, height:36, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
-        <div className="header-titulo" style={{ fontSize:18, fontWeight:800, letterSpacing:"0.06em", textTransform:"uppercase", color:C.cream }}>Nerd do Campo</div>
+        <h1 className="header-titulo" style={{ fontSize:18, fontWeight:800, letterSpacing:"0.06em", textTransform:"uppercase", color:C.cream, margin:0 }}>Nerd do Campo</h1>
         <div className="header-badge" style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px" }}>Admin</div>
         {process.env.REACT_APP_ENV === "development" && (
-          <div className="header-badge" style={{ fontSize:10, color:"#ff6b6b", textTransform:"uppercase", letterSpacing:"0.1em", background:"#ff6b6b22", border:"1px solid #ff6b6b44", borderRadius:6, padding:"2px 8px", fontWeight:700 }}>
+          <div className="header-badge" style={{ fontSize:10, color:"#FF9E94", textTransform:"uppercase", letterSpacing:"0.1em", background:"#ff6b6b22", border:"1px solid #ff6b6b44", borderRadius:6, padding:"2px 8px", fontWeight:700 }}>
             🧪 DEV
           </div>
         )}
@@ -500,14 +562,14 @@ function AdminAppConteudo() {
 
       <div className="admin-layout" style={{ display:"flex", flex:1 }}>
         {/* Fundo escuro que fecha a gaveta no mobile */}
-        {menuAberto && <div className="menu-backdrop" onClick={() => setMenuAberto(false)} aria-hidden="true"
+        {menuAberto && <div className="menu-backdrop" onClick={fecharMenu} aria-hidden="true"
           style={{ position:"fixed", inset:0, background:"#000000aa", zIndex:150 }}/>}
         {/* Sidebar / gaveta */}
-        <nav aria-label={t("header.menu_principal")} className={`admin-sidebar${menuAberto ? " aberta" : ""}`} style={{ width:210, background:"#091F15", borderRight:`1px solid ${C.border}`, padding:"16px 0", flexShrink:0, position:"sticky", top:64, height:"calc(100vh - 64px)", overflowY:"auto" }}>
+        <nav id="menu-lateral" ref={sidebarRef} aria-label={t("header.menu_principal")} aria-hidden={ehMobile && !menuAberto ? true : undefined} className={`admin-sidebar${menuAberto ? " aberta" : ""}`} style={{ width:210, background:"#091F15", borderRight:`1px solid ${C.border}`, padding:"16px 0", flexShrink:0, position:"sticky", top:64, height:"calc(100vh - 64px)", overflowY:"auto" }}>
           {/* Cabeçalho da gaveta (só aparece no mobile) */}
           <div className="menu-gaveta-head" style={{ display:"none", alignItems:"center", justifyContent:"space-between", padding:"4px 16px 12px", borderBottom:`1px solid ${C.border}`, marginBottom:8 }}>
             <span style={{ fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em" }}>{t("header.menu")}</span>
-            <button aria-label={t("header.fechar_menu")} onClick={() => setMenuAberto(false)} style={{ background:"none", border:"none", color:C.dim, fontSize:22, cursor:"pointer", lineHeight:1, padding:4 }}>✕</button>
+            <button aria-label={t("header.fechar_menu")} onClick={fecharMenu} style={{ background:"none", border:"none", color:C.dim, fontSize:22, cursor:"pointer", lineHeight:1, padding:4, minWidth:44, minHeight:44 }}>✕</button>
           </div>
           {/* Item sem grupo: Início */}
           {MENU.filter(m => m.grupo === "").map(m => (
@@ -556,7 +618,7 @@ function AdminAppConteudo() {
         </nav>
 
         {/* Conteúdo */}
-        <main className="admin-main" style={{ flex:1, padding:"28px 28px", minWidth:0, maxWidth:1150, margin:"0 auto", width:"100%" }}>
+        <main ref={mainRef} tabIndex={-1} className="admin-main" style={{ flex:1, padding:"28px 28px", minWidth:0, maxWidth:1150, margin:"0 auto", width:"100%", outline:"none" }}>
           {isSuperadmin && !idTime ? (
             <div style={{ textAlign:"center", padding:"60px 20px", color:C.dim }}>
               <div style={{ fontSize:48, marginBottom:16 }}>👑</div>
@@ -695,7 +757,7 @@ function AdminAppConteudo() {
             <span aria-hidden="true" style={{ fontSize:18 }}>💰</span>{t("menu.grupo.financeiro")}
           </button>
         )}
-        <button aria-haspopup="true" aria-expanded={menuAberto} onClick={() => setMenuAberto(true)}>
+        <button aria-expanded={menuAberto} aria-controls="menu-lateral" onClick={abrirMenu}>
           <span aria-hidden="true" style={{ fontSize:18 }}>•••</span>{t("menu.mais")}
         </button>
       </nav>

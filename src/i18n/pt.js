@@ -2161,4 +2161,11 @@ export default {
     "eventos.badge_vencido": "⏰ Vencido — encerre",
     "publico.visao_time_privado": "PRIVADO: seu time está privado, o público não vê esta tela.",
     "publico.visao_temporada_privada": "PRIVADO: esta temporada está privada, o público não vê esta tela.",
+    // v1.69 acessibilidade: nomes para leitor de tela
+    "avaliar.estrela_aria": "Dar nota {n} de 5",
+    "avaliar.nota_aria": "Nota {n} de 5",
+    "publico.ordenar_por": "Ordenar por {coluna}",
+    "soladmin.permissao_aria": "{modulo}: {campo}",
+    "config.perfil_publico_aria": "Perfil público do time",
+    "temporada.publica_aria": "Temporada pública",
 };

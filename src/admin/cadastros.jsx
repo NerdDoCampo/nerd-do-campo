@@ -1414,7 +1414,9 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                   {form.publico !== false ? tr("temporada.aparece_publico") : tr("temporada.nao_aparece_publico")}
                 </div>
               </div>
-              <button onClick={() => set("publico", form.publico === false ? true : false)}
+              <button type="button" role="switch" aria-checked={form.publico !== false}
+                aria-label={tr("temporada.publica_aria")}
+                onClick={() => set("publico", form.publico === false ? true : false)}
                 style={{ flexShrink:0, width:48, height:26, borderRadius:13, border:"none", cursor:"pointer", position:"relative", background: form.publico !== false ? C.win : C.dim, transition:"background 0.2s" }}>
                 <span style={{ position:"absolute", top:3, left: form.publico !== false ? 24 : 3, width:20, height:20, borderRadius:"50%", background:"white", transition:"left 0.2s", display:"block" }}/>
               </button>

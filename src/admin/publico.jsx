@@ -523,9 +523,14 @@ export function Estatisticas({ time, temporada }) {
         <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {COLS.map(c => (
-              <th key={c.key} scope="col" tabIndex={0} aria-sort={sortKey===c.key?(asc?"ascending":"descending"):undefined} title={c.key==="cartoes_amarelos"?t("jogos.col_amarelo_title"):c.key==="cartoes_vermelhos"?t("jogos.col_vermelho_title"):undefined} onClick={()=>{if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}}}
-                style={{ padding:"12px 14px", textAlign:c.align||"left", fontSize:11, textTransform:"uppercase", letterSpacing:"0.08em", color:sortKey===c.key?C.gold:C.dim, fontWeight:700, cursor:"pointer", userSelect:"none", whiteSpace:"nowrap" }}>
-                {c.label} {sortKey===c.key?(asc?"↑":"↓"):""}
+              <th key={c.key} scope="col" aria-sort={sortKey===c.key?(asc?"ascending":"descending"):undefined}
+                style={{ padding:0, textAlign:c.align||"left", background:C.surf2 }}>
+                <button type="button" title={c.key==="cartoes_amarelos"?t("jogos.col_amarelo_title"):c.key==="cartoes_vermelhos"?t("jogos.col_vermelho_title"):undefined}
+                  aria-label={t("publico.ordenar_por", { coluna: c.key==="cartoes_amarelos"?t("jogos.col_amarelo_title"):c.key==="cartoes_vermelhos"?t("jogos.col_vermelho_title"):c.label })}
+                  onClick={()=>{if(sortKey===c.key)setAsc(!asc);else{setSortKey(c.key);setAsc(false);}}}
+                  style={{ display:"block", width:"100%", padding:"12px 14px", background:"none", border:"none", textAlign:c.align||"left", fontSize:11, fontFamily:"inherit", textTransform:"uppercase", letterSpacing:"0.08em", color:sortKey===c.key?C.cream:C.dim, fontWeight:700, cursor:"pointer", userSelect:"none", whiteSpace:"nowrap" }}>
+                  {c.label} {sortKey===c.key?<span aria-hidden="true" style={{ color:C.gold }}>{asc?"↑":"↓"}</span>:""}
+                </button>
               </th>
             ))}
           </tr></thead>

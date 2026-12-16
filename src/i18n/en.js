@@ -2154,4 +2154,11 @@ export default {
     "eventos.badge_vencido": "⏰ Past due — close it",
     "publico.visao_time_privado": "PRIVATE: your team is private, the public cannot see this screen.",
     "publico.visao_temporada_privada": "PRIVATE: this season is private, the public cannot see this screen.",
+    // v1.69 accessibility: screen-reader names
+    "avaliar.estrela_aria": "Rate {n} out of 5",
+    "avaliar.nota_aria": "Rating {n} out of 5",
+    "publico.ordenar_por": "Sort by {coluna}",
+    "soladmin.permissao_aria": "{modulo}: {campo}",
+    "config.perfil_publico_aria": "Team public profile",
+    "temporada.publica_aria": "Public season",
 };

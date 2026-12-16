@@ -411,7 +411,7 @@ export function CompartilharResultado({ partida, gols, jogadores, time, temporad
     grad.addColorStop(0, "#0B3D2E"); grad.addColorStop(0.6, "#08321F"); grad.addColorStop(1, "#05130D");
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
-    const GOLD = "#E8A020", CREAM = "#F0E8D0", DIM = "#8FAF9A", SURF = "#103D2A", WIN = "#4CAF50", LOSS = "#E53935";
+    const GOLD = "#E8A020", CREAM = "#F0E8D0", DIM = "#A8C3B2", SURF = "#103D2A", WIN = "#81C784", LOSS = "#FF9E94";
     function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 
     // estatísticas da temporada
@@ -629,7 +629,7 @@ export function ConvocarPartida({ partida, time, idTime, show }) {
     grad.addColorStop(0, "#0B3D2E"); grad.addColorStop(0.6, "#08321F"); grad.addColorStop(1, "#05130D");
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
-    const GOLD = "#E8A020", CREAM = "#F0E8D0", DIM = "#8FAF9A", SURF = "#103D2A";
+    const GOLD = "#E8A020", CREAM = "#F0E8D0", DIM = "#A8C3B2", SURF = "#103D2A";
     function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 
     const PAD = 56; let y = 56;
@@ -842,7 +842,7 @@ export function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local,
     const grad = ctx.createLinearGradient(0, 0, W, H);
     grad.addColorStop(0, "#0B3D2E"); grad.addColorStop(0.6, "#08321F"); grad.addColorStop(1, "#05130D");
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-    const GOLD = "#E8A020", CREAM = "#F0E8D0", DIM = "#8FAF9A", SURF = "#103D2A";
+    const GOLD = "#E8A020", CREAM = "#F0E8D0", DIM = "#A8C3B2", SURF = "#103D2A";
     function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 
     const ehEvento = tipo === "evento";
@@ -2471,7 +2471,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
     const grad = ctx.createRadialGradient(W/2, 360, 60, W/2, 360, 820);
     grad.addColorStop(0, "#0a4030"); grad.addColorStop(1, "#00332a");
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-    const GOLD = "#E8A020", CREAM = "#F0E8D0", DIM = "#8FAF9A", SURF = "#174D36";
+    const GOLD = "#E8A020", CREAM = "#F0E8D0", DIM = "#A8C3B2", SURF = "#174D36";
     ctx.textAlign = "center";
 
     // cabeçalho

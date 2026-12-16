@@ -37,7 +37,7 @@ function BlocoDemo({ titulo, texto, rodape }) {
 const C = {
   bg: "#0B3D2E", surface: "#103D2A", surf2: "#174D36",
   border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0",
-  dim: "#8FAF9A", win: "#4CAF50", loss: "#E53935", draw: "#E8A020",
+  dim: "#A8C3B2", win: "#81C784", loss: "#FF9E94", draw: "#E8A020",
 };
 
 // Famílias de recursos — no tom casual do Anderson
@@ -220,7 +220,7 @@ function BlocoDepoimentos() {
       <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:16, marginBottom:20 }}>
         <div style={{ fontSize:52, fontWeight:900, color:C.gold, lineHeight:1 }}>{media}</div>
         <div>
-          <div style={{ fontSize:24, color:C.gold, letterSpacing:2 }}>{estrelas(Math.round(media))}</div>
+          <div role="img" aria-label={t("avaliar.nota_aria", { n: Math.round(media) })} style={{ fontSize:24, color:C.gold, letterSpacing:2 }}>{estrelas(Math.round(media))}</div>
           <div style={{ fontSize:14, color:C.dim, marginTop:3 }}>{lista.length} {t("aval.count_gestores")}</div>
         </div>
       </div>
@@ -228,7 +228,7 @@ function BlocoDepoimentos() {
         const escudo = av.time?.escudo_url;
         return (
           <div key={av.id} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", marginBottom:12 }}>
-            <div style={{ fontSize:16, color:C.gold, letterSpacing:1, marginBottom:9 }}>{estrelas(av.nota)}</div>
+            <div role="img" aria-label={t("avaliar.nota_aria", { n: av.nota })} style={{ fontSize:16, color:C.gold, letterSpacing:1, marginBottom:9 }}>{estrelas(av.nota)}</div>
             <div style={{ fontSize:14, color:C.cream, lineHeight:1.55, marginBottom:12 }}>"{av.texto}"</div>
             <div style={{ display:"flex", alignItems:"center", gap:11 }}>
               {av.publicar_identidade && escudo
@@ -310,7 +310,7 @@ function ConhecaConteudo() {
           .form-grid-2, .form-grid-3, .form-grid-auto{grid-template-columns:1fr !important;}
         }
       `}</style>
-      <div style={{ maxWidth:880, margin:"0 auto", padding:"32px 20px 60px" }}>
+      <main style={{ maxWidth:880, margin:"0 auto", padding:"32px 20px 60px" }}>
 
         {/* topo */}
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:24 }}>
@@ -320,7 +320,7 @@ function ConhecaConteudo() {
 
         <div style={{ textAlign:"center", marginBottom:44 }}>
           <img src="/logo.webp" alt="Nerd do Campo" style={{ width:84, height:84, borderRadius:"50%", objectFit:"cover", margin:"0 auto 18px", display:"block" }}/>
-          <div style={{ fontSize:30, fontWeight:800, color:C.cream, marginBottom:10, lineHeight:1.25 }}>{t("conheca.titulo")}</div>
+          <h1 style={{ fontSize:30, fontWeight:800, color:C.cream, margin:"0 0 10px", lineHeight:1.25 }}>{t("conheca.titulo")}</h1>
           <div style={{ fontSize:15, color:C.dim, maxWidth:560, margin:"0 auto", lineHeight:1.6 }}>
             {t("conheca.subtitulo")}
           </div>
@@ -381,7 +381,7 @@ function ConhecaConteudo() {
 
         {/* Manual do usuário — disponível para quem quer se aprofundar antes */}
         <div style={{ textAlign:"center", marginBottom:40 }}>
-          <a href={`/manual.pdf?v=1.68.0`} target="_blank" rel="noopener noreferrer"
+          <a href={`/manual.pdf?v=1.69.0`} target="_blank" rel="noopener noreferrer"
             style={{ display:"inline-flex", alignItems:"center", gap:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 24px", color:C.cream, textDecoration:"none", fontSize:14, fontWeight:700 }}>
             <span style={{ fontSize:24 }}>📖</span>
             <span style={{ textAlign:"left" }}>
@@ -419,10 +419,10 @@ function ConhecaConteudo() {
         {/* contato */}
         <div style={{ textAlign:"center", marginTop:44, paddingTop:24, borderTop:`1px solid ${C.border}`, fontSize:13, color:C.dim }}>
           {t("home.footer.duvidas")}{" "}
-          <a href="mailto:nerddocampo10@gmail.com" style={{ color:C.gold, textDecoration:"none", fontWeight:700 }}>nerddocampo10@gmail.com</a>{" "}{t("home.footer.ou_whatsapp")}{" "}<a href="https://wa.me/5551994418950" target="_blank" rel="noopener noreferrer" style={{ color:"#4CAF50", textDecoration:"none", fontWeight:700 }}>(51) 99441-8950</a>
+          <a href="mailto:nerddocampo10@gmail.com" style={{ color:C.gold, textDecoration:"none", fontWeight:700 }}>nerddocampo10@gmail.com</a>{" "}{t("home.footer.ou_whatsapp")}{" "}<a href="https://wa.me/5551994418950" target="_blank" rel="noopener noreferrer" style={{ color:"#81C784", textDecoration:"none", fontWeight:700 }}>(51) 99441-8950</a>
         </div>
 
-      </div>
+      </main>
     </div>
   );
 }

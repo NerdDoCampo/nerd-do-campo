@@ -6,7 +6,7 @@ const SUPABASE_KEY = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiI
 
 const C = {
   bg: "#0B3D2E", surface: "#0F4A38", surf2: "#13594360", border: "#1d6b50",
-  gold: "#E8B84B", cream: "#F5F0E1", dim: "#9DC4B0", loss: "#F44336", win: "#4CAF50",
+  gold: "#E8B84B", cream: "#F5F0E1", dim: "#A8C3B2", loss: "#FF9E94", win: "#81C784",
 };
 
 // Detecta se a URL atual é um link de recuperação de senha do Supabase.
@@ -90,7 +90,7 @@ export default function RecuperarSenha() {
       <div style={{ width: "100%", maxWidth: 400, background: C.surface, borderRadius: 16, padding: 32, border: `1px solid ${C.border}` }}>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
           <div style={{ fontSize: 40, marginBottom: 8 }}>🔑</div>
-          <div style={{ fontSize: 20, fontWeight: 800 }}>{traduzirSalvo("recuperar.titulo")}</div>
+          <h1 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>{traduzirSalvo("recuperar.titulo")}</h1>
           <div style={{ fontSize: 13, color: C.dim, marginTop: 4 }}>Nerd do Campo</div>
         </div>
 
