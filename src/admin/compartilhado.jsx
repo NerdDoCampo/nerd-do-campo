@@ -4,7 +4,7 @@ import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.69.1";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.70.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -235,7 +235,7 @@ export async function sb(path, opts = {}, _jaTentou = false) {
     const renovou = await renovarToken();
     if (renovou) return sb(path, opts, true);
     encerrarSessao();
-    throw new Error("Sua sessão expirou. Faça login novamente.");
+    throw new Error(traduzirSalvo("shell.sessao_expirou"));
   }
   if (!res.ok) { const e = await res.text(); throw new Error(e); }
   const txt = await res.text();
@@ -329,7 +329,7 @@ export async function sincronizarMovimentoUnico(coluna, idOrigem, body) {
 }
 
 export function exigirLinhas(res, msg) {
-  if (!Array.isArray(res) || res.length === 0) throw new Error(msg || "Nada foi alterado — você pode não ter permissão para esta ação neste time.");
+  if (!Array.isArray(res) || res.length === 0) throw new Error(msg || traduzirSalvo("comum.nada_alterado"));
   return res;
 }
 
@@ -348,7 +348,7 @@ export async function uploadImagem(bucket, file, nomeArquivo) {
     },
     body: file,
   });
-  if (!res.ok) throw new Error("Erro ao fazer upload da imagem");
+  if (!res.ok) throw new Error(traduzirSalvo("comum.erro_upload_imagem"));
   // Cache-bust na URL para garantir que o browser carregue a imagem nova
   return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${path}?t=${Date.now()}`;
 }

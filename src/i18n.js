@@ -26,6 +26,11 @@ export function idiomaSalvo() {
   catch (e) { try { return localStorage.getItem(CHAVE_STORAGE) || IDIOMA_PADRAO; } catch (e2) { return IDIOMA_PADRAO; } }
 }
 export function localeSalvo() { return localeAtual(idiomaSalvo()); }
+// Manual do usuário por idioma (v1.70): EN/ES têm PDF próprio.
+export function manualDoIdioma(codigo, versao) {
+  const arquivo = codigo === "en" ? "manual-en.pdf" : codigo === "es" ? "manual-es.pdf" : "manual.pdf";
+  return `/${arquivo}?v=${versao}`;
+}
 
 // ── Dicionários por idioma (v1.57) ──────────────────────────────
 // Português vai no pacote principal: é o padrão e o fallback de
@@ -155,6 +160,5 @@ export function SeletorIdioma({ C, tamanho = 15 }) {
 // ── PENDÊNCIAS (próximas versões) ───────────────────────────────
 // - Super.jsx: não migrado, por decisão do dono (foco por último,
 //   talvez nem traduzir).
-// - Manuais EN/ES: inexistentes; link aponta pro PDF em português.
 // - Dado gravado (nome de posição/tipo/time, observações) segue como
 //   cadastrado, sem tradução.

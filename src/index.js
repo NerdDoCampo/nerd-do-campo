@@ -89,6 +89,19 @@ export function reportarErro(mensagem, stack, origem) {
 window.addEventListener('error', (e) => reportarErro(e?.message, e?.error?.stack, 'window.onerror'));
 window.addEventListener('unhandledrejection', (e) => reportarErro(e?.reason?.message || String(e?.reason || ''), e?.reason?.stack, 'promise'));
 
+// Textos da tela fatal/carregamento no idioma salvo (fora do React,
+// sem dicionário: são só 4 frases).
+const _TEXTOS_FATAL = {
+  pt: { titulo: 'Ops! Algo deu errado por aqui.', texto: 'O erro já foi registrado automaticamente e vamos corrigir. Recarregar a página geralmente resolve — seus dados estão salvos na nuvem.', recarregar: '🔄 Recarregar', carregando: 'CARREGANDO…' },
+  en: { titulo: 'Oops! Something went wrong here.', texto: 'The error was logged automatically and we will fix it. Reloading the page usually solves it — your data is saved in the cloud.', recarregar: '🔄 Reload', carregando: 'LOADING…' },
+  es: { titulo: '¡Uy! Algo salió mal por acá.', texto: 'El error ya se registró automáticamente y lo vamos a corregir. Recargar la página suele resolverlo: tus datos están guardados en la nube.', recarregar: '🔄 Recargar', carregando: 'CARGANDO…' },
+};
+function _textoFatal() {
+  let idioma = 'pt';
+  try { idioma = sessionStorage.getItem('nerd_idioma') || localStorage.getItem('nerd_idioma') || 'pt'; } catch (e) { /* padrão pt */ }
+  return _TEXTOS_FATAL[idioma] || _TEXTOS_FATAL.pt;
+}
+
 // Error Boundary: erro de renderização não vira tela branca — mostra uma tela
 // amigável, registra o erro e oferece recarregar.
 class ErroFatal extends React.Component {
@@ -102,14 +115,13 @@ class ErroFatal extends React.Component {
       return (
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#F0E8D0', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", padding: 24, textAlign: 'center' }}>
           <div style={{ fontSize: 54, marginBottom: 14 }}>😵‍💫</div>
-          <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 10 }}>Ops! Algo deu errado por aqui.</div>
+          <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 10 }}>{_textoFatal().titulo}</div>
           <div style={{ fontSize: 14, color: '#8FAF9A', maxWidth: 430, lineHeight: 1.6, marginBottom: 24 }}>
-            O erro já foi registrado automaticamente e vamos corrigir.
-            Recarregar a página geralmente resolve — seus dados estão salvos na nuvem.
+            {_textoFatal().texto}
           </div>
           <button onClick={() => window.location.reload()}
             style={{ background: '#E8A020', color: '#0B3D2E', border: 'none', borderRadius: 10, fontFamily: 'inherit', fontWeight: 800, fontSize: 15, padding: '13px 32px', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            🔄 Recarregar
+            {_textoFatal().recarregar}
           </button>
         </div>
       );
@@ -122,7 +134,7 @@ const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
     <ErroFatal>
-      <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#8FAF9A', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontSize: 15, letterSpacing: '0.06em' }}><img src="/logo.webp" alt="" width="72" height="72" style={{ borderRadius: '50%', animation: 'pulse 1.2s ease-in-out infinite' }} />CARREGANDO…</div>}>
+      <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#8FAF9A', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontSize: 15, letterSpacing: '0.06em' }}><img src="/logo.webp" alt="" width="72" height="72" style={{ borderRadius: '50%', animation: 'pulse 1.2s ease-in-out infinite' }} />{_textoFatal().carregando}</div>}>
         {isCraque ? <Craque /> : isConfirmacao ? <Confirmar /> : isRecuperacao ? <RecuperarSenha /> : isSuper ? <SuperApp /> : isAdmin ? <AdminApp /> : isConheca ? <Conheca /> : <App />}
       </React.Suspense>
     </ErroFatal>

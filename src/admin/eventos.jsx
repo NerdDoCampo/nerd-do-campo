@@ -116,10 +116,10 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
   // O vínculo id_evento_vendedor permite achar/atualizar/remover o lançamento certo.
   function montarObservacaoVenda(v) {
     const c = calc(v);
-    const partes = [`${Number(v.vendidos||0)} cartões`];
-    if (c.complemento > 0) partes.push(`+ ${fm(c.complemento)} complemento`);
-    let obs = `Venda de cartões — ${evento.nome} — ${nomeVend(v)} (${partes.join(" ")})`;
-    if (c.faltante > 0) obs += ` — faltaram ${fm(c.faltante)}`;
+    const partes = [tr("eventos.obs_cartoes", { n: Number(v.vendidos||0) })];
+    if (c.complemento > 0) partes.push(tr("eventos.obs_complemento", { valor: fm(c.complemento) }));
+    let obs = tr("eventos.obs_venda", { evento: evento.nome, nome: nomeVend(v), partes: partes.join(" ") });
+    if (c.faltante > 0) obs += tr("eventos.obs_faltaram", { valor: fm(c.faltante) });
     return obs;
   }
   async function lancarReceitaVendedor(v) {
@@ -562,17 +562,17 @@ export function CrudEventos({ idTime, show, readOnly }) {
           try {
             const acertados = await api.getAll(`evento_vendedor?id_evento=eq.${form.id_evento}&status=eq.acertado&select=*&order=id_evento_vendedor.asc`) || [];
             for (const v of acertados) {
-              let nome = v.nome_convidado || "Atleta";
+              let nome = v.nome_convidado || tr("eventos.atleta");
               if (!v.nome_convidado && v.id_jogador) {
-                try { const j = await api.get(`jogador?id_jogador=eq.${v.id_jogador}&select=nome,apelido&limit=1`); nome = j?.[0]?.apelido || j?.[0]?.nome || "Atleta"; } catch (e) { /* nome é só observação */ }
+                try { const j = await api.get(`jogador?id_jogador=eq.${v.id_jogador}&select=nome,apelido&limit=1`); nome = j?.[0]?.apelido || j?.[0]?.nome || tr("eventos.atleta"); } catch (e) { /* nome é só observação */ }
               }
               const entregue = Number(v.vendidos||0)*body.valor_unitario + Number(v.complemento||0);
               const metaValor = Number(v.meta_unidades||0)*body.valor_unitario;
               const faltante = metaValor>0 ? Math.max(0, metaValor-entregue) : 0;
-              const partes = [`${Number(v.vendidos||0)} cartões`];
-              if (Number(v.complemento||0) > 0) partes.push(`+ ${fm(v.complemento)} complemento`);
-              let obs = `Venda de cartões — ${body.nome} — ${nome} (${partes.join(" ")})`;
-              if (faltante > 0) obs += ` — faltaram ${fm(faltante)}`;
+              const partes = [tr("eventos.obs_cartoes", { n: Number(v.vendidos||0) })];
+              if (Number(v.complemento||0) > 0) partes.push(tr("eventos.obs_complemento", { valor: fm(v.complemento) }));
+              let obs = tr("eventos.obs_venda", { evento: body.nome, nome, partes: partes.join(" ") });
+              if (faltante > 0) obs += tr("eventos.obs_faltaram", { valor: fm(faltante) });
               const idTipo = await obterTipoMovimentoSistema(idTime, "venda_cartoes", "Venda de cartões");
               await sincronizarMovimentoUnico("id_evento_vendedor", v.id_evento_vendedor, {
                 id_time:idTime, id_tipo_movimento:idTipo, natureza:"receita", valor:entregue,
@@ -627,14 +627,14 @@ export function CrudEventos({ idTime, show, readOnly }) {
           const entregue = entregueDe(v);
           const metaValor = Number(v.meta_unidades||0)*valorUnit;
           const faltante = metaValor>0 ? Math.max(0, metaValor-entregue) : 0;
-          let nome = v.nome_convidado || "Atleta";
+          let nome = v.nome_convidado || tr("eventos.atleta");
           if (!v.nome_convidado && v.id_jogador) {
-            try { const j = await api.get(`jogador?id_jogador=eq.${v.id_jogador}&select=nome,apelido&limit=1`); nome = j?.[0]?.apelido || j?.[0]?.nome || "Atleta"; } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
+            try { const j = await api.get(`jogador?id_jogador=eq.${v.id_jogador}&select=nome,apelido&limit=1`); nome = j?.[0]?.apelido || j?.[0]?.nome || tr("eventos.atleta"); } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
           }
-          const partes = [`${Number(v.vendidos||0)} cartões`];
-          if (Number(v.complemento||0) > 0) partes.push(`+ ${fm(v.complemento)} complemento`);
-          let obs = `Venda de cartões — ${ev.nome} — ${nome} (${partes.join(" ")})`;
-          if (faltante > 0) obs += ` — faltaram ${fm(faltante)}`;
+          const partes = [tr("eventos.obs_cartoes", { n: Number(v.vendidos||0) })];
+          if (Number(v.complemento||0) > 0) partes.push(tr("eventos.obs_complemento", { valor: fm(v.complemento) }));
+          let obs = tr("eventos.obs_venda", { evento: ev.nome, nome, partes: partes.join(" ") });
+          if (faltante > 0) obs += tr("eventos.obs_faltaram", { valor: fm(faltante) });
           const idTipo = await obterTipoMovimentoSistema(idTime, "venda_cartoes", "Venda de cartões");
           const body = { id_time:idTime, id_tipo_movimento:idTipo, natureza:"receita", valor:entregue,
             data_movimento: ev.data_evento || hojeLocalYMD(), observacao:obs,
