@@ -90,10 +90,32 @@ export function CrudJogadores({ idTime, show, readOnly }) {
   // Tipo de time, para filtrar as posições disponíveis
   const { data: _timeInfo } = useQuery(() => _idTimeJ ? api.get(`time?id_time=eq.${_idTimeJ}&select=id_tipo_time,id_subtipo,valor_mensalidade&limit=1`) : Promise.resolve([]), [_idTimeJ]);
   const _tipoTimeJ = _timeInfo?.[0]?.id_subtipo || _timeInfo?.[0]?.id_tipo_time;
-  const { data: jogadores, loading, reload } = useQuery(() => 
-    _idTimeJ ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${_idTimeJ}&select=*,posicao(nome,ordem,id_posicao_pai)&order=camisa.asc`) : Promise.resolve([]),
+  // v1.72: telefone/e-mail/nascimento/observações saíram de jogador para
+  // tabelas privadas (RLS por módulo Jogadores); aqui só mescla p/ a tela.
+  const { data: _jogadoresRaw, loading, reload } = useQuery(() =>
+    _idTimeJ ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${_idTimeJ}&select=*,posicao(nome,ordem,id_posicao_pai),jogador_contato(telefone,email),jogador_dados_privados(data_nascimento,observacoes)&order=camisa.asc`) : Promise.resolve([]),
     [_idTimeJ]
   );
+  const jogadores = React.useMemo(() => (_jogadoresRaw || []).map(j => {
+    const contato = Array.isArray(j.jogador_contato) ? j.jogador_contato[0] : j.jogador_contato;
+    const privado = Array.isArray(j.jogador_dados_privados) ? j.jogador_dados_privados[0] : j.jogador_dados_privados;
+    return { ...j,
+      telefone: contato?.telefone || null, email: contato?.email || null,
+      data_nascimento: privado?.data_nascimento || null,
+      observacoes: privado?.observacoes || null };
+  }), [_jogadoresRaw]);
+  async function gravarDadosPrivados(idJogador, dados) {
+    const agora = new Date().toISOString();
+    await sb(`jogador_contato?on_conflict=id_jogador`, { method:"POST",
+      prefer:"resolution=merge-duplicates",
+      body: JSON.stringify({ id_jogador:Number(idJogador), id_time:Number(idTime),
+        telefone: dados.telefone || null, email: dados.email || null, atualizado_em: agora }) });
+    await sb(`jogador_dados_privados?on_conflict=id_jogador`, { method:"POST",
+      prefer:"resolution=merge-duplicates",
+      body: JSON.stringify({ id_jogador:Number(idJogador), id_time:Number(idTime),
+        data_nascimento: dados.data_nascimento || null,
+        observacoes: dados.observacoes || null, atualizado_em: agora }) });
+  }
   // Todas as posições (para resolver nome do grupo pai no front) e só as do tipo (para o select)
   const { data: todasPosicoes } = useQuery(() => api.get(`posicao?select=id_posicao,nome&order=nome.asc`));
   const mapaPosJog = React.useMemo(() => {
@@ -192,10 +214,13 @@ export function CrudJogadores({ idTime, show, readOnly }) {
     }
     setSaving(true);
     try {
-      const body = { nome: form.nome.trim(), apelido: form.apelido||null, camisa: form.camisa||null, id_posicao: form.id_posicao ? Number(form.id_posicao) : null, forca: Number(form.forca)||2, telefone: form.telefone||null, email: form.email||null, data_nascimento: form.data_nascimento||null, data_inicio: form.data_inicio||null, observacoes: form.observacoes||null, foto_url: form.foto_url||null, id_time: idTime||null };
+      const body = { nome: form.nome.trim(), apelido: form.apelido||null, camisa: form.camisa||null, id_posicao: form.id_posicao ? Number(form.id_posicao) : null, forca: Number(form.forca)||2, data_inicio: form.data_inicio||null, foto_url: form.foto_url||null, id_time: idTime||null };
       let _idJog = form.id_jogador;
       if (modal === "novo") { const _criado = await api.post("jogador", body); _idJog = Array.isArray(_criado) ? _criado[0]?.id_jogador : _criado?.id_jogador; }
       else await api.patch(`jogador?id_jogador=eq.${form.id_jogador}`, body);
+      try {
+        await gravarDadosPrivados(_idJog, form);
+      } catch(e) { show(t("cadjogadores.erro_salvar"), "error"); setModal(null); reload(); return; }
       if (_mensMudou && _idJog) {
         // Novo jogador: exceção nasce no mês de entrada; edição vale do
         // mês atual em diante. Nunca retroage sobre mês já cobrado.
@@ -228,15 +253,17 @@ export function CrudJogadores({ idTime, show, readOnly }) {
           apelido: row.apelido||null,
           camisa: row.camisa ? String(row.camisa) : null,
           id_posicao: pos?.id_posicao || null,
-          telefone: row.telefone||null,
-          email: row.email||null,
           data_inicio: row.data_inicio||null,
           data_fim: row.data_fim||null,
-          observacoes: row.observacoes||null,
           id_time: id_time_val,
         };
         if (row.id_jogador) await api.patch(`jogador?id_jogador=eq.${row.id_jogador}`, body);
         else { const _criado = await api.post("jogador", body); row.id_jogador = (Array.isArray(_criado) ? _criado[0]?.id_jogador : _criado?.id_jogador) || row.id_jogador; }
+        await gravarDadosPrivados(row.id_jogador, {
+          telefone: row.telefone||null, email: row.email||null,
+          data_nascimento: row.data_nascimento||null,
+          observacoes: row.observacoes||null,
+        });
         // Coluna ausente (planilha antiga) não mexe; vazia volta ao valor
         // do time; número/0 vira exceção do mês atual em diante.
         if (row["mensalidade_individual"] !== undefined && row.id_jogador) {

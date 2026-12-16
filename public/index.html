@@ -3,41 +3,9 @@
   <head>
     <meta charset="utf-8" />
 
-    <!-- Google Analytics (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-QVW29B1FDL"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      // v1.55: links de confirmar/craque/recuperação carregam token na URL.
-      // O Analytics só recebe caminho e parâmetros públicos (time/cadastro):
-      // nunca query sensível, hash de recuperação nem referrer completo.
-      var ndcUrlSegura = (function () {
-        try {
-          var u = new URL(window.location.href);
-          var q = new URLSearchParams();
-          ['time', 'cadastro'].forEach(function (k) {
-            if (u.searchParams.has(k)) q.set(k, u.searchParams.get(k));
-          });
-          var qs = q.toString();
-          return {
-            page_location: u.origin + u.pathname + (qs ? '?' + qs : ''),
-            page_path: u.pathname + (qs ? '?' + qs : ''),
-            page_referrer: document.referrer ? new URL(document.referrer).origin + new URL(document.referrer).pathname : ''
-          };
-        } catch (e) {
-          return { page_location: window.location.origin + window.location.pathname, page_path: window.location.pathname, page_referrer: '' };
-        }
-      })();
-      gtag('js', new Date());
-      gtag('config', 'G-QVW29B1FDL', {
-        send_page_view: false,
-        page_location: ndcUrlSegura.page_location,
-        page_path: ndcUrlSegura.page_path,
-        page_referrer: ndcUrlSegura.page_referrer
-      });
-      gtag('event', 'page_view', ndcUrlSegura);
-    </script>
-
+    <!-- v1.72: Analytics NÃO carrega aqui (todas as rotas). src/index.js
+         injeta o gtag só em rota pública sem token; /admin, /super,
+         /confirmar, /craque e recuperação nunca recebem script de terceiro. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0B3D2E" />
     <meta name="description" content="Nerd do Campo - Estatísticas de Futebol Amador" />
@@ -154,15 +122,5 @@
   <body>
     <noscript>Habilite o JavaScript para usar este app.</noscript>
     <div id="root"></div>
-    <script>
-      // Registrar Service Worker
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
-            .then(reg => console.log('SW registrado:', reg.scope))
-            .catch(err => console.log('SW erro:', err));
-        });
-      }
-    </script>
   </body>
 </html>

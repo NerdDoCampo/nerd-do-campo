@@ -147,6 +147,28 @@ const api = {
   delete: (p, opts)    => _escrita(p, { method:"DELETE" }, opts?.permitirZero),
 };
 
+// v1.72: observação do Super mora em time_observacao_super (RLS só
+// superadmin), não mais em time.observacao_super — qualquer membro do
+// time lia a coluna via REST. Embed vem objeto ou array conforme o FK.
+const achatarObservacaoSuper = (tm) => ({
+  ...tm,
+  observacao_super: (Array.isArray(tm?.time_observacao_super)
+    ? tm.time_observacao_super[0]?.observacao
+    : tm?.time_observacao_super?.observacao) || null,
+});
+async function salvarObservacaoSuper(idTime, valor) {
+  const texto = String(valor || "").trim();
+  if (!texto) {
+    await api.delete(`time_observacao_super?id_time=eq.${idTime}`, { permitirZero: true });
+    return;
+  }
+  await sb(`time_observacao_super?on_conflict=id_time`, {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+    body: JSON.stringify({ id_time: idTime, observacao: texto, atualizado_em: new Date().toISOString() }),
+  });
+}
+
 // ── Paleta ────────────────────────────────────────────────────
 const C = {
   bg:"#0B1A2E", surface:"#0F2340", surf2:"#163060",
@@ -559,10 +581,11 @@ function DashboardSuper() {
     else { setOrdemCampo(campo); setOrdemDir("asc"); }
     setLimiteTimes(LOTE_TIMES);
   }
-  const { data: times, loading, reload } = useQuery(
-    () => api.get(`time?select=*,temporada(id_temporada,nome),usuario_time(user_id,role)${cidadeEmbed}${filtroNomeQ}${filtroNivelQ}${filtroStatusQ}${filtroUfQ}${filtroAtivQ}&order=${ordemCampo}.${ordemDir}&limit=${limiteTimes}`),
+  const { data: _timesRaw, loading, reload } = useQuery(
+    () => api.get(`time?select=*,temporada(id_temporada,nome),usuario_time(user_id,role),time_observacao_super(observacao)${cidadeEmbed}${filtroNomeQ}${filtroNivelQ}${filtroStatusQ}${filtroUfQ}${filtroAtivQ}&order=${ordemCampo}.${ordemDir}&limit=${limiteTimes}`),
     [buscaTime, limiteTimes, ordemCampo, ordemDir, filtroNivel, filtroStatusTime, filtroUf, filtroAtividade]
   );
+  const times = (_timesRaw || []).map(achatarObservacaoSuper);
   // contagem total de times (query leve, sem trazer os dados) — usa header via select mínimo
   const { data: totalTimesData } = useQuery(() => api.getAll(`time?select=id_time&order=id_time.asc`), []);
   const { data: usuarios } = useQuery(() => api.getAll(`usuario_time?select=*&order=criado_em.desc,id.desc`));
@@ -1080,6 +1103,18 @@ function FormNovoAdmin({ time, onSalvo, show }) {
         if (telNorm && result.user_id) {
           try { await api.patch(`usuario_time?user_id=eq.${result.user_id}&id_time=eq.${time.id_time}`, { telefone: telNorm }); } catch { /* best-effort: falha aqui não deve travar o fluxo */ }
         }
+        // v1.72 fail-closed: vínculo sem linhas não é mais dono. Admin
+        // vinculado manualmente ganha linhas completas EXPLÍCITAS (sem
+        // marca de dono); se já havia restrição, não sobrescreve.
+        if (result.user_id) {
+          const existentes = await api.get(`usuario_permissao?user_id=eq.${result.user_id}&id_time=eq.${time.id_time}&select=id`);
+          if (!existentes?.length) {
+            await api.post(`usuario_permissao`, MODULOS_ADMIN.map(m => ({
+              user_id: result.user_id, id_time: time.id_time, modulo: m.id,
+              pode_ver: true, pode_editar: true,
+            })));
+          }
+        }
         setVinculado({ email, time: time.nome });
       } else {
         show(result.error || "Erro ao vincular usuário.", "error");
@@ -1179,30 +1214,34 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
   const { data: permissoes, reload } = useQuery(() =>
     api.get(`usuario_permissao?user_id=eq.${user_id}&id_time=eq.${id_time}&select=*`)
   );
+  const { data: vinculos } = useQuery(() =>
+    api.get(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}&select=role,eh_dono`)
+  );
+  const vinculo = vinculos?.[0] || null;
   const [saving, setSaving] = useState(false);
 
   // Montar estado local com todas as permissões
   const [perms, setPerms] = useState(null);
 
   useEffect(() => {
-    if (permissoes !== null) {
+    if (permissoes !== null && vinculos !== null) {
       const mapa = {};
-      // Módulo sem linha: o padrão espelha o acesso efetivo no painel — dono
-      // (nenhuma linha, ou todas ver+editar) tem acesso total inclusive a
-      // módulo novo; convidado com alguma restrição não ganha módulo novo
-      // só porque o Super abriu e salvou esta tela.
+      // v1.72 fail-closed: dono só com marca explícita eh_dono. Zero
+      // linhas = tudo bloqueado; convidado vale a linha exata; viewer
+      // nunca edita.
       const linhas = permissoes || [];
-      const ehDono = linhas.length === 0 || linhas.every(p => p.pode_ver && p.pode_editar);
+      const ehDono = vinculo?.eh_dono === true;
+      const ehViewer = vinculo?.role === "viewer";
       MODULOS_ADMIN.forEach(m => {
         const p = linhas.find(p => p.modulo === m.id);
         mapa[m.id] = {
-          pode_ver:    p ? p.pode_ver    : ehDono,
-          pode_editar: p ? p.pode_editar : ehDono,
+          pode_ver:    ehDono ? true : (p ? p.pode_ver : false),
+          pode_editar: ehViewer ? false : (ehDono ? true : (p ? p.pode_editar : false)),
         };
       });
       setPerms(mapa);
     }
-  }, [permissoes]);
+  }, [permissoes, vinculos, vinculo]);
 
   function toggle(modulo, campo) {
     setPerms(prev => ({
@@ -1233,6 +1272,12 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
           await api.post(`usuario_permissao`, body);
         }
       }
+      // Marca de dono acompanha a matriz: tudo ver+editar (e não viewer)
+      // vira dono explícito; qualquer restrição remove a marca.
+      const tudoLiberado = vinculo?.role !== "viewer"
+        && MODULOS_ADMIN.every(m => perms[m.id].pode_ver && perms[m.id].pode_editar);
+      await api.patch(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}`,
+        { eh_dono: tudoLiberado });
       show("Permissões salvas!"); reload(); onClose();
     } catch(e) { show("Erro: " + e.message, "error"); }
     finally { setSaving(false); }
@@ -1584,6 +1629,9 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
         });
       }
 
+      // Convidado nunca nasce dono (fail-closed v1.72).
+      await api.patch(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}`, { eh_dono: false });
+
       // 5. Status
       await api.patch(`solicitacao_admin?id=eq.${modalSol.id}`, { status: "aprovado", observacoes_admin: obs || null });
 
@@ -1857,6 +1905,12 @@ function CrudSolicitacoes({ show, onMudou }) {
           pode_ver: p.ver, pode_editar: p.editar,
         });
       }
+
+      // Criador com tudo liberado vira dono explícito; se o Super
+      // restringiu, vale só a matriz (fail-closed v1.72).
+      await api.patch(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}`, {
+        eh_dono: MODULOS_ADMIN.every(m => permsForm[m.id]?.ver && permsForm[m.id]?.editar),
+      });
 
       // 5. Atualizar status da solicitação
       await api.patch(`solicitacao_time?id=eq.${modalSol.id}`, {
@@ -2411,7 +2465,7 @@ function CelulaObservacao({ time, show, reload }) {
     if (novo === (time.observacao_super || "")) return; // nada mudou
     setSalvando(true);
     try {
-      await api.patch(`time?id_time=eq.${time.id_time}`, { observacao_super: novo || null });
+      await salvarObservacaoSuper(time.id_time, novo);
       show && show("Observação salva!");
       reload && reload();
     } catch (e) {
@@ -2459,7 +2513,8 @@ function ModalNivelMensalidade({ time, onClose, onSalvo, show }) {
   async function salvar() {
     setSaving(true);
     try {
-      await api.patch(`time?id_time=eq.${time.id_time}`, { nivel_mensalidade: Number(nivel), observacao_super: obsSuper || null });
+      await api.patch(`time?id_time=eq.${time.id_time}`, { nivel_mensalidade: Number(nivel) });
+      await salvarObservacaoSuper(time.id_time, obsSuper);
       onSalvo();
     } catch(e) { show("Erro: " + e.message, "error"); }
     finally { setSaving(false); }
@@ -2602,10 +2657,11 @@ function CrudMensalidadeTimes({ show }) {
   }, [idsPorTelefone]);
   const filtroEspecialAtivo = !!(filtroAdmin || (idsPorTelefone));
 
-  const { data: times } = useQuery(() =>
-    api.get(`time?select=id_time,nome,nivel_mensalidade,status,observacao_super${filtroNomeMensQ}${idsDoAdminQ}${idsPorTelQ}&order=nome.asc&limit=${filtroEspecialAtivo ? 1000 : limiteMens}`),
+  const { data: _timesMensRaw } = useQuery(() =>
+    api.get(`time?select=id_time,nome,nivel_mensalidade,status,time_observacao_super(observacao)${filtroNomeMensQ}${idsDoAdminQ}${idsPorTelQ}&order=nome.asc&limit=${filtroEspecialAtivo ? 1000 : limiteMens}`),
     [buscaMens, limiteMens, idsDoAdminQ, idsPorTelQ]
   );
+  const times = (_timesMensRaw || []).map(achatarObservacaoSuper);
   const podeCarregarMaisMens = (times||[]).length >= limiteMens;
 
   // TOTAIS via agregação no banco (corretos mesmo com a lista paginada)
@@ -3198,7 +3254,7 @@ function AjudaSuper() {
           Guia completo de gestão do sistema: times, mensalidades, solicitações,
           tipos, configurações, permissões e os fluxos do dia a dia.
         </div>
-        <a href="/manual-super.pdf?v=1.71.1" target="_blank" rel="noopener noreferrer"
+        <a href="/manual-super.pdf?v=1.72.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -3592,7 +3648,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.71.1";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.72.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

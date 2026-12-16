@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { sanitizarTextoLog as _sanitizarTextoLog, urlSegura } from './regras';
+import { sanitizarTextoLog as _sanitizarTextoLog, urlSegura, rotaPermiteAnalytics } from './regras';
 // v1.52 performance: cada rota baixa só o seu pacote (React.lazy).
 // Antes era um bundle único: link de confirmação baixava Admin+Super.
 const App = React.lazy(() => import(/* webpackChunkName: "app" */ './App'));
@@ -140,3 +140,40 @@ root.render(
     </ErroFatal>
   </React.StrictMode>
 );
+
+
+// v1.72: service worker registrado pelo bundle (antes era script inline,
+// o que obrigava CSP script-src 'unsafe-inline').
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => { /* best-effort */ });
+  });
+}
+
+// v1.72: Google Analytics só em rota pública sem token. Rota logada
+// (/admin, /super) e link com token (/confirmar, /craque, recuperação)
+// nunca carregam script de terceiro — token em sessionStorage não fica
+// ao alcance de código externo. Page_view sanitizado (v1.55): só caminho
+// e parâmetros públicos time/cadastro.
+(function carregarAnalyticsPublico() {
+  try {
+    if (!rotaPermiteAnalytics(window.location.pathname, window.location.hash)) return;
+    if (window.__ndcAnalytics) return;
+    window.__ndcAnalytics = true;
+    const segura = urlSegura(window.location.href);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function gtag() { window.dataLayer.push(arguments); };
+    window.gtag('js', new Date());
+    window.gtag('config', 'G-QVW29B1FDL', {
+      send_page_view: false,
+      page_location: segura.page_location,
+      page_path: segura.page_path,
+      page_referrer: segura.page_referrer || '',
+    });
+    window.gtag('event', 'page_view', segura);
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://www.googletagmanager.com/gtag/js?id=G-QVW29B1FDL';
+    document.head.appendChild(script);
+  } catch (e) { /* analytics nunca pode quebrar o app */ }
+})();

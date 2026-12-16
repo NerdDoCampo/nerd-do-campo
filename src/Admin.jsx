@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
 import { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./admin/menu";
+import { resolverPermissoes } from "./regras";
 
 // v1.71 pacote por módulo: cada área do painel baixa só quando o gestor
 // entra nela (antes o Admin era um chunk monolítico com tudo dentro).
@@ -150,10 +151,21 @@ function AdminAppConteudo() {
   const { toast, show, close }  = useToast();
 
   // Verificar manutenção do sistema
-  const { data: todosTimesSuper } = useQuery(() =>
-    isSuperadmin ? api.get(`time?select=id_time,nome,observacao_super&order=nome.asc`) : Promise.resolve([]),
+  // v1.72: observacao_super saiu da tabela time (qualquer membro lia via
+  // REST) para time_observacao_super, legível só pelo superadmin (RLS).
+  const { data: _todosTimesSuperRaw } = useQuery(() =>
+    isSuperadmin ? api.get(`time?select=id_time,nome,time_observacao_super(observacao)&order=nome.asc`) : Promise.resolve([]),
     [isSuperadmin]
   );
+  const todosTimesSuper = (_todosTimesSuperRaw || []).map(tm => ({
+    ...tm,
+    observacao_super: (Array.isArray(tm.time_observacao_super)
+      ? tm.time_observacao_super[0]?.observacao
+      : tm.time_observacao_super?.observacao) || null,
+  }));
+  const observacaoSuperAtual = isSuperadmin
+    ? (todosTimesSuper.find(tm => tm.id_time === idTime)?.observacao_super || null)
+    : null;
   const { data: manutCfg, loading: loadManut } = useQuery(() =>
     api.get(`config_sistema?chave=eq.sistema_manutencao&select=valor&limit=1`)
   );
@@ -235,31 +247,13 @@ function AdminAppConteudo() {
     [session, idTime]
   );
 
-  const perms = React.useMemo(() => {
-    const mapa = {};
-    const linhas = permissoesRaw || [];
-    // Quem é o dono/criador? Não há role "dono" no vínculo (todos são "admin"):
-    // o criador é quem recebeu TODOS os módulos liberados (ver+editar) na criação
-    // do time — no autocadastro (Edge Function) ou na aprovação pelo Super.
-    // Times criados antes de um módulo existir (ex.: premiacao/times_internos)
-    // têm linhas parciais: faltam os módulos novos. Tratar "módulo sem linha =
-    // sem acesso" para esse usuário trancava o próprio criador fora da
-    // Premiação/Times Internos (P0-5 da bateria v1.42). Regra:
-    //  - superadmin, nenhuma linha, ou TODAS as linhas ver+editar = dono:
-    //    acesso total, inclusive a módulos sem linha (novos).
-    //  - qualquer linha restrita = admin convidado: valem as linhas, e módulo
-    //    sem linha = sem acesso (fail-closed, P0-8).
-    //  - permissões ainda carregando (null): nada liberado até saber quem é.
-    const ehDono = isSuperadmin || linhas.length === 0 || linhas.every(p => p.pode_ver && p.pode_editar);
-    ["inicio","app","partidas","jogadores","adversarios","campos","posicoes","temporadas","time","mensalidades","caixa","eventos","tiposmov","premiacao","times_internos"]
-      .forEach(m => {
-        if (permissoesRaw === null) { mapa[m] = { ver: false, editar: false }; return; }
-        if (ehDono) { mapa[m] = { ver: true, editar: true }; return; }
-        const p = linhas.find(x => x.modulo === m);
-        mapa[m] = p ? { ver: !!p.pode_ver, editar: !!p.pode_editar } : { ver: false, editar: false };
-      });
-    return mapa;
-  }, [permissoesRaw, isSuperadmin]);
+  const vinculoAtual = meusTimes.find(ut => ut.id_time === idTime) || null;
+  const perms = React.useMemo(() => resolverPermissoes({
+    linhas: permissoesRaw || [],
+    ehDono: vinculoAtual?.eh_dono === true,
+    role: vinculoAtual?.role,
+    isSuperadmin,
+  }), [permissoesRaw, vinculoAtual, isSuperadmin]);
 
   // Fail-closed: modulo de permissao desconhecido = negado (o banco tambem
   // nega via pode_modulo). Dicas/Indique/Avaliar/Ajuda nao sao modulos de
@@ -568,10 +562,10 @@ function AdminAppConteudo() {
             : null
           }
           <span className={(isSuperadmin || meusTimes.length > 1) ? "header-time-nome" : "header-time-nome header-time-unico"} style={{ fontSize:12, color:C.dim }}>{time?.nome || ""}</span>
-          {isSuperadmin && time?.observacao_super && (
-            <span title={time.observacao_super}
+          {isSuperadmin && observacaoSuperAtual && (
+            <span title={observacaoSuperAtual}
               style={{ fontSize:11, color:C.gold, background:C.gold+"22", border:`1px solid ${C.gold}66`, borderRadius:6, padding:"2px 8px", maxWidth:260, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", cursor:"help" }}>
-              📝 {time.observacao_super}
+              📝 {observacaoSuperAtual}
             </span>
           )}
           <span className="header-idioma-desktop"><SeletorIdioma C={C} tamanho={12}/></span>

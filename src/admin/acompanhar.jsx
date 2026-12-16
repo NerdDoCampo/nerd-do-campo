@@ -162,8 +162,10 @@ export function EscolherModoGol({ idTime, time, show, onDefinido, compacto }) {
 // ── Aniversariantes do mês (e do próximo, nos últimos 5 dias) ──
 export function AniversariantesDoMes({ idTime }) {
   const { t, idioma } = useIdioma();
+  // v1.72: nascimento completo é dado privado; RPC devolve só dia/mês
+  // para quem pode ver Início ou Jogadores.
   const { data: jogadores } = useQuery(
-    () => idTime ? api.get(`jogador?id_time=eq.${idTime}&id_jogador=gt.0&data_fim=is.null&data_nascimento=not.is.null&select=id_jogador,nome,apelido,camisa,foto_url,data_nascimento`) : Promise.resolve([]),
+    () => idTime ? api.post(`rpc/aniversariantes_time`, { p_id_time: idTime }) : Promise.resolve([]),
     [idTime]
   );
 
@@ -176,16 +178,10 @@ export function AniversariantesDoMes({ idTime }) {
   const proxMes = mesAtual === 12 ? 1 : mesAtual + 1;
   const mesNome = (m) => { const x = nomeMes(idioma, m); return idioma === "pt" ? x.charAt(0).toLowerCase() + x.slice(1) : x; };
 
-  // extrai dia/mês do nascimento (YYYY-MM-DD), ignorando ano e fuso
-  function diaMes(dn) {
-    const [, m, d] = (dn || "").split("-").map(Number);
-    return { dia: d, mes: m };
-  }
   // monta a lista: mês atual sempre; próximo mês só nos últimos 5 dias
   const mesesMostrar = estaNosUltimos5 ? [mesAtual, proxMes] : [mesAtual];
 
   const lista = (jogadores || [])
-    .map(j => ({ ...j, ...diaMes(j.data_nascimento) }))
     .filter(j => mesesMostrar.includes(j.mes))
     .sort((a, b) => (a.mes - b.mes) || (a.dia - b.dia));
 
@@ -1115,7 +1111,7 @@ export function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href={manualDoIdioma(idioma, "1.71.1")} target="_blank" rel="noopener noreferrer"
+        <a href={manualDoIdioma(idioma, "1.72.0")} target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,

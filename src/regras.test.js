@@ -9,6 +9,7 @@ import {
   escudoNovaTemporada, STATUS_SOLICITACAO_ADMIN, podeCancelarSolicitacaoAdmin,
   somaPlacarConferencia, eventoVencido, confirmacaoVencida, cabecalhoImportacaoValido, inteiroPlanilha,
   proximaPartidaInicio, ordenarGolsPublico,
+  resolverPermissoes, rotaPermiteAnalytics,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -411,5 +412,37 @@ describe("hotfix v1.71.1 bateria", () => {
     ];
     expect(ordenarGolsPublico(gols).map(g=>g.jogador)).toEqual(["B","C","D","A"]);
     expect(gols[0].jogador).toBe("A"); // não muta a lista original
+  });
+});
+
+describe("segurança crítica v1.72", () => {
+  test("zero linhas de permissão = nenhum módulo (fail-closed)", () => {
+    const m = resolverPermissoes({ linhas: [], ehDono: false, role: "admin" });
+    expect(Object.values(m).every(p => !p.ver && !p.editar)).toBe(true);
+  });
+  test("dono só com marca explícita; convidado vale a linha exata", () => {
+    expect(resolverPermissoes({ linhas: [], ehDono: true, role: "admin" }).caixa)
+      .toEqual({ ver: true, editar: true });
+    const m = resolverPermissoes({ ehDono: false, role: "admin", linhas: [
+      { modulo: "caixa", pode_ver: true, pode_editar: false },
+    ]});
+    expect(m.caixa).toEqual({ ver: true, editar: false });
+    expect(m.jogadores).toEqual({ ver: false, editar: false });
+  });
+  test("viewer nunca edita, nem dono nem com pode_editar", () => {
+    expect(resolverPermissoes({ linhas: [], ehDono: true, role: "viewer" }).caixa)
+      .toEqual({ ver: true, editar: false });
+    expect(resolverPermissoes({ ehDono: false, role: "viewer", linhas: [
+      { modulo: "caixa", pode_ver: true, pode_editar: true },
+    ]}).caixa).toEqual({ ver: true, editar: false });
+  });
+  test("analytics só em rota pública sem token", () => {
+    expect(rotaPermiteAnalytics("/", "")).toBe(true);
+    expect(rotaPermiteAnalytics("/conheca", "")).toBe(true);
+    expect(rotaPermiteAnalytics("/admin", "")).toBe(false);
+    expect(rotaPermiteAnalytics("/super", "")).toBe(false);
+    expect(rotaPermiteAnalytics("/confirmar", "?t=x")).toBe(false);
+    expect(rotaPermiteAnalytics("/craque", "")).toBe(false);
+    expect(rotaPermiteAnalytics("/", "#access_token=x&type=recovery")).toBe(false);
   });
 });

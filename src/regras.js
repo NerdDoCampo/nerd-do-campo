@@ -348,3 +348,33 @@ export function ordenarGolsPublico(gols){
     return (Number(a?.minuto)||0)-(Number(b?.minuto)||0);
   });
 }
+
+// ── v1.72 segurança crítica ──
+// Permissão FAIL-CLOSED: dono só com marca explícita (usuario_time.eh_dono,
+// migrada dos donos legados no SQL v1.72) ou superadmin. Zero linhas de
+// permissão = nenhum módulo (antes virava dono). Convidado vale a linha
+// exata; módulo sem linha = negado. Role "viewer" nunca edita, mesmo com
+// linha pode_editar ou marca de dono.
+export const MODULOS_PERMISSAO = ["inicio","app","partidas","jogadores","adversarios","campos","posicoes","temporadas","time","mensalidades","caixa","eventos","tiposmov","premiacao","times_internos"];
+export function resolverPermissoes({ linhas, ehDono, role, isSuperadmin } = {}){
+  const mapa = {};
+  const lista = linhas || [];
+  MODULOS_PERMISSAO.forEach(m => {
+    if (isSuperadmin) { mapa[m] = { ver:true, editar:true }; return; }
+    if (ehDono === true) { mapa[m] = { ver:true, editar: role !== "viewer" }; return; }
+    const p = lista.find(x => x && x.modulo === m);
+    mapa[m] = p
+      ? { ver: p.pode_ver === true, editar: role !== "viewer" && p.pode_editar === true }
+      : { ver:false, editar:false };
+  });
+  return mapa;
+}
+// Analytics (script de terceiro) só em rota pública sem token: nunca em
+// /admin, /super, /confirmar, /craque nem link de recuperação de senha.
+export function rotaPermiteAnalytics(pathname, hash){
+  const p = String(pathname || "/");
+  const h = String(hash || "");
+  if (h.includes("type=recovery") && h.includes("access_token=")) return false;
+  return !(p.startsWith("/admin") || p.startsWith("/super")
+        || p.startsWith("/confirmar") || p.startsWith("/craque"));
+}
