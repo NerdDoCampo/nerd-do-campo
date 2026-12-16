@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } from "../i18n";
-import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina } from "../regras";
+import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina } from "../regras";
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.79.1";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.80.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -161,6 +161,18 @@ export function emailUsuarioLogado() {
   } catch { return null; }
 }
 
+// v1.80: demo pública somente leitura (decisão do dono). A trava de
+// verdade é no banco (pode_modulo); aqui a tentativa de salvar vira
+// convite de cadastro em vez de erro seco de permissão.
+export function ehDemoLogado(){ return ehContaDemo(emailUsuarioLogado()); }
+const RPC_LEITURA_DEMO = ["rpc/aniversariantes_time","rpc/listar_usuarios_time","rpc/totais_mensalidade_sistema"];
+export function escritaBloqueadaDemo(path, metodo){
+  if (!ehDemoLogado()) return false;
+  const m = String(metodo || "GET").toUpperCase();
+  if (m === "GET") return false;
+  return !RPC_LEITURA_DEMO.includes(String(path || "").split("?")[0]);
+}
+
 // Token de link: só fonte criptográfica (nunca Math.random).
 export function gerarTokenSeguro() {
   const c = typeof crypto !== "undefined" ? crypto : null;
@@ -247,6 +259,9 @@ export async function revogarSessaoAtual() {
 }
 
 export async function sb(path, opts = {}, _jaTentou = false) {
+  if (escritaBloqueadaDemo(path, opts.method)) {
+    throw new Error(traduzirSalvo("demo.erro_salvar"));
+  }
   // v1.77: lista sem limit (ou limit > 1.000) pagina até acabar — o
   // PostgREST corta em 1.000 sem avisar e a tela concluía que o resto
   // não existia. Escrita, RPC, limit pequeno e página explícita (getAll)
@@ -288,7 +303,7 @@ let _idTimeAtivo = null;
 export function setIdTimeAtivoGlobal(id) { _idTimeAtivo = id ? Number(id) : null; }
 // dispara o carimbo de atividade sem bloquear a operação (fire-and-forget)
 export function _carimbarAtividade() {
-  if (!_idTimeAtivo) return;
+  if (!_idTimeAtivo || ehDemoLogado()) return;
   try {
     sb("rpc/marcar_atividade_time", { method:"POST", body: JSON.stringify({ p_id_time: _idTimeAtivo }) })
       .catch(()=>{}); // silencioso: não atrapalha a ação principal se falhar
@@ -385,6 +400,7 @@ export function exigirLinhas(res, msg) {
 
 // ── Upload de imagem para Supabase Storage ────────────────────
 export async function uploadImagem(bucket, file, nomeArquivo) {
+  if (ehDemoLogado()) throw new Error(traduzirSalvo("demo.erro_salvar"));
   // v1.73: caminho prefixado pelo time ativo (<id_time>/<arquivo>); a policy
   // do storage só aceita escrita no prefixo de time com permissão de editar.
   if (!_idTimeAtivo) throw new Error(traduzirSalvo("comum.erro_upload_imagem"));
@@ -1281,7 +1297,7 @@ export function useQuery(fetcher, deps = []) {
   useEffect(() => { setData(null); load(); }, [load]);
   // Troca de dependência aposenta a leitura anterior: se ela tinha
   // falhado, sai do banner global — senão o aviso fica preso para
-  // sempre e o "tentar de novo" repete a consulta velha (v1.79.1).
+  // sempre e o "tentar de novo" repete a consulta velha (v1.80.0).
   useEffect(() => () => { if (_leiturasFalhadas.delete(load)) _avisarLeitura(); }, [load]);
   useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
   return { data, loading, refreshing: loading && data !== null, error, reload: load };

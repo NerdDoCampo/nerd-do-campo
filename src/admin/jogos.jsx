@@ -1,19 +1,32 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
-import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, expiracaoLinkConfirmacao, expiracaoEfetivaLink } from "../regras";
+import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, conferenciaGolsPartida, relatorioDivergenciasGols, expiracaoLinkConfirmacao, expiracaoEfetivaLink } from "../regras";
 import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 
 export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow }) {
   const { t: tr } = useIdioma();
   const { data: partidas, loading, reload } = useQuery(
-    () => api.get(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,observacoes,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome),participacao(titular,id_jogador,posicao(id_posicao,id_posicao_pai,ordem))&order=data.asc`),
+    () => api.get(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,observacoes,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome),participacao(id_partida,titular,id_jogador,gols,gols_contra,posicao(id_posicao,id_posicao_pai,ordem))&order=data.asc`),
     [temporada.id_temporada]
   );
   // Tipo do time e posições do tipo — para resolver a ordem do pai no esquema tático
   const { data: _timeLista } = useQuery(() => temporada?.id_time ? api.get(`time?id_time=eq.${temporada.id_time}&select=id_tipo_time,id_subtipo,id_campo&limit=1`) : Promise.resolve([]), [temporada]);
   const _tipoLista = _timeLista?.[0]?.id_subtipo || _timeLista?.[0]?.id_tipo_time;
   const { data: _posLista } = useQuery(() => _tipoLista ? api.get(`posicao?id_tipo_time=eq.${_tipoLista}&data_fim=is.null&select=id_posicao,id_posicao_pai,ordem`) : Promise.resolve([]), [_tipoLista]);
+  // v1.80: relatório de divergências de gols da temporada (só aviso)
+  const _idsPartidasLista = (partidas || []).map(p => p.id_partida).join(",");
+  const { data: _golsDetLista } = useQuery(
+    () => _idsPartidasLista
+      ? api.get(`gol?select=id_gol,gol_contra,participacao!inner(id_partida,id_jogador)&participacao.id_partida=in.(${_idsPartidasLista})`)
+      : Promise.resolve([]),
+    [_idsPartidasLista]
+  );
+  const divergenciasGols = relatorioDivergenciasGols(
+    partidas || [],
+    (partidas || []).flatMap(p => p.participacao || []),
+    _golsDetLista || []
+  );
   const mapaPosLista = {};
   (_posLista || []).forEach(p => { mapaPosLista[p.id_posicao] = p; });
 
@@ -190,6 +203,26 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
         </div>
       </div>
 
+      {divergenciasGols.length > 0 && (
+        <Card style={{ padding:"16px 20px", border:`1px solid ${C.gold}66`, background:C.gold+"11" }}>
+          <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:800, marginBottom:6 }}>
+            {tr("jogos.divergencias_titulo", { n: divergenciasGols.length })}
+          </div>
+          <div style={{ fontSize:12, color:C.dim, marginBottom:10 }}>{tr("jogos.divergencias_desc")}</div>
+          <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+            {divergenciasGols.map(d => (
+              <button key={d.partida.id_partida} onClick={() => onSelect(d.partida)}
+                style={{ textAlign:"left", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
+                  padding:"9px 12px", color:C.cream, fontFamily:"inherit", fontSize:13, cursor:"pointer" }}>
+                {tr("jogos.divergencia_linha", { data: fmtData(d.partida.data),
+                  adversario: d.partida.adversario?.nome || tr("comum.a_definir"),
+                  placar: d.placar, sofridos: d.partida.gols_sofridos ?? 0, marcados: d.marcados })}
+                {" ›"}
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
       <ModalImportacao resultado={resultadoImportPartida} onClose={() => setResultadoImportPartida(null)} onConfirmar={confirmarImportPartidas} salvando={false}/>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {lista.map(p => {
@@ -1391,6 +1424,27 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
               {savingPlacar ? tr("comum.salvando") : tr("jogos.salvar_placar")}
             </Btn>
           </div>
+          {(() => {
+            // v1.80: conferência de gols visível na ficha, só aviso —
+            // salvar nunca é bloqueado por divergência (decisão do dono).
+            if (partida.gols_marcados === null || partida.gols_marcados === undefined) return null;
+            const conf = conferenciaGolsPartida(partida,
+              [...(participacoes || []), ...(zeroFicha || [])], gols || []);
+            const chave = conf.status === "ok" ? "jogos.conferencia_ok"
+              : conf.status === "faltam" ? "jogos.conferencia_faltam"
+              : conf.status === "excedem" ? "jogos.conferencia_excedem"
+              : "jogos.conferencia_misto";
+            return (
+              <div role="status" style={{ marginTop:14, fontSize:13, lineHeight:1.5,
+                color: conf.status === "ok" ? C.win : C.gold,
+                background: (conf.status === "ok" ? C.win : C.gold) + "14",
+                border: `1px solid ${(conf.status === "ok" ? C.win : C.gold)}44`,
+                borderRadius:8, padding:"9px 12px" }}>
+                {tr(chave, { marcados: conf.marcados, placar: conf.placar,
+                  n: Math.abs(conf.diferenca || 0) })}
+              </div>
+            );
+          })()}
         </Card>
       )}
 

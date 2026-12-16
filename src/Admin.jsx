@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
-import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
+import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, ehDemoLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
 import { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./admin/menu";
 import { resolverPermissoes } from "./regras";
 
@@ -259,8 +259,11 @@ function AdminAppConteudo() {
   // nega via pode_modulo). Dicas/Indique/Avaliar/Ajuda nao sao modulos de
   // permissao: sao telas abertas a qualquer admin do time.
   const MODULOS_ABERTOS = ["dicas","indique","avaliar","ajuda"];
-  function canVer(modulo)  { return MODULOS_ABERTOS.includes(modulo) || perms[modulo]?.ver    === true; }
-  function canEdit(modulo) { return MODULOS_ABERTOS.includes(modulo) || perms[modulo]?.editar === true; }
+  // v1.80: demo somente leitura — vê a vitrine inteira, não edita nada
+  // (banco também barra via pode_modulo; aqui a tela já nasce honesta).
+  const ehDemo = ehDemoLogado();
+  function canVer(modulo)  { return ehDemo || MODULOS_ABERTOS.includes(modulo) || perms[modulo]?.ver    === true; }
+  function canEdit(modulo) { return !ehDemo && (MODULOS_ABERTOS.includes(modulo) || perms[modulo]?.editar === true); }
 
   // Redirecionar para o primeiro menu permitido após carregar permissões
   useEffect(() => {
@@ -652,6 +655,14 @@ function AdminAppConteudo() {
               </div>
             </div>
           ) : (<>
+          {ehDemo && (
+            <div style={{ background:C.gold+"22", border:`1px solid ${C.gold}66`, borderRadius:8,
+              padding:"10px 16px", marginBottom:16, display:"flex", alignItems:"center", gap:10, fontSize:13, flexWrap:"wrap" }}>
+              <span style={{ color:C.cream, fontWeight:600 }}>{t("demo.banner")}</span>
+              <a href="/?cadastro=1" style={{ marginLeft:"auto", background:C.gold, color:"#0B3D2E", borderRadius:8,
+                padding:"7px 14px", fontWeight:800, fontSize:12, textDecoration:"none", textTransform:"uppercase" }}>{t("demo.criar_time")}</a>
+            </div>
+          )}
           {/* Badge somente leitura */}
           {menu !== "inicio" && menu !== "app" && menu !== "dicas" && menu !== "ajuda" && !canEdit(menu) && (
             <div style={{ background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:8,

@@ -12,6 +12,7 @@ import {
   resolverPermissoes, rotaPermiteAnalytics,
   agregarEstatisticas, montarGolsPublico, expiracaoLinkConfirmacao, expiracaoEfetivaLink, publicoImportado,
   celulaPlanilhaSegura, montarCsv, erroArquivoPlanilha, planoPaginacao, caminhoPagina, precoZeroPartes,
+  ehContaDemo, conferenciaGolsPartida, relatorioDivergenciasGols, contaUnicaArtilharia,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -535,5 +536,77 @@ describe("hotfix v1.79.1 bateria", () => {
     expect(precoZeroPartes("en")).toEqual({ simbolo: "$", separador: ".00" });
     expect(precoZeroPartes("es")).toEqual({ simbolo: "$", separador: ",00" });
     expect(precoZeroPartes(undefined)).toEqual({ simbolo: "R$", separador: ",00" });
+  });
+});
+
+describe("pontos negociados v1.80", () => {
+  test("demo é só a conta pública, sem caixa/espaço", () => {
+    expect(ehContaDemo("vemtestar@nerddocampo.com.br")).toBe(true);
+    expect(ehContaDemo(" VemTestar@NerdDoCampo.com.br ")).toBe(true);
+    expect(ehContaDemo("dono@time.com")).toBe(false);
+    expect(ehContaDemo(null)).toBe(false);
+  });
+  test("conferência só avisa: faltam, excedem, misto, ok, sem placar", () => {
+    const p = { id_partida:1, gols_marcados:3, gols_sofridos:1, cancelada:"N" };
+    // simples: João 2 + jogador 0 (gol nosso de adversário) 1 = 3, fecha
+    expect(conferenciaGolsPartida(p,
+      [{id_jogador:2,gols:2},{id_jogador:0,gols_contra:1}], []).status).toBe("ok");
+    // só 2 autores pra placar 3: faltam (avisa, não bloqueia)
+    const faltam = conferenciaGolsPartida(p, [{id_jogador:2,gols:2}], []);
+    expect(faltam).toMatchObject({ status:"faltam", marcados:2, diferenca:-1, divergente:true });
+    // autores acima do placar
+    expect(conferenciaGolsPartida(p, [{id_jogador:2,gols:4}], []).status).toBe("excedem");
+    // detalhe manda; simples residual = modo misto divergente, sem dobrar
+    const misto = conferenciaGolsPartida(p,
+      [{id_jogador:2,gols:2}],
+      [{id_jogador:2,gol_contra:"N"},{id_jogador:3,gol_contra:"N"},{id_jogador:0,gol_contra:"S"}]);
+    expect(misto).toMatchObject({ marcados:3, fonte:"detalhado", modoMisto:true, status:"misto" });
+    // gol contra do próprio jogador não entra na conta
+    expect(conferenciaGolsPartida({id_partida:1,gols_marcados:0,cancelada:"N"},
+      [{id_jogador:2,gols:0,gols_contra:1}], []).status).toBe("ok");
+    expect(conferenciaGolsPartida({id_partida:1,gols_marcados:null}, [], []).status).toBe("sem_placar");
+    expect(conferenciaGolsPartida({id_partida:1,gols_marcados:2,cancelada:"S"}, [], []).status).toBe("cancelada");
+  });
+  test("relatório lista só divergentes da temporada", () => {
+    const partidas = [
+      { id_partida:1, gols_marcados:2, cancelada:"N" },
+      { id_partida:2, gols_marcados:3, cancelada:"N" },
+      { id_partida:3, gols_marcados:null, cancelada:"N" },
+      { id_partida:4, gols_marcados:5, cancelada:"S" },
+    ];
+    const parts = [
+      { id_partida:1, id_jogador:2, gols:2 },
+      { id_partida:2, id_jogador:2, gols:1 },
+    ];
+    const rel = relatorioDivergenciasGols(partidas, parts, []);
+    expect(rel).toHaveLength(1);
+    expect(rel[0].partida.id_partida).toBe(2);
+    expect(rel[0].status).toBe("faltam");
+  });
+  test("conta única: fonte por partida, sem dobrar simples+detalhe", () => {
+    const partidas = [
+      { id_partida:1, gols_marcados:3, cancelada:"N" }, // detalhado
+      { id_partida:2, gols_marcados:2, cancelada:"N" }, // simples
+      { id_partida:3, gols_marcados:9, cancelada:"S" }, // fora
+      { id_partida:4, gols_marcados:null, cancelada:"N" }, // fora
+    ];
+    const parts = [
+      { id_partida:1, id_jogador:2, gols:5, assistencias:5 }, // residual: ignorado
+      { id_partida:1, id_jogador:3, gols:1, assistencias:0 },
+      { id_partida:2, id_jogador:2, gols:2, assistencias:1, gols_contra:1 },
+      { id_partida:2, id_jogador:0, gols_contra:1 },
+      { id_partida:3, id_jogador:2, gols:9 },
+    ];
+    const det = [
+      { id_partida:1, id_jogador:2, gol_contra:"N", id_assistente:3 },
+      { id_partida:1, id_jogador:2, gol_contra:"N", id_assistente:null },
+      { id_partida:1, id_jogador:3, gol_contra:"S", id_assistente:null },
+      { id_partida:1, id_jogador:0, gol_contra:"S", id_assistente:null },
+    ];
+    const conta = contaUnicaArtilharia(partidas, parts, det);
+    // jogador 2: 2 detalhe + 2 simples = 4 (não 5+2); jogador 3: 0 gols, 1 GC, 1 assist
+    expect(conta[0]).toEqual({ id_jogador:2, gols:4, assistencias:1, gols_contra:1 });
+    expect(conta.find(c=>c.id_jogador===3)).toEqual({ id_jogador:3, gols:0, assistencias:1, gols_contra:1 });
+    expect(conta.find(c=>c.id_jogador===0)).toBeUndefined();
   });
 });
