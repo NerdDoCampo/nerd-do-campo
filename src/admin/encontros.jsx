@@ -591,15 +591,15 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
       <Card>
         <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:14 }}>{tr("encontro.dados_titulo")}</div>
         <div className="campos-encontro">
-          <Input label={tr("jogos.data_obrigatoria_label")} type="date" value={cabecalho.data} onChange={e => setCabecalho(c => ({ ...c, data: e.target.value }))} />
-          <Input label={tr("encontro.hora_label")} type="time" value={cabecalho.hora} onChange={e => setCabecalho(c => ({ ...c, hora: e.target.value }))} />
-          <Select label={tr("comum.local")} value={cabecalho.id_campo} onChange={e => { const cp=(campos||[]).find(x=>String(x.id_campo)===String(e.target.value)); setCabecalho(c => ({ ...c, id_campo: e.target.value, link_local: cp?.link_local || "" })); }}>
+          <Input label={tr("jogos.data_obrigatoria_label")} type="date" disabled={readOnly} value={cabecalho.data} onChange={e => setCabecalho(c => ({ ...c, data: e.target.value }))} />
+          <Input label={tr("encontro.hora_label")} type="time" disabled={readOnly} value={cabecalho.hora} onChange={e => setCabecalho(c => ({ ...c, hora: e.target.value }))} />
+          <Select label={tr("comum.local")} disabled={readOnly} value={cabecalho.id_campo} onChange={e => { const cp=(campos||[]).find(x=>String(x.id_campo)===String(e.target.value)); setCabecalho(c => ({ ...c, id_campo: e.target.value, link_local: cp?.link_local || "" })); }}>
             <option value="">—</option>
             {(campos||[]).map(c => <option key={c.id_campo} value={c.id_campo}>{c.nome}</option>)}
           </Select>
-          <Input label={tr("comum.observacao")} value={cabecalho.observacao} onChange={e => setCabecalho(c => ({ ...c, observacao: e.target.value }))} />
-          <Input label={tr("comum.link_local_opcional")} placeholder="https://maps.google.com/..." value={cabecalho.link_local} onChange={e => setCabecalho(c => ({ ...c, link_local: e.target.value }))} />
-          <Select label={tr("encontro.responsavel_lavagem_label")} value={cabecalho.id_responsavel_lavagem} onChange={e => setCabecalho(c => ({ ...c, id_responsavel_lavagem: e.target.value }))}>
+          <Input label={tr("comum.observacao")} disabled={readOnly} value={cabecalho.observacao} onChange={e => setCabecalho(c => ({ ...c, observacao: e.target.value }))} />
+          <Input label={tr("comum.link_local_opcional")} disabled={readOnly} placeholder="https://maps.google.com/..." value={cabecalho.link_local} onChange={e => setCabecalho(c => ({ ...c, link_local: e.target.value }))} />
+          <Select label={tr("encontro.responsavel_lavagem_label")} disabled={readOnly} value={cabecalho.id_responsavel_lavagem} onChange={e => setCabecalho(c => ({ ...c, id_responsavel_lavagem: e.target.value }))}>
             <option value="">—</option>
             {(jogadores||[]).map(j => <option key={j.id_jogador} value={j.id_jogador}>{j.apelido || j.nome}</option>)}
           </Select>
@@ -607,11 +607,11 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
         {!readOnly && <div style={{ marginTop:12 }}><Btn onClick={salvarCabecalho} disabled={savingCab}>{savingCab ? tr("comum.salvando") : idEncontro ? tr("encontro.atualizar_dados") : tr("encontro.criar_encontro")}</Btn></div>}
       </Card>
 
-      {!idEncontro && <Card><div style={{ padding:16, color:C.dim, fontSize:13 }}>{tr("encontro.salve_para_liberar")}</div></Card>}
+      {!readOnly && !idEncontro && <Card><div style={{ padding:16, color:C.dim, fontSize:13 }}>{tr("encontro.salve_para_liberar")}</div></Card>}
 
       {idEncontro && (
         <>
-          {!readOnly && <LinkConfirmacao tipo="encontro" idRef={idEncontro} idTime={idTime} dataRef={cabecalho.data ? montarDataHoraUTC(cabecalho.data, cabecalho.hora || "12:00") : null} show={show} />}
+          <LinkConfirmacao tipo="encontro" idRef={idEncontro} idTime={idTime} dataRef={cabecalho.data ? montarDataHoraUTC(cabecalho.data, cabecalho.hora || "12:00") : null} show={show} readOnly={readOnly} />
           {!readOnly && idEncontro && (
             <div style={{ marginTop:14, display:"flex", justifyContent:"flex-end" }}>
               <CompartilharPresenca tipo="encontro" idRef={idEncontro} idTime={idTime} titulo="" data={cabecalho.data ? montarDataHoraUTC(cabecalho.data, cabecalho.hora || "12:00") : null} linkLocal={cabecalho.link_local} time={_timeEnc?.[0]} show={show} />
@@ -673,7 +673,7 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
             );
           })()}
 
-          {modalMovEnc && (
+          {!readOnly && modalMovEnc && (
             <Modal title={tr("encontro.lancar_fin_titulo")} onClose={() => setModalMovEnc(false)}>
               <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
                 <Select label={tr("encontro.tipo_obrigatorio_label")} value={formMovEnc.id_tipo_movimento} onChange={e => setFormMovEnc(f => ({ ...f, id_tipo_movimento: e.target.value }))}>
@@ -775,8 +775,9 @@ export function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload
       {dialogo}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8, marginBottom:14 }}>
         <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{tr("encontro.jogos_dia_titulo")}</div>
-        {!readOnly && (
+        {(
           <BotoesImportExport
+            readOnly={readOnly}
             onExportar={exportarJogosFn}
             onImportar={async (file) => {
               setLoadingImport("jogos");
@@ -803,7 +804,7 @@ export function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload
           />
         )}
       </div>
-      <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
+      <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving} readOnly={readOnly}/>
       {jogos.map(j => (
         <div key={j.id_encontro_jogo} style={{ display:"flex", alignItems:"center", gap:8, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 12px", marginBottom:6 }}>
           <span style={{ display:"inline-block", width:12, height:12, borderRadius:"50%", background:mapaTI[j.id_time_interno_a]?.cor||C.dim }} />
@@ -944,8 +945,9 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
       {dialogo}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8, marginBottom:14 }}>
         <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{tr("encontro.presenca_stats_titulo")}</div>
-        {!readOnly && (
+        {(
           <BotoesImportExport
+            readOnly={readOnly}
             onExportar={exportarStats}
             onImportar={async (file) => {
               setLoadingImport("stats");
@@ -969,7 +971,7 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
           />
         )}
       </div>
-      <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
+      <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving} readOnly={readOnly}/>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
         <thead><tr style={{ background:C.surf2 }}>
           {[[tr("comum.jogador"),null],[tr("encontro.col_time_interno"),null],[tr("comum.gols"),null],[tr("comum.assist_curta"),null],[tr("encontro.col_g_contra"),tr("jogos.col_gc_title")],["🟨",tr("jogos.col_amarelo_title")],["🟥",tr("jogos.col_vermelho_title")],["",null]].map(([h,tit],hi) => <th key={hi} title={tit || undefined} style={{ padding:"7px 8px", textAlign:"left", fontSize:10, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}

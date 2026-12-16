@@ -1671,7 +1671,7 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
         body: JSON.stringify({ email, senha: senhaInicial }),
       });
       let efData = {}; try { efData = await efRes.json(); } catch { /* best-effort: falha aqui não deve travar o fluxo */ }
-      const usuarioNovo = !!(efData && efData.user_id);
+      const usuarioNovo = !!(efData && efData.user_id && !efData.ja_existia);
 
       // 2. Vincular ao time (role admin). O user_id do vínculo é a fonte da verdade.
       const vincRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
@@ -1684,31 +1684,35 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
         throw new Error(`Não foi possível vincular o admin ao time: ${vincData?.error || efData?.error || "erro"}`);
       }
       const user_id = vincData.user_id;
+      const vinculoExistia = !!vincData.ja_existia;
 
       // 2b. Usuário novo entra com senha provisória: troca obrigatória no
       // primeiro acesso (marca no vínculo; quem já tinha conta usa a própria).
-      if (usuarioNovo) await api.post("rpc/marcar_senha_provisoria", { p_user_id: user_id, p_id_time: id_time });
+      if (usuarioNovo && !vinculoExistia) await api.post("rpc/marcar_senha_provisoria", { p_user_id: user_id, p_id_time: id_time });
 
-      // 3. Telefone no vínculo (só dígitos)
-      try {
-        const tel = String(modalSol.telefone || "").replace(/\D/g, "");
-        if (tel) await api.patch(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}`, { telefone: tel });
-      } catch { /* best-effort: falha aqui não deve travar o fluxo */ }
+      // v1.81: vinculo que ja existia nao e tocado — aprovar de novo nao
+      // apaga permissoes nem rebaixa dono. So vinculo novo recebe a matriz.
+      if (!vinculoExistia) {
+        // 3. Telefone no vínculo (só dígitos)
+        try {
+          const tel = String(modalSol.telefone || "").replace(/\D/g, "");
+          if (tel) await api.patch(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}`, { telefone: tel });
+        } catch { /* best-effort: falha aqui não deve travar o fluxo */ }
 
-      // 4. Permissões escolhidas pelo admin solicitante (limpa antes p/ retentativa)
-      try { await api.delete(`usuario_permissao?user_id=eq.${user_id}&id_time=eq.${id_time}`, { permitirZero:true }); } catch {}
-      const permsPedidas = Array.isArray(modalSol.permissoes) ? modalSol.permissoes : [];
-      for (const m of MODULOS_ADMIN) {
-        const p = permsPedidas.find(x => x.modulo === m.id);
-        await api.post(`usuario_permissao`, {
-          user_id, id_time, modulo: m.id,
-          pode_ver:    p ? !!p.pode_ver    : false,
-          pode_editar: p ? !!p.pode_editar : false,
-        });
+        // 4. Permissões escolhidas pelo admin solicitante
+        const permsPedidas = Array.isArray(modalSol.permissoes) ? modalSol.permissoes : [];
+        for (const m of MODULOS_ADMIN) {
+          const p = permsPedidas.find(x => x.modulo === m.id);
+          await api.post(`usuario_permissao`, {
+            user_id, id_time, modulo: m.id,
+            pode_ver:    p ? !!p.pode_ver    : false,
+            pode_editar: p ? !!p.pode_editar : false,
+          });
+        }
+
+        // Convidado nunca nasce dono (fail-closed v1.72).
+        await api.patch(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}`, { eh_dono: false });
       }
-
-      // Convidado nunca nasce dono (fail-closed v1.72).
-      await api.patch(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}`, { eh_dono: false });
 
       // 5. Status
       await api.patch(`solicitacao_admin?id=eq.${modalSol.id}`, { status: "aprovado", observacoes_admin: obs || null });
@@ -1952,6 +1956,7 @@ function CrudSolicitacoes({ show, onMudou }) {
         throw new Error(`Time criado, mas o acesso do admin não foi criado: ${motivo}`);
       }
       const user_id = efData.user_id;
+      const usuarioNovoTime = !efData.ja_existia;
 
       // 3b. Vincular o usuário ao time (role admin) via RPC existente.
       const vincRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
@@ -1965,30 +1970,33 @@ function CrudSolicitacoes({ show, onMudou }) {
         throw new Error(`Usuário criado, mas o vínculo com o time falhou: ${motivo}`);
       }
 
-      // 3b2. Senha provisória: troca obrigatória no primeiro acesso.
-      await api.post("rpc/marcar_senha_provisoria", { p_user_id: user_id, p_id_time: id_time });
+      const vinculoExistiaTime = !!vincData.ja_existia;
+      // 3b2. Senha provisória só para conta nova em vínculo novo (v1.81:
+      // aprovar quem já tem conta não troca senha nem força troca).
+      if (usuarioNovoTime && !vinculoExistiaTime) await api.post("rpc/marcar_senha_provisoria", { p_user_id: user_id, p_id_time: id_time });
 
-      // 3c. Gravar o telefone (da solicitação) no vínculo do admin — só dígitos.
-      try {
-        const telAdmin = String(modalSol.telefone || "").replace(/\D/g, "");
-        if (telAdmin) await api.patch(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}`, { telefone: telAdmin });
-      } catch { /* best-effort: falha aqui não deve travar o fluxo */ }
+      if (!vinculoExistiaTime) {
+        // 3c. Gravar o telefone (da solicitação) no vínculo do admin — só dígitos.
+        try {
+          const telAdmin = String(modalSol.telefone || "").replace(/\D/g, "");
+          if (telAdmin) await api.patch(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}`, { telefone: telAdmin });
+        } catch { /* best-effort: falha aqui não deve travar o fluxo */ }
 
-      // 4. Salvar permissões (limpa antes, caso seja uma retentativa)
-      try { await api.delete(`usuario_permissao?user_id=eq.${user_id}&id_time=eq.${id_time}`, { permitirZero:true }); } catch {}
-      for (const m of MODULOS_ADMIN) {
-        const p = permsForm[m.id];
-        await api.post(`usuario_permissao`, {
-          user_id, id_time, modulo: m.id,
-          pode_ver: p.ver, pode_editar: p.editar,
+        // 4. Salvar permissões do vínculo novo
+        for (const m of MODULOS_ADMIN) {
+          const p = permsForm[m.id];
+          await api.post(`usuario_permissao`, {
+            user_id, id_time, modulo: m.id,
+            pode_ver: p.ver, pode_editar: p.editar,
+          });
+        }
+
+        // Criador com tudo liberado vira dono explícito; se o Super
+        // restringiu, vale só a matriz (fail-closed v1.72).
+        await api.patch(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}`, {
+          eh_dono: MODULOS_ADMIN.every(m => permsForm[m.id]?.ver && permsForm[m.id]?.editar),
         });
       }
-
-      // Criador com tudo liberado vira dono explícito; se o Super
-      // restringiu, vale só a matriz (fail-closed v1.72).
-      await api.patch(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}`, {
-        eh_dono: MODULOS_ADMIN.every(m => permsForm[m.id]?.ver && permsForm[m.id]?.editar),
-      });
 
       // 5. Atualizar status da solicitação
       await api.patch(`solicitacao_time?id=eq.${modalSol.id}`, {
@@ -2010,9 +2018,9 @@ Pra começar a mexer, é só entrar no painel de administração com os dados ab
 
 🔗 Acesso: https://nerddocampo.com.br/admin
 📧 Login: ${modalSol.email_responsavel}
-🔑 Senha provisória: ${senhaInicial}
+${usuarioNovoTime ? `🔑 Senha provisória: ${senhaInicial}
 
-No primeiro acesso, o sistema vai pedir para você trocar essa senha provisória por uma sua.
+No primeiro acesso, o sistema vai pedir para você trocar essa senha provisória por uma sua.` : `🔑 Senha: use a mesma senha que você já usa no Nerd do Campo (você já tinha cadastro).`}
 
 Uma dica: a plataforma é bem completa, mas você não precisa usar tudo de uma vez. Dá pra começar simples — só com o calendário de jogos, ou só com a presença — e ir ativando o resto (estatísticas, mensalidades, financeiro) conforme a necessidade do time. O sistema se adapta ao que você quiser controlar.
 
@@ -3321,6 +3329,20 @@ function CrudMensalidadeTimes({ show }) {
 // PÁGINA DE AJUDA DO SUPER
 // ══════════════════════════════════════════════════════════════
 function AjudaSuper() {
+  const [baixando, setBaixando] = useState(false);
+  const [erroManual, setErroManual] = useState("");
+  async function abrirManual() {
+    setBaixando(true); setErroManual("");
+    try {
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/manual-super`, {
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}` },
+      });
+      if (!r.ok) throw new Error("manual indisponível (" + r.status + ")");
+      const blob = await r.blob();
+      window.open(URL.createObjectURL(blob), "_blank", "noopener");
+    } catch (e) { setErroManual("Não foi possível abrir o manual: " + e.message); }
+    finally { setBaixando(false); }
+  }
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:20, maxWidth:640 }}>
       <Card style={{ padding:32, textAlign:"center" }}>
@@ -3332,14 +3354,18 @@ function AjudaSuper() {
           Guia completo de gestão do sistema: times, mensalidades, solicitações,
           tipos, configurações, permissões e os fluxos do dia a dia.
         </div>
-        <a href="/manual-super.pdf?v=1.79.1" target="_blank" rel="noopener noreferrer"
+        <button onClick={abrirManual} disabled={baixando}
           style={{ display:"inline-flex", alignItems:"center", gap:10,
-            background:C.gold, color:"#0B3D2E", borderRadius:10,
+            background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
-            fontSize:14, textDecoration:"none", textTransform:"uppercase",
+            fontSize:14, textTransform:"uppercase", cursor:"pointer",
             letterSpacing:"0.06em" }}>
-          📥 Baixar Manual do Super (PDF)
-        </a>
+          {baixando ? "Abrindo..." : "📕 Abrir Manual do Super"}
+        </button>
+        <div style={{ fontSize:12, color:C.dim, marginTop:12 }}>
+          Documento interno: só abre logado como superadmin.
+        </div>
+        {erroManual && <div role="alert" style={{ fontSize:12, color:"#FF9E94", marginTop:8 }}>{erroManual}</div>}
       </Card>
 
       <Card style={{ padding:24 }}>
@@ -3726,7 +3752,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.79.1";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.81.3";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

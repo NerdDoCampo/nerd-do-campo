@@ -69,7 +69,7 @@ export function CrudTiposMov({ idTime, show, readOnly }) {
       {!readOnly && <div><Btn onClick={abrirNovo}>{tr("tiposmov.novo_btn")}</Btn></div>}
       <Tabela titulo={tr("tiposmov.receitas_titulo")} lista={receitas} cor={C.win}/>
       <Tabela titulo={tr("tiposmov.despesas_titulo")} lista={despesas} cor={C.loss}/>
-      {modal && (
+      {!readOnly && modal && (
         <Modal title={modal==="novo"?tr("tiposmov.modal_novo"):tr("tiposmov.modal_editar")} onClose={()=>setModal(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label={tr("comum.descricao")} value={form.descricao||""} onChange={e=>set("descricao",e.target.value)} placeholder={tr("tiposmov.descricao_ph")}/>
@@ -472,7 +472,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
           </table>
         </div>
       </Card>
-      {modalManual && (
+      {!readOnly && modalManual && (
         <Modal title={modalManual==="novo"?tr("caixa.modal_novo_manual"):tr("caixa.modal_editar_manual")} onClose={()=>setModalManual(null)}>
           <div style={{display:"flex",flexDirection:"column",gap:12}}>
             <Select label={tr("comum.tipo")} value={formManual.id_tipo_movimento||""} onChange={e=>{const tp=(tiposManual||[]).find(x=>String(x.id_tipo_movimento)===e.target.value); setFormManual(f=>({...f,id_tipo_movimento:e.target.value,natureza:tp?.natureza||f.natureza}));}}>

@@ -1,19 +1,32 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
-import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, expiracaoLinkConfirmacao, expiracaoEfetivaLink } from "../regras";
+import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, conferenciaGolsPartida, relatorioDivergenciasGols, expiracaoLinkConfirmacao, expiracaoEfetivaLink } from "../regras";
 import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 
-export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow }) {
+export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow, readOnly = false }) {
   const { t: tr } = useIdioma();
   const { data: partidas, loading, reload } = useQuery(
-    () => api.get(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,observacoes,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome),participacao(titular,id_jogador,posicao(id_posicao,id_posicao_pai,ordem))&order=data.asc`),
+    () => api.get(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,observacoes,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome),participacao(id_partida,titular,id_jogador,gols,gols_contra,posicao(id_posicao,id_posicao_pai,ordem))&order=data.asc`),
     [temporada.id_temporada]
   );
   // Tipo do time e posições do tipo — para resolver a ordem do pai no esquema tático
   const { data: _timeLista } = useQuery(() => temporada?.id_time ? api.get(`time?id_time=eq.${temporada.id_time}&select=id_tipo_time,id_subtipo,id_campo&limit=1`) : Promise.resolve([]), [temporada]);
   const _tipoLista = _timeLista?.[0]?.id_subtipo || _timeLista?.[0]?.id_tipo_time;
   const { data: _posLista } = useQuery(() => _tipoLista ? api.get(`posicao?id_tipo_time=eq.${_tipoLista}&data_fim=is.null&select=id_posicao,id_posicao_pai,ordem`) : Promise.resolve([]), [_tipoLista]);
+  // v1.80: relatório de divergências de gols da temporada (só aviso)
+  const _idsPartidasLista = (partidas || []).map(p => p.id_partida).join(",");
+  const { data: _golsDetLista } = useQuery(
+    () => _idsPartidasLista
+      ? api.get(`gol?select=id_gol,gol_contra,participacao!inner(id_partida,id_jogador)&participacao.id_partida=in.(${_idsPartidasLista})`)
+      : Promise.resolve([]),
+    [_idsPartidasLista]
+  );
+  const divergenciasGols = relatorioDivergenciasGols(
+    partidas || [],
+    (partidas || []).flatMap(p => p.participacao || []),
+    _golsDetLista || []
+  );
   const mapaPosLista = {};
   (_posLista || []).forEach(p => { mapaPosLista[p.id_posicao] = p; });
 
@@ -185,12 +198,33 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
               } catch(e) { onShow(e.message, "error"); } finally { setLoadingImportPartida(false); }
             }}
             loadingImport={loadingImportPartida}
+            readOnly={readOnly}
           />
-          <Btn onClick={onNova}>{tr("jogos.nova_partida_btn")}</Btn>
+          {!readOnly && <Btn onClick={onNova}>{tr("jogos.nova_partida_btn")}</Btn>}
         </div>
       </div>
 
-      <ModalImportacao resultado={resultadoImportPartida} onClose={() => setResultadoImportPartida(null)} onConfirmar={confirmarImportPartidas} salvando={false}/>
+      {divergenciasGols.length > 0 && (
+        <Card style={{ padding:"16px 20px", border:`1px solid ${C.gold}66`, background:C.gold+"11" }}>
+          <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:800, marginBottom:6 }}>
+            {tr("jogos.divergencias_titulo", { n: divergenciasGols.length })}
+          </div>
+          <div style={{ fontSize:12, color:C.dim, marginBottom:10 }}>{tr("jogos.divergencias_desc")}</div>
+          <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+            {divergenciasGols.map(d => (
+              <button key={d.partida.id_partida} onClick={() => onSelect(d.partida)}
+                style={{ textAlign:"left", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
+                  padding:"9px 12px", color:C.cream, fontFamily:"inherit", fontSize:13, cursor:"pointer" }}>
+                {tr("jogos.divergencia_linha", { data: fmtData(d.partida.data),
+                  adversario: d.partida.adversario?.nome || tr("comum.a_definir"),
+                  placar: d.placar, sofridos: d.partida.gols_sofridos ?? 0, marcados: d.marcados })}
+                {" ›"}
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
+      <ModalImportacao resultado={resultadoImportPartida} onClose={() => setResultadoImportPartida(null)} onConfirmar={confirmarImportPartidas} salvando={false} readOnly={readOnly}/>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {lista.map(p => {
           const res = resultado(p);
@@ -234,7 +268,7 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
 export function ListaPartidasWrapper({ temporada, onSelect, onNova, show, readOnly }) {
   const { data: adversarios } = useQuery(() => temporada?.id_time ? api.get(`adversario?id_time=eq.${temporada.id_time}&select=id_adversario,nome,id_campo,id_cidade,data_fim,contato,observacoes,id_time&order=nome.asc`) : Promise.resolve([]), [temporada]);
   const { data: campos }      = useQuery(() => temporada?.id_time ? api.get(`campo?id_time=eq.${temporada.id_time}&select=id_campo,nome,endereco,id_cidade,data_fim,observacoes,id_time,link_local&order=nome.asc`) : Promise.resolve([]), [temporada]);
-  return <ListaPartidas temporada={temporada} onSelect={onSelect} onNova={onNova} adversarios={adversarios} campos={campos} show={show}/>;
+  return <ListaPartidas temporada={temporada} onSelect={onSelect} onNova={onNova} adversarios={adversarios} campos={campos} show={show} readOnly={readOnly}/>;
 }
 
 // ── FORM NOVA PARTIDA ─────────────────────────────────────────
@@ -305,23 +339,23 @@ export function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = fal
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <Toast {...(toast || { msg: null })} onClose={close} />
       <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Input label={tr("jogos.data_obrigatoria_label")} type="date" value={form.data} onChange={e => set("data", e.target.value)} />
-        <Input label={tr("jogos.horario_obrigatorio_label")} type="time" value={form.horario} onChange={e => set("horario", e.target.value)} />
+        <Input label={tr("jogos.data_obrigatoria_label")} type="date" disabled={readOnly} value={form.data} onChange={e => set("data", e.target.value)} />
+        <Input label={tr("jogos.horario_obrigatorio_label")} type="time" disabled={readOnly} value={form.horario} onChange={e => set("horario", e.target.value)} />
       </div>
-      <Select label={tr("jogos.adversario_opcional_label")} value={form.id_adversario} onChange={e => set("id_adversario", e.target.value)}>
+      <Select label={tr("jogos.adversario_opcional_label")} disabled={readOnly} value={form.id_adversario} onChange={e => set("id_adversario", e.target.value)}>
         <option value="">{tr("jogos.procurando_adversario")}</option>
         {(adversarios || []).map(a => <option key={a.id_adversario} value={a.id_adversario}>{a.nome}</option>)}
       </Select>
-      <Select label={tr("jogos.local_label")} value={form.em_casa} onChange={e => set("em_casa", e.target.value)}>
+      <Select label={tr("jogos.local_label")} disabled={readOnly} value={form.em_casa} onChange={e => set("em_casa", e.target.value)}>
         <option value="S">{tr("jogos.em_casa")}</option>
         <option value="N">{tr("jogos.fora")}</option>
       </Select>
-      <Select label={tr("jogos.campo_obrigatorio_label")} value={form.id_campo} onChange={e => selecionarCampo(e.target.value)}>
+      <Select label={tr("jogos.campo_obrigatorio_label")} disabled={readOnly} value={form.id_campo} onChange={e => selecionarCampo(e.target.value)}>
         <option value="">{tr("comum.selecione")}</option>
         {(campos || []).map(c => <option key={c.id_campo} value={c.id_campo}>{c.nome}</option>)}
       </Select>
-      <Input label={tr("comum.observacoes")} value={form.observacoes} onChange={e => set("observacoes", e.target.value)} placeholder={tr("jogos.obs_placeholder")} />
-      <Input label={tr("comum.link_local_opcional")} value={form.link_local} onChange={e => set("link_local", e.target.value)} placeholder="https://maps.google.com/..." />
+      <Input label={tr("comum.observacoes")} disabled={readOnly} value={form.observacoes} onChange={e => set("observacoes", e.target.value)} placeholder={tr("jogos.obs_placeholder")} />
+      <Input label={tr("comum.link_local_opcional")} disabled={readOnly} value={form.link_local} onChange={e => set("link_local", e.target.value)} placeholder="https://maps.google.com/..." />
       <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 8 }}>
         <Btn variant="secondary" onClick={onCancelar}>{tr("comum.cancelar")}</Btn>
         <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? tr("comum.salvando") : readOnly ? tr("comum.somente_leitura") : tr("jogos.criar_partida")}</Btn>
@@ -1382,15 +1416,36 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
         <Card style={{ padding: "20px 24px" }}>
           <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700, marginBottom: 16 }}>{tr("jogos.placar_final")}</div>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
-            <Input label={tr("jogos.gols_marcados_label")} type="number" min="0" value={placar.gols_marcados}
+            <Input label={tr("jogos.gols_marcados_label")} type="number" min="0" disabled={readOnly} value={placar.gols_marcados}
               onChange={e => setPlacar(p => ({ ...p, gols_marcados: e.target.value }))} style={{ width: 140 }} />
             <div style={{ fontSize: 28, fontWeight: 800, color: C.dim, marginBottom: 2 }}>×</div>
-            <Input label={tr("jogos.gols_sofridos_label")} type="number" min="0" value={placar.gols_sofridos}
+            <Input label={tr("jogos.gols_sofridos_label")} type="number" min="0" disabled={readOnly} value={placar.gols_sofridos}
               onChange={e => setPlacar(p => ({ ...p, gols_sofridos: e.target.value }))} style={{ width: 140 }} />
-            <Btn onClick={salvarPlacar} disabled={savingPlacar}>
-              {savingPlacar ? tr("comum.salvando") : tr("jogos.salvar_placar")}
+            <Btn onClick={salvarPlacar} disabled={savingPlacar || readOnly}>
+              {savingPlacar ? tr("comum.salvando") : readOnly ? tr("comum.somente_leitura") : tr("jogos.salvar_placar")}
             </Btn>
           </div>
+          {(() => {
+            // v1.80: conferência de gols visível na ficha, só aviso —
+            // salvar nunca é bloqueado por divergência (decisão do dono).
+            if (partida.gols_marcados === null || partida.gols_marcados === undefined) return null;
+            const conf = conferenciaGolsPartida(partida,
+              [...(participacoes || []), ...(zeroFicha || [])], gols || []);
+            const chave = conf.status === "ok" ? "jogos.conferencia_ok"
+              : conf.status === "faltam" ? "jogos.conferencia_faltam"
+              : conf.status === "excedem" ? "jogos.conferencia_excedem"
+              : "jogos.conferencia_misto";
+            return (
+              <div role="status" style={{ marginTop:14, fontSize:13, lineHeight:1.5,
+                color: conf.status === "ok" ? C.win : C.gold,
+                background: (conf.status === "ok" ? C.win : C.gold) + "14",
+                border: `1px solid ${(conf.status === "ok" ? C.win : C.gold)}44`,
+                borderRadius:8, padding:"9px 12px" }}>
+                {tr(chave, { marcados: conf.marcados, placar: conf.placar,
+                  n: Math.abs(conf.diferenca || 0) })}
+              </div>
+            );
+          })()}
         </Card>
       )}
 
@@ -1401,7 +1456,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
             <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>
               {tr((participacoes || []).length === 1 ? "jogos.escalacao_titulo_sing" : "jogos.escalacao_titulo_plur", { n: (participacoes || []).length })}
             </div>
-            <Btn onClick={() => setModalEscalacao(true)}>{tr("jogos.add_jogador_btn")}</Btn>
+            {!readOnly && <Btn onClick={() => setModalEscalacao(true)}>{tr("jogos.add_jogador_btn")}</Btn>}
           </div>
           {(participacoes || []).length === 0
             ? <div style={{ color: C.dim, fontSize: 13 }}>{tr("jogos.nenhum_jogador_add")}</div>
@@ -1421,13 +1476,13 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                         <td data-label="#" style={{ padding: "10px 12px" }}><CamisaCell pa={pa} reload={reloadPart} show={show} readOnly={readOnly} /></td>
                         <td className="td-titulo" style={{ padding: "10px 12px", fontWeight: 700 }}>{pa.jogador?.apelido || pa.jogador?.nome}</td>
                         <td data-label={tr("jogos.col_posicao")} style={{ padding: "10px 12px" }}><PosicaoCell pa={pa} posicoes={posicoes} reload={reloadPart} show={show} readOnly={readOnly} /></td>
-                        <td data-label={tr("jogos.col_titular")} style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="titular" reload={reloadPart} show={show} idTime={idTime} limiteTitulares={limiteTitularesFicha} titularesAtuais={(participacoes||[]).filter(x=>x.titular==="S"&&x.id_jogador>0).length} /></td>
-                        <td data-label={tr("jogos.col_capitao")} style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="capitao" reload={reloadPart} show={show} exclusivo /></td>
-                        <td data-label="🟨" style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_amarelo" reload={reloadPart} show={show} /></td>
-                        <td data-label="🟥" style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_vermelho" reload={reloadPart} show={show} /></td>
-                        <td data-label={tr("jogos.badge_gc")} style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="gols_contra" reload={reloadPart} show={show} /></td>
+                        <td data-label={tr("jogos.col_titular")} style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="titular" reload={reloadPart} show={show} readOnly={readOnly} idTime={idTime} limiteTitulares={limiteTitularesFicha} titularesAtuais={(participacoes||[]).filter(x=>x.titular==="S"&&x.id_jogador>0).length} /></td>
+                        <td data-label={tr("jogos.col_capitao")} style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="capitao" reload={reloadPart} show={show} readOnly={readOnly} exclusivo /></td>
+                        <td data-label="🟨" style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_amarelo" reload={reloadPart} show={show} readOnly={readOnly} /></td>
+                        <td data-label="🟥" style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_vermelho" reload={reloadPart} show={show} readOnly={readOnly} /></td>
+                        <td data-label={tr("jogos.badge_gc")} style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="gols_contra" reload={reloadPart} show={show} readOnly={readOnly} /></td>
                         <td className="td-acoes" style={{ padding: "10px 12px" }}>
-                          <button onClick={() => !readOnly && removerParticipacao(pa.id_participacao)} aria-label={tr("jogos.remover_jogador_aria")} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>
+                          {!readOnly && <button onClick={() => removerParticipacao(pa.id_participacao)} aria-label={tr("jogos.remover_jogador_aria")} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>}
                         </td>
                       </tr>
                     ))}
@@ -1463,7 +1518,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
             <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>
               {tr("jogos.gols_titulo", { n: (gols || []).length })}
             </div>
-            <Btn onClick={() => { setEditGol(null); setModalGol(true); }}>{tr("jogos.registrar_gol_btn")}</Btn>
+            {!readOnly && <Btn onClick={() => { setEditGol(null); setModalGol(true); }}>{tr("jogos.registrar_gol_btn")}</Btn>}
           </div>
           {(gols || []).length === 0
             ? <div style={{ color: C.dim, fontSize: 13 }}>{tr("jogos.nenhum_gol")}</div>
@@ -1485,7 +1540,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                         {assist && <span style={{ color: C.win, fontSize: 13, marginLeft: 8 }}>🅰️ {assist.apelido || assist.nome}</span>}
                       </div>
                       <span style={{ color: C.dim, fontSize: 13 }}>{tr("jogos.periodo_minuto", { periodo: g.periodo, minuto: g.minuto })}</span>
-                      <button onClick={() => !readOnly && removerGol(g.id_gol)} aria-label={tr("jogos.remover_gol_aria")} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>
+                      {!readOnly && <button onClick={() => removerGol(g.id_gol)} aria-label={tr("jogos.remover_gol_aria")} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>}
                     </div>
                   );
                 })}
@@ -1661,7 +1716,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
       )}
 
       {/* Modais */}
-      {modalSubst && (
+      {!readOnly && modalSubst && (
         <Modal title={tr("jogos.subst_modal_titulo")} onClose={() => setModalSubst(null)} size="sm">
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
             <Select label={tr("jogos.quem_saiu")} value={modalSubst.sai} onChange={e=>setModalSubst(m=>({...m, sai:e.target.value, erro:""}))}>
@@ -1694,7 +1749,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           </div>
         </Modal>
       )}
-      {editDados && (
+      {!readOnly && editDados && (
         <Modal title={tr("jogos.editar_dados_titulo")} onClose={() => setEditDados(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
@@ -1713,7 +1768,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           </div>
         </Modal>
       )}
-      {modalAdv && (
+      {!readOnly && modalAdv && (
         <Modal title={partida.id_adversario || p0.id_adversario ? tr("jogos.trocar_remover_adv_titulo") : tr("jogos.definir_adv_titulo")} onClose={() => setModalAdv(false)}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <Select label={tr("comum.adversario")} value={advSel} onChange={e => setAdvSel(e.target.value)}>
@@ -1728,7 +1783,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           </div>
         </Modal>
       )}
-      {modalMovP && (
+      {!readOnly && modalMovP && (
         <Modal title={tr("jogos.lancar_mov_partida_titulo")} onClose={() => setModalMovP(false)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Select label={tr("jogos.tipo_receita_despesa_label")} value={formMovP.id_tipo_movimento} onChange={e=>setFormMovP(f=>({...f,id_tipo_movimento:e.target.value}))}>
@@ -1752,7 +1807,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           </div>
         </Modal>
       )}
-      {modalEscalacao && (
+      {!readOnly && modalEscalacao && (
         <Modal title={tr("jogos.add_jogador_titulo")} onClose={() => setModalEscalacao(false)}>
           <FormEscalacao
             partida={partida}
@@ -1767,7 +1822,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           />
         </Modal>
       )}
-      {modalGol && (
+      {!readOnly && modalGol && (
         <Modal title={tr("jogos.registrar_gol_titulo")} onClose={() => setModalGol(false)}>
           <FormGol
             partida={partida}
@@ -1784,7 +1839,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
 }
 
 // ── Células editáveis da escalação ────────────────────────────
-export function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteTitulares=null, titularesAtuais=0, idTime=null }) {
+export function ToggleCell({ pa, field, reload, show, readOnly = false, exclusivo = false, limiteTitulares=null, titularesAtuais=0, idTime=null }) {
   const { t: tr } = useIdioma();
   const [val, setVal]     = useState(pa[field]);
   const [saving, setSaving] = useState(false);
@@ -1822,12 +1877,12 @@ export function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteT
     finally { setSaving(false); }
   }
   return (
-    <button onClick={toggle} disabled={saving} aria-pressed={val === "S"} aria-label={field === "titular" ? tr("jogos.col_titular") : tr("jogos.col_capitao")} style={{ background: val === "S" ? C.win + "33" : C.surf2, border: `1px solid ${val === "S" ? C.win : C.border}`, borderRadius: 6, padding: "3px 10px", color: val === "S" ? C.win : C.dim, fontFamily: "inherit", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
+    <button onClick={toggle} disabled={saving || readOnly} aria-pressed={val === "S"} aria-label={field === "titular" ? tr("jogos.col_titular") : tr("jogos.col_capitao")} style={{ background: val === "S" ? C.win + "33" : C.surf2, border: `1px solid ${val === "S" ? C.win : C.border}`, borderRadius: 6, padding: "3px 10px", color: val === "S" ? C.win : C.dim, fontFamily: "inherit", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
       {val === "S" ? tr("comum.sim") : tr("comum.nao")}
     </button>
   );
 }
-export function NumCell({ pa, field, reload, show }) {
+export function NumCell({ pa, field, reload, show, readOnly = false }) {
   const { t: tr } = useIdioma();
   const [val, setVal]     = useState(pa[field] || 0);
   const [saving, setSaving] = useState(false);
@@ -1847,9 +1902,9 @@ export function NumCell({ pa, field, reload, show }) {
   }
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-      <button onClick={() => change(val - 1)} disabled={val <= 0 || saving} aria-label={tr("jogos.diminuir_aria")} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>−</button>
+      <button onClick={() => change(val - 1)} disabled={val <= 0 || saving || readOnly} aria-label={tr("jogos.diminuir_aria")} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>−</button>
       <span style={{ minWidth: 16, textAlign: "center", fontWeight: 700, color: val > 0 ? C.cream : C.dim }}>{val}</span>
-      <button onClick={() => change(val + 1)} disabled={saving} aria-label={tr("jogos.aumentar_aria")} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>+</button>
+      <button onClick={() => change(val + 1)} disabled={saving || readOnly} aria-label={tr("jogos.aumentar_aria")} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>+</button>
     </div>
   );
 }
@@ -2017,13 +2072,13 @@ export function FormEscalacao({ partida, jogadores, posicoes, participacoes, meu
           {tr("jogos.titulares_contador", { atuais: titularesAtuais, limite: numeroTitulares })}{escalacaoCompleta ? tr("jogos.titulares_completa_nota") : ""}
         </div>
       )}
-      <Select label={tr("jogos.jogador_obrigatorio_label")} value={form.id_jogador} onChange={e => set("id_jogador", e.target.value)}>
+      <Select label={tr("jogos.jogador_obrigatorio_label")} disabled={readOnly} value={form.id_jogador} onChange={e => set("id_jogador", e.target.value)}>
         <option value="">{tr("comum.selecione")}</option>
         {disponiveis.map(j => <option key={j.id_jogador} value={j.id_jogador}>#{j.camisa} — {j.apelido || j.nome}</option>)}
       </Select>
       <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Input label={tr("jogos.camisa_label")} value={form.camisa} onChange={e => set("camisa", e.target.value)} />
-        <Select label={tr("jogos.col_posicao")} value={form.id_posicao} onChange={e => set("id_posicao", e.target.value)}>
+        <Input label={tr("jogos.camisa_label")} disabled={readOnly} value={form.camisa} onChange={e => set("camisa", e.target.value)} />
+        <Select label={tr("jogos.col_posicao")} disabled={readOnly} value={form.id_posicao} onChange={e => set("id_posicao", e.target.value)}>
           <option value="">{tr("comum.selecione")}</option>
           {(() => {
             // IDs que são grupos-pai (têm filhas) — esses não são selecionáveis, só organizam.
@@ -2037,10 +2092,10 @@ export function FormEscalacao({ partida, jogadores, posicoes, participacoes, meu
         </Select>
       </div>
       <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Select label={tr("jogos.col_titular")} value={form.titular} onChange={e => set("titular", e.target.value)}>
+        <Select label={tr("jogos.col_titular")} disabled={readOnly} value={form.titular} onChange={e => set("titular", e.target.value)}>
           <option value="S" disabled={escalacaoCompleta}>{escalacaoCompleta ? tr("jogos.sim_completo") : tr("comum.sim")}</option><option value="N">{tr("comum.nao")}</option>
         </Select>
-        <Select label={tr("jogos.col_capitao")} value={form.capitao} onChange={e => set("capitao", e.target.value)}>
+        <Select label={tr("jogos.col_capitao")} disabled={readOnly} value={form.capitao} onChange={e => set("capitao", e.target.value)}>
           <option value="N">{tr("comum.nao")}</option><option value="S">{tr("comum.sim")}</option>
         </Select>
       </div>
@@ -2114,7 +2169,7 @@ export function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOn
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {dialogo}
-      <Select label={tr("jogos.quem_fez_gol_label")} value={form.id_participacao}
+      <Select label={tr("jogos.quem_fez_gol_label")} disabled={readOnly} value={form.id_participacao}
         onChange={e => {
           const v = e.target.value;
           // se o novo autor era o assistente escolhido, limpa a assistência
@@ -2132,19 +2187,19 @@ export function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOn
         </div>
       )}
       <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Select label={tr("jogos.periodo_label")} value={form.periodo} onChange={e => set("periodo", e.target.value)}>
+        <Select label={tr("jogos.periodo_label")} disabled={readOnly} value={form.periodo} onChange={e => set("periodo", e.target.value)}>
           {Array.from({ length: qtdPeriodos }, (_, i) => i + 1).map(n => <option key={n} value={n}>{tr("jogos.periodo_n", { n })}</option>)}
         </Select>
-        <Input label={tr("jogos.minuto_padrao_label", { min: minPorPeriodo })} type="number" min="1" value={form.minuto} onChange={e => set("minuto", e.target.value)} />
+        <Input label={tr("jogos.minuto_padrao_label", { min: minPorPeriodo })} type="number" min="1" disabled={readOnly} value={form.minuto} onChange={e => set("minuto", e.target.value)} />
       </div>
       {!ehAdversario && (
         <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           {form.gol_contra !== "S" && (
-            <Select label={tr("jogos.penalti_label")} value={form.penalti} onChange={e => set("penalti", e.target.value)}>
+            <Select label={tr("jogos.penalti_label")} disabled={readOnly} value={form.penalti} onChange={e => set("penalti", e.target.value)}>
               <option value="N">{tr("comum.nao")}</option><option value="S">{tr("comum.sim")}</option>
             </Select>
           )}
-          <Select label={tr("jogos.gol_contra_label")} value={form.gol_contra}
+          <Select label={tr("jogos.gol_contra_label")} disabled={readOnly} value={form.gol_contra}
             onChange={e => {
               const v = e.target.value;
               // gol contra não é pênalti nem tem assistência: limpa os dois
@@ -2155,7 +2210,7 @@ export function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOn
         </div>
       )}
       {!ehAdversario && form.gol_contra !== "S" && (
-        <Select label={tr("jogos.assistencia_opcional_label")} value={form.id_assistente} onChange={e => set("id_assistente", e.target.value)}>
+        <Select label={tr("jogos.assistencia_opcional_label")} disabled={readOnly} value={form.id_assistente} onChange={e => set("id_assistente", e.target.value)}>
           <option value="">{tr("jogos.sem_assistencia")}</option>
           {assistentesElegiveis.map(pa => <option key={pa.id_participacao} value={pa.id_jogador}>#{pa.camisa} — {pa.jogador?.apelido || pa.jogador?.nome}</option>)}
         </Select>
@@ -2173,10 +2228,20 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
   const { confirmar, dialogo } = useConfirm();
   // Busca TODOS os links deste item (pode haver duplicado antigo): o vigente é
   // o mais recente, mas as respostas de qualquer um deles contam na lista.
-  const { data: links, reload } = useQuery(
-    () => (tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,token,tipo,id_ref,id_time,expira_em,criado_em&order=id_link.desc`) : Promise.resolve([]),
-    [tipo, idRef]
+  // Somente leitura (demo): resumo sem token via RPC; token só quem edita lê
+  // (policy sel_editor). Quem tem o link confirma presença — não vaza na vitrine.
+  const { data: resumoRO, error: erroResumoRO, loading: carregandoResumoRO, reload: reloadRO } = useQuery(
+    () => (readOnly && tipo && idRef) ? api.post("rpc/link_confirmacao_resumo", { p_tipo: tipo, p_id_ref: idRef }) : Promise.resolve(null),
+    [readOnly, tipo, idRef]
   );
+  const { data: linksEdit, reload: reloadEdit } = useQuery(
+    () => (!readOnly && tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,token,tipo,id_ref,id_time,expira_em,criado_em&order=id_link.desc`) : Promise.resolve([]),
+    [readOnly, tipo, idRef]
+  );
+  // v1.81.3: falha/sem permissão no resumo NUNCA vira "nenhum link" (vazio mascarado)
+  const erroResumo = readOnly ? (erroResumoRO || (resumoRO?.erro ? tr("comum.erro_leitura") : null)) : null;
+  const links = readOnly ? (resumoRO?.links || []) : linksEdit;
+  const reload = readOnly ? reloadRO : reloadEdit;
   const [gerando, setGerando] = useState(false);
   const [revogando, setRevogando] = useState(false);
   const link = links?.[0];
@@ -2215,10 +2280,11 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
   }
   // Respostas do link: colunas explicitas sem embed/ordenação por coluna incerta e SEM
   // engolir erro — antes qualquer falha virava [] e a lista sumia em silêncio.
-  const { data: confsLink, error: erroConfs, loading: carregandoConfs, reload: reloadConfs } = useQuery(
-    () => idsLinks.length ? api.get(`confirmacao_presenca?id_link=in.(${idsLinks.join(",")})&select=id_confirmacao,id_link,id_jogador,nome_convidado,status,observacao,respondido_em`) : Promise.resolve([]),
-    [idsLinks.join(",")]
+  const { data: confsEdit, error: erroConfs, loading: carregandoConfs, reload: reloadConfs } = useQuery(
+    () => (!readOnly && idsLinks.length) ? api.get(`confirmacao_presenca?id_link=in.(${idsLinks.join(",")})&select=id_confirmacao,id_link,id_jogador,nome_convidado,status,observacao,respondido_em`) : Promise.resolve([]),
+    [readOnly, idsLinks.join(",")]
   );
+  const confsLink = readOnly ? (resumoRO?.respostas || []) : confsEdit;
   const idsJogadores = [...new Set((confsLink || []).map(c => c.id_jogador).filter(Boolean))];
   const { data: jogadoresConfs } = useQuery(
     () => idsJogadores.length ? api.get(`jogador?id_jogador=in.(${idsJogadores.join(",")})&select=id_jogador,nome,apelido`) : Promise.resolve([]),
@@ -2248,7 +2314,11 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
     <Wrap style={embutido ? {} : { background:C.surf2 }}>
       {dialogo}
       <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:10 }}>{tr("link.titulo")}</div>
-      {!link ? (
+      {erroResumo ? (
+        <div role="alert" style={{ fontSize:13, color:C.loss }}>⚠️ {tr("comum.erro_leitura")} <button onClick={reloadRO} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:13, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></div>
+      ) : readOnly && carregandoResumoRO && !resumoRO ? (
+        <div style={{ fontSize:13, color:C.dim }}>{tr("link.carregando_respostas")}</div>
+      ) : !link ? (
         readOnly
           ? <div style={{ fontSize:13, color:C.dim }}>{tr("link.nenhum")}</div>
           : (
@@ -2273,13 +2343,13 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
             {erroConfs ? (
               <span role="alert" style={{ color:C.loss }}>{tr("link.erro_respostas", { erro: erroConfs })} <button onClick={reloadConfs} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:12, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></span>
             ) : carregandoConfs && !confsLink ? tr("link.carregando_respostas")
-            : respostas.length === 0 ? tr("link.nenhuma_resposta")
+            : respostas.length === 0 ? tr(readOnly ? "link.nenhuma_resposta_ro" : "link.nenhuma_resposta")
             : grupos.filter(g => g.lista.length > 0).map(g => (
                 <span key={g.status}><b style={{color:g.cor}}>{g.titulo} ({g.lista.length}):</b> {g.lista.map(rotulo).join(", ")}<br/></span>
               ))}
           </div>
           <div style={{ fontSize:11, color:C.dim }}>
-            {(() => { const efetiva = expiracaoEfetivaLink(link.expira_em, dataRef); return efetiva ? tr("link.expira", { data: `${new Date(efetiva).toLocaleDateString(localeAtual(idioma))} ${new Date(efetiva).toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit"})}` }) : tr("link.sem_expiracao"); })()} {tr("link.qualquer_pessoa")}
+            {(() => { const efetiva = expiracaoEfetivaLink(link.expira_em, dataRef); return efetiva ? tr("link.expira", { data: `${new Date(efetiva).toLocaleDateString(localeAtual(idioma))} ${new Date(efetiva).toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit"})}` }) : tr("link.sem_expiracao"); })()} {!readOnly && tr("link.qualquer_pessoa")}
           </div>
         </div>
       )}
@@ -2298,6 +2368,8 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
   const { confirmar, dialogo } = useConfirm();
   const [token, setToken] = useState(null);
   const [tally, setTally] = useState(null);
+  const [tallyErro, setTallyErro] = useState(null);
+  const [tallyCarregando, setTallyCarregando] = useState(false);
   const [abrindo, setAbrindo] = useState(false);
   const [modalCoroar, setModalCoroar] = useState(false);
   const [escolhaCraque, setEscolhaCraque] = useState(null);
@@ -2310,17 +2382,29 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
       if (r?.[0]?.token) setToken(r[0].token);
     } catch { /* best-effort */ }
   }
-  useEffect(() => { if (idRef) carregarToken(); /* eslint-disable-next-line */ }, [idRef]);
+  // Somente leitura (demo): nunca buscar o token — quem tem o link vota.
+  useEffect(() => { if (idRef && !readOnly) carregarToken(); /* eslint-disable-next-line */ }, [idRef, readOnly]);
 
-  // apuração (quando aberta/encerrada)
+  // apuração (quando aberta/encerrada) — v1.81.3: falha aparece como erro
+  // com tentar de novo, nunca como 0 votos (zerado mascarado da bateria).
   async function apurar(tk) {
-    const tkUso = tk || token; if (!tkUso) return;
+    const tkUso = tk || token; if (!tkUso && !readOnly) return;
+    setTallyCarregando(true); setTallyErro(null);
     try {
-      const r = await api.post("rpc/craque_apurar", { p_token: tkUso });
-      if (!r?.erro) setTally(r.resultado || []);
-    } catch { /* best-effort */ }
+      const r = readOnly
+        ? await api.post("rpc/craque_apurar_ref", { p_tipo: tipo, p_id_ref: idRef })
+        : await api.post("rpc/craque_apurar", { p_token: tkUso });
+      if (r?.erro) throw new Error(r.erro);
+      setTally(r?.resultado || []);
+    } catch (e) { setTallyErro(e.message || tr("comum.erro_leitura")); }
+    finally { setTallyCarregando(false); }
   }
-  useEffect(() => { if (token && (estado === "aberta" || estado === "encerrada")) apurar(token); /* eslint-disable-next-line */ }, [token, estado]);
+  useEffect(() => {
+    if (estado !== "aberta" && estado !== "encerrada") return;
+    if (readOnly) apurar(null); // sem token (RPC gated por 'ver')
+    else if (token) apurar(token);
+    /* eslint-disable-next-line */
+  }, [token, estado, readOnly, tipo, idRef]);
 
   async function garantirToken() {
     if (token) return token;
@@ -2495,8 +2579,11 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
       ) : estado === "aberta" ? (
         <>
           <div style={{ background: C.surf2, borderRadius: 8, padding: "10px 12px", fontSize: 12, color: C.dim, marginBottom: 14 }}>
-            {tr("craque.aberta_status_antes")}<b style={{ color: C.win }}>{tr("craque.aberta_negrito")}</b>{tr((tally || []).reduce((s, x) => s + Number(x.votos), 0) === 1 ? "craque.aberta_votos_sing" : "craque.aberta_votos_plur", { n: (tally || []).reduce((s, x) => s + Number(x.votos), 0) })}
+            {tr("craque.aberta_status_antes")}<b style={{ color: C.win }}>{tr("craque.aberta_negrito")}</b>{tallyErro ? "" : tallyCarregando && !tally ? tr("craque.apurando") : tr((tally || []).reduce((s, x) => s + Number(x.votos), 0) === 1 ? (readOnly ? "craque.aberta_votos_ro_sing" : "craque.aberta_votos_sing") : (readOnly ? "craque.aberta_votos_ro_plur" : "craque.aberta_votos_plur"), { n: (tally || []).reduce((s, x) => s + Number(x.votos), 0) })}
           </div>
+          {tallyErro && (
+            <div role="alert" style={{ fontSize:13, color:C.loss, marginBottom:14 }}>⚠️ {tr("comum.erro_leitura")} <button onClick={() => apurar(token)} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:13, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></div>
+          )}
           {ord.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
               {ord.map((x, i) => (
@@ -2515,8 +2602,8 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
               ))}
             </div>
           )}
-          {token && <input readOnly value={urlBase+token} aria-label={tr("craque.link_aria")} onFocus={e=>e.target.select()} style={{width:"100%",boxSizing:"border-box",background:C.bg,border:`1px solid ${C.border}`,borderRadius:6,color:C.cream,fontSize:12,padding:"8px 10px",fontFamily:"monospace",marginBottom:10}}/>}
-          <div style={{fontSize:11,color:C.dim,marginBottom:10}}>{tr("craque.qualquer_pessoa_vota")}</div>
+          {!readOnly && token && <input readOnly value={urlBase+token} aria-label={tr("craque.link_aria")} onFocus={e=>e.target.select()} style={{width:"100%",boxSizing:"border-box",background:C.bg,border:`1px solid ${C.border}`,borderRadius:6,color:C.cream,fontSize:12,padding:"8px 10px",fontFamily:"monospace",marginBottom:10}}/>}
+          {!readOnly && <div style={{fontSize:11,color:C.dim,marginBottom:10}}>{tr("craque.qualquer_pessoa_vota")}</div>}
           {!readOnly && (
             <div style={{ display: "flex", gap: 8 }}>
               <Btn variant="secondary" style={{ flex: 1 }} onClick={copiarLink}>{tr("craque.copiar_link_btn")}</Btn>
@@ -2547,7 +2634,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
         </>
       )}
 
-      {modalCoroar && (
+      {!readOnly && modalCoroar && (
         <Modal title={tr("craque.modal_coroar_titulo")} onClose={() => setModalCoroar(false)}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {empatados.length > 1 && (

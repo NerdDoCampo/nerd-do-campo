@@ -4,7 +4,9 @@ import re, html, os, tempfile
 # (sem fpdf2 no sistema: python3 -m venv /tmp/manvenv &&
 #  /tmp/manvenv/bin/pip install fpdf2 pillow &&
 #  /tmp/manvenv/bin/python docs/manuais/gerar_manuais.py)
-# Gera manual.pdf (PT), manual-en.pdf, manual-es.pdf e manual-super.pdf.
+# Gera manual.pdf (PT), manual-en.pdf e manual-es.pdf. O manual do Super
+# NAO vai pra public/ (v1.81): vira supabase/functions/manual-super/manual.ts,
+# servido so a superadmin logado pela Edge Function manual-super.
 # Idioma detectado pelo lang do HTML; capa, sumário e dicas localizados.
 # Visual: capa vibrante (opção C) + guia por tarefas (opção A),
 # nas cores reais do site (src/Conheca.jsx / Admin):
@@ -278,4 +280,10 @@ def gerar(html_path, pdf_path, com_imagens=False):
 gerar('docs/manuais/manual-usuario.html', 'public/manual.pdf', com_imagens=True)
 gerar('docs/manuais/manual-usuario-en.html', 'public/manual-en.pdf', com_imagens=True)
 gerar('docs/manuais/manual-usuario-es.html', 'public/manual-es.pdf', com_imagens=True)
-gerar('docs/manuais/manual-super.html', 'public/manual-super.pdf')
+# Manual do Super: embutido na Edge Function autenticada, fora de public/.
+import json as _json
+_html_super = open('docs/manuais/manual-super.html', encoding='utf-8').read()
+open('supabase/functions/manual-super/manual.ts', 'w', encoding='utf-8').write(
+    '// Gerado por docs/manuais/gerar_manuais.py — nao editar a mao.\n'
+    'export const MANUAL_SUPER_HTML = ' + _json.dumps(_html_super) + ';\n')
+print('supabase/functions/manual-super/manual.ts', len(_html_super), 'chars')

@@ -27,7 +27,9 @@ describe("versão consistente (bump completo)", () => {
   test("links dos manuais apontam pra versão atual", () => {
     expect(ler("src/admin/acompanhar.jsx")).toContain(`manualDoIdioma(idioma, "${versao}")`);
     expect(ler("src/Conheca.jsx")).toContain(`manualDoIdioma(idioma, "${versao}")`);
-    expect(ler("src/Super.jsx")).toContain(`/manual-super.pdf?v=${versao}`);
+    expect(ler("src/Super.jsx")).toContain("functions/v1/manual-super");
+    expect(ler("src/Super.jsx")).not.toContain("manual-super.pdf");
+    expect(fs.existsSync(path.join(process.cwd(), "public/manual-super.pdf"))).toBe(false);
   });
 
   test("título e versão dos manuais HTML", () => {
@@ -63,5 +65,101 @@ describe("contrato de consulta (v1.78)", () => {
     andar("src");
     const ofensores = arquivos.filter(a => /select=\*|\(\*\)/.test(ler(a)));
     expect(ofensores).toEqual([]);
+  });
+});
+
+describe("segurança v1.81 (auditoria v1.80.1)", () => {
+  test("demo recusada no autocadastro e na criação de usuário", () => {
+    expect(ler("supabase/functions/criar-time-self/index.ts")).toContain("vemtestar@nerddocampo.com.br");
+    expect(ler("supabase/functions/criar-usuario-time/index.ts")).toContain("vemtestar@nerddocampo.com.br");
+  });
+  test("aprovação não reseta senha de usuário existente", () => {
+    expect(ler("supabase/functions/criar-usuario-time/index.ts")).not.toContain("updateUserById");
+    expect(ler("src/Super.jsx")).toContain("vinculoExistia");
+    expect(ler("src/Super.jsx")).not.toContain("usuario_permissao?user_id=eq.${user_id}&id_time=eq.${id_time}`, { permitirZero:true }");
+  });
+  test("notificação exige segredo e lê conteúdo do banco", () => {
+    const f = ler("supabase/functions/notificar-solicitacao/index.ts");
+    expect(f).toContain("NOTIFICACAO_SECRET");
+    expect(f).toContain("x-notificacao-secret");
+    expect(f).toContain("solicitacao_time?id=eq.");
+  });
+  test("SQL v1.81 trava demo no Auth e exclui demo de superadmin", () => {
+    const sql = ler("docs/banco/v181-seguranca.sql.txt");
+    expect(sql).toContain("trg_proteger_conta_demo");
+    expect(sql).toContain("not public.eh_conta_demo()");
+    expect(sql).toContain("__NOTIFICACAO_SECRET__");
+  });
+});
+
+describe("P0 + vitrine v1.81.1 (escopo v1.80.2)", () => {
+  test("SQL: FK encontro RESTRICT e token só quem edita lê", () => {
+    const sql = ler("docs/banco/v1811-p0-vitrine.sql.txt");
+    expect(sql).toContain("on delete restrict");
+    expect(sql).toContain("create policy sel_editor on public.link_craque");
+    expect(sql).toContain("create policy sel_editor on public.link_confirmacao");
+    expect(sql).toContain("craque_apurar_ref");
+    expect(sql).toContain("link_confirmacao_resumo");
+    expect(ler("docs/banco/schema.sql.txt")).not.toContain("encontro_id_temporada_fkey FOREIGN KEY (id_temporada) REFERENCES temporada(id_temporada) ON DELETE CASCADE");
+  });
+  test("front somente-leitura não busca nem exibe token do Craque/presença", () => {
+    const jogos = ler("src/admin/jogos.jsx");
+    expect(jogos).toContain("rpc/craque_apurar_ref");
+    expect(jogos).toContain("rpc/link_confirmacao_resumo");
+    expect(jogos).toContain("{!readOnly && token && <input");
+    expect(ler("src/admin/eventos.jsx")).toContain("rpc/links_confirmacao_eventos");
+  });
+  test("excluir temporada pré-checa histórico e autocadastro limpa sessão antiga", () => {
+    const cad = ler("src/admin/cadastros.jsx");
+    expect(cad).toContain("excluirTemporada");
+    expect(cad).toContain("encontro?id_temporada=eq.");
+    expect(ler("src/App.jsx")).toContain('sessionStorage.removeItem("ndc_token")');
+  });
+});
+
+describe("demo somente leitura honesta v1.81.2 (bateria v1.81.1)", () => {
+  test("placar da ficha travado com aviso em somente leitura", () => {
+    const jogos = ler("src/admin/jogos.jsx");
+    expect(jogos).toContain('disabled={savingPlacar || readOnly}');
+    expect(jogos).toContain('readOnly ? tr("comum.somente_leitura") : tr("jogos.salvar_placar")');
+    expect(jogos).toContain("{!readOnly && <Btn onClick={onNova}>");
+  });
+  test("importar/upload somem em somente leitura, exportar fica", () => {
+    const comp = ler("src/admin/compartilhado.jsx");
+    expect(comp).toContain("function BotoesImportExport({ onExportar, onImportar, loadingImport, readOnly = false })");
+    expect(comp).toContain("function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readOnly = false })");
+    expect(comp).toContain("if (!resultado || readOnly) return null;");
+    for (const arq of ["src/admin/cadastros.jsx", "src/admin/configuracao.jsx", "src/admin/encontros.jsx", "src/admin/jogos.jsx"]) {
+      expect(ler(arq)).toContain("readOnly={readOnly}");
+    }
+  });
+  test("configuração, avaliar e modo de gol travados; editar jogador vira ver", () => {
+    expect(ler("src/admin/configuracao.jsx")).toContain('<ImageUpload readOnly={readOnly}');
+    expect(ler("src/admin/acompanhar.jsx")).toContain("if (readOnly || definido || time?.modo_gol) return null;");
+    expect(ler("src/admin/acompanhar.jsx")).toContain("disabled={readOnly || enviando");
+    expect(ler("src/admin/cadastros.jsx")).toContain('readOnly ? t("comum.ver") : t("comum.editar")');
+    expect(ler("src/Admin.jsx")).toContain('readOnly={!canEdit("avaliar")}');
+  });
+});
+
+describe("apuração/resumo sem token v1.81.3 (bateria v1.81.2)", () => {
+  test("RPCs de leitura da vitrine liberadas pra demo na trava do front", () => {
+    const comp = ler("src/admin/compartilhado.jsx");
+    for (const rpc of ["rpc/craque_apurar_ref", "rpc/link_confirmacao_resumo", "rpc/links_confirmacao_eventos"]) {
+      expect(comp).toContain(`"${rpc}"`);
+    }
+    expect(comp).toContain("export const RPC_LEITURA_DEMO");
+  });
+  test("erro de apuração/resumo aparece, nunca vira zerado/vazio mascarado", () => {
+    const jogos = ler("src/admin/jogos.jsx");
+    expect(jogos).toContain("tallyErro");
+    expect(jogos).toContain("erroResumo");
+    expect(jogos).toContain('"craque.aberta_votos_ro_plur"');
+    expect(jogos).toContain('tr(readOnly ? "link.nenhuma_resposta_ro"');
+    for (const lang of ["pt", "en", "es"]) {
+      const dic = ler(`src/i18n/${lang}.js`);
+      expect(dic).toContain('"craque.aberta_votos_ro_plur"');
+      expect(dic).toContain('"link.nenhuma_resposta_ro"');
+    }
   });
 });

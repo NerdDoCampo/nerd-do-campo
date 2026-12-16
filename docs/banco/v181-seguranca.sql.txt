@@ -1,0 +1,111 @@
+-- v1.81.0 seguranca que vaza (auditoria v1.80.1, achados altos 1-3 e 10).
+-- Idempotente. Ordem: SQL antes do codigo/Edge Functions.
+-- ATENCAO: substituir __NOTIFICACAO_SECRET__ pelo segredo gerado e cadastrar
+-- o mesmo valor como secret NOTIFICACAO_SECRET da Edge Function
+-- notificar-solicitacao ANTES de deployar a funcao nova. O segredo nao
+-- fica versionado no repo.
+
+-- ═══════ 1. CONTA DEMO TRAVADA NO AUTH ═══════
+-- A senha da demo e publica. Sem trava, qualquer pessoa logada nela troca
+-- senha/e-mail via Auth e derruba a demonstracao (e troca de e-mail faz
+-- eh_conta_demo() deixar de reconhecer a conta). Trigger em auth.users
+-- barra troca de e-mail/senha e exclusao da conta demo. Manutencao
+-- legitima (rotacionar a senha da demo): desabilitar o trigger, trocar,
+-- reabilitar — ato consciente do dono no banco.
+create or replace function public.proteger_conta_demo()
+returns trigger language plpgsql security definer set search_path to 'public' as $f$
+begin
+  if tg_op = 'DELETE' then
+    if lower(coalesce(old.email,'')) = 'vemtestar@nerddocampo.com.br' then
+      raise exception 'conta demo protegida: exclusao barrada (v1.81)';
+    end if;
+    return old;
+  end if;
+  if lower(coalesce(old.email,'')) = 'vemtestar@nerddocampo.com.br'
+     and (new.email is distinct from old.email
+          or new.encrypted_password is distinct from old.encrypted_password) then
+    raise exception 'conta demo protegida: e-mail/senha nao mudam (v1.81)';
+  end if;
+  return new;
+end $f$;
+drop trigger if exists trg_proteger_conta_demo on auth.users;
+create trigger trg_proteger_conta_demo
+  before update or delete on auth.users
+  for each row execute function public.proteger_conta_demo();
+
+-- Demo nunca e superadmin, mesmo se alguem gravar o papel por engano.
+create or replace function public.is_superadmin()
+returns boolean language sql stable security definer set search_path to 'public' as $f$
+  select not public.eh_conta_demo() and exists (
+    select 1 from public.usuario_time
+    where user_id = (select auth.uid()) and role = 'superadmin'
+  )
+$f$;
+
+-- ═══════ 2. APROVACAO SEM RESETAR NINGUEM ═══════
+-- criar_admin_time: recusa e-mail demo, vinculo novo nasce nao-dono e o
+-- retorno diz ja_existia (o front usa isso para nao tocar permissoes,
+-- dono, telefone nem senha provisoria de vinculo existente).
+create or replace function public.criar_admin_time(p_email text, p_id_time integer, p_role text default 'admin'::text)
+returns jsonb language plpgsql security definer set search_path to 'public' as $f$
+declare
+  v_user_id uuid;
+  v_existe_id integer;
+begin
+  if not public.is_superadmin() then
+    raise exception 'Acesso negado. Apenas superadmins podem criar admins.';
+  end if;
+  if lower(trim(coalesce(p_email,''))) = 'vemtestar@nerddocampo.com.br' then
+    return jsonb_build_object('success', false,
+      'error', 'E-mail reservado para a demonstracao.');
+  end if;
+  select id into v_user_id from auth.users
+   where lower(trim(email)) = lower(trim(p_email)) limit 1;
+  if v_user_id is null then
+    return jsonb_build_object('success', false,
+      'error', 'O e-mail ' || p_email || ' ainda nao existe no Supabase Auth.');
+  end if;
+  select id into v_existe_id from public.usuario_time
+   where user_id = v_user_id and id_time = p_id_time limit 1;
+  if v_existe_id is not null then
+    return jsonb_build_object('success', true, 'user_id', v_user_id,
+      'id_time', p_id_time, 'ja_existia', true);
+  end if;
+  insert into public.usuario_time (user_id, id_time, role, eh_dono)
+  values (v_user_id, p_id_time, p_role, false);
+  return jsonb_build_object('success', true, 'user_id', v_user_id,
+    'id_time', p_id_time, 'ja_existia', false);
+exception when others then
+  return jsonb_build_object('success', false, 'error', sqlerrm);
+end $f$;
+
+-- ═══════ 3. NOTIFICACAO AUTENTICADA ═══════
+-- Trigger passa a enviar x-notificacao-secret; a Edge Function valida
+-- contra o secret NOTIFICACAO_SECRET e busca o conteudo no banco.
+-- Preserva o Authorization atual do trigger (extraido da definicao viva).
+do $$
+declare
+  v_def text;
+  v_auth text;
+  v_url text;
+begin
+  select pg_get_triggerdef(oid) into v_def from pg_trigger
+   where tgname = 'nova-solicitacao' and tgrelid = 'public.solicitacao_time'::regclass;
+  if v_def is null then
+    raise notice 'v1.81: trigger nova-solicitacao ausente, nada a fazer';
+    return;
+  end if;
+  v_auth := substring(v_def from '"Authorization":"Bearer ([^"]+)"');
+  v_url := substring(v_def from 'http_request\(''([^'']+)''');
+  if v_url is null then
+    raise exception 'v1.81: nao consegui ler a URL do trigger nova-solicitacao';
+  end if;
+  execute 'drop trigger if exists "nova-solicitacao" on public.solicitacao_time';
+  execute format(
+    'create trigger "nova-solicitacao" after insert on public.solicitacao_time '
+    'for each row execute function supabase_functions.http_request(%L, %L, %L, %L, %L)',
+    v_url, 'POST',
+    '{"Content-type":"application/json","Authorization":"Bearer ' || coalesce(v_auth,'') ||
+      '","x-notificacao-secret":"__NOTIFICACAO_SECRET__"}',
+    '{}', '5000');
+end $$;

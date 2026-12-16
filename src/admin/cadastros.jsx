@@ -53,7 +53,7 @@ export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar
                   </div>
                 </div>
                 <div style={{ display:"flex", flexDirection:"column", gap:8, flexShrink:0 }}>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => onEditar(j)}>{t("comum.editar")}</Btn>
+                  <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => onEditar(j)}>{readOnly ? t("comum.ver") : t("comum.editar")}</Btn>
                   {!j.data_fim && !readOnly && <Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => onInativar(j)}>{t("comum.inativar")}</Btn>}
                   {j.data_fim && !readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", color:C.win, borderColor:C.win }} onClick={() => onReativar(j)}>{t("comum.reativar")}</Btn>}
                 </div>
@@ -297,7 +297,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       {dialogo}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
-        <BotoesImportExport
+        <BotoesImportExport readOnly={readOnly}
           onExportar={() => exportarExcel(
             (jogadores||[]).filter(j=>!j.data_fim).map(j => ({...j, posicao_nome: nomePosicaoLimpo(j.posicao?.nome), mensalidade_individual: excecaoAtual(j) ?? ""})),
             [
@@ -361,7 +361,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
       </div>
       <Input placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
         aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
-      <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
+      <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       {(ativos.length > 0 || inativos.length > 0) && (
         <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
           <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{t("comum.ordenar")}</span>
@@ -424,22 +424,22 @@ export function CrudJogadores({ idTime, show, readOnly }) {
         </Modal>
       )}
       {modal && (
-        <Modal title={modal === "novo" ? t("cadjogadores.modal_novo") : t("cadjogadores.modal_editar")} onClose={() => setModal(null)} size="lg">
+        <Modal title={modal === "novo" ? t("cadjogadores.modal_novo") : readOnly ? t("comum.ver") : t("cadjogadores.modal_editar")} onClose={() => setModal(null)} size="lg">
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <ImageUpload
+              <ImageUpload readOnly={readOnly}
               label={t("cadjogadores.foto")}
               value={form.foto_url||""}
               onUpload={url => set("foto_url", url)}
               bucket="jogadores"
               nomeArquivo={`jogador_${form.id_jogador||"novo_"+Date.now()}`}
             />
-            <Input label={t("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} />
-              <Input label={t("cadjogadores.lbl_apelido")} value={form.apelido||""} onChange={e => set("apelido", e.target.value)} />
+            <Input disabled={readOnly} label={t("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} />
+              <Input disabled={readOnly} label={t("cadjogadores.lbl_apelido")} value={form.apelido||""} onChange={e => set("apelido", e.target.value)} />
             </div>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label={t("cadjogadores.camisa")} value={form.camisa||""} onChange={e => set("camisa", e.target.value)} />
-              <Select label={t("cadjogadores.lbl_posicao")} value={form.id_posicao||""} onChange={e => set("id_posicao", e.target.value)}>
+              <Input disabled={readOnly} label={t("cadjogadores.camisa")} value={form.camisa||""} onChange={e => set("camisa", e.target.value)} />
+              <Select disabled={readOnly} label={t("cadjogadores.lbl_posicao")} value={form.id_posicao||""} onChange={e => set("id_posicao", e.target.value)}>
                 <option value="">{t("comum.selecione")}</option>
                 {(() => {
                   const idsComFilhas = new Set(posicoes.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
@@ -448,7 +448,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
                     .map(p => <option key={p.id_posicao} value={p.id_posicao}>{nomePosicaoExibicao(t, p.nome)}</option>);
                 })()}
               </Select>
-              <Select label={t("cadjogadores.forca_sorteio")} value={form.forca||2} onChange={e => set("forca", e.target.value)}>
+              <Select disabled={readOnly} label={t("cadjogadores.forca_sorteio")} value={form.forca||2} onChange={e => set("forca", e.target.value)}>
                 <option value={1}>{NIVEIS_FORCA[1].estrelas} {t("cadjogadores.forca_nome_1")}</option>
                 <option value={2}>{NIVEIS_FORCA[2].estrelas} {t("cadjogadores.forca_nome_2")}</option>
                 <option value={3}>{NIVEIS_FORCA[3].estrelas} {t("cadjogadores.forca_nome_3")}</option>
@@ -456,7 +456,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
               </Select>
             </div>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label={t("cadjogadores.data_nascimento")} type="date" value={form.data_nascimento ? String(form.data_nascimento).split("T")[0] : ""} onChange={e => set("data_nascimento", e.target.value)} />
+              <Input disabled={readOnly} label={t("cadjogadores.data_nascimento")} type="date" value={form.data_nascimento ? String(form.data_nascimento).split("T")[0] : ""} onChange={e => set("data_nascimento", e.target.value)} />
             </div>
             {posicoes.length === 0 && (
               <div style={{ fontSize:12, color:C.gold, marginTop:-4 }}>
@@ -464,17 +464,17 @@ export function CrudJogadores({ idTime, show, readOnly }) {
               </div>
             )}
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label={t("cadjogadores.lbl_telefone")} value={form.telefone||""} onChange={e => set("telefone", e.target.value)} />
-              <Input label={t("cadjogadores.lbl_email")} type="email" value={form.email||""} onChange={e => set("email", e.target.value)} />
+              <Input disabled={readOnly} label={t("cadjogadores.lbl_telefone")} value={form.telefone||""} onChange={e => set("telefone", e.target.value)} />
+              <Input disabled={readOnly} label={t("cadjogadores.lbl_email")} type="email" value={form.email||""} onChange={e => set("email", e.target.value)} />
             </div>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              <Input label={t("cadjogadores.data_inicio")} type="date" value={form.data_inicio||""} onChange={e => set("data_inicio", e.target.value)} />
-              <Input label={t("cadjogadores.lbl_mensalidade_individual")} type="number" min="0" step="0.01"
+              <Input disabled={readOnly} label={t("cadjogadores.data_inicio")} type="date" value={form.data_inicio||""} onChange={e => set("data_inicio", e.target.value)} />
+              <Input disabled={readOnly} label={t("cadjogadores.lbl_mensalidade_individual")} type="number" min="0" step="0.01"
                 placeholder={_timeInfo?.[0]?.valor_mensalidade != null ? fmtMoeda(_timeInfo[0].valor_mensalidade, idioma) : ""}
                 value={form.mensalidade_individual ?? ""} onChange={e => set("mensalidade_individual", e.target.value)} />
             </div>
             <div style={{ fontSize:12, color:C.dim, marginTop:-6, lineHeight:1.5 }}>{t("cadjogadores.mensalidade_ajuda")}</div>
-            <Input label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
+            <Input disabled={readOnly} label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
               <Btn variant="secondary" onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
               <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? t("comum.salvando") : readOnly ? t("comum.somente_leitura") : t("comum.salvar")}</Btn>
@@ -486,6 +486,27 @@ export function CrudJogadores({ idTime, show, readOnly }) {
   );
 }
 
+
+// P0 v1.81.1: temporada com encontro/partida/evento não exclui — antes o
+// encontro caía em cascata (FK CASCADE) levando presenças e estatísticas,
+// com a confirmação prometendo o contrário. Pré-checagem aqui + FK RESTRICT.
+export async function excluirTemporada({id,nome,show,reload,onMudou,confirmar,tr}) {
+  try {
+    const [enc, par, eve] = await Promise.all([
+      api.get(`encontro?id_temporada=eq.${id}&select=id_encontro&limit=1`),
+      api.get(`partida?id_temporada=eq.${id}&select=id_partida&limit=1`),
+      api.get(`evento?id_temporada=eq.${id}&select=id_evento&limit=1`),
+    ]);
+    if ((enc||[]).length || (par||[]).length || (eve||[]).length) {
+      show(tr("comum.excluir_com_historico", { nome }), "error");
+      return;
+    }
+  } catch(e) {
+    show(tr("comum.excluir_erro", { nome, msg: e.message }), "error");
+    return;
+  }
+  return excluirCadastro({tabela:"temporada",idCol:"id_temporada",id,nome,show,reload,onMudou,confirmar,tr});
+}
 
 export async function excluirCadastro({tabela,idCol,id,nome,show,reload,onMudou,confirmar,tr}) {
   // Confirmação estilizada (useConfirm), NÃO window.confirm: diálogo nativo é
@@ -568,7 +589,7 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       {dialogo}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
-        <BotoesImportExport
+        <BotoesImportExport readOnly={readOnly}
           onExportar={() => exportarExcel(
             (adversarios||[]).filter(a=>!a.data_fim).map(a => ({...a, campo: a.campo?.nome||""})),
             [
@@ -607,7 +628,7 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
       </div>
       <Input placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
         aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
-      <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
+      <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
         {(adversarios||[]).length === 0 && !loading && (
           <EstadoVazio icone="👥" titulo={t("cadadversarios.vazio_titulo")}
@@ -733,7 +754,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       {dialogo}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
-        <BotoesImportExport
+        <BotoesImportExport readOnly={readOnly}
           onExportar={() => exportarExcel(
             (campos||[]).map(c => ({...c, cidade: c.cidade ? `${c.cidade.nome}` : "", uf: c.cidade ? c.cidade.estado : ""})),
             [
@@ -778,7 +799,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
       </div>
       <Input placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
         aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
-      <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
+      <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
         {(campos||[]).length === 0 && !loading && (
           <EstadoVazio icone="📍" titulo={t("cadcampos.vazio_titulo")}
@@ -904,7 +925,7 @@ export function CrudTimesInternos({ idTime, show, readOnly }) {
         {dialogo}
         <div style={{ fontSize:12, color:C.dim }}>{tr("timesint.descricao")}</div>
         <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
-          <BotoesImportExport
+          <BotoesImportExport readOnly={readOnly}
             onExportar={() => exportarExcel(
               (times||[]),
               [
@@ -936,7 +957,7 @@ export function CrudTimesInternos({ idTime, show, readOnly }) {
           {!readOnly && <Btn onClick={abrirNovo}>{tr("timesint.novo_btn")}</Btn>}
         </div>
       </div>
-      <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
+      <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
         {(times||[]).length === 0 && !loading && (
           <EstadoVazio icone="🎽" titulo={tr("timesint.vazio_titulo")}
@@ -1197,7 +1218,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
         <EscolherModoGol idTime={idTime} time={times[0]} show={show} onDefinido={()=>reloadTimesCrud()} compacto />
       )}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
-        <BotoesImportExport
+        <BotoesImportExport readOnly={readOnly}
           onExportar={() => exportarExcel(
             temporadas||[],
             [
@@ -1240,7 +1261,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
         {!readOnly && <Btn onClick={abrirNovo}>+ {tr("temporada.nova")}</Btn>}
       </div>
       {dialogo}
-      <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImportTemporadas} salvando={saving}/>
+      <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImportTemporadas} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
         {(temporadas||[]).length === 0 && !loading && (
           <EstadoVazio icone="📆" titulo={tr("temporada.vazia_titulo")}
@@ -1292,7 +1313,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                     <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>{fmt(t.data_inicio)} &nbsp;—&nbsp; {fmt(t.data_fim)}</div>
                   </div>
                   {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0 }} onClick={() => abrirEditar(t)}>{tr("comum.editar")}</Btn>}
-                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"temporada",idCol:"id_temporada",id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
+                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirTemporada({id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
                 </div>
 
                 {/* Linha 2 — uniformes em destaque + comissão */}
@@ -1354,8 +1375,8 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                 : <div style={{ width:64, height:64, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:24 }}>🏆</div>
               }
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                <ImageUpload bucket="escudos" onUpload={url => set("escudo_url", url)} style={{ fontSize:11 }}/>
-                {form.escudo_url && <button onClick={() => !readOnly && set("escudo_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>}
+                <ImageUpload readOnly={readOnly} bucket="escudos" onUpload={url => set("escudo_url", url)} style={{ fontSize:11 }}/>
+                {form.escudo_url && !readOnly && <button onClick={() => set("escudo_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>}
                 <div style={{ fontSize:10, color:C.dim }}>{tr("temporada.escudo_opcional")}</div>
               </div>
             </div>
@@ -1370,7 +1391,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                   <img src={form.uniforme_1_url} alt={tr("temporada.uniforme_n", { n: 1 })}
                     style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
                 )}
-                <ImageUpload bucket="uniformes" value={form.uniforme_1_url} onUpload={url => set("uniforme_1_url", url)} nomeArquivo={`uniforme_1_${form.id_temporada||'novo'}`}/>
+                <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_1_url} onUpload={url => set("uniforme_1_url", url)} nomeArquivo={`uniforme_1_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_1_url && (
                   <button onClick={() => !readOnly && set("uniforme_1_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>
                 )}
@@ -1382,7 +1403,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                   <img src={form.uniforme_2_url} alt={tr("temporada.uniforme_n", { n: 2 })}
                     style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
                 )}
-                <ImageUpload bucket="uniformes" value={form.uniforme_2_url} onUpload={url => set("uniforme_2_url", url)} nomeArquivo={`uniforme_2_${form.id_temporada||'novo'}`}/>
+                <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_2_url} onUpload={url => set("uniforme_2_url", url)} nomeArquivo={`uniforme_2_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_2_url && (
                   <button onClick={() => !readOnly && set("uniforme_2_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>
                 )}
@@ -1394,7 +1415,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                   <img src={form.uniforme_3_url} alt={tr("temporada.uniforme_n", { n: 3 })}
                     style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
                 )}
-                <ImageUpload bucket="uniformes" value={form.uniforme_3_url} onUpload={url => set("uniforme_3_url", url)} nomeArquivo={`uniforme_3_${form.id_temporada||'novo'}`}/>
+                <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_3_url} onUpload={url => set("uniforme_3_url", url)} nomeArquivo={`uniforme_3_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_3_url && (
                   <button onClick={() => !readOnly && set("uniforme_3_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>
                 )}

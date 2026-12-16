@@ -525,3 +525,95 @@ export function precoZeroPartes(idioma){
   if (idioma === "es") return { simbolo:"$", separador:",00" };
   return { simbolo:"R$", separador:",00" };
 }
+
+// ── v1.80 pontos negociados ──
+// Demo pública somente leitura (decisão do dono): a conta demo enxerga
+// a vitrine e não grava nada — trava no banco (pode_modulo) e na tela.
+export const DEMO_EMAIL_REGRA = "vemtestar@nerddocampo.com.br";
+export function ehContaDemo(email){
+  return String(email || "").trim().toLowerCase() === DEMO_EMAIL_REGRA;
+}
+// Conferência de gols da partida: SÓ AVISA, nunca bloqueia (decisão do
+// dono). Fonte única por partida: havendo detalhe, ele manda e o simples
+// residual é modo misto (divergência a arrumar, não soma). Jogador 0
+// conta nos marcados; gol contra do próprio jogador é informativo.
+export function conferenciaGolsPartida(partida, participacoes, golsDetalhados){
+  const parts = participacoes || [];
+  const det = golsDetalhados || [];
+  const simples = parts.reduce((s,p)=>s+(Number(p.id_jogador)===0
+    ? (Number(p.gols_contra)||0) : (Number(p.gols)||0)),0);
+  const { marcados } = somaPlacarConferencia(parts, det);
+  const fonte = det.length ? "detalhado" : (simples > 0 ? "simples" : "nenhuma");
+  const modoMisto = det.length > 0 && simples > 0;
+  const placar = partida?.gols_marcados;
+  let status;
+  if (partida?.cancelada === "S") status = "cancelada";
+  else if (placar === null || placar === undefined) status = "sem_placar";
+  else if (marcados === Number(placar) && !modoMisto) status = "ok";
+  else if (marcados < Number(placar)) status = "faltam";
+  else if (marcados > Number(placar)) status = "excedem";
+  else status = "misto";
+  return { marcados, placar: placar ?? null,
+    diferenca: placar === null || placar === undefined ? null : marcados - Number(placar),
+    fonte, modoMisto, status,
+    divergente: ["faltam","excedem","misto"].includes(status) };
+}
+// Relatório de divergências da temporada: partidas jogadas cuja conta
+// de autores não fecha com o placar (ou modo misto). Um clique na tela
+// leva pra ficha; nada aqui bloqueia salvar.
+export function relatorioDivergenciasGols(partidas, participacoes, golsDetalhados){
+  const partsPor = {}, detPor = {};
+  (participacoes||[]).forEach(p => { (partsPor[p.id_partida] ||= []).push(p); });
+  (golsDetalhados||[]).forEach(g => {
+    const id = g.id_partida ?? g.participacao?.id_partida;
+    if (id !== null && id !== undefined) (detPor[id] ||= []).push(g);
+  });
+  return (partidas||[])
+    .map(p => ({ partida: p,
+      ...conferenciaGolsPartida(p, partsPor[p.id_partida] || [], detPor[p.id_partida] || []) }))
+    .filter(r => r.divergente);
+}
+// Conta ÚNICA de artilharia: mesma regra em público, Visão App,
+// premiação e compartilhar — fonte única POR PARTIDA (detalhe manda,
+// simples da mesma partida é ignorado), só partida jogada não
+// cancelada, jogador 0 fora da artilharia (é gol nosso de adversário,
+// entra na conferência do placar, não no ranking), gol contra do
+// próprio jogador só informativo (coluna própria, fora dos gols).
+export function contaUnicaArtilharia(partidas, participacoes, golsDetalhados){
+  const validas = new Map((partidas||[])
+    .filter(p => p && p.cancelada !== "S" && p.gols_marcados !== null && p.gols_marcados !== undefined)
+    .map(p => [p.id_partida, p]));
+  const detPor = {};
+  (golsDetalhados||[]).forEach(g => {
+    const id = g.id_partida ?? g.participacao?.id_partida;
+    if (validas.has(id)) (detPor[id] ||= []).push(g);
+  });
+  const conta = {};
+  const linha = (id) => (conta[id] ||= { id_jogador: id, gols: 0, assistencias: 0, gols_contra: 0 });
+  const partsPor = {};
+  (participacoes||[]).forEach(p => {
+    if (validas.has(p.id_partida)) (partsPor[p.id_partida] ||= []).push(p);
+  });
+  validas.forEach((_, idPartida) => {
+    const det = detPor[idPartida] || [];
+    if (det.length) {
+      det.forEach(g => {
+        const idJog = g.id_jogador ?? g.participacao?.id_jogador;
+        if (idJog && Number(idJog) > 0) {
+          if (g.gol_contra === "S") linha(idJog).gols_contra++;
+          else linha(idJog).gols++;
+        }
+        if (g.id_assistente && Number(g.id_assistente) > 0) linha(g.id_assistente).assistencias++;
+      });
+    } else {
+      (partsPor[idPartida] || []).forEach(p => {
+        if (!p.id_jogador || Number(p.id_jogador) <= 0) return;
+        linha(p.id_jogador).gols += Number(p.gols) || 0;
+        linha(p.id_jogador).assistencias += Number(p.assistencias) || 0;
+        linha(p.id_jogador).gols_contra += Number(p.gols_contra) || 0;
+      });
+    }
+  });
+  return Object.values(conta).sort((a,b) =>
+    b.gols - a.gols || b.assistencias - a.assistencias || a.id_jogador - b.id_jogador);
+}

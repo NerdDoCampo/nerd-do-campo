@@ -1583,7 +1583,7 @@ alter table public.confirmacao_presenca add constraint confirmacao_presenca_id_j
 alter table public.confirmacao_presenca add constraint confirmacao_presenca_id_link_fkey FOREIGN KEY (id_link) REFERENCES link_confirmacao(id_link) ON DELETE CASCADE;
 alter table public.encontro add constraint encontro_id_campo_fkey FOREIGN KEY (id_campo) REFERENCES campo(id_campo);
 alter table public.encontro add constraint encontro_id_responsavel_lavagem_fkey FOREIGN KEY (id_responsavel_lavagem) REFERENCES jogador(id_jogador);
-alter table public.encontro add constraint encontro_id_temporada_fkey FOREIGN KEY (id_temporada) REFERENCES temporada(id_temporada) ON DELETE CASCADE;
+alter table public.encontro add constraint encontro_id_temporada_fkey FOREIGN KEY (id_temporada) REFERENCES temporada(id_temporada) ON DELETE RESTRICT;
 alter table public.encontro_jogo add constraint encontro_jogo_id_encontro_fkey FOREIGN KEY (id_encontro) REFERENCES encontro(id_encontro) ON DELETE CASCADE;
 alter table public.encontro_jogo add constraint encontro_jogo_id_time_interno_a_fkey FOREIGN KEY (id_time_interno_a) REFERENCES time_interno(id_time_interno);
 alter table public.encontro_jogo add constraint encontro_jogo_id_time_interno_b_fkey FOREIGN KEY (id_time_interno_b) REFERENCES time_interno(id_time_interno);

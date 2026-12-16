@@ -465,7 +465,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
     [idTime]
   );
   // Confirmações de presença por evento (contador nos cards). tipo="evento", id_ref=id_evento.
-  const { data: _linksEvento } = useQuery(() => idTime ? api.get(`link_confirmacao?tipo=eq.evento&id_time=eq.${idTime}&select=id_link,id_ref`) : Promise.resolve([]), [idTime]);
+  const { data: _linksEvento } = useQuery(() => idTime ? api.post("rpc/links_confirmacao_eventos", { p_id_time: idTime }) : Promise.resolve([]), [idTime]);
   const _idLinksEv = (_linksEvento||[]).map(l=>l.id_link).join(",");
   const { data: _confsEvento } = useQuery(() => _idLinksEv ? api.get(`confirmacao_presenca?id_link=in.(${_idLinksEv})&select=id_link,status`) : Promise.resolve([]), [_idLinksEv]);
   const confirmadosPorEvento = useMemo(() => {
@@ -808,13 +808,13 @@ export function CrudEventos({ idTime, show, readOnly }) {
                 )}
 
                 {/* Ações */}
-                {!readOnly && (
+                {(
                   <div style={{ display:"flex", gap:8, marginTop:13, flexWrap:"wrap", alignItems:"center" }}>
-                    {ehFin && !encerrado && ev.modo==="detalhado" && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>abrirLancar(ev)}>{tr("eventos.lancar_btn")}</Btn>}
-                    {ehFin && !encerrado && ev.controla_venda && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setVendedoresDe(ev)}>{tr("eventos.vendedores_btn")}</Btn>}
-                    {ehFin && encerrado && ev.controla_venda && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setRelatorioDe(ev)}>{tr("eventos.relatorio_btn")}</Btn>}
-                    {!ehFin && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setLinkEvento(ev)}>{tr("eventos.link_confirmacao_btn")}</Btn>}
-                    <span style={{ marginLeft:"auto" }}>
+                    {!readOnly && ehFin && !encerrado && ev.modo==="detalhado" && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>abrirLancar(ev)}>{tr("eventos.lancar_btn")}</Btn>}
+                    {ehFin && ev.controla_venda && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setVendedoresDe(ev)}>{tr("eventos.vendedores_btn")}</Btn>}
+                    {ehFin && ev.controla_venda && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setRelatorioDe(ev)}>{tr("eventos.relatorio_btn")}</Btn>}
+                    <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setLinkEvento(ev)}>{tr("eventos.link_confirmacao_btn")}</Btn>
+                    {!readOnly && <span style={{ marginLeft:"auto" }}>
                       <MenuAcoes acoes={[
                         !encerrado && { label:tr("eventos.editar_evento"), onClick:()=>abrirEditar(ev) },
                         ehFin && { label:tr("eventos.link_confirmacao_btn"), onClick:()=>setLinkEvento(ev) },
@@ -823,7 +823,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
                         ehFin && encerrado && { label:tr("eventos.reabrir_evento"), onClick:()=>reabrir(ev) },
                         (!encerrado && !movs.length && !(movsEvento||[]).some(m=>m.id_evento===ev.id_evento)) && { label:tr("eventos.excluir_evento_menu"), perigoso:true, onClick:()=>excluir(ev) },
                       ]}/>
-                    </span>
+                    </span>}
                   </div>
                 )}
               </div>
@@ -850,7 +850,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
       })()}
 
       {/* Modal criar/editar evento */}
-      {modal && (
+      {!readOnly && modal && (
         <Modal title={modal==="novo"?tr("eventos.modal_novo"):tr("eventos.modal_editar")} onClose={()=>setModal(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label={tr("eventos.nome_evento")} value={form.nome||""} onChange={e=>set("nome",e.target.value)} placeholder={tr("eventos.nome_evento_ph")}/>
@@ -907,10 +907,10 @@ export function CrudEventos({ idTime, show, readOnly }) {
       {/* Modal lançar movimento no evento */}
       {linkEvento && (
         <Modal title={tr("eventos.confirmacao_presenca_titulo", { nome: linkEvento.nome })} onClose={()=>setLinkEvento(null)}>
-          <LinkConfirmacao tipo="evento" idRef={linkEvento.id_evento} idTime={idTime} dataRef={linkEvento.data_evento} show={show} />
-          <div style={{ marginTop:14, display:"flex", justifyContent:"flex-end" }}>
+          <LinkConfirmacao tipo="evento" idRef={linkEvento.id_evento} idTime={idTime} dataRef={linkEvento.data_evento} show={show} readOnly={readOnly} />
+          {!readOnly && <div style={{ marginTop:14, display:"flex", justifyContent:"flex-end" }}>
             <CompartilharPresenca tipo="evento" idRef={linkEvento.id_evento} idTime={idTime} titulo={linkEvento.nome} data={linkEvento.data_evento} linkLocal={linkEvento.link_local} time={_timeEvento?.[0]} show={show} />
-          </div>
+          </div>}
         </Modal>
       )}
       {processando && (
@@ -927,7 +927,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
       {relatorioDe && (
         <RelatorioVendas evento={relatorioDe} idTime={idTime} onClose={()=>setRelatorioDe(null)} />
       )}
-      {detalhe && (
+      {!readOnly && detalhe && (
         <Modal title={tr("eventos.lancar_em_titulo", { nome: detalhe.nome })} onClose={()=>setDetalhe(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Select label={tr("eventos.tipo_receita_despesa")} value={formMov.id_tipo_movimento} onChange={e=>setM("id_tipo_movimento",e.target.value)}>

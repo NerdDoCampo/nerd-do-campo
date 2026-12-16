@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } from "../i18n";
-import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina } from "../regras";
+import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina } from "../regras";
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.79.1";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.81.3";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -161,6 +161,22 @@ export function emailUsuarioLogado() {
   } catch { return null; }
 }
 
+// v1.80: demo pública somente leitura (decisão do dono). A trava de
+// verdade é no banco (pode_modulo); aqui a tentativa de salvar vira
+// convite de cadastro em vez de erro seco de permissão.
+export function ehDemoLogado(){ return ehContaDemo(emailUsuarioLogado()); }
+// RPCs de LEITURA via POST que a demo pode chamar. v1.81.3: as RPCs sem
+// token da vitrine (v1.81.1) ficaram fora da lista e a trava bloqueava a
+// própria apuração/resumo no front — ficha com erro persistente e Craque
+// zerado mascarado. Toda RPC nova de leitura entra aqui.
+export const RPC_LEITURA_DEMO = ["rpc/aniversariantes_time","rpc/listar_usuarios_time","rpc/totais_mensalidade_sistema","rpc/craque_apurar_ref","rpc/link_confirmacao_resumo","rpc/links_confirmacao_eventos"];
+export function escritaBloqueadaDemo(path, metodo){
+  if (!ehDemoLogado()) return false;
+  const m = String(metodo || "GET").toUpperCase();
+  if (m === "GET") return false;
+  return !RPC_LEITURA_DEMO.includes(String(path || "").split("?")[0]);
+}
+
 // Token de link: só fonte criptográfica (nunca Math.random).
 export function gerarTokenSeguro() {
   const c = typeof crypto !== "undefined" ? crypto : null;
@@ -247,6 +263,9 @@ export async function revogarSessaoAtual() {
 }
 
 export async function sb(path, opts = {}, _jaTentou = false) {
+  if (escritaBloqueadaDemo(path, opts.method)) {
+    throw new Error(traduzirSalvo("demo.erro_salvar"));
+  }
   // v1.77: lista sem limit (ou limit > 1.000) pagina até acabar — o
   // PostgREST corta em 1.000 sem avisar e a tela concluía que o resto
   // não existia. Escrita, RPC, limit pequeno e página explícita (getAll)
@@ -288,7 +307,7 @@ let _idTimeAtivo = null;
 export function setIdTimeAtivoGlobal(id) { _idTimeAtivo = id ? Number(id) : null; }
 // dispara o carimbo de atividade sem bloquear a operação (fire-and-forget)
 export function _carimbarAtividade() {
-  if (!_idTimeAtivo) return;
+  if (!_idTimeAtivo || ehDemoLogado()) return;
   try {
     sb("rpc/marcar_atividade_time", { method:"POST", body: JSON.stringify({ p_id_time: _idTimeAtivo }) })
       .catch(()=>{}); // silencioso: não atrapalha a ação principal se falhar
@@ -385,6 +404,7 @@ export function exigirLinhas(res, msg) {
 
 // ── Upload de imagem para Supabase Storage ────────────────────
 export async function uploadImagem(bucket, file, nomeArquivo) {
+  if (ehDemoLogado()) throw new Error(traduzirSalvo("demo.erro_salvar"));
   // v1.73: caminho prefixado pelo time ativo (<id_time>/<arquivo>); a policy
   // do storage só aceita escrita no prefixo de time com permissão de editar.
   if (!_idTimeAtivo) throw new Error(traduzirSalvo("comum.erro_upload_imagem"));
@@ -407,7 +427,7 @@ export async function uploadImagem(bucket, file, nomeArquivo) {
 }
 
 // ── Componente de upload de imagem ────────────────────────────
-export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
+export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readOnly = false }) {
   const { t } = useIdioma();
   const [uploading, setUploading] = useState(false);
   const [erro, setErro] = useState(null); // erro inline: melhor que alert() (não bloqueia a página)
@@ -441,7 +461,7 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
         ) : (
           <div style={{ width:64, height:64, borderRadius:8, background:"#174D36", border:"2px dashed #1F5C3E", display:"flex", alignItems:"center", justifyContent:"center", fontSize:24 }}>📷</div>
         )}
-        <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+        {!readOnly && <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
           <button onClick={() => inputRef.current?.click()} disabled={uploading}
             style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:uploading?"not-allowed":"pointer", textTransform:"uppercase" }}>
             {uploading ? t("comum.enviando") : value ? t("comum.trocar_imagem") : t("comum.escolher_imagem")}
@@ -452,9 +472,9 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
               ✕ {t("comum.remover")}
             </button>
           )}
-        </div>
+        </div>}
       </div>
-      <input ref={inputRef} type="file" accept="image/*" onChange={handleFile} style={{ display:"none" }}/>
+      {!readOnly && <input ref={inputRef} type="file" accept="image/*" onChange={handleFile} style={{ display:"none" }}/>}
     </div>
   );
 }
@@ -828,7 +848,7 @@ export async function lerExcel(file) {
   });
 }
 
-export function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
+export function BotoesImportExport({ onExportar, onImportar, loadingImport, readOnly = false }) {
   const { t } = useIdioma();
   const inputRef = React.useRef();
   const [exportando, setExportando] = useState(false);
@@ -842,11 +862,11 @@ export function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
       <button onClick={exportarUmaVez} disabled={exportando || loadingImport} aria-busy={exportando || undefined} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:(exportando||loadingImport)?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📥 {t("comum.exportar")} / {t("comum.modelo")}
       </button>
-      <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
+      {!readOnly && <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📤 {loadingImport?t("comum.validando"):t("comum.importar")}
-      </button>
-      <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={e => { if(e.target.files[0]) onImportar(e.target.files[0]); e.target.value=""; }} style={{ display:"none" }}/>
-      <span style={{ fontSize:11, color:"#A8C3B2", alignSelf:"center" }}>{t("comum.importar_dica")}</span>
+      </button>}
+      {!readOnly && <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={e => { if(e.target.files[0]) onImportar(e.target.files[0]); e.target.value=""; }} style={{ display:"none" }}/>}
+      {!readOnly && <span style={{ fontSize:11, color:"#A8C3B2", alignSelf:"center" }}>{t("comum.importar_dica")}</span>}
     </div>
   );
 }
@@ -866,7 +886,7 @@ export function resultadoFalhaImportacao(resultado, e) {
     resumo: { upd: dados.filter(r => r.id_partida || r.id_jogador || r.id_adversario || r.id_campo || r.id || r.id_posicao || r.id_temporada).length,
               new: dados.filter(r => !(r.id_partida || r.id_jogador || r.id_adversario || r.id_campo || r.id || r.id_posicao || r.id_temporada)).length } };
 }
-export function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
+export function ModalImportacao({ resultado, onClose, onConfirmar, salvando, readOnly = false }) {
   const { t } = useIdioma();
   const refModal = React.useRef(null);
   const tituloId = React.useId();
@@ -881,7 +901,7 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
     try { await onConfirmar(); } finally { setConfirmando(false); }
   };
   useModalAcessivel(refModal, fechar, !!resultado);
-  if (!resultado) return null;
+  if (!resultado || readOnly) return null;
   const { erros, validos, mensagem, resumo } = resultado;
   const temErros = (erros && erros.length > 0) || !validos;
   return (
@@ -1281,7 +1301,7 @@ export function useQuery(fetcher, deps = []) {
   useEffect(() => { setData(null); load(); }, [load]);
   // Troca de dependência aposenta a leitura anterior: se ela tinha
   // falhado, sai do banner global — senão o aviso fica preso para
-  // sempre e o "tentar de novo" repete a consulta velha (v1.79.1).
+  // sempre e o "tentar de novo" repete a consulta velha (v1.80.0).
   useEffect(() => () => { if (_leiturasFalhadas.delete(load)) _avisarLeitura(); }, [load]);
   useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
   return { data, loading, refreshing: loading && data !== null, error, reload: load };
