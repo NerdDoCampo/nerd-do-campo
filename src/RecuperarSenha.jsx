@@ -106,30 +106,29 @@ export default function RecuperarSenha() {
             </a>
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <form onSubmit={e => { e.preventDefault(); salvar(); }} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ fontSize: 13, color: C.dim }}>{traduzirSalvo("recuperar.escolha")}</div>
             <div>
-              <label style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{traduzirSalvo("recuperar.nova_senha")}</label>
-              <input type="password" value={senha} onChange={e => setSenha(e.target.value)} placeholder={traduzirSalvo("recuperar.minimo")} style={{ ...inputStyle, marginTop: 6 }} />
+              <label htmlFor="rec-nova-senha" style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{traduzirSalvo("recuperar.nova_senha")}</label>
+              <input id="rec-nova-senha" name="nova-senha" autoComplete="new-password" type="password" value={senha} onChange={e => setSenha(e.target.value)} placeholder={traduzirSalvo("recuperar.minimo")} style={{ ...inputStyle, marginTop: 6, minHeight: 44, boxSizing: "border-box" }} />
             </div>
             <div>
-              <label style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{traduzirSalvo("recuperar.confirmar")}</label>
-              <input type="password" value={confirma} onChange={e => setConfirma(e.target.value)} placeholder={traduzirSalvo("recuperar.repita")} style={{ ...inputStyle, marginTop: 6 }}
-                onKeyDown={e => { if (e.key === "Enter") salvar(); }} />
+              <label htmlFor="rec-confirma-senha" style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{traduzirSalvo("recuperar.confirmar")}</label>
+              <input id="rec-confirma-senha" name="confirma-senha" autoComplete="new-password" type="password" value={confirma} onChange={e => setConfirma(e.target.value)} placeholder={traduzirSalvo("recuperar.repita")} style={{ ...inputStyle, marginTop: 6, minHeight: 44, boxSizing: "border-box" }} />
             </div>
             {erro && (
-              <div style={{ background: `${C.loss}22`, border: `1px solid ${C.loss}55`, color: C.loss, borderRadius: 8, padding: "10px 14px", fontSize: 13 }}>
+              <div role="alert" style={{ background: `${C.loss}22`, border: `1px solid ${C.loss}55`, color: C.loss, borderRadius: 8, padding: "10px 14px", fontSize: 13 }}>
                 {erro}
               </div>
             )}
-            <button onClick={salvar} disabled={salvando || !token}
+            <button type="submit" disabled={salvando || !token}
               style={{ background: C.gold, color: "#0B3D2E", border: "none", borderRadius: 8, padding: "12px", fontFamily: "inherit", fontWeight: 800, fontSize: 15, cursor: salvando || !token ? "default" : "pointer", opacity: salvando || !token ? 0.6 : 1 }}>
               {salvando ? traduzirSalvo("comum.salvando") : traduzirSalvo("recuperar.botao")}
             </button>
             <a href="/admin" style={{ textAlign: "center", color: C.dim, fontSize: 13, textDecoration: "none" }}>
               {traduzirSalvo("recuperar.voltar_login")}
             </a>
-          </div>
+          </form>
         )}
       </div>
     </div>

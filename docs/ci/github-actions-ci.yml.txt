@@ -8,9 +8,15 @@ on:
 permissions:
   contents: read
 
+# v1.78: push novo cancela a rodada anterior da mesma branch/PR
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   testes-e-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

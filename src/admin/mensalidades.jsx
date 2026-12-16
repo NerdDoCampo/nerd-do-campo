@@ -35,7 +35,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   );
 
   const { data: pagamentos, reload: reloadPag, error: erroPag } = useQuery(
-    () => api.getAll(`mensalidade?id_time=eq.${time?.id_time}&mes=eq.${mesSel}&ano=eq.${anoSel}&select=*&order=id_mensalidade.asc`),
+    () => api.getAll(`mensalidade?id_time=eq.${time?.id_time}&mes=eq.${mesSel}&ano=eq.${anoSel}&select=id_mensalidade,id_jogador,id_time,mes,ano,status,valor_esperado,valor_pago,data_pagamento,observacoes,criado_em,atualizado_em&order=id_mensalidade.asc`),
     [time?.id_time, mesSel, anoSel]
   );
 
@@ -43,7 +43,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   // (não pago ou parcial). O rótulo promete "todos em dia" — pendência
   // do mês corrente também entra, senão o gestor para de cobrar.
   const { data: todasMens, reload: reloadTodasMens, error: erroTodasMens } = useQuery(
-    () => api.getAll(`mensalidade?id_time=eq.${time?.id_time}&select=*&order=ano.desc,mes.desc,id_mensalidade.desc`),
+    () => api.getAll(`mensalidade?id_time=eq.${time?.id_time}&select=id_mensalidade,id_jogador,id_time,mes,ano,status,valor_esperado,valor_pago,data_pagamento,observacoes,criado_em,atualizado_em&order=ano.desc,mes.desc,id_mensalidade.desc`),
     [time?.id_time]
   );
 
@@ -279,11 +279,11 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
       {dialogo}
 
       {/* Abas */}
-      <div style={{ display:"flex", gap:8 }}>
+      <div role="tablist" aria-label={tr("mensal.aba_mensal")} style={{ display:"flex", gap:8 }}>
         {[{ id:"mensal", label:tr("mensal.aba_mensal") }, { id:"inadimplentes", label:tr("mensal.aba_inadimplentes") }, { id:"relatorio", label:tr("mensal.aba_relatorio") }].map(a => (
-          <button key={a.id} onClick={() => setAbaRel(a.id)}
+          <button key={a.id} type="button" role="tab" aria-selected={abaRel===a.id} onClick={() => setAbaRel(a.id)}
             style={{ background: abaRel===a.id ? C.gold : C.surface, color: abaRel===a.id ? "#0B3D2E" : C.dim,
-              border:`1px solid ${abaRel===a.id ? C.gold : C.border}`, borderRadius:8, padding:"8px 18px",
+              border:`1px solid ${abaRel===a.id ? C.gold : C.border}`, borderRadius:8, padding:"8px 18px", minHeight:44,
               fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
             {a.label}
           </button>

@@ -10,12 +10,12 @@ export function ListaEncontros({ idTime, temporada, show, readOnly }) {
   const [novo, setNovo] = useState(false);
   const { data: encontros, loading, reload } = useQuery(
     () => temporada?.id_temporada
-      ? api.get(`encontro?id_temporada=eq.${temporada.id_temporada}&select=*,campo:id_campo(nome),encontro_jogo(count)&order=data.desc`)
+      ? api.get(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro,id_temporada,data,id_campo,status,observacao,criado_em,id_responsavel_lavagem,link_local,times_ajustados_manual,votacao_craque,id_craque,campo:id_campo(nome),encontro_jogo(count)&order=data.desc`)
       : Promise.resolve([]),
     [temporada]
   );
   const { data: lavagens } = useQuery(    () => temporada?.id_temporada
-      ? api.get(`vw_turma_lavagens?id_temporada=eq.${temporada.id_temporada}&select=*&order=lavagens.desc`)
+      ? api.get(`vw_turma_lavagens?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_time,id_jogador,nome,apelido,camisa,lavagens&order=lavagens.desc`)
       : Promise.resolve([]),
     [temporada]
   );
@@ -107,10 +107,15 @@ export function grupoDaPosicao(idPosicao, mapaPos) {
 
 // jogadores: [{id_jogador, nome, grupo, forca}] já resolvidos
 // nTimes: quantidade de times. Retorna array de arrays de id_jogador.
-export function sortearTimes(jogadores, nTimes) {
+export function sortearTimes(jogadores, nTimes, rng = Math.random) {
   const times = Array.from({ length: nTimes }, () => []);
   // ordena por grupo (ordem) e dentro do grupo por força desc, com embaralhamento
-  const baralhado = [...jogadores].sort(() => Math.random() - 0.5);
+  // v1.78: Fisher-Yates (sort com comparador aleatorio e enviesado)
+  const baralhado = [...jogadores];
+  for (let i = baralhado.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [baralhado[i], baralhado[j]] = [baralhado[j], baralhado[i]];
+  }
   baralhado.sort((a, b) => (a.ordemGrupo - b.ordemGrupo) || (b.forca - a.forca));
   for (const jog of baralhado) {
     // custo ponderado: posição (peso 3) + força (peso 1) + total (peso 0.5)
@@ -519,12 +524,12 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
   const posicoesEnc = posicoesSelecionaveis(_posicoesEnc);
 
   // Jogos e participações do encontro (quando já existe)
-  const { data: jogos, reload: reloadJogos } = useQuery(() => idEncontro ? api.get(`encontro_jogo?id_encontro=eq.${idEncontro}&select=*&order=ordem.asc.nullslast,id_encontro_jogo.asc`) : Promise.resolve([]), [idEncontro]);
-  const { data: parts, reload: reloadParts } = useQuery(() => idEncontro ? api.get(`encontro_participacao?id_encontro=eq.${idEncontro}&select=*,jogador(nome,apelido,camisa,foto_url)&order=id_encontro_part.asc`) : Promise.resolve([]), [idEncontro]);
+  const { data: jogos, reload: reloadJogos } = useQuery(() => idEncontro ? api.get(`encontro_jogo?id_encontro=eq.${idEncontro}&select=id_encontro_jogo,id_encontro,id_time_interno_a,id_time_interno_b,placar_a,placar_b,ordem,observacao,criado_em&order=ordem.asc.nullslast,id_encontro_jogo.asc`) : Promise.resolve([]), [idEncontro]);
+  const { data: parts, reload: reloadParts } = useQuery(() => idEncontro ? api.get(`encontro_participacao?id_encontro=eq.${idEncontro}&select=id_encontro_part,id_encontro,id_jogador,id_time_interno,gols,assistencias,gols_contra,cartao_amarelo,cartao_vermelho,observacao,criado_em,forca_dia,id_posicao_dia,jogador(nome,apelido,camisa,foto_url)&order=id_encontro_part.asc`) : Promise.resolve([]), [idEncontro]);
 
   // ── Financeiro do encontro (aluguel da quadra, juiz, rateio da galera...) ──
-  const { data: tiposMovEnc } = useQuery(() => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&status=eq.Ativo&select=*&order=descricao.asc`) : Promise.resolve([]), [idTime]);
-  const { data: movsEnc, reload: reloadMovsEnc } = useQuery(() => idEncontro ? api.get(`movimento_caixa?origem=eq.encontro&id_encontro=eq.${idEncontro}&select=*,tipo_movimento(descricao)&order=id_movimento.asc`) : Promise.resolve([]), [idEncontro]);
+  const { data: tiposMovEnc } = useQuery(() => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&status=eq.Ativo&select=id_tipo_movimento,id_time,descricao,natureza,status,criado_em,codigo&order=descricao.asc`) : Promise.resolve([]), [idTime]);
+  const { data: movsEnc, reload: reloadMovsEnc } = useQuery(() => idEncontro ? api.get(`movimento_caixa?origem=eq.encontro&id_encontro=eq.${idEncontro}&select=id_movimento,id_time,id_tipo_movimento,natureza,valor,data_movimento,observacao,origem,id_partida,id_evento,id_mensalidade,criado_em,registrado_por,id_evento_vendedor,id_encontro,tipo_movimento(descricao)&order=id_movimento.asc`) : Promise.resolve([]), [idEncontro]);
   const [modalMovEnc, setModalMovEnc] = useState(false);
   const [formMovEnc, setFormMovEnc] = useState({});
   const [savingMovEnc, setSavingMovEnc] = useState(false);

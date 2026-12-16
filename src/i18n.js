@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useMemo, useEffect } from "react";
+import { createContext, useContext, useState, useCallback, useMemo, useEffect, useRef } from "react";
 import PT from "./i18n/pt";
 
 // ── Idiomas suportados ──────────────────────────────────────────
@@ -54,10 +54,16 @@ export function carregarIdioma(codigo) {
   }
   return pendentes[codigo];
 }
+// v1.78: placeholder repetido substitui todos e valor com $&/{x} nao
+// corrompe nem reexpande (replacer como funcao, uma passada so).
+export function aplicarVars(texto, vars) {
+  if (!vars) return texto;
+  return String(texto).replace(/\{(\w+)\}/g, (m, k) =>
+    Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k] ?? "") : m);
+}
 function textoDe(idioma, chave, vars) {
-  let texto = (cache[idioma] && cache[idioma][chave]) ?? PT[chave] ?? chave;
-  if (vars) Object.keys(vars).forEach(k => { texto = texto.replace(`{${k}}`, vars[k]); });
-  return texto;
+  const texto = (cache[idioma] && cache[idioma][chave]) ?? PT[chave] ?? chave;
+  return aplicarVars(texto, vars);
 }
 
 // ── Contexto ─────────────────────────────────────────────────────
@@ -73,8 +79,11 @@ export function IdiomaProvider({ children }) {
     if (!cache[idioma]) carregarIdioma(idioma).then(() => setVersao(v => v + 1));
   }, [idioma]);
 
+  const seqIdioma = useRef(0);
   const setIdioma = useCallback((novo) => {
+    const seq = ++seqIdioma.current;
     const aplicar = () => {
+      if (seq !== seqIdioma.current) return; // troca mais nova venceu
       setIdiomaState(novo);
       try { sessionStorage.setItem(CHAVE_STORAGE, novo); } catch (e) { /* segue só na memória */ }
       try { localStorage.setItem(CHAVE_STORAGE, novo); } catch (e) { /* preferência inicial indisponível */ }

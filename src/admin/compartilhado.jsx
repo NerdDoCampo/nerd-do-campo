@@ -4,7 +4,7 @@ import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.77.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.78.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -598,7 +598,7 @@ export function mensagemCamisaDuplicada(camisa, dono, tr){
 // Erro de verdade PROPAGA — quem chama avisa, sem perder a partida já criada.
 export async function garantirParticipacaoJogadorZero(idPartida){
   if(!idPartida) throw new Error(traduzirSalvo("jogos.jogador_zero_sem_id"));
-  const buscar=async()=>(await api.get(`participacao?id_partida=eq.${idPartida}&id_jogador=eq.0&select=*&limit=1`))?.[0]||null;
+  const buscar=async()=>(await api.get(`participacao?id_partida=eq.${idPartida}&id_jogador=eq.0&select=id_participacao,id_jogador,id_partida,id_posicao,camisa,titular,capitao,cartao_amarelo,cartao_vermelho,gols_contra,observacoes,gols,assistencias&limit=1`))?.[0]||null;
   const existente=await buscar();
   if(existente) return existente;
   try{
@@ -983,19 +983,8 @@ export function sortData(dados, sortKey, asc) {
   });
 }
 
-export function ThSortable({ colKey, sortKey, asc, onSort, children }) {
-  const ativo = sortKey === colKey;
-  return (
-    <th onClick={() => colKey && onSort(colKey)}
-      style={{ padding:"10px 14px", textAlign:"left", fontSize:11,
-        color: ativo ? C.gold : C.dim, textTransform:"uppercase",
-        fontWeight:700, whiteSpace:"nowrap",
-        cursor: colKey ? "pointer" : "default",
-        userSelect:"none" }}>
-      {children}{colKey ? (ativo ? (asc ? " ↑" : " ↓") : " ↕") : ""}
-    </th>
-  );
-}
+// v1.78: ThSortable removido (codigo morto; tabelas ordenaveis reais
+// ja tem scope/aria-sort/botao). Nao recriar th onClick.
 
 
 
@@ -1035,22 +1024,22 @@ export function Btn({ children, variant = "primary", onClick, disabled, style: s
     }
   };
   return (
-    <button type={type} onClick={clicar} disabled={travado} aria-busy={ocupado || undefined} style={{ background: bg, color, border: "none", borderRadius: 8, padding: "9px 18px", fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: travado ? "not-allowed" : "pointer", textTransform: "uppercase", letterSpacing: "0.06em", transition: "opacity 0.15s", ...s }}>
+    <button type={type} onClick={clicar} disabled={travado} aria-busy={ocupado || undefined} style={{ background: bg, color, border: "none", borderRadius: 8, padding: "9px 18px", minHeight: 44, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: travado ? "not-allowed" : "pointer", textTransform: "uppercase", letterSpacing: "0.06em", transition: "opacity 0.15s", ...s }}>
       {children}
     </button>
   );
 }
-export function Input({ label, error, style: s = {}, ...p }) {
+export function Input({ label, error, style: s = {}, maxLength, ...p }) {
   const { t: trInput, idioma: idiomaInput } = useIdioma();
   const id = React.useId();
   const errId = `${id}-err`;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0, ...s }}>
       {label && <label htmlFor={id} style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{label}</label>}
-      <input id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined}
+      <input id={id} maxLength={maxLength ?? ((p.type === undefined || p.type === "text" || p.type === "search") ? 500 : undefined)} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined}
         {...(p.type === "date" ? { lang: localeAtual(idiomaInput), title: p.title || trInput("comum.mostrar_seletor_datas"), "aria-label": p["aria-label"] || (label ? `${label} (${trInput("comum.data_dia_mes_ano")})` : trInput("comum.data_dia_mes_ano")) }
           : p.type === "time" ? { lang: localeAtual(idiomaInput), title: p.title || trInput("comum.mostrar_seletor_horas"), "aria-label": p["aria-label"] || (label ? `${label} (${trInput("comum.hora_minuto")})` : trInput("comum.hora_minuto")) } : {})}
-        {...p} style={{ background: C.surf2, border: `1px solid ${error ? C.loss : C.border}`, borderRadius: 8, padding: "9px 12px", color: C.cream, fontFamily: "inherit", fontSize: 14, width: "100%", minWidth: 0, boxSizing: "border-box" }} />
+        {...p} style={{ background: C.surf2, border: `1px solid ${error ? C.loss : C.border}`, borderRadius: 8, padding: "9px 12px", minHeight: 44, color: C.cream, fontFamily: "inherit", fontSize: 14, width: "100%", minWidth: 0, boxSizing: "border-box" }} />
       {error && <span id={errId} role="alert" style={{ color: C.loss, fontSize: 12 }}>{error}</span>}
     </div>
   );
@@ -1062,7 +1051,7 @@ export function Select({ label, children, error, style: s = {}, ...p }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0, ...s }}>
       {label && <label htmlFor={id} style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{label}</label>}
       <select id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined}
-        {...p} style={{ background: C.surf2, border: `1px solid ${error ? C.loss : C.border}`, borderRadius: 8, padding: "9px 12px", color: C.cream, fontFamily: "inherit", fontSize: 14, width: "100%", minWidth: 0, boxSizing: "border-box" }}>
+        {...p} style={{ background: C.surf2, border: `1px solid ${error ? C.loss : C.border}`, borderRadius: 8, padding: "9px 12px", minHeight: 44, color: C.cream, fontFamily: "inherit", fontSize: 14, width: "100%", minWidth: 0, boxSizing: "border-box" }}>
         {children}
       </select>
       {error && <span id={errId} role="alert" style={{ color: C.loss, fontSize: 12 }}>{error}</span>}
@@ -1765,26 +1754,26 @@ export function Login({ onLogin, aviso }) {
           <div style={{ fontSize: 24, fontWeight: 800, color: C.cream, textTransform: "uppercase", letterSpacing: "0.08em" }}>Nerd do Campo</div>
           <div style={{ fontSize: 12, color: C.gold, marginTop: 4, textTransform: "uppercase", letterSpacing: "0.12em" }}>{t("login.painel_admin")}</div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <Input label={t("login.email")} type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@seutime.com" />
+        <form onSubmit={e => { e.preventDefault(); handleLogin(); }} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <Input label={t("login.email")} type="email" name="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@seutime.com" />
           <div style={{ position:"relative" }}>
-            <Input label={t("login.senha")} type={mostrarSenha ? "text" : "password"} value={senha} onChange={e => setSenha(e.target.value)} placeholder="••••••••"
-              onKeyDown={e => e.key === "Enter" && handleLogin()} style={{ width:"100%" }} />
+            <Input label={t("login.senha")} type={mostrarSenha ? "text" : "password"} name="senha" autoComplete="current-password" value={senha} onChange={e => setSenha(e.target.value)} placeholder="••••••••"
+              style={{ width:"100%" }} />
             <button type="button" onClick={() => setMostrarSenha(v => !v)}
               aria-label={mostrarSenha ? t("login.ocultar_senha") : t("login.mostrar_senha")} title={mostrarSenha ? t("login.ocultar_senha") : t("login.mostrar_senha")}
-              style={{ position:"absolute", right:10, bottom:7, background:"none", border:"none", cursor:"pointer", fontSize:17, padding:4, lineHeight:1, color:C.dim }}>
+              style={{ position:"absolute", right:2, bottom:0, background:"none", border:"none", cursor:"pointer", fontSize:17, padding:4, minWidth:44, minHeight:44, lineHeight:1, color:C.dim }}>
               {mostrarSenha ? "🧤" : "⚽"}
             </button>
           </div>
-          {erro && <div style={{ color: C.loss, fontSize: 13, textAlign: "center" }}>{erro}</div>}
-          <Btn onClick={handleLogin} disabled={loading} style={{ marginTop: 8, padding: "12px" }}>
+          {erro && <div role="alert" style={{ color: C.loss, fontSize: 13, textAlign: "center" }}>{erro}</div>}
+          <Btn type="submit" disabled={loading} style={{ marginTop: 8, padding: "12px" }}>
             {loading ? t("login.entrando") : t("login.entrar")}
           </Btn>
-          <button onClick={() => { setModalRecuperar(true); setEmailRec(email); setMsgRec(null); }}
+          <button type="button" onClick={() => { setModalRecuperar(true); setEmailRec(email); setMsgRec(null); }}
             style={{ background:"none", border:"none", color:C.dim, fontSize:13, cursor:"pointer", fontFamily:"inherit", marginTop:4, textDecoration:"underline" }}>
             {t("login.esqueci_senha")}
           </button>
-        </div>
+        </form>
         <div style={{ textAlign:"center", marginTop:24, fontSize:11, color:C.dim, letterSpacing:"0.08em" }}>
           ⚽ Designed by Caxpa Augsten
         </div>

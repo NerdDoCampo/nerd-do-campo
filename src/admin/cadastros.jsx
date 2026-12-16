@@ -93,7 +93,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
   // v1.72: telefone/e-mail/nascimento/observações saíram de jogador para
   // tabelas privadas (RLS por módulo Jogadores); aqui só mescla p/ a tela.
   const { data: _jogadoresRaw, loading, reload } = useQuery(() =>
-    _idTimeJ ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${_idTimeJ}&select=*,posicao(nome,ordem,id_posicao_pai),jogador_contato(telefone,email),jogador_dados_privados(data_nascimento,observacoes)&order=camisa.asc`) : Promise.resolve([]),
+    _idTimeJ ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${_idTimeJ}&select=id_jogador,nome,apelido,camisa,id_posicao,data_inicio,data_fim,id_time,foto_url,forca,posicao(nome,ordem,id_posicao_pai),jogador_contato(telefone,email),jogador_dados_privados(data_nascimento,observacoes)&order=camisa.asc`) : Promise.resolve([]),
     [_idTimeJ]
   );
   const jogadores = React.useMemo(() => (_jogadoresRaw || []).map(j => {
@@ -122,7 +122,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
     const m = {}; (todasPosicoes||[]).forEach(p => { m[p.id_posicao] = nomePosicaoLimpo(p.nome); }); return m;
   }, [todasPosicoes]);
   // Posições do tipo de time: só ativas/únicas com nome limpo (mesclada não entra)
-  const { data: _posicoesJog } = useQuery(() => _tipoTimeJ ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeJ}&select=*&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeJ]);
+  const { data: _posicoesJog } = useQuery(() => _tipoTimeJ ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeJ}&select=id_posicao,nome,descricao,ordem,id_posicao_pai,data_fim,observacoes,id_tipo_time&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeJ]);
   const posicoes = posicoesSelecionaveis(_posicoesJog);
   const posicoesLista = posicoes;
   // v1.62: exceção individual de mensalidade (vigência por jogador).
@@ -512,11 +512,11 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
   const [busca, setBusca] = useState("");
   const _idTimeA = idTime; // recebido por prop (filtrado pelo usuário logado)
   const { data: adversarios, loading, reload } = useQuery(() => 
-    _idTimeA ? api.get(`adversario?id_time=eq.${_idTimeA}&select=*,campo:id_campo(nome),cidade(nome,estado)&order=nome.asc`) : Promise.resolve([]),
+    _idTimeA ? api.get(`adversario?id_time=eq.${_idTimeA}&select=id_adversario,nome,id_campo,id_cidade,data_fim,contato,observacoes,id_time,campo:id_campo(nome),cidade(nome,estado)&order=nome.asc`) : Promise.resolve([]),
     [_idTimeA]
   );
   const [_sk] = useState("nome"); const [_asc] = useState(true);
-  const { data: campos }  = useQuery(() => _idTimeA ? api.get(`campo?id_time=eq.${_idTimeA}&select=*&order=nome.asc`) : Promise.resolve([]), [_idTimeA]);
+  const { data: campos }  = useQuery(() => _idTimeA ? api.get(`campo?id_time=eq.${_idTimeA}&select=id_campo,nome,endereco,id_cidade,data_fim,observacoes,id_time,link_local&order=nome.asc`) : Promise.resolve([]), [_idTimeA]);
   const [ufAdv, setUfAdv] = useState("RS");
   const { data: cidades } = useQuery(() => ufAdv ? api.get(`cidade?estado=eq.${ufAdv}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [ufAdv]);
   const [modal, setModal]   = useState(null);
@@ -674,7 +674,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
   const { t } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const [busca, setBusca] = useState("");
-  const { data: campos, loading, reload } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=*,cidade(nome,estado)&order=nome.asc`) : Promise.resolve([]), [idTime]);
+  const { data: campos, loading, reload } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo,nome,endereco,id_cidade,data_fim,observacoes,id_time,link_local,cidade(nome,estado)&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const [ufCampo, setUfCampo] = useState("RS");
   const { data: cidades } = useQuery(() => ufCampo ? api.get(`cidade?estado=eq.${ufCampo}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [ufCampo]);
   // Base nacional completa (para a planilha de referência e validação da importação por nome+UF)
@@ -840,7 +840,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
 export function CrudTimesInternos({ idTime, show, readOnly }) {
   const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
-  const { data: times, loading, reload } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=*&order=data_fim.asc.nullsfirst,nome.asc`) : Promise.resolve([]), [idTime]);
+  const { data: times, loading, reload } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=id_time_interno,id_time,nome,cor,data_inicio,data_fim,observacao,criado_em&order=data_fim.asc.nullsfirst,nome.asc`) : Promise.resolve([]), [idTime]);
   const [modal, setModal]   = useState(null);
   const [form, setForm]     = useState({});
   const [saving, setSaving] = useState(false);
@@ -1010,7 +1010,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
   const { data: _tiposP } = useQuery(() => api.get(`tipo_time?select=id_tipo_time,descricao`));
   const _tipoNomeP = (_tiposP||[]).find(tp => String(tp.id_tipo_time) === String(_tipoTimeP))?.descricao;
   const { data: posicoes, loading, reload } = useQuery(() =>
-    _tipoTimeP ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeP}&select=*&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeP]
+    _tipoTimeP ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeP}&select=id_posicao,nome,descricao,ordem,id_posicao_pai,data_fim,observacoes,id_tipo_time&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeP]
   );
   // Mapa id_posicao → nome, para resolver o grupo pai no front (evita self-join frágil do PostgREST)
   const posicoesAtivas = posicoesSomenteAtivas(posicoes);
@@ -1124,10 +1124,10 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
   const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const { data: temporadas, loading, reload } = useQuery(() =>
-    idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]),
+    idTime ? api.get(`temporada?id_time=eq.${idTime}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico&order=data_inicio.desc`) : Promise.resolve([]),
     [idTime]
   );
-  const { data: times, reload: reloadTimesCrud } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=*&order=nome.asc`) : Promise.resolve([]), [idTime]);
+  const { data: times, reload: reloadTimesCrud } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico,id_tipo_time,id_cidade_sede,valor_mensalidade,status,nivel_mensalidade,saldo_inicial,raio_busca_km,destaque,id_subtipo,ultima_atividade,modo_gol,cobranca_desde_ano,cobranca_desde_mes,saldo_inicial_data&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const [_sk, _setSk] = useState("data_inicio"); const [_asc, _setAsc] = useState(false);
   const [modal, setModal]   = useState(null);
   const [form, setForm]     = useState({});

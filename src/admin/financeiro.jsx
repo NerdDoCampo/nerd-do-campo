@@ -7,7 +7,7 @@ export function CrudTiposMov({ idTime, show, readOnly }) {
   const { t: tr } = useIdioma();
   // idTime recebido por prop (filtrado pelo usuário logado no componente pai)
   const { data: tipos, loading, reload } = useQuery(
-    () => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&select=*&order=natureza.asc,descricao.asc`) : Promise.resolve([]),
+    () => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&select=id_tipo_movimento,id_time,descricao,natureza,status,criado_em,codigo&order=natureza.asc,descricao.asc`) : Promise.resolve([]),
     [idTime]
   );
   const [modal, setModal] = useState(null);
@@ -105,10 +105,10 @@ export function CrudCaixa({ idTime, show, readOnly }) {
   const saldoInicial = Number(timeData?.[0]?.saldo_inicial || 0);
 
   const { data: movimentos, loading, reload, error: erroMovs } = useQuery(
-    () => idTime ? api.getAll(`movimento_caixa?id_time=eq.${idTime}&select=*,tipo_movimento(descricao),evento(nome,id_temporada),partida(data,adversario(nome)),encontro(data)&order=data_movimento.asc,id_movimento.asc`) : Promise.resolve([]),
+    () => idTime ? api.getAll(`movimento_caixa?id_time=eq.${idTime}&select=id_movimento,id_time,id_tipo_movimento,natureza,valor,data_movimento,observacao,origem,id_partida,id_evento,id_mensalidade,criado_em,registrado_por,id_evento_vendedor,id_encontro,tipo_movimento(descricao),evento(nome,id_temporada),partida(data,adversario(nome)),encontro(data)&order=data_movimento.asc,id_movimento.asc`) : Promise.resolve([]),
     [idTime]
   );
-  const { data: temporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]), [idTime]);
+  const { data: temporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico&order=data_inicio.desc`) : Promise.resolve([]), [idTime]);
   const [filtroOrigem, setFiltroOrigem] = useState("todos");
   const [filtroTemporada, setFiltroTemporada] = useState("todas");
   const [filtroNatureza, setFiltroNatureza] = useState("todas");
@@ -121,7 +121,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
   const [erroManual, setErroManual] = useState("");
   const [salvandoManual, setSalvandoManual] = useState(false);
   const { confirmar, dialogo } = useConfirm();
-  const { data: tiposManual } = useQuery(() => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&status=eq.Ativo&select=*&order=descricao.asc`) : Promise.resolve([]), [idTime]);
+  const { data: tiposManual } = useQuery(() => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&status=eq.Ativo&select=id_tipo_movimento,id_time,descricao,natureza,status,criado_em,codigo&order=descricao.asc`) : Promise.resolve([]), [idTime]);
 
   if (loading) return <Spinner/>;
   if (erroMovs) return <ErroLeitura onRetry={reload}/>;
@@ -516,9 +516,9 @@ export function RelatorioFinanceiro({ idTime, show }) {
   const fm = (v) => fmtMoeda(v, idioma);
   const hoje = new Date();
   const { data: timeData } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=saldo_inicial,nome`) : Promise.resolve([]), [idTime]);
-  const { data: temporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]), [idTime]);
+  const { data: temporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico&order=data_inicio.desc`) : Promise.resolve([]), [idTime]);
   const { data: movimentos, loading, error: erroMovs, reload: reloadMovs } = useQuery(
-    () => idTime ? api.getAll(`movimento_caixa?id_time=eq.${idTime}&select=*,tipo_movimento(descricao),evento(nome),partida(data,adversario(nome)),encontro(data)&order=data_movimento.asc,id_movimento.asc`) : Promise.resolve([]),
+    () => idTime ? api.getAll(`movimento_caixa?id_time=eq.${idTime}&select=id_movimento,id_time,id_tipo_movimento,natureza,valor,data_movimento,observacao,origem,id_partida,id_evento,id_mensalidade,criado_em,registrado_por,id_evento_vendedor,id_encontro,tipo_movimento(descricao),evento(nome),partida(data,adversario(nome)),encontro(data)&order=data_movimento.asc,id_movimento.asc`) : Promise.resolve([]),
     [idTime]
   );
 

@@ -49,3 +49,19 @@ describe("menu do painel íntegro", () => {
     }
   });
 });
+
+describe("contrato de consulta (v1.78)", () => {
+  test("nenhum select=* nem embed (*) no front", () => {
+    const arquivos = [];
+    const andar = (dir) => {
+      for (const e of fs.readdirSync(path.join(process.cwd(), dir), { withFileTypes: true })) {
+        const rel = `${dir}/${e.name}`;
+        if (e.isDirectory()) andar(rel);
+        else if (/\.(js|jsx)$/.test(e.name) && !e.name.endsWith(".test.js")) arquivos.push(rel);
+      }
+    };
+    andar("src");
+    const ofensores = arquivos.filter(a => /select=\*|\(\*\)/.test(ler(a)));
+    expect(ofensores).toEqual([]);
+  });
+});
