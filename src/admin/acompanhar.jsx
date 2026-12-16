@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useIdioma } from "../i18n";
+import { useIdioma, manualDoIdioma } from "../i18n";
 import { dataParede } from "../regras";
 import { C, emailUsuarioLogado, sb, api, hojeLocalYMD, agoraParede, fmtDataA, Card, EstadoVazio, Btn, Spinner, Modal, useQuery, nomeMes, fmtData, fmtHora, resultado, Badge, _corAvatar, _iniciais } from "./compartilhado";
 
@@ -1143,7 +1143,7 @@ export function PaginaDicas({ ehTurmaFechada }) {
 }
 
 export function PaginaAjuda() {
-  const { t } = useIdioma();
+  const { t, idioma } = useIdioma();
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:24, maxWidth:640 }}>
       <Card style={{ padding:32, textAlign:"center" }}>
@@ -1154,13 +1154,13 @@ export function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href="/manual.pdf?v=1.69.0" target="_blank" rel="noopener noreferrer"
+        <a href={manualDoIdioma(idioma, "1.70.0")} target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
             fontSize:14, textDecoration:"none", textTransform:"uppercase",
             letterSpacing:"0.06em", cursor:"pointer" }}>
-          {t("ajuda.baixar_manual")}
+          {t("ajuda.baixar_manual")} · {t("ajuda.manual_idioma")}
         </a>
       </Card>
 

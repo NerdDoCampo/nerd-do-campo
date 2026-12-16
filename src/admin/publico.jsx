@@ -509,7 +509,7 @@ export function Estatisticas({ time, temporada }) {
                   : <span style={{ width:36, height:36, borderRadius:"50%", background:"#245038", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontSize:13 }}>{((c.jogador?.apelido||c.jogador?.nome||"?").slice(0,2)).toUpperCase()}</span>}
                 <div>
                   <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>{c.jogador?.apelido || c.jogador?.nome || "—"}</div>
-                  <div style={{ fontSize:12, color:C.gold, fontWeight:700 }}>{c.titulos} {c.titulos===1?"título":"títulos"}</div>
+                  <div style={{ fontSize:12, color:C.gold, fontWeight:700 }}>{c.titulos} {t(c.titulos===1?"publico.titulo_sing":"publico.titulo_plur")}</div>
                 </div>
               </div>
             ))}

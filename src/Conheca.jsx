@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from "react";
-import { IdiomaProvider, useIdioma, SeletorIdioma, localeSalvo} from "./i18n";
+import { IdiomaProvider, useIdioma, SeletorIdioma, localeSalvo, manualDoIdioma } from "./i18n";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
 // ── Supabase (leitura pública: avaliações aprovadas) ──
@@ -381,12 +381,12 @@ function ConhecaConteudo() {
 
         {/* Manual do usuário — disponível para quem quer se aprofundar antes */}
         <div style={{ textAlign:"center", marginBottom:40 }}>
-          <a href={`/manual.pdf?v=1.69.1`} target="_blank" rel="noopener noreferrer"
+          <a href={manualDoIdioma(idioma, "1.70.0")} target="_blank" rel="noopener noreferrer"
             style={{ display:"inline-flex", alignItems:"center", gap:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 24px", color:C.cream, textDecoration:"none", fontSize:14, fontWeight:700 }}>
             <span style={{ fontSize:24 }}>📖</span>
             <span style={{ textAlign:"left" }}>
               <span style={{ display:"block", color:C.gold }}>{t("conheca.manual.titulo")}</span>
-              <span style={{ display:"block", fontSize:12, color:C.dim, fontWeight:400 }}>{t("conheca.manual.sub")}</span>
+              <span style={{ display:"block", fontSize:12, color:C.dim, fontWeight:400 }}>{t("conheca.manual.sub")} · {t("ajuda.manual_idioma")}</span>
             </span>
           </a>
         </div>

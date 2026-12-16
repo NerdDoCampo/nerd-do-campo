@@ -1,6 +1,11 @@
 import re, html, os, tempfile
 # Requer fpdf2 + Pillow e fonte DejaVu Sans.
 # Rodar da raiz do repo: python3 docs/manuais/gerar_manuais.py
+# (sem fpdf2 no sistema: python3 -m venv /tmp/manvenv &&
+#  /tmp/manvenv/bin/pip install fpdf2 pillow &&
+#  /tmp/manvenv/bin/python docs/manuais/gerar_manuais.py)
+# Gera manual.pdf (PT), manual-en.pdf, manual-es.pdf e manual-super.pdf.
+# Idioma detectado pelo lang do HTML; capa, sumário e dicas localizados.
 # Visual: capa vibrante (opção C) + guia por tarefas (opção A),
 # nas cores reais do site (src/Conheca.jsx / Admin):
 #   verde #0B3D2E · verde2 #174D36 · verde3 #1F5C3E
@@ -16,6 +21,22 @@ SALVIA = (0x8F, 0xAF, 0x9A)
 FUNDO = (0x09, 0x1F, 0x15)
 TEXTO = (0x1A, 0x2E, 0x24)
 BRANCO = (255, 255, 255)
+
+# textos fixos do PDF por idioma (o resto vem do HTML de cada manual)
+LOC = {
+    'pt': dict(versao='Versão', sumario='Sumário',
+               tagline='Guia por tarefas: ache o que você quer fazer, siga os passos e pronto.',
+               gratis='nerddocampo.com.br · gratuito para o seu time',
+               dicas=('Dica:', 'NOVO', 'Atenção', 'Importante')),
+    'en': dict(versao='Version', sumario='Contents',
+               tagline="Task-based guide: find what you want to do, follow the steps and you're done.",
+               gratis='nerddocampo.com.br · free for your team',
+               dicas=('Tip:', 'NEW', 'Note', 'Important', 'Warning')),
+    'es': dict(versao='Versión', sumario='Sumario',
+               tagline='Guía por tareas: encontrá lo que querés hacer, seguí los pasos y listo.',
+               gratis='nerddocampo.com.br · gratis para tu equipo',
+               dicas=('Consejo:', 'NUEVO', 'Atención', 'Importante', 'Nota')),
+}
 
 # imagem do site por capítulo (só manual do usuário)
 IMG_CAP = {
@@ -78,7 +99,12 @@ def gerar(html_path, pdf_path, com_imagens=False):
     body = re.search(r'<body>(.*)</body>', src, re.S).group(1)
     blocks = [(tag, _texto(inner)) for tag, inner in
               re.findall(r'<(h1|h2|p)>(.*?)</\1>', body, re.S)]
-    blocks = [(t, x) for t, x in blocks if x]
+    # fora a linha "Versão X · AAAA" (a capa já mostra a versão);
+    # o changelog inteiro entra, inclusive a entrada mais nova
+    blocks = [(t, x) for t, x in blocks
+              if x and not re.fullmatch(r'(Versão|Version|Versión) [\d.]+ · \d{4}', x)]
+    m_lang = re.search(r"<html lang='([a-z]{2})", src)
+    loc = LOC.get(m_lang.group(1) if m_lang else 'pt', LOC['pt'])
     nome = blocks[0][1]
     subtitulo = blocks[1][1] if len(blocks) > 1 else ''
 
@@ -117,37 +143,43 @@ def gerar(html_path, pdf_path, com_imagens=False):
     pdf.set_xy(75, y + 2)
     pdf.set_font('DejaVu', 'B', 12)
     pdf.set_text_color(*FUNDO)
-    pdf.cell(60, 8, f'Versão {versao}', align='C')
+    pdf.cell(60, 8, f"{loc['versao']} {versao}", align='C')
     pdf.set_xy(14, 212)
     pdf.set_font('DejaVu', 'B', 13)
     pdf.set_text_color(*CREME)
-    pdf.multi_cell(182, 8, 'Guia por tarefas: ache o que você quer fazer, siga os passos e pronto.', align='C')
+    pdf.multi_cell(182, 8, loc['tagline'], align='C')
     pdf.set_x(14)
     pdf.set_font('DejaVu', '', 11)
     pdf.set_text_color(*SALVIA)
-    pdf.multi_cell(182, 7, 'nerddocampo.com.br · gratuito para o seu time', align='C')
+    pdf.multi_cell(182, 7, loc['gratis'], align='C')
 
     # ---------- CONTEÚDO (opção A) ----------
     pdf.add_page()
-    em_sumario = False
+
+    def banner(texto):
+        if pdf.get_y() > 245:
+            pdf.add_page()
+        pdf.ln(5)
+        y = pdf.get_y()
+        pdf.set_fill_color(*VERDE)
+        pdf.rect(14, y, 182, 13, 'F')
+        pdf.set_fill_color(*DOURADO)
+        pdf.rect(14, y, 3, 13, 'F')
+        pdf.set_xy(21, y + 3)
+        pdf.set_font('DejaVu', 'B', 13.5)
+        pdf.set_text_color(*CREME)
+        pdf.cell(172, 7, texto)
+        pdf.set_y(y + 17)
+
+    viu_h2 = False
+    sumario_aberto = False
     pendente_num = None
-    for tag, text in blocks[3:]:  # pula h1, subtítulo e linha de versão
+    proximo_num = 1
+    for tag, text in blocks[2:]:  # pula h1 e subtítulo (capa já mostra)
         if tag == 'h2':
-            em_sumario = text.startswith('Sumário')
+            viu_h2 = True
             pendente_num = None
-            if pdf.get_y() > 245:
-                pdf.add_page()
-            pdf.ln(5)
-            y = pdf.get_y()
-            pdf.set_fill_color(*VERDE)
-            pdf.rect(14, y, 182, 13, 'F')
-            pdf.set_fill_color(*DOURADO)
-            pdf.rect(14, y, 3, 13, 'F')
-            pdf.set_xy(21, y + 3)
-            pdf.set_font('DejaVu', 'B', 13.5)
-            pdf.set_text_color(*CREME)
-            pdf.cell(172, 7, text)
-            pdf.set_y(y + 17)
+            banner(text)
             m = re.match(r'(\d+) ·', text)
             if com_imagens and m and m.group(1) in IMG_CAP and os.path.exists(IMG_CAP[m.group(1)]):
                 img = _jpg(IMG_CAP[m.group(1)])
@@ -161,27 +193,35 @@ def gerar(html_path, pdf_path, com_imagens=False):
                 pdf.set_y(pdf.get_y() + alt + 5)
             continue
 
-        if em_sumario:
+        if not viu_h2 and not text.startswith('•'):
+            # sumário: "título / N / título / N ..." e no fim "N título"
+            if not sumario_aberto:
+                sumario_aberto = True
+                banner(loc['sumario'])
             if re.fullmatch(r'\d+', text):
                 pendente_num = text
                 continue
-            if pendente_num:
-                if pdf.get_y() > 268:
-                    pdf.add_page()
-                y = pdf.get_y()
-                pdf.set_fill_color(*DOURADO)
-                pdf.ellipse(14, y, 8, 8, 'F')
-                pdf.set_xy(14, y + 1.2)
-                pdf.set_font('DejaVu', 'B', 9)
-                pdf.set_text_color(*FUNDO)
-                pdf.cell(8, 5.5, pendente_num, align='C')
-                pdf.set_xy(26, y + 0.8)
-                pdf.set_font('DejaVu', 'B', 11)
-                pdf.set_text_color(*VERDE)
-                pdf.multi_cell(170, 6.5, text)
-                pdf.ln(2)
-                pendente_num = None
-                continue
+            m_num = re.match(r'(\d+)\s+(.*)', text)
+            if m_num and not pendente_num:
+                pendente_num, text = m_num.group(1), m_num.group(2)
+            num = pendente_num or str(proximo_num)
+            proximo_num = int(num) + 1
+            pendente_num = None
+            if pdf.get_y() > 268:
+                pdf.add_page()
+            y = pdf.get_y()
+            pdf.set_fill_color(*DOURADO)
+            pdf.ellipse(14, y, 8, 8, 'F')
+            pdf.set_xy(14, y + 1.2)
+            pdf.set_font('DejaVu', 'B', 9)
+            pdf.set_text_color(*FUNDO)
+            pdf.cell(8, 5.5, num, align='C')
+            pdf.set_xy(26, y + 0.8)
+            pdf.set_font('DejaVu', 'B', 11)
+            pdf.set_text_color(*VERDE)
+            pdf.multi_cell(170, 6.5, text)
+            pdf.ln(2)
+            continue
 
         if re.match(r'\d+\.\d+ ', text):  # subtítulo de tarefa
             if pdf.get_y() > 258:
@@ -197,7 +237,7 @@ def gerar(html_path, pdf_path, com_imagens=False):
             pdf.ln(1)
             continue
 
-        if text.startswith(('Dica:', 'NOVO', 'Atenção', 'Importante')):
+        if text.startswith(loc['dicas']):
             pdf.set_font('DejaVu', '', 10.5)
             linhas = pdf.multi_cell(168, 5.8, text, dry_run=True, output='LINES')
             alt = max(11, len(linhas) * 5.8 + 5)
@@ -236,4 +276,6 @@ def gerar(html_path, pdf_path, com_imagens=False):
 
 
 gerar('docs/manuais/manual-usuario.html', 'public/manual.pdf', com_imagens=True)
+gerar('docs/manuais/manual-usuario-en.html', 'public/manual-en.pdf', com_imagens=True)
+gerar('docs/manuais/manual-usuario-es.html', 'public/manual-es.pdf', com_imagens=True)
 gerar('docs/manuais/manual-super.html', 'public/manual-super.pdf')

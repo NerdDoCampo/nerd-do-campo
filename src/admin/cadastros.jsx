@@ -279,20 +279,20 @@ export function CrudJogadores({ idTime, show, readOnly }) {
           onExportar={() => exportarExcel(
             (jogadores||[]).filter(j=>!j.data_fim).map(j => ({...j, posicao_nome: nomePosicaoLimpo(j.posicao?.nome), mensalidade_individual: excecaoAtual(j) ?? ""})),
             [
-              { key:"id_jogador",    label:"id",          width:8,  descricao:"NÃO altere. Vazio = novo." },
-              { key:"nome",          label:"nome",        width:25, descricao:"Nome completo. OBRIGATÓRIO." },
-              { key:"apelido",       label:"apelido",     width:20, descricao:"Apelido/nome de guerra." },
-              { key:"camisa",        label:"camisa",      width:8,  descricao:"Número da camisa." },
-              { key:"posicao_nome",  label:"posicao",     width:20, descricao:"Nome exato da posição cadastrada." },
-              { key:"telefone",      label:"telefone",    width:18, descricao:"Telefone do jogador." },
-              { key:"email",         label:"email",       width:30, descricao:"E-mail do jogador." },
-              { key:"data_inicio",   label:"data_inicio", width:14, descricao:"Data de entrada no time (AAAA-MM-DD)." },
-              { key:"data_fim",      label:"data_fim",    width:14, descricao:"Data de saída do time (AAAA-MM-DD). Preencher para inativar." },
-              { key:"observacoes",   label:"observacoes", width:40, descricao:"Observações sobre o jogador." },
-              { key:"mensalidade_individual", label:"mensalidade_individual", width:16, descricao:"Valor mensal só deste jogador. Vazio = valor do time. 0 = isento. Vale do mês atual em diante." },
+              { key:"id_jogador",    label:"id",          width:8,  descricao:t("cadjogadores.planilha_id_desc") },
+              { key:"nome",          label:"nome",        width:25, descricao:t("cadjogadores.planilha_nome_desc") },
+              { key:"apelido",       label:"apelido",     width:20, descricao:t("cadjogadores.planilha_apelido_desc") },
+              { key:"camisa",        label:"camisa",      width:8,  descricao:t("cadjogadores.planilha_camisa_desc") },
+              { key:"posicao_nome",  label:"posicao",     width:20, descricao:t("cadjogadores.planilha_posicao_desc") },
+              { key:"telefone",      label:"telefone",    width:18, descricao:t("cadjogadores.planilha_telefone_desc") },
+              { key:"email",         label:"email",       width:30, descricao:t("cadjogadores.planilha_email_desc") },
+              { key:"data_inicio",   label:"data_inicio", width:14, descricao:t("cadjogadores.planilha_inicio_desc") },
+              { key:"data_fim",      label:"data_fim",    width:14, descricao:t("cadjogadores.planilha_fim_desc") },
+              { key:"observacoes",   label:"observacoes", width:40, descricao:t("cadjogadores.planilha_obs_desc") },
+              { key:"mensalidade_individual", label:"mensalidade_individual", width:16, descricao:t("cadjogadores.planilha_individual_desc") },
             ],
             "jogadores",
-            ["- id preenchido = atualiza", "- id vazio = cria novo", "- Posição deve estar cadastrada no sistema"]
+            [t("comum.planilha_inst_atualiza"), t("comum.planilha_inst_cria"), t("cadjogadores.planilha_inst_posicao")]
           )}
           onImportar={async (file) => {
             setLoadingImport("jogadores");
@@ -318,8 +318,8 @@ export function CrudJogadores({ idTime, show, readOnly }) {
                     erros.push({ linha, mensagem: t("cadjogadores.erro_camisa", { camisa }) });
                   else camisasVistas.set(camisaNorm, String(row["id_jogador"]||`linha${linha}`));
                 }
-                if (row["telefone"] && !telefoneValido(row["telefone"])) erros.push({ linha, mensagem: "Telefone inválido (DDD + número)." });
-                if (row["email"] && !emailValido(row["email"])) erros.push({ linha, mensagem: "E-mail inválido." });
+                if (row["telefone"] && !telefoneValido(row["telefone"])) erros.push({ linha, mensagem: t("cadjogadores.telefone_invalido") });
+                if (row["email"] && !emailValido(row["email"])) erros.push({ linha, mensagem: t("cadjogadores.email_invalido") });
                 if (row["mensalidade_individual"] !== undefined && String(row["mensalidade_individual"]).trim() !== ""
                     && !(Number(String(row["mensalidade_individual"]).replace(",", ".")) >= 0))
                   erros.push({ linha, mensagem: t("cadjogadores.mensalidade_invalida") });
@@ -548,14 +548,14 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
           onExportar={() => exportarExcel(
             (adversarios||[]).filter(a=>!a.data_fim).map(a => ({...a, campo: a.campo?.nome||""})),
             [
-              { key:"id_adversario", label:"id",          width:8,  descricao:"NÃO altere. Vazio = novo." },
-              { key:"nome",          label:"nome",        width:30, descricao:"Nome do adversário. OBRIGATÓRIO." },
-              { key:"campo",         label:"campo",       width:30, descricao:"Nome exato do campo cadastrado." },
-              { key:"contato",       label:"contato",     width:25, descricao:"Telefone ou nome do contato." },
-              { key:"observacoes",   label:"observacoes", width:40, descricao:"Observações sobre o adversário." },
+              { key:"id_adversario", label:"id",          width:8,  descricao:t("cadadv.planilha_id_desc") },
+              { key:"nome",          label:"nome",        width:30, descricao:t("cadadv.planilha_nome_desc") },
+              { key:"campo",         label:"campo",       width:30, descricao:t("cadadv.planilha_campo_desc") },
+              { key:"contato",       label:"contato",     width:25, descricao:t("cadadv.planilha_contato_desc") },
+              { key:"observacoes",   label:"observacoes", width:40, descricao:t("cadadv.planilha_obs_desc") },
             ],
             "adversarios",
-            ["- id preenchido = atualiza", "- id vazio = cria novo", "- Campo deve estar cadastrado"]
+            [t("comum.planilha_inst_atualiza"), t("comum.planilha_inst_cria"), t("cadadv.planilha_inst_campo")]
           )}
           onImportar={async (file) => {
             setLoadingImport("adversarios");
@@ -710,14 +710,14 @@ export function CrudCampos({ idTime, show, readOnly }) {
           onExportar={() => exportarExcel(
             (campos||[]).map(c => ({...c, cidade: c.cidade ? `${c.cidade.nome}` : "", uf: c.cidade ? c.cidade.estado : ""})),
             [
-              { key:"id_campo",  label:"id",       width:8,  descricao:"NÃO altere. Vazio = novo registro." },
-              { key:"nome",      label:"nome",     width:30, descricao:"Nome do campo. OBRIGATÓRIO." },
-              { key:"endereco",  label:"endereco", width:40, descricao:"Endereço do campo." },
-              { key:"uf",        label:"uf",       width:8,  descricao:"Sigla do estado (ex: RS). Ajuda a localizar a cidade certa." },
-              { key:"cidade",    label:"cidade",   width:25, descricao:"Nome oficial da cidade." },
+              { key:"id_campo",  label:"id",       width:8,  descricao:t("cadcampos.planilha_id_desc") },
+              { key:"nome",      label:"nome",     width:30, descricao:t("cadcampos.planilha_nome_desc") },
+              { key:"endereco",  label:"endereco", width:40, descricao:t("cadcampos.planilha_endereco_desc") },
+              { key:"uf",        label:"uf",       width:8,  descricao:t("cadcampos.planilha_uf_desc") },
+              { key:"cidade",    label:"cidade",   width:25, descricao:t("cadcampos.planilha_cidade_desc") },
             ],
             "campos",
-            ["- id preenchido = atualiza", "- id vazio = cria novo", "- Preencha UF + cidade com o nome oficial da cidade para evitar ambiguidade (ex: duas cidades com o mesmo nome em estados diferentes)"]
+            [t("comum.planilha_inst_atualiza"), t("comum.planilha_inst_cria"), t("cadcampos.planilha_inst_cidade")]
           )}
           onImportar={async (file) => {
             setLoadingImport("campos");
@@ -1022,7 +1022,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
       });
       if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(t("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
       show(puladas
-        ? `${importadas} posição(ões) importada(s); ${puladas} pulada(s) por já existir(em) com esse nome.`
+        ? t("posicoes.importadas_puladas", { n: importadas, p: puladas })
         : t("comum.registros_importados", { n: importadas }));
       setResultadoImport(null); reload();
     } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
@@ -1036,7 +1036,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
     if (!form.nome?.trim()) { show(t("comum.nome_obrigatorio"), "error"); return; }
     // Não duplicar posição no mesmo tipo (nome normalizado), nem ao renomear.
     const repetida = posicoesAtivas.find(p => nomeNormalizado(p.nome) === nomeNormalizado(form.nome) && p.id_posicao !== form.id_posicao);
-    if (repetida) { show(`Já existe a posição "${repetida.nome}" neste tipo de time.`, "error"); return; }
+    if (repetida) { show(t("posicoes.ja_existe", { nome: repetida.nome }), "error"); return; }
     setSaving(true);
     try {
       const body = { nome: form.nome.trim(), descricao: form.descricao || null, ordem: form.ordem ? Number(form.ordem) : null, id_posicao_pai: form.id_posicao_pai ? Number(form.id_posicao_pai) : null, id_tipo_time: _tipoTimeP || null };

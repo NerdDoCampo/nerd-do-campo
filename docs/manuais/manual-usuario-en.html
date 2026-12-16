@@ -1,0 +1,130 @@
+<!doctype html><html lang='en'><head><meta charset='utf-8'><title>User Manual v1.70.0</title></head><body><h1>User Manual</h1><p>Complete guide for team administrators</p><p>• v1.70.0: full languages — the whole system in Portuguese, English and Spanish (screens, notices and shareable cards), and this manual now has English and Spanish versions, each with its own PDF (manual-en and manual-es).</p><p>• v1.69.1: public page fix — the team list on the home page loads again for visitors who are not logged in (a security lock had closed public reading along with it). No change in how you use the system.</p><p>• v1.69.0: accessibility and mobile polish — the closed mobile menu no longer gets in the way of keyboard or screen reader users (Esc closes it and focus returns to the button), dialogs trap Tab inside them and give focus back when closed, fields on mobile no longer zoom in by themselves on iPhone, the success notice no longer covers the bottom bar, rating stars and sorting headers work from the keyboard, switches got names for screen readers and the green/red texts became easier to read.</p>
+<p>• v1.68.0: misleading data fixed — Public View warns when a team/season is private, penalties and own goals show up in the public view, score checking without double-counting goals, exporting and importing meetup games/stats closes the loop with validation, demo filter no longer inverted, team draw "All" selects everyone, the group's Games column filled in, past events marked as overdue and attendance confirmation closes at the end of game day.</p><p><strong>Version 1.70.0 · 2026</strong></p>
+<p>• v1.68.0: finances without duplicates — saving the same dues in two tabs updates the same record and the same cash box entry; the Dues cards now state their period (expected and received in the month, accumulated pending and player credit) and the yearly report uses the same accumulated balance, without counting a future month as debt. Editing the amount or date of an open event updates the cash box of whoever already settled.</p>
+<p>• v1.66.0: stronger security — a new administrator with a temporary password cannot access any team data before changing the password (the lock now lives in the database, not just on screen), signing out of the panel really ends the session and the cash box statement PDF is protected against malicious team names.</p>
+<p>• v1.65.0: a new season is born with the team's default crest (it does not inherit the previous season's crest; kits still carry over) and a new-administrator request can be cancelled by whoever asked while it is still pending — it stays on record as cancelled, without erasing the history.</p>
+<p>• v1.64.0: new manuals — a visual task-based guide with the site's identity, finances explained as they work today (amount of the time, player balance, current/forecast cash box) and a lean version history.</p>
+<p>• v1.63.0: per-module permission now truly applies in the database — an invited administrator without a module can neither read nor change its data, not even outside the screen, and nobody can grant themselves permissions. The team owner keeps full access.</p>
+
+<p>What is Nerd do Campo?</p>
+<p>2</p>
+<p>How to access the system</p>
+<p>3</p>
+<p>Public App — for fans (and registering my team)</p>
+<p>4</p>
+<p>Admin Panel — navigation on mobile and computer</p>
+<p>5</p>
+<p>My Team, Seasons and Records (as cards)</p>
+<p>6</p>
+<p>Matches and the season selector</p>
+<p>7</p>
+<p>Closed Group, Meetups and Team Draw</p>
+<p>8</p>
+<p>Events, Attendance confirmation and Finances</p>
+<p>9</p>
+<p>Player of the Match and of the Meetup (the squad votes)</p>
+<p>10 Awards — Legend of the Year and the stars of each category</p>
+<p>11 Sharing images in the group chat</p>
+<p>12 Team administrators (requesting a new admin)</p>
+<p>13 Access, password and privacy</p>
+<p>14 Feedback and frequently asked questions</p>
+<h2>1 · What is Nerd do Campo?</h2>
+<p>An online system for amateur football teams to manage statistics, lineups, matches, results and finances — everything in one place, on your phone or computer. The Public App shows statistics to anyone and lets teams request registration. The Admin Panel is exclusive to the manager: register players, enter matches, record goals and control the finances.</p>
+<p>Use only what makes sense for you. The platform is complete, but you don't need to use every module. Set up the control the way your team works: just the schedule, just attendance, just dues, or the full finances. Start small and turn on what you need as you go.</p>
+<h2>2 · How to access the system</h2>
+<p>Go to nerddocampo.com.br (Public App) and nerddocampo.com.br/admin (Panel). It works on Chrome, Firefox, Safari and Edge — nothing to install.</p>
+<h2>3 · Public App — for fans</h2>
+<p>Anyone can see the statistics of public teams, with filters by team type and date. A team may appear featured at the top. Tabs: Overview (wins, goals, top scorers, crest, kits), Schedule, Squad, Statistics and Goals.</p>
+<p>3.1 Register my team — instant access!</p>
+<p>NEW · Registration is now instant: tap Register my Team, answer how your team plays, fill in the details, create your password — and that's it: you go straight into the panel, with no waiting for approval and no credentials e-mail. Your login is the e-mail you provided, with the password you created.</p>
+<p>The Phone field accepts numbers only (with area code). If you already have a Nerd do Campo account and want to create a second team, use the same e-mail and password from your account — the new team joins your access and both appear in the "My teams" selector.</p>
+<p>In specific situations (a high volume of registrations, for example), the request may go to manual review — in that case the screen lets you know and the reply comes by e-mail. If that happens, it's worth checking your spam folder for "Nerd do Campo".</p>
+<h2>4 · Admin Panel — navigation</h2>
+<p>The menu follows the setup order: Setup (My Team, Seasons), Records (Fields, Positions, Opponents, Players, Awards), Matches (Matches), Finances and Follow up (Public View, Tips and Help).</p>
+<p>NEW · On mobile, the menu opens from the ☰ button at the top, as a drawer that slides in from the side: tap an item and it closes by itself, already navigating. Log out sits at the bottom of the drawer. On the computer, the menu stays fixed on the left. The header stays fixed at the top, so you can switch modules without going back to the start of the page.</p>
+<p>4.1 Home screen and onboarding</p>
+<p>The first time, a guide walks you through setup in the ideal order and a tour introduces the system. The progress bar advances as you create players, matches and seasons. Empty screens invite you to register the first item. With birth dates filled in, the home screen shows the month's birthdays.</p>
+<p>In Follow up → Tips you'll find the system's "little secrets": features explained in a few words, including the newest ones. Worth a look every now and then.</p>
+<p>Accessibility: you can use the panel with the keyboard alone — Tab moves through buttons and fields with a golden outline showing where you are, Esc closes the mobile menu and dialogs, and when they close, focus returns to where you were. Screen reader users hear the name of each switch (public profile, public season, permissions), of the rating stars (arrow keys change the score) and of the headers that sort the statistics. On mobile, tapping a field no longer zooms in automatically and the confirmation notice appears above the bottom bar, without hiding it.</p>
+<h2>5 · My Team, Seasons and Records</h2>
+<p>5.1 My Team</p>
+<p>Set the name, crest, phone, social media, Home City, search radius, Dues Amount, Opening Cash Balance and game rules.</p>
+<p>⚠ Changing the Team Type is delicate: the position of ALL players is removed and must be registered again. The system asks for confirmation by typing "TROCAR". Match history is preserved.</p>
+<p>5.2 Seasons</p>
+<p>Each season is a period of games: crest, kits, staff and visibility (public/private). When you create a new one, it is born with the team's default crest and the previous season's kits already filled in; if the season has its own crest (a commemorative one, for example), just change it in its record. The dates limit match registration. In a new team, before the first season, choose the goal recording mode (Simple or Detailed) — the screen shows a visual example of each option to help you decide, and you can change it later in Settings.</p>
+<p>5.3 Records as cards</p>
+<p>NEW · The Players, Opponents, Fields, Positions and Internal Teams screens were redesigned as cards (no more tables scrolling sideways). On the player card you see the photo (or colored initials), the shirt number as a badge, the position, the strength stars and all the record data, always visible — regardless of the sorting you choose (Shirt no., Name, Age or Strength). In Fields, the address shows in full and there is an "Open in maps" link; in Internal Teams, the avatar uses the team's real color.</p>
+<p>Players: name, nickname, shirt number, position, birth date and photo; age is calculated automatically. Deactivate with a leaving date; reactivate from the inactive list. The Strength field (Beginner, Average, Good, Star) is only for the closed-group team draw and is private to the administrator. Opponents and Fields are supporting records (recommended order: Fields → Opponents; cities come ready). Positions are defined by the team type and are for reference, shown in the correct order.</p>
+<h2>6 · Matches and Looking for an opponent</h2>
+<p>Record matches with opponent, date, field and score. Enter the lineup, goals (with assists) and cards. Leave the opponent blank for the match to stay as "Looking for an opponent" — the system shows teams available on that date (same type, public, within the radius).</p>
+<p>NEW · The season selector left the top and now sits inside the Matches screen, right below the title: as pills (when the team has up to 4 seasons) or as a dropdown list (above that). That way you switch seasons right where the games appear.</p>
+<p>Goal recording mode: Detailed (each goal with period, minute, penalty and assist) or Simple (total goals and assists per player) — switch without affecting statistics. When picking the lineup, the system shows the formation (e.g. 4-4-2). The location link pasted into the match goes along with the call-up (this also applies to meetups and events).</p>
+<h2>7 · Closed Group, Meetups and Team Draw</h2>
+<p>If the team is a Closed Group type (a group that plays among itself), the panel adapts: Opponents and the game search disappear, Matches becomes Meetups and the Internal Teams record appears (fixed teams, with name, color and dates).</p>
+<p>Meetups: each meetup is a game day — record the rotation games (internal teams and score) and each player's attendance/statistics. Appearing on the list already marks attendance. The system checks the scores against the players' goals and warns if they don't add up. There is also tracking of who washed the kit, with a season ranking.</p>
+<p>NEW · At the end of the meetup sheet there are the Meetup Finances: enter that day's income and expenses — court rental, referee, equipment, or the group's split — with type, amount and note. Everything goes into the team's cash box and appears on the statement marked as "🤝 Meetup", the same way match expenses do.</p>
+<p>7.1 Drawing teams</p>
+<p>On the meetup sheet, the Draw teams button splits the group in a balanced way — the responsibility moves to the system. Step by step: (1) choose where the players come from (attendance or everyone) and tick who is in; (2) select the teams playing (2 or more); (3) adjust strength/position just for that day, if you want; (4) the draw balances position and strength; (5) "Draw again" as many times as you like, or adjust by hand with the little arrow; (6) share the "Teams of the Day" card in the group chat and confirm to save.</p>
+<p>If you move someone to another team by hand, the card shows "teams adjusted manually" — without saying who. The mystery stays in the group. 😄</p>
+<h2>8 · Events, Attendance confirmation and Finances</h2>
+<p>8.1 Events</p>
+<p>Create fundraisers (cookout, raffle) with a goal, or attendance-only events.</p>
+<p>NEW · The Events screen gained smart filters (by type — 💰 Fundraising or 📋 Attendance — and by status, with the count of each), search by name, a calendar tile on each card and a goal progress bar ("R$ X to go" / "goal exceeded"). In attendance events, the confirmed counter appears.</p>
+<p>8.2 Attendance confirmation (no login)</p>
+<p>In meetups, matches and events, generate a confirmation link and share it: each player taps their own name and answers I'm in, Maybe or I'm out, with no login needed. Anyone not on the list can add themselves as a guest. "Bring confirmed players" adds everyone who marked I'm in at once.</p>
+<p>8.3 Team finances</p>
+<p>The team's treasury, with no parallel spreadsheet: Dues, Cash Box, Events and Report talk to each other — marking dues as paid posts to the cash box, and settling an event seller does too.</p>
+<p>Dues: the team amount lives in My Team and works by effective period — adjusting it does not change previous months, it applies only from the chosen month onward. The screen shows since when the team charges (the billing start, adjustable while seeing the impact first). Each player has a total balance: old partial payments count, whoever overpaid gets the credit deducted the following month and Overdue lists who owes, from largest to smallest, already including the current month. The cards at the top separate the period: expected and received are for the displayed month; pending is the accumulated amount up to that month, with credit already deducted; when there is credit, it appears on its own card. Saving the same dues in two tabs duplicates neither the record nor the cash box entry.</p>
+<p>Individual amount: in the player's record, the optional dues field sets an amount just for them (discount, goalkeeper, sponsored). Empty uses the team amount; 0 means exempt. Changes apply from the current month onward, without rewriting the past.</p>
+<p>Cash Box: the current balance counts only entries up to today. Future entries appear separately as forecast, and the projected balance shows where the cash box will end up. The statement has a running balance, filters and export to Excel, CSV and PDF.</p>
+<p>Financial report: any period opens with the opening balance, shows income and expenses and closes with the closing balance — on screen and in exports, the math always adds up.</p>
+<p>Events: fundraising (raffle, cookout) with a goal and sellers; when each seller settles, the amount goes into the cash box. Editing the unit price, date or name of an open event automatically updates the cash box of sellers who already settled. A closed event does not change silently: to fix it, reopen the event — who reopened it stays on record.</p>
+<p>Tip: renaming or deactivating the Dues entry type does not break the sync with the cash box; the system recognizes the type by its internal code.</p>
+<h2>9 · Player of the Match and of the Meetup</h2>
+<p>NEW · Now the squad elects the star of the game, voting from their phones — no login and nothing to install, the same way attendance confirmation already works.</p>
+<p>9.1 Opening the vote</p>
+<p>On the match or meetup sheet, in the 🏆 Player of the Match block, tap Open player-of-the-match voting and share the link in the group chat. Voting only unlocks after the game score is saved — before that, the system warns that you need to record the result first.</p>
+<p>9.2 How the squad votes</p>
+<p>Whoever opens the link taps their own name (to identify themselves) and then the star. Only those who played appear on the votable list, and nobody can vote for themselves — your own name is greyed out. Each person votes once.</p>
+<p>9.3 Following along and crowning</p>
+<p>With voting open, you follow the count in real time, in bars. The result is anonymous: it shows how many votes each person got, never who voted for whom — less drama in the group. When you're ready, tap Close and crown. If there's a tie, you pick the star on the spot. If you need to fix something, you can reopen the vote after it closes.</p>
+<p>9.4 Star card and Player of the Year</p>
+<p>After crowning, the 📸 Share card button generates the star's image — with photo, shirt number, the game and the vote total — ready to send to the group.</p>
+<p>Player of the Year: each elected star becomes a point in the season and enters the Awards (section 10) as one of the Legend of the Year categories.</p>
+<h2>10 · Awards — Legend of the Year</h2>
+<p>NEW · In Records → Awards, the system automatically elects the year's stars across several categories and builds the Legend of the Year — the best player of the season adding them all up. All from the data you already record in games: goals, assists, attendance, cards, wins and star votes.</p>
+<p>10.1 The categories</p>
+<p>The awarded categories are: Player of the Year (squad votes), Top Scorer (goals), Assist King (assists), Attendance (games attended), Fair Play (fewest cards) and Win Rate (% of wins). In closed-group teams there are also the Rotation King (most wins in internal games) and the Bib Wash Buddy (whoever washed the kit most). Each category shows the full ranking, with the real number (e.g. 18 goals) and the score.</p>
+<p>10.2 You set the weight of each one</p>
+<p>Each category has a weight from 0 to 10 that you adjust. Weight 0 turns the category off. The Legend of the Year is the sum of points from all active categories, already balanced by each player's position and multiplied by the weight — so a category with naturally high numbers doesn't dominate the others. There is also a minimum number of games: whoever doesn't reach it enters no ranking, preventing someone from becoming "top scorer" with 2 goals in a single match.</p>
+<p>🐴 Horse of the Year: just for the banter, the system also shows who collected the most cards in the season. It stays separate and doesn't count toward the Legend.</p>
+<p>10.3 Who sees it and who edits it</p>
+<p>Like every module, Awards has its own access control: you decide, per administrator, who can only view the rankings and who can edit the weights. All awards stay in the panel — nothing appears on the public site.</p>
+<h2>11 · Sharing images in the group chat</h2>
+<p>The system generates ready-made images with your team's brand. The Share button appears at several moments: Match result (score, goals, assists and season summary), Call-up (opponent, date, time, place), Meetup/event invitation, Teams of the Day and the elected star's Card. On mobile it opens the menu to choose the group (the confirmation link goes along with call-ups and invitations); on the computer, the image is downloaded.</p>
+<h2>12 · Team administrators</h2>
+<p>Your team can have more than one administrator, each with access only to the modules you define — and, in each module, view-only or editing too.</p>
+<p>NEW · Now you request a new administrator yourself, without depending on support. Go to Team Settings → Team administrators → "➕ Request a new administrator". Enter the new admin's e-mail and phone (both required) and build the permission matrix per module (View / Edit), with "Allow everything" and "Block everything" shortcuts. The request goes to our team; as soon as it's approved, the new admin gets access with the permissions you chose. Changed your mind? While the request is pending, the "Cancel request" button cancels it — it stays in the history as cancelled.</p>
+<h2>13 · Access, password and privacy</h2>
+<p>Go to nerddocampo.com.br/admin with the team's e-mail and password — the same password you created at registration.</p>
+<p>NEW · On the login screen there is the ⚽ show / 🧤 hide password button — handy to check your typing on mobile.</p>
+<p>Forgot your password? Click "Forgot my password" and follow the link sent by e-mail. Privacy: the team can be Public (appears in the app) or Private; and, even with a public team, you choose which seasons stay visible. Import/Export: export first to see the Excel format and don't change the column names.</p>
+<h2>14 · Feedback and frequently asked questions</h2>
+<p>NEW · At the bottom of every screen there are the contact channels: e-mail nerddocampo10@gmail.com and WhatsApp (51) 99441-8950 — the number is clickable and opens the conversation directly. Found a bug or have an improvement idea? Send it to us: your idea helps the system evolve.</p>
+<p>Enjoying the system? Leave a review in the Reviews module. Your feedback helps other teams discover Nerd do Campo — and helps us keep improving.</p>
+<p>I forgot my password</p>
+<p>On the login screen, click "Forgot my password", enter your e-mail and follow the link.</p>
+<p>What is the player's "strength" for?</p>
+<p>Only for the draw to balance the sides. It's private to the administrator and doesn't appear to anyone else.</p>
+<p>The opponent scored an own goal in our favor. How do I record it?</p>
+<p>When recording the goal, choose "Opponent own goal (in our favor)". That goal is ours, scored by one of their players, and counts toward goals scored in the score check.</p>
+<p>And my own player's own goal?</p>
+<p>Record it in his own-goal column: it's informational only, so at the end of the season you know who scored for the opponents. It doesn't enter any calculation — goals conceded come only from the match score.</p>
+<p>I entered the wrong score</p>
+<p>Click the match and edit it. Everything is fixable and stays saved in the cloud, accessible from any device.</p>
+<p>Can I reopen the star vote?</p>
+<p>Yes. After it closes, the Player of the Match block shows the "Reopen" button — previous votes are counted again normally.</p>
+<p>How does who is Legend of the Year change?</p>
+<p>In Records → Awards, adjust each category's weight. The higher the weight, the more that category influences the Legend. Weight 0 turns the category off. Everything recalculates instantly, with nothing to save in the games.</p>
+<p>"Oops! Something went wrong" appeared</p>
+<p>That screen indicates an unexpected error — which has already been logged automatically for our team to fix. Tap Reload, which normally solves it. Your data is saved in the cloud.</p></body></html>

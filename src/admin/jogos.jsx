@@ -1733,7 +1733,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                 const sai=modalSubst.sai.trim(), entra=modalSubst.entra.trim(), min=modalSubst.minuto.trim();
                 if(!sai || !entra){ setModalSubst(m=>({...m, erro:tr("jogos.subst_informe")})); return; }
                 if(sai.toLowerCase()===entra.toLowerCase()){ setModalSubst(m=>({...m, erro:tr("jogos.subst_mesma_pessoa")})); return; }
-                const linha=`Substituição${min?` ${min}'`:""}: saiu ${sai}, entrou ${entra}.`;
+                const linha=tr("jogos.subst_linha", { min: min ? ` ${min}'` : "", sai, entra });
                 const obs=[partida.observacoes,linha].filter(Boolean).join(" ");
                 setModalSubst(m=>({...m, salvando:true, erro:""}));
                 try{
