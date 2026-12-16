@@ -54,7 +54,7 @@ function ConfirmarInner() {
     try {
       if (!token) { setErro(t("confirmar.link_invalido")); setLoading(false); return; }
       const r = await rpc("confirmacao_dados", { p_token: token });
-      if (r?.erro) { setErro(r.erro === "link_invalido" ? t("confirmar.link_invalido_expirado") : r.erro); }
+      if (r?.erro) { setErro(r.erro === "link_expirado" ? t("confirmar.link_expirou") : t("confirmar.link_invalido_expirado")); }
       else setDados(r);
     } catch (e) { setErro(t("confirmar.erro_carregar")); }
     finally { setLoading(false); }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
-import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia } from "../regras";
-import { C, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, garantirParticipacaoJogadorZero, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
+import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, expiracaoLinkConfirmacao, expiracaoEfetivaLink } from "../regras";
+import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, garantirParticipacaoJogadorZero, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 
 export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow }) {
@@ -605,8 +605,8 @@ export function ConvocarPartida({ partida, time, idTime, show }) {
       const existentes = await api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=token&limit=1`);
       if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
-    const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
-    const expira = partida.data ? new Date(dataParede(partida.data).getTime() + 1*24*60*60*1000).toISOString() : null; // 1 dia após a data: confirmação encerra no fim do dia do jogo
+    const token = gerarTokenSeguro();
+    const expira = expiracaoLinkConfirmacao(partida.data); // fim do dia do jogo (regra da confirmação)
     try {
       await api.post("link_confirmacao", { token, tipo:"partida", id_ref: partida.id_partida, id_time: idTime, expira_em: expira });
     } catch(e) {
@@ -820,8 +820,8 @@ export function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local,
       const existentes = await api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=token&limit=1`);
       if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
-    const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
-    const expira = data ? new Date(dataParede(data).getTime() + 1*24*60*60*1000).toISOString() : null; // 1 dia após a data: confirmação encerra no fim do dia
+    const token = gerarTokenSeguro();
+    const expira = expiracaoLinkConfirmacao(data); // fim do dia do item (regra da confirmação)
     try {
       await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
     } catch(e) {
@@ -2256,8 +2256,8 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
   async function gerar() {
     setGerando(true);
     try {
-      const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)+Math.random().toString(36).slice(2)));
-      const expira = dataRef && dataParede(dataRef) ? new Date(dataParede(dataRef).getTime() + 1*24*60*60*1000).toISOString() : null; // 1 dia após a data: confirmação encerra no fim do dia
+      const token = gerarTokenSeguro();
+      const expira = expiracaoLinkConfirmacao(dataRef); // fim do dia do item (regra da confirmação)
       exigirLinhas(await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), tr("link.erro_criar"));
       show(tr("link.gerado")); reload();
     } catch (e) { show(tr("link.erro_gerar", { erro: e.message }), "error"); } finally { setGerando(false); }
@@ -2271,8 +2271,12 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
     if (!(await confirmar(tr("link.revogar_confirmar"), { perigoso:true, textoOk:tr("link.revogar_btn") }))) return;
     setRevogando(true);
     try {
-      const novo = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
-      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`, { token:novo }),
+      const novo = gerarTokenSeguro();
+      // Revogação total: duplicado antigo (pré-v1.73) morre junto, senão o
+      // link "revogado" continuava aceitando resposta.
+      const outros = (links || []).filter(l => l.id_link !== link.id_link).map(l => l.id_link);
+      if (outros.length) await api.delete(`link_confirmacao?id_link=in.(${outros.join(",")})`, { permitirZero:true });
+      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`, { token:novo, expira_em: expiracaoLinkConfirmacao(dataRef) }),
         tr("link.erro_revogar_sem_permissao"));
       show(tr("link.revogado"));
       reload(); reloadConfs();
@@ -2345,7 +2349,7 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
               ))}
           </div>
           <div style={{ fontSize:11, color:C.dim }}>
-            {link.expira_em ? tr("link.expira", { data: `${new Date(link.expira_em).toLocaleDateString(localeAtual(idioma))} ${new Date(link.expira_em).toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit"})}` }) : tr("link.sem_expiracao")} {tr("link.qualquer_pessoa")}
+            {(() => { const efetiva = expiracaoEfetivaLink(link.expira_em, dataRef); return efetiva ? tr("link.expira", { data: `${new Date(efetiva).toLocaleDateString(localeAtual(idioma))} ${new Date(efetiva).toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit"})}` }) : tr("link.sem_expiracao"); })()} {tr("link.qualquer_pessoa")}
           </div>
         </div>
       )}
@@ -2392,8 +2396,8 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
     if (token) return token;
     const existentes = await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=token&limit=1`);
     if (existentes?.[0]?.token) { setToken(existentes[0].token); return existentes[0].token; }
-    const novo = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g, "") : (Math.random().toString(36).slice(2) + Date.now().toString(36)));
-    const expira = dataRef ? new Date(dataParede(dataRef).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() : null;
+    const novo = gerarTokenSeguro();
+    const expira = dataRef ? new Date(dataParede(dataRef).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
     await api.post("link_craque", { token: novo, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
     setToken(novo);
     return novo;
@@ -2586,7 +2590,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
           {!readOnly && (
             <div style={{ display: "flex", gap: 8 }}>
               <Btn variant="secondary" style={{ flex: 1 }} onClick={copiarLink}>{tr("craque.copiar_link_btn")}</Btn>
-              <Btn variant="secondary" style={{ flex: 1, color:C.loss }} onClick={async()=>{ if(!(await confirmar(tr("craque.revogar_confirma"), { perigoso:true, textoOk:tr("craque.revogar_btn") })))return; try{ const novo=(crypto?.randomUUID?crypto.randomUUID().replace(/-/g,""):(Math.random().toString(36).slice(2)+Date.now().toString(36))); exigirLinhas(await api.patch(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}`,{token:novo}), tr("craque.revogar_sem_permissao")); setToken(novo); show(tr("craque.revogado_msg")); }catch(e){ show(tr("craque.revogar_erro", { msg: e.message }),"error"); } }}>{tr("craque.revogar_btn")}</Btn>
+              <Btn variant="secondary" style={{ flex: 1, color:C.loss }} onClick={async()=>{ if(!(await confirmar(tr("craque.revogar_confirma"), { perigoso:true, textoOk:tr("craque.revogar_btn") })))return; try{ const novo=gerarTokenSeguro(); const todos=await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link&order=id_link.desc`); const vigente=todos?.[0]?.id_link; const outros=(todos||[]).slice(1).map(l=>l.id_link); if(outros.length) await api.delete(`link_craque?id_link=in.(${outros.join(",")})`,{permitirZero:true}); exigirLinhas(await api.patch(`link_craque?id_link=eq.${vigente}`,{token:novo}), tr("craque.revogar_sem_permissao")); setToken(novo); show(tr("craque.revogado_msg")); }catch(e){ show(tr("craque.revogar_erro", { msg: e.message }),"error"); } }}>{tr("craque.revogar_btn")}</Btn>
               <Btn style={{ flex: 1 }} onClick={abrirCoroar} disabled={ord.length === 0}>{tr("craque.encerrar_coroar_btn")}</Btn>
             </div>
           )}

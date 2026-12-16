@@ -1860,7 +1860,7 @@ create or replace view public.vw_premiacao_rodizio_base as
   GROUP BY ep.id_jogador, j.id_temporada;
 
 create or replace view public.vw_stats_temporada_base as
- SELECT base.id_temporada,
+SELECT base.id_temporada,
     j.id_jogador,
     j.camisa,
     COALESCE(j.apelido, j.nome) AS jogador,
@@ -1874,13 +1874,13 @@ create or replace view public.vw_stats_temporada_base as
     base.partidas_capitao,
     base.cartoes_amarelos,
     base.cartoes_vermelhos,
-    COALESCE(det.gols_det, 0::bigint) + base.gols_simples AS gols_marcados,
-    COALESCE(det.gols_penalti, 0::bigint) AS gols_penalti,
-    COALESCE(det.gols_contra_det, 0::bigint) + base.gols_contra_sim AS gols_contra,
-    COALESCE(det.gols_1tempo, 0::bigint) AS gols_1tempo,
-    COALESCE(det.gols_2tempo, 0::bigint) AS gols_2tempo,
-    COALESCE(adet.assist_det, 0::bigint) + base.assist_simples AS assistencias,
-    det.minuto_medio_gol
+    base.gols_marcados,
+    base.gols_penalti,
+    base.gols_contra,
+    base.gols_1tempo,
+    base.gols_2tempo,
+    base.assistencias,
+    base.minuto_medio_gol
    FROM ( SELECT pa.id_temporada,
             p.id_jogador,
             count(DISTINCT p.id_partida) AS total_partidas,
@@ -1901,39 +1901,54 @@ create or replace view public.vw_stats_temporada_base as
                 END) AS partidas_capitao,
             COALESCE(sum(p.cartao_amarelo), 0::bigint) AS cartoes_amarelos,
             COALESCE(sum(p.cartao_vermelho), 0::bigint) AS cartoes_vermelhos,
-            COALESCE(sum(p.gols), 0::bigint) AS gols_simples,
-            COALESCE(sum(p.assistencias), 0::bigint) AS assist_simples,
-            COALESCE(sum(p.gols_contra), 0::bigint) AS gols_contra_sim
+            COALESCE(sum(
+                CASE
+                    WHEN det.id_participacao IS NOT NULL THEN det.gols_det
+                    ELSE COALESCE(p.gols, 0)::bigint
+                END), 0::numeric)::bigint AS gols_marcados,
+            COALESCE(sum(det.gols_penalti), 0::numeric)::bigint AS gols_penalti,
+            COALESCE(sum(
+                CASE
+                    WHEN det.id_participacao IS NOT NULL THEN det.gols_contra_det
+                    ELSE COALESCE(p.gols_contra, 0)::bigint
+                END), 0::numeric)::bigint AS gols_contra,
+            COALESCE(sum(det.gols_1tempo), 0::numeric)::bigint AS gols_1tempo,
+            COALESCE(sum(det.gols_2tempo), 0::numeric)::bigint AS gols_2tempo,
+            COALESCE(sum(
+                CASE
+                    WHEN com_det.id_partida IS NOT NULL THEN COALESCE(adet.assist_det, 0::bigint)
+                    ELSE COALESCE(p.assistencias, 0)::bigint
+                END), 0::numeric)::bigint AS assistencias,
+            round(avg(det.minuto_medio_gol), 1) AS minuto_medio_gol
            FROM participacao p
              JOIN partida pa ON p.id_partida = pa.id_partida
-          WHERE p.id_jogador > 0
+             LEFT JOIN ( SELECT g.id_participacao,
+                    count(*) FILTER (WHERE g.gol_contra IS DISTINCT FROM 'S'::bpchar) AS gols_det,
+                    count(*) FILTER (WHERE g.penalti = 'S'::bpchar) AS gols_penalti,
+                    count(*) FILTER (WHERE g.gol_contra = 'S'::bpchar) AS gols_contra_det,
+                    count(*) FILTER (WHERE g.periodo = 1 AND g.gol_contra IS DISTINCT FROM 'S'::bpchar) AS gols_1tempo,
+                    count(*) FILTER (WHERE g.periodo = 2 AND g.gol_contra IS DISTINCT FROM 'S'::bpchar) AS gols_2tempo,
+                    avg(
+                        CASE
+                            WHEN g.gol_contra IS DISTINCT FROM 'S'::bpchar THEN g.minuto
+                            ELSE NULL::integer
+                        END) AS minuto_medio_gol
+                   FROM gol g
+                  GROUP BY g.id_participacao) det ON det.id_participacao = p.id_participacao
+             LEFT JOIN ( SELECT DISTINCT pp.id_partida
+                   FROM gol g
+                     JOIN participacao pp ON pp.id_participacao = g.id_participacao) com_det ON com_det.id_partida = p.id_partida
+             LEFT JOIN ( SELECT pp.id_partida,
+                    g.id_assistente AS id_jogador,
+                    count(*) AS assist_det
+                   FROM gol g
+                     JOIN participacao pp ON pp.id_participacao = g.id_participacao
+                  WHERE g.id_assistente IS NOT NULL
+                  GROUP BY pp.id_partida, g.id_assistente) adet ON adet.id_partida = p.id_partida AND adet.id_jogador = p.id_jogador
+          WHERE p.id_jogador > 0 AND COALESCE(pa.cancelada, 'N'::bpchar) <> 'S'::bpchar AND pa.gols_marcados IS NOT NULL
           GROUP BY pa.id_temporada, p.id_jogador) base
      JOIN jogador j ON j.id_jogador = base.id_jogador
-     LEFT JOIN posicao pos ON j.id_posicao = pos.id_posicao
-     LEFT JOIN ( SELECT pa.id_temporada,
-            p.id_jogador,
-            count(*) FILTER (WHERE g.gol_contra IS DISTINCT FROM 'S'::bpchar) AS gols_det,
-            count(*) FILTER (WHERE g.penalti = 'S'::bpchar) AS gols_penalti,
-            count(*) FILTER (WHERE g.gol_contra = 'S'::bpchar) AS gols_contra_det,
-            count(*) FILTER (WHERE g.periodo = 1 AND g.gol_contra IS DISTINCT FROM 'S'::bpchar) AS gols_1tempo,
-            count(*) FILTER (WHERE g.periodo = 2 AND g.gol_contra IS DISTINCT FROM 'S'::bpchar) AS gols_2tempo,
-            round(avg(
-                CASE
-                    WHEN g.gol_contra IS DISTINCT FROM 'S'::bpchar THEN g.minuto
-                    ELSE NULL::integer
-                END), 1) AS minuto_medio_gol
-           FROM participacao p
-             JOIN partida pa ON p.id_partida = pa.id_partida
-             JOIN gol g ON p.id_participacao = g.id_participacao
-          GROUP BY pa.id_temporada, p.id_jogador) det ON det.id_temporada = base.id_temporada AND det.id_jogador = base.id_jogador
-     LEFT JOIN ( SELECT pa.id_temporada,
-            g.id_assistente AS id_jogador,
-            count(*) AS assist_det
-           FROM gol g
-             JOIN participacao p ON g.id_participacao = p.id_participacao
-             JOIN partida pa ON p.id_partida = pa.id_partida
-          WHERE g.id_assistente IS NOT NULL
-          GROUP BY pa.id_temporada, g.id_assistente) adet ON adet.id_temporada = base.id_temporada AND adet.id_jogador = base.id_jogador;
+     LEFT JOIN posicao pos ON j.id_posicao = pos.id_posicao;
 
 create or replace view public.vw_turma_aproveitamento_base as
  WITH lados AS (
@@ -2106,7 +2121,7 @@ create or replace view public.vw_gols_partida as
           WHERE te.id_temporada = b.id_temporada AND te.publico = true AND t.publico = true));
 
 create or replace view public.vw_premiacao_base_base as
- WITH part_validas AS (
+WITH part_validas AS (
          SELECT p.id_partida,
             p.id_temporada,
             p.gols_marcados > p.gols_sofridos AS venceu
@@ -2117,21 +2132,32 @@ create or replace view public.vw_premiacao_base_base as
             count(*) FILTER (WHERE COALESCE(g.gol_contra, 'N'::bpchar) = 'N'::bpchar) AS gols_det
            FROM gol g
           GROUP BY g.id_participacao
+        ), com_detalhe AS (
+         SELECT DISTINCT pp.id_partida
+           FROM gol g
+             JOIN participacao pp ON pp.id_participacao = g.id_participacao
         ), assist_detalhado AS (
-         SELECT pa2.id_jogador,
-            pv2.id_temporada,
+         SELECT pa2.id_partida,
+            g.id_assistente AS id_jogador,
             count(*) AS assist_det
            FROM gol g
              JOIN participacao pa2 ON pa2.id_participacao = g.id_participacao
-             JOIN part_validas pv2 ON pv2.id_partida = pa2.id_partida
           WHERE g.id_assistente IS NOT NULL
-          GROUP BY pa2.id_jogador, pv2.id_temporada
+          GROUP BY pa2.id_partida, g.id_assistente
         ), por_jogador AS (
          SELECT pv.id_temporada,
             pa.id_jogador,
             count(*) AS jogos,
-            COALESCE(sum(pa.gols), 0::bigint)::numeric + COALESCE(sum(gd.gols_det), 0::numeric) AS gols,
-            COALESCE(sum(pa.assistencias), 0::bigint) AS assist_simples,
+            COALESCE(sum(
+                CASE
+                    WHEN gd.id_participacao IS NOT NULL THEN gd.gols_det
+                    ELSE COALESCE(pa.gols, 0)::bigint
+                END), 0::bigint::numeric) AS gols,
+            COALESCE(sum(
+                CASE
+                    WHEN cd.id_partida IS NOT NULL THEN COALESCE(ad.assist_det, 0::bigint)
+                    ELSE COALESCE(pa.assistencias, 0)::bigint
+                END), 0::numeric)::bigint AS assistencias,
             COALESCE(sum(pa.cartao_amarelo), 0::bigint) + COALESCE(sum(pa.cartao_vermelho), 0::bigint) AS cartoes,
             COALESCE(sum(pa.cartao_amarelo), 0::bigint) AS amarelos,
             COALESCE(sum(pa.cartao_vermelho), 0::bigint) AS vermelhos,
@@ -2143,6 +2169,8 @@ create or replace view public.vw_premiacao_base_base as
            FROM participacao pa
              JOIN part_validas pv ON pv.id_partida = pa.id_partida
              LEFT JOIN gols_detalhado gd ON gd.id_participacao = pa.id_participacao
+             LEFT JOIN com_detalhe cd ON cd.id_partida = pa.id_partida
+             LEFT JOIN assist_detalhado ad ON ad.id_partida = pa.id_partida AND ad.id_jogador = pa.id_jogador
           WHERE pa.id_jogador > 0
           GROUP BY pv.id_temporada, pa.id_jogador
         )
@@ -2154,7 +2182,7 @@ create or replace view public.vw_premiacao_base_base as
     pj.amarelos,
     pj.vermelhos,
     pj.vitorias,
-    pj.assist_simples + COALESCE(ad.assist_det, 0::bigint) AS assistencias,
+    pj.assistencias,
     j.nome,
     j.apelido,
     j.camisa,
@@ -2166,7 +2194,6 @@ create or replace view public.vw_premiacao_base_base as
     COALESCE(ca.titulos, 0::bigint) AS craque_titulos
    FROM por_jogador pj
      JOIN jogador j ON j.id_jogador = pj.id_jogador
-     LEFT JOIN assist_detalhado ad ON ad.id_jogador = pj.id_jogador AND ad.id_temporada = pj.id_temporada
      LEFT JOIN vw_craque_ano_base ca ON ca.id_jogador = pj.id_jogador AND ca.id_temporada = pj.id_temporada;
 
 create or replace view public.vw_premiacao_lavagem as

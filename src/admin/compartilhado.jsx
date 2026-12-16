@@ -4,7 +4,7 @@ import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.72.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.73.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -161,8 +161,24 @@ export function emailUsuarioLogado() {
   } catch { return null; }
 }
 
+// Token de link: só fonte criptográfica (nunca Math.random).
+export function gerarTokenSeguro() {
+  const c = typeof crypto !== "undefined" ? crypto : null;
+  if (c?.randomUUID) return c.randomUUID().replace(/-/g, "");
+  const b = new Uint8Array(16); c.getRandomValues(b);
+  return [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+// fetch com teto de espera: rede pendurada não trava a tela para sempre.
+export async function fetchComTimeout(url, opts = {}, ms = 30000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
+  finally { clearTimeout(timer); }
+}
+
 export async function sbAuth(path, body) {
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
+  const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/${path}`, {
     method: "POST",
     headers: { apikey: ANON, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -183,7 +199,15 @@ export async function buscarUsuarioAtual() {
 }
 
 // Renova o access_token usando o refresh_token. Retorna true se renovou.
-export async function renovarToken() {
+// Single-flight: N respostas 401 ao mesmo tempo disparam UMA renovação só
+// (refresh rotativo: renovar em paralelo invalida os outros e desloga).
+let _renovacaoEmCurso = null;
+export function renovarToken() {
+  if (_renovacaoEmCurso) return _renovacaoEmCurso;
+  _renovacaoEmCurso = _renovarTokenUmaVez().finally(() => { _renovacaoEmCurso = null; });
+  return _renovacaoEmCurso;
+}
+async function _renovarTokenUmaVez() {
   if (!REFRESH_TOKEN) return false;
   try {
     const res = await sbAuth("token?grant_type=refresh_token", { refresh_token: REFRESH_TOKEN });
@@ -230,7 +254,7 @@ export async function sb(path, opts = {}, _jaTentou = false) {
     Prefer: opts.prefer || "return=representation",
     ...opts.headers,
   };
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers, ...opts });
+  const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/${path}`, { headers, ...opts });
   if (res.status === 401 && !_jaTentou && SESSION_TOKEN) {
     const renovou = await renovarToken();
     if (renovou) return sb(path, opts, true);
@@ -335,10 +359,13 @@ export function exigirLinhas(res, msg) {
 
 // ── Upload de imagem para Supabase Storage ────────────────────
 export async function uploadImagem(bucket, file, nomeArquivo) {
-  const ext  = file.name.split(".").pop();
-  const nome = nomeArquivo || `${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const path = `${nome}.${ext}`;
-  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
+  // v1.73: caminho prefixado pelo time ativo (<id_time>/<arquivo>); a policy
+  // do storage só aceita escrita no prefixo de time com permissão de editar.
+  if (!_idTimeAtivo) throw new Error(traduzirSalvo("comum.erro_upload_imagem"));
+  const ext  = String(file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const nome = String(nomeArquivo || `${Date.now()}_${gerarTokenSeguro().slice(0, 8)}`).replace(/[^a-zA-Z0-9_-]/g, "_");
+  const path = `${_idTimeAtivo}/${nome}.${ext}`;
+  const res = await fetchComTimeout(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
     method: "POST",
     headers: {
       apikey: ANON,

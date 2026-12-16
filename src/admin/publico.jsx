@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useIdioma } from "../i18n";
-import { ordenarGolsPublico } from "../regras";
+import { agregarEstatisticas, montarGolsPublico } from "../regras";
 import { C, sb, hojeLocalYMD, temporadaPadrao, fmtDataA, fmtHoraA, resultadoA, BadgeA, Card, EstadoVazio, Spinner, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, resultado } from "./compartilhado";
 
 export function VisaoGeral({ temporada }) {
@@ -457,8 +457,23 @@ export function Estatisticas({ time, temporada }) {
     [temporada?.id_temporada, time.id_time]
   );
   // Craque do Ano: coroações na temporada (junta o nome do jogador)
+  // Craque do Ano: vw_craque_ano é VIEW sem FK — embed jogador:id_jogador
+  // falhava no PostgREST e acendia o banner de erro da Visão App inteira.
+  // Busca títulos e jogadores em duas consultas e junta aqui.
   const { data: craquesAno } = useQuery(
-    () => temporada?.id_temporada ? sb(`vw_craque_ano?id_temporada=eq.${temporada.id_temporada}&select=id_jogador,titulos,jogador:id_jogador(nome,apelido,camisa,foto_url)&order=titulos.desc`) : Promise.resolve([]),
+    async () => {
+      if (!temporada?.id_temporada) return [];
+      const titulos = await sb(`vw_craque_ano?id_temporada=eq.${temporada.id_temporada}&select=id_jogador,titulos&order=titulos.desc`);
+      const ids = [...new Set((titulos||[]).map(c => c.id_jogador).filter(Boolean))];
+      if (!ids.length) return [];
+      const jogs = await sb(`jogador?id_jogador=in.(${ids.join(",")})&select=id_jogador,nome,apelido,camisa,foto_url`);
+      const mapa = {}; (jogs||[]).forEach(j => { mapa[j.id_jogador] = j; });
+      return (titulos||[]).map(c => ({ ...c, jogador: mapa[c.id_jogador] || null }));
+    },
+    [temporada?.id_temporada]
+  );
+  const { data: encontrosStats } = useQuery(
+    () => temporada?.id_temporada ? sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro&limit=1`).catch(()=>[]) : Promise.resolve([]),
     [temporada?.id_temporada]
   );
   const { data: turmaJogs } = useQuery(
@@ -466,16 +481,8 @@ export function Estatisticas({ time, temporada }) {
     [temporada?.id_temporada]
   );
   if (loading) return <Spinner />;
-  const _mapaStats={}; (stats||[]).forEach(j=>{_mapaStats[j.id_jogador]={...j};});
-  (turmaJogs||[]).forEach(j=>{ const atual=_mapaStats[j.id_jogador]||{id_jogador:j.id_jogador,jogador:j.apelido||j.nome,camisa:j.camisa||"",posicao:"",total_partidas:0,partidas_titular:0,partidas_reserva:0,partidas_capitao:0,gols_marcados:0,assistencias:0,gols_contra:0,cartoes_amarelos:0,cartoes_vermelhos:0};
-    atual.total_partidas=(atual.total_partidas||0)+(j.presencas||0);
-    atual.gols_marcados=(atual.gols_marcados||0)+(j.gols||0);
-    atual.assistencias=(atual.assistencias||0)+(j.assistencias||0);
-    atual.gols_contra=(atual.gols_contra||0)+(j.gols_contra||0);
-    atual.cartoes_amarelos=(atual.cartoes_amarelos||0)+(j.cartoes_amarelos||j.cartao_amarelo||0);
-    atual.cartoes_vermelhos=(atual.cartoes_vermelhos||0)+(j.cartoes_vermelhos||j.cartao_vermelho||0);
-    _mapaStats[j.id_jogador]=atual; });
-  const sorted = Object.values(_mapaStats).sort((a,b) => {
+  // Campo x turma excludentes: somar as duas fontes dobrava PJ/gols/assist.
+  const sorted = agregarEstatisticas(stats, turmaJogs, (encontrosStats||[]).length>0).sort((a,b) => {
     const va=a[sortKey]??0; const vb=b[sortKey]??0;
     return asc?va-vb:vb-va;
   });
@@ -560,18 +567,23 @@ export function Gols({ temporada }) {
     () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,data,adversario(nome)&or=(cancelada.eq.N,cancelada.is.null)&gols_marcados=not.is.null&order=data.asc`),
     [temporada.id_temporada]
   );
+  // Modo simples: gol vive em participacao.gols (tabela gol vazia) — sem
+  // isto a aba GOLS ficava vazia com artilheiro na Estatísticas.
+  const { data: partsSimples } = useQuery(
+    () => sb(`participacao?select=id_partida,id_jogador,gols,assistencias,gols_contra,camisa,jogador(nome,apelido,camisa),partida!inner(id_temporada)&partida.id_temporada=eq.${temporada.id_temporada}&or=(gols.gt.0,gols_contra.gt.0)`),
+    [temporada.id_temporada]
+  );
   if (loading) return <Spinner />;
-  const idsValidas = new Set((partidas||[]).map(x=>x.id_partida));
-  const golsValidos = ordenarGolsPublico((gols||[]).filter(g=>idsValidas.has(g.id_partida))); // cancelada fora
+  const golsValidos = montarGolsPublico(gols, partsSimples, partidas); // cancelada fora, simples entra
   const lista = filtroPartida==="todos"?golsValidos:golsValidos.filter(g=>g.id_partida===Number(filtroPartida));
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", gap:10, alignItems:"center", flexWrap:"wrap" }}>
         <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("publico.filtrar")}</span>
         <select value={filtroPartida} onChange={e=>setFiltroPartida(e.target.value)} style={{ background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 14px", fontFamily:"inherit", fontSize:13 }}>
-          <option value="todos">{t("publico.todos_jogos",{n:golsValidos.length})}</option>
+          <option value="todos">{t("publico.todos_jogos",{n:golsValidos.reduce((a,g)=>a+(g.qtd||1),0)})}</option>
           {(partidas||[]).map(p => {
-            const qtd = golsValidos.filter(g=>g.id_partida===p.id_partida).length;
+            const qtd = golsValidos.filter(g=>g.id_partida===p.id_partida).reduce((a,g)=>a+(g.qtd||1),0);
             return <option key={p.id_partida} value={p.id_partida}>{fmtDataA(p.data)} — {p.adversario?.nome || t("publico.a_definir")} ({t(qtd!==1?"publico.gol_plur":"publico.gol_sing",{n:qtd})})</option>;
           })}
         </select>
@@ -590,15 +602,15 @@ export function Gols({ temporada }) {
                   <td data-label={t("publico.data")} style={{ padding:"12px 14px", color:C.dim, fontSize:13, whiteSpace:"nowrap" }}>{fmtDataA(g.data_partida)}</td>
                   <td data-label={t("publico.adversario")} style={{ padding:"12px 14px", fontWeight:700 }}>{g.adversario}</td>
                   <td className="td-titulo" style={{ padding:"12px 14px" }}>
-                    <span style={{ color:C.gold, fontWeight:700 }}>⚽ {g.jogador}</span>
+                    <span style={{ color:C.gold, fontWeight:700 }}>⚽ {g.ehAdversario ? t("jogos.gol_contra_favor") : g.jogador}{g.qtd>1 ? ` ×${g.qtd}` : ""}</span>
                     {g.gol_contra==="S" && <span style={{ marginLeft:6 }}><BadgeA label="GC" cor={C.loss}/></span>}
                     {g.penalti==="S" && <span style={{ marginLeft:6 }}><BadgeA label="P" cor={C.draw}/></span>}
                   </td>
-                  <td data-label={t("publico.periodo")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.periodo}°</td>
-                  <td data-label={t("publico.minuto")} style={{ padding:"12px 14px", textAlign:"center", fontWeight:700 }}>{g.minuto}'</td>
+                  <td data-label={t("publico.periodo")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.periodo ? `${g.periodo}°` : "—"}</td>
+                  <td data-label={t("publico.minuto")} style={{ padding:"12px 14px", textAlign:"center", fontWeight:700 }}>{g.minuto ? `${g.minuto}'` : "—"}</td>
                   <td data-label={t("publico.penalti")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.penalti==="S"?<BadgeA label={t("comum.sim")} cor={C.draw}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
                   <td data-label={t("publico.gol_contra")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.gol_contra==="S"?<BadgeA label={t("comum.sim")} cor={C.loss}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
-                  <td data-label={t("publico.assistente")} style={{ padding:"12px 14px", color:g.assistente?C.win:C.dim }}>{g.assistente?`🅰️ ${g.assistente}`:"—"}</td>
+                  <td data-label={t("publico.assistente")} style={{ padding:"12px 14px", color:g.assistente?C.win:C.dim }}>{g.assistente?`🅰️ ${g.assistente}`:g.assistencias>0?t("publico.assist_n",{n:g.assistencias}):"—"}</td>
                 </tr>
               ))}
             </tbody>

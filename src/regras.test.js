@@ -10,6 +10,7 @@ import {
   somaPlacarConferencia, eventoVencido, confirmacaoVencida, cabecalhoImportacaoValido, inteiroPlanilha,
   proximaPartidaInicio, ordenarGolsPublico,
   resolverPermissoes, rotaPermiteAnalytics,
+  agregarEstatisticas, montarGolsPublico, expiracaoLinkConfirmacao, expiracaoEfetivaLink,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -444,5 +445,42 @@ describe("segurança crítica v1.72", () => {
     expect(rotaPermiteAnalytics("/confirmar", "?t=x")).toBe(false);
     expect(rotaPermiteAnalytics("/craque", "")).toBe(false);
     expect(rotaPermiteAnalytics("/", "#access_token=x&type=recovery")).toBe(false);
+  });
+});
+
+describe("hotfix bateria v1.73.1", () => {
+  test("estatísticas não soma campo + turma do mesmo jogador", () => {
+    const stats=[{id_jogador:1,jogador:"A",total_partidas:2,gols_marcados:3,assistencias:1}];
+    const turma=[{id_jogador:1,nome:"A",presencas:4,gols:5,assistencias:2}];
+    expect(agregarEstatisticas(stats,turma,false)[0].gols_marcados).toBe(3);
+    const t=agregarEstatisticas(stats,turma,true);
+    expect(t[0].total_partidas).toBe(4); expect(t[0].gols_marcados).toBe(5);
+    expect(t[0].assistencias).toBe(2);
+  });
+  test("aba GOLS mostra modo simples e não dobra partida com detalhe", () => {
+    const partidas=[{id_partida:1,data:"2026-12-15",adversario:{nome:"X"}},{id_partida:2,data:"2026-12-16",adversario:{nome:"Y"}}];
+    const det=[{id_partida:2,data_partida:"2026-12-16",periodo:1,minuto:10,jogador:"B",gol_contra:"N"}];
+    const parts=[
+      {id_partida:1,id_jogador:9,gols:3,assistencias:1,gols_contra:1,jogador:{apelido:"A",camisa:9}},
+      {id_partida:1,id_jogador:0,gols:1,assistencias:0,gols_contra:0,jogador:null},
+      {id_partida:2,id_jogador:8,gols:2,assistencias:0,gols_contra:0,jogador:{apelido:"B"}},
+      {id_partida:99,id_jogador:9,gols:5,assistencias:0,gols_contra:0,jogador:{apelido:"A"}},
+    ];
+    const lista=montarGolsPublico(det,parts,partidas);
+    expect(lista).toHaveLength(4); // detalhe B + simples A(3) + GC A + jogador 0
+    expect(lista[0].jogador).toBe("B"); // mais recente primeiro
+    const simplesA=lista.find(g=>g.simples&&g.jogador==="A"&&g.gol_contra==="N");
+    expect(simplesA.qtd).toBe(3); expect(simplesA.assistencias).toBe(1);
+    expect(lista.find(g=>g.ehAdversario).qtd).toBe(1);
+    expect(lista.some(g=>g.id_partida===99)).toBe(false);
+  });
+  test("expiração do link = fim do dia do item, texto segue a regra", () => {
+    expect(expiracaoLinkConfirmacao("2026-12-15T14:00:00.000Z")).toBe("2026-12-16T03:00:00.000Z");
+    expect(expiracaoEfetivaLink("2026-12-31T14:00:00.000Z","2026-12-15T14:00:00.000Z"))
+      .toBe("2026-12-16T03:00:00.000Z");
+    expect(expiracaoEfetivaLink("2026-12-15T20:00:00.000Z","2026-12-15T14:00:00.000Z"))
+      .toBe("2026-12-15T20:00:00.000Z");
+    const semData=expiracaoLinkConfirmacao(null,new Date("2026-12-16T12:00:00.000Z"));
+    expect(semData).toBe("2026-12-23T12:00:00.000Z");
   });
 });

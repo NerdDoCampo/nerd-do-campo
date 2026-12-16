@@ -1,7 +1,7 @@
 // Regressão v1.58: jogos/encontros liam _logoCache/_cardSemFoto (privados de
 // compartilhado.jsx) -> ReferenceError -> "Não consegui gerar a imagem" no
 // Resultado/Convocar e no card de times/craque. Acesso é via getters exportados.
-import { logoCacheAtual, cardSemFotoAtual, gerarBlobCard, canvasParaBlob } from "./compartilhado";
+import { logoCacheAtual, cardSemFotoAtual, gerarBlobCard, canvasParaBlob, gerarTokenSeguro } from "./compartilhado";
 
 describe("compartilhar imagem (regressão v1.58)", () => {
   test("getters exportados não lançam e começam vazios", () => {
@@ -44,5 +44,14 @@ describe("compartilhar imagem (regressão v1.58)", () => {
 
   test("canvasParaBlob com canvas nulo devolve null sem lançar", async () => {
     await expect(canvasParaBlob(null)).resolves.toBeNull();
+  });
+});
+
+describe("token de link (v1.73)", () => {
+  test("32 hex, unico a cada chamada", () => {
+    if (typeof global.crypto === "undefined") global.crypto = require("crypto").webcrypto;
+    const a = gerarTokenSeguro(), b = gerarTokenSeguro();
+    expect(a).toMatch(/^[0-9a-f]{32}$/);
+    expect(a).not.toBe(b);
   });
 });
