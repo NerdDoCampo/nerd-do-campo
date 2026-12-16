@@ -7,7 +7,7 @@ import { Gols } from "./publico";
 export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow }) {
   const { t: tr } = useIdioma();
   const { data: partidas, loading, reload } = useQuery(
-    () => api.get(`partida?id_temporada=eq.${temporada.id_temporada}&select=*,adversario(nome),campo:id_campo(nome),participacao(titular,id_jogador,posicao(id_posicao,id_posicao_pai,ordem))&order=data.asc`),
+    () => api.get(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,observacoes,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome),participacao(titular,id_jogador,posicao(id_posicao,id_posicao_pai,ordem))&order=data.asc`),
     [temporada.id_temporada]
   );
   // Tipo do time e posições do tipo — para resolver a ordem do pai no esquema tático
@@ -232,17 +232,17 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
 
 // Wrapper que busca adversarios e campos para passar à ListaPartidas
 export function ListaPartidasWrapper({ temporada, onSelect, onNova, show, readOnly }) {
-  const { data: adversarios } = useQuery(() => temporada?.id_time ? api.get(`adversario?id_time=eq.${temporada.id_time}&select=*&order=nome.asc`) : Promise.resolve([]), [temporada]);
-  const { data: campos }      = useQuery(() => temporada?.id_time ? api.get(`campo?id_time=eq.${temporada.id_time}&select=*&order=nome.asc`) : Promise.resolve([]), [temporada]);
+  const { data: adversarios } = useQuery(() => temporada?.id_time ? api.get(`adversario?id_time=eq.${temporada.id_time}&select=id_adversario,nome,id_campo,id_cidade,data_fim,contato,observacoes,id_time&order=nome.asc`) : Promise.resolve([]), [temporada]);
+  const { data: campos }      = useQuery(() => temporada?.id_time ? api.get(`campo?id_time=eq.${temporada.id_time}&select=id_campo,nome,endereco,id_cidade,data_fim,observacoes,id_time,link_local&order=nome.asc`) : Promise.resolve([]), [temporada]);
   return <ListaPartidas temporada={temporada} onSelect={onSelect} onNova={onNova} adversarios={adversarios} campos={campos} show={show}/>;
 }
 
 // ── FORM NOVA PARTIDA ─────────────────────────────────────────
 export function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
   const { t: tr } = useIdioma();
-  const { data: adversarios } = useQuery(() => temporada?.id_time ? api.get(`adversario?id_time=eq.${temporada.id_time}&select=*&order=nome.asc`) : Promise.resolve([]), [temporada]);
-  const { data: campos }      = useQuery(() => temporada?.id_time ? api.get(`campo?id_time=eq.${temporada.id_time}&select=*&order=nome.asc`) : Promise.resolve([]), [temporada]);
-  const { data: time }        = useQuery(() => temporada?.id_time ? api.get(`time?id_time=eq.${temporada.id_time}&select=*&limit=1`) : Promise.resolve([]), [temporada]);
+  const { data: adversarios } = useQuery(() => temporada?.id_time ? api.get(`adversario?id_time=eq.${temporada.id_time}&select=id_adversario,nome,id_campo,id_cidade,data_fim,contato,observacoes,id_time&order=nome.asc`) : Promise.resolve([]), [temporada]);
+  const { data: campos }      = useQuery(() => temporada?.id_time ? api.get(`campo?id_time=eq.${temporada.id_time}&select=id_campo,nome,endereco,id_cidade,data_fim,observacoes,id_time,link_local&order=nome.asc`) : Promise.resolve([]), [temporada]);
+  const { data: time }        = useQuery(() => temporada?.id_time ? api.get(`time?id_time=eq.${temporada.id_time}&select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico,id_tipo_time,id_cidade_sede,valor_mensalidade,status,nivel_mensalidade,saldo_inicial,raio_busca_km,destaque,id_subtipo,ultima_atividade,modo_gol,cobranca_desde_ano,cobranca_desde_mes,saldo_inicial_data&limit=1`) : Promise.resolve([]), [temporada]);
 
   const [form, setForm] = useState({ data: "", horario: "14:00", id_adversario: "", em_casa: "S", id_campo: "", observacoes: "", link_local: "" });
   const [saving, setSaving] = useState(false);
@@ -342,7 +342,7 @@ export function CompartilharResultado({ partida, gols, jogadores, time, temporad
     [temporada?.id_temporada]
   );
   const { data: artilheiros } = useQuery(
-    () => temporada?.id_temporada ? api.get(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&order=gols_marcados.desc&limit=3`) : Promise.resolve([]),
+    () => temporada?.id_temporada ? api.get(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_jogador,camisa,jogador,nome_completo,posicao,id_time,foto_url,total_partidas,partidas_titular,partidas_reserva,partidas_capitao,cartoes_amarelos,cartoes_vermelhos,gols_marcados,gols_penalti,gols_contra,gols_1tempo,gols_2tempo,assistencias,minuto_medio_gol&order=gols_marcados.desc&limit=3`) : Promise.resolve([]),
     [temporada?.id_temporada]
   );
   // Modo simplificado grava gols/assistências em participacao (não cria registros na tabela gol).
@@ -555,7 +555,7 @@ export function ConvocarPartida({ partida, time, idTime, show }) {
 
   // busca o link de confirmação desta partida (se já existir)
   const { data: links, reload } = useQuery(
-    () => partida?.id_partida ? api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=*&limit=1`) : Promise.resolve([]),
+    () => partida?.id_partida ? api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=id_link,token,tipo,id_ref,id_time,expira_em,criado_em&limit=1`) : Promise.resolve([]),
     [partida?.id_partida]
   );
   const urlBase = (typeof window !== "undefined") ? `${window.location.origin}/confirmar?t=` : "/confirmar?t=";
@@ -773,7 +773,7 @@ export function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local,
   const [gerando, setGerando] = useState(false);
   const [pronto, setPronto] = useState(null);
   const { data: links, reload } = useQuery(
-    () => (tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=*&limit=1`) : Promise.resolve([]),
+    () => (tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,token,tipo,id_ref,id_time,expira_em,criado_em&limit=1`) : Promise.resolve([]),
     [tipo, idRef]
   );
   const urlBase = (typeof window !== "undefined") ? `${window.location.origin}/confirmar?t=` : "/confirmar?t=";
@@ -975,7 +975,7 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
   // id_jogador>0), então buscamos à parte. Normalmente já existe (criação
   // manual/importação/trigger); se não existir, criamos sob demanda abaixo.
   const { data: zeroData, reload: reloadZero } = useQuery(
-    () => api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=eq.0&select=*&limit=1`),
+    () => api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=eq.0&select=id_participacao,id_jogador,id_partida,id_posicao,camisa,titular,capitao,cartao_amarelo,cartao_vermelho,gols_contra,observacoes,gols,assistencias&limit=1`),
     [partida.id_partida]
   );
   const partZero = zeroData?.[0];
@@ -1127,14 +1127,14 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
   }
   const { toast, show, close } = useToast();
 
-  const { data: jogadores }     = useQuery(() => idTime ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${idTime}&select=*,posicao(nome)&order=camisa.asc`) : Promise.resolve([]), [idTime]);
+  const { data: jogadores }     = useQuery(() => idTime ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${idTime}&select=id_jogador,nome,apelido,camisa,id_posicao,data_inicio,data_fim,id_time,foto_url,forca,posicao(nome)&order=camisa.asc`) : Promise.resolve([]), [idTime]);
   // Meu time: tipo, raio padrão e coordenadas da cidade-sede — declarado ANTES das queries que usam meuTipoTime (evita TDZ no bundle de produção)
   const { data: meuTimeData } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,id_tipo_time,id_subtipo,modo_gol,raio_busca_km,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,cidade:id_cidade_sede(nome,estado,latitude,longitude)&limit=1`) : Promise.resolve([]), [idTime]);
   const meuTime = meuTimeData?.[0];
   const meuTipoTime = meuTime?.id_tipo_time;
   const meuTipoPosicoes = meuTime?.id_subtipo || meuTime?.id_tipo_time; // posições vêm do subtipo na turma
   const minhaCidade = meuTime?.cidade; // {nome, estado, latitude, longitude}
-  const { data: _posicoesFicha } = useQuery(() => meuTipoPosicoes ? api.get(`posicao?id_tipo_time=eq.${meuTipoPosicoes}&select=*&order=ordem.asc`) : Promise.resolve([]), [meuTipoPosicoes]);
+  const { data: _posicoesFicha } = useQuery(() => meuTipoPosicoes ? api.get(`posicao?id_tipo_time=eq.${meuTipoPosicoes}&select=id_posicao,nome,descricao,ordem,id_posicao_pai,data_fim,observacoes,id_tipo_time&order=ordem.asc`) : Promise.resolve([]), [meuTipoPosicoes]);
   const posicoes = posicoesSelecionaveis(_posicoesFicha);
   // Limite de titulares: o do time; se vazio, o da modalidade (subtipo/tipo).
   const { data: _tipoTitData } = useQuery(() => meuTipoPosicoes ? api.get(`tipo_time?id_tipo_time=eq.${meuTipoPosicoes}&select=numero_titulares&limit=1`) : Promise.resolve([]), [meuTipoPosicoes]);
@@ -1161,7 +1161,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
   const [advSel, setAdvSel] = useState("");
   const [savingAdv, setSavingAdv] = useState(false);
   const { data: participacoes, reload: reloadPart } = useQuery(
-    () => api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=gt.0&select=*,jogador(nome,apelido,camisa,foto_url),posicao(nome,id_posicao,id_posicao_pai,ordem)&order=camisa.asc`),
+    () => api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=gt.0&select=id_participacao,id_jogador,id_partida,id_posicao,camisa,titular,capitao,cartao_amarelo,cartao_vermelho,gols_contra,observacoes,gols,assistencias,jogador(nome,apelido,camisa,foto_url),posicao(nome,id_posicao,id_posicao_pai,ordem)&order=camisa.asc`),
     [partida.id_partida]
   );
   // Esquema tático dos titulares (ex: 4-4-2), pela posição cadastrada nesta partida.
@@ -1169,7 +1169,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
   [...(_posicoesFicha || []), ...(posicoes || [])].forEach(p => { mapaPosicoes[p.id_posicao] = p; });
   const esquemaTatico = calcularEsquema(participacoes, mapaPosicoes);
   const { data: gols, reload: reloadGols } = useQuery(
-    () => api.get(`gol?select=*,participacao!inner(id_partida,id_jogador,jogador(nome,apelido)),jogador(nome,apelido)&participacao.id_partida=eq.${partida.id_partida}&order=periodo.asc,minuto.asc`),
+    () => api.get(`gol?select=id_gol,id_participacao,periodo,minuto,penalti,gol_contra,id_assistente,observacoes,participacao!inner(id_partida,id_jogador,jogador(nome,apelido)),jogador(nome,apelido)&participacao.id_partida=eq.${partida.id_partida}&order=periodo.asc,minuto.asc`),
     [partida.id_partida]
   );
   // Jogador 0 (adversário) fora da query de escalação, mas o gol contra
@@ -1179,9 +1179,9 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
     [partida.id_partida]
   );
   const idTimeP = idTime; // recebido por prop (filtrado pelo usuário logado)
-  const { data: tiposMovP } = useQuery(() => idTimeP ? api.get(`tipo_movimento?id_time=eq.${idTimeP}&status=eq.Ativo&select=*&order=descricao.asc`) : Promise.resolve([]), [idTimeP]);
+  const { data: tiposMovP } = useQuery(() => idTimeP ? api.get(`tipo_movimento?id_time=eq.${idTimeP}&status=eq.Ativo&select=id_tipo_movimento,id_time,descricao,natureza,status,criado_em,codigo&order=descricao.asc`) : Promise.resolve([]), [idTimeP]);
   const { data: movsPartida, reload: reloadMovsP } = useQuery(
-    () => partida?.id_partida ? api.get(`movimento_caixa?origem=eq.partida&id_partida=eq.${partida.id_partida}&select=*,tipo_movimento(descricao)&order=id_movimento.asc`) : Promise.resolve([]),
+    () => partida?.id_partida ? api.get(`movimento_caixa?origem=eq.partida&id_partida=eq.${partida.id_partida}&select=id_movimento,id_time,id_tipo_movimento,natureza,valor,data_movimento,observacao,origem,id_partida,id_evento,id_mensalidade,criado_em,registrado_por,id_evento_vendedor,id_encontro,tipo_movimento(descricao)&order=id_movimento.asc`) : Promise.resolve([]),
     [partida.id_partida]
   );
   const [modalMovP, setModalMovP] = useState(false);
@@ -2174,7 +2174,7 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
   // Busca TODOS os links deste item (pode haver duplicado antigo): o vigente é
   // o mais recente, mas as respostas de qualquer um deles contam na lista.
   const { data: links, reload } = useQuery(
-    () => (tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=*&order=id_link.desc`) : Promise.resolve([]),
+    () => (tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,token,tipo,id_ref,id_time,expira_em,criado_em&order=id_link.desc`) : Promise.resolve([]),
     [tipo, idRef]
   );
   const [gerando, setGerando] = useState(false);
@@ -2213,10 +2213,10 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
     } catch(e) { show(tr("link.erro_revogar", { erro: e.message }), "error"); }
     finally { setRevogando(false); }
   }
-  // Respostas do link: select=* sem embed/ordenação por coluna incerta e SEM
+  // Respostas do link: colunas explicitas sem embed/ordenação por coluna incerta e SEM
   // engolir erro — antes qualquer falha virava [] e a lista sumia em silêncio.
   const { data: confsLink, error: erroConfs, loading: carregandoConfs, reload: reloadConfs } = useQuery(
-    () => idsLinks.length ? api.get(`confirmacao_presenca?id_link=in.(${idsLinks.join(",")})&select=*`) : Promise.resolve([]),
+    () => idsLinks.length ? api.get(`confirmacao_presenca?id_link=in.(${idsLinks.join(",")})&select=id_confirmacao,id_link,id_jogador,nome_convidado,status,observacao,respondido_em`) : Promise.resolve([]),
     [idsLinks.join(",")]
   );
   const idsJogadores = [...new Set((confsLink || []).map(c => c.id_jogador).filter(Boolean))];

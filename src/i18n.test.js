@@ -1,4 +1,4 @@
-import { manualDoIdioma } from "./i18n";
+import { manualDoIdioma, aplicarVars } from "./i18n";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
 import ES from "./i18n/es";
@@ -23,4 +23,11 @@ test("placeholders e valores: nenhum vazio, {vars} iguais nos 3 idiomas", () => 
     expect(vars(EN[chave])).toEqual(vars(PT[chave]));
     expect(vars(ES[chave])).toEqual(vars(PT[chave]));
   }
+});
+
+test("placeholder repetido substitui todos e $& nao corrompe (v1.78)", () => {
+  expect(aplicarVars("{n} de {n} times", { n: 3 })).toBe("3 de 3 times");
+  expect(aplicarVars("valor {v}", { v: "$&{v}" })).toBe("valor $&{v}");
+  expect(aplicarVars("sem {x}", {})).toBe("sem {x}");
+  expect(aplicarVars("nulo {x}", { x: null })).toBe("nulo ");
 });

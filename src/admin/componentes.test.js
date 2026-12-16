@@ -5,7 +5,8 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { IdiomaProvider } from "../i18n";
-import { Btn, EstadoVazio, Input, ErroLeitura, Modal, useConfirm } from "./compartilhado";
+import { Btn, EstadoVazio, Input, ErroLeitura, Modal, useConfirm, Login } from "./compartilhado";
+import { sortearTimes } from "./encontros";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -144,5 +145,29 @@ describe("tela não mente (v1.77)", () => {
     act(() => { fechar.click(); });
     expect(onClose).not.toHaveBeenCalled();
     desmontar();
+  });
+});
+
+describe("performance e fechamento (v1.78)", () => {
+  test("Login e form semantico com autocomplete e submit", () => {
+    const { container, desmontar } = montar(<Login onLogin={() => {}} />);
+    const form = container.querySelector("form");
+    expect(form).not.toBeNull();
+    expect(container.querySelector('input[autocomplete="username"]')).not.toBeNull();
+    expect(container.querySelector('input[autocomplete="current-password"]')).not.toBeNull();
+    expect(form.querySelector('button[type="submit"]')).not.toBeNull();
+    desmontar();
+  });
+
+  test("sorteio Fisher-Yates: todos entram uma vez, rng deterministico", () => {
+    const jogadores = Array.from({ length: 10 }, (_, i) => ({
+      id_jogador: i + 1, nome: `J${i + 1}`, grupo: i % 2, ordemGrupo: i % 2, forca: (i % 5) + 1,
+    }));
+    let semente = 42;
+    const rng = () => { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; };
+    const times = sortearTimes(jogadores, 2, rng);
+    const ids = times.flat().map(j => j.id_jogador).sort((a, b) => a - b);
+    expect(ids).toEqual([1,2,3,4,5,6,7,8,9,10]);
+    expect(Math.abs(times[0].length - times[1].length)).toBeLessThanOrEqual(2);
   });
 });

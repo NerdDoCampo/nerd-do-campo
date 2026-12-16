@@ -199,7 +199,7 @@ const C = {
 function Card({ children, style: s = {}, className }) {
   return <div className={className} style={{ background:C.surface, borderRadius:12, border:`1px solid ${C.border}`, ...s }}>{children}</div>;
 }
-function Btn({ children, variant="primary", onClick, disabled, style:s={} }) {
+function Btn({ children, variant="primary", onClick, disabled, style:s={}, type="button" }) {
   // v1.77: trava de reentrada desde o primeiro clique (ação assíncrona
   // desabilita o próprio botão até terminar).
   const [ocupado, setOcupado] = useState(false);
@@ -214,16 +214,16 @@ function Btn({ children, variant="primary", onClick, disabled, style:s={} }) {
       try { await r; } finally { setOcupado(false); }
     }
   };
-  return <button onClick={clicar} disabled={travado} aria-busy={ocupado || undefined} style={{ background:bg, color, border:"none", borderRadius:8, padding:"9px 18px", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:travado?"not-allowed":"pointer", textTransform:"uppercase", letterSpacing:"0.06em", ...s }}>{children}</button>;
+  return <button type={type} onClick={clicar} disabled={travado} aria-busy={ocupado || undefined} style={{ background:bg, color, border:"none", borderRadius:8, padding:"9px 18px", minHeight:44, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:travado?"not-allowed":"pointer", textTransform:"uppercase", letterSpacing:"0.06em", ...s }}>{children}</button>;
 }
-function Input({ label, error, style:s={}, ...p }) {
+function Input({ label, error, style:s={}, maxLength, ...p }) {
   const id = useId();
   const errId = `${id}-err`;
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:5, minWidth:0, ...s }}>
       {label && <label htmlFor={id} style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{label}</label>}
-      <input id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined} {...p}
-        style={{ background:C.surf2, border:`1px solid ${error?C.loss:C.border}`, borderRadius:8, padding:"9px 12px", color:C.cream, fontFamily:"inherit", fontSize:14, width:"100%", boxSizing:"border-box" }}/>
+      <input id={id} maxLength={maxLength ?? ((p.type === undefined || p.type === "text" || p.type === "search") ? 500 : undefined)} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined} {...p}
+        style={{ background:C.surf2, border:`1px solid ${error?C.loss:C.border}`, borderRadius:8, padding:"9px 12px", minHeight:44, color:C.cream, fontFamily:"inherit", fontSize:14, width:"100%", boxSizing:"border-box" }}/>
       {error && <span id={errId} role="alert" style={{ color:C.loss, fontSize:12 }}>{error}</span>}
     </div>
   );
@@ -233,7 +233,7 @@ function Select({ label, children, style:s={}, ...p }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:5, minWidth:0, ...s }}>
       {label && <label htmlFor={id} style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{label}</label>}
-      <select id={id} {...p} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"9px 12px", color:C.cream, fontFamily:"inherit", fontSize:14, width:"100%", boxSizing:"border-box" }}>{children}</select>
+      <select id={id} {...p} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"9px 12px", minHeight:44, color:C.cream, fontFamily:"inherit", fontSize:14, width:"100%", boxSizing:"border-box" }}>{children}</select>
     </div>
   );
 }
@@ -495,19 +495,19 @@ function LoginSuper({ onLogin, aviso }) {
           <div style={{ fontSize:24, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.08em" }}>Super Admin</div>
           <div style={{ fontSize:12, color:C.gold, marginTop:4, textTransform:"uppercase", letterSpacing:"0.12em" }}>Nerd do Campo</div>
         </div>
-        <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
-          <Input label="E-mail" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="seu@email.com"/>
+        <form onSubmit={e=>{e.preventDefault();handleLogin();}} style={{ display:"flex", flexDirection:"column", gap:16 }}>
+          <Input label="E-mail" type="email" name="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder="seu@email.com"/>
           <div style={{ position:"relative" }}>
-            <Input label="Senha" type={mostrarSenha ? "text" : "password"} value={senha} onChange={e=>setSenha(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleLogin()} style={{ width:"100%" }}/>
+            <Input label="Senha" type={mostrarSenha ? "text" : "password"} name="senha" autoComplete="current-password" value={senha} onChange={e=>setSenha(e.target.value)} style={{ width:"100%" }}/>
             <button type="button" onClick={() => setMostrarSenha(v => !v)}
               aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"} title={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
-              style={{ position:"absolute", right:10, bottom:7, background:"none", border:"none", cursor:"pointer", fontSize:17, padding:4, lineHeight:1, color:C.dim }}>
+              style={{ position:"absolute", right:2, bottom:0, background:"none", border:"none", cursor:"pointer", fontSize:17, padding:4, minWidth:44, minHeight:44, lineHeight:1, color:C.dim }}>
               {mostrarSenha ? "🧤" : "⚽"}
             </button>
           </div>
-          {erro && <div style={{ color:C.loss, fontSize:13, textAlign:"center" }}>{erro}</div>}
-          <Btn onClick={handleLogin} disabled={loading} style={{ marginTop:8, padding:"12px" }}>{loading?"Entrando...":"Entrar"}</Btn>
-        </div>
+          {erro && <div role="alert" style={{ color:C.loss, fontSize:13, textAlign:"center" }}>{erro}</div>}
+          <Btn type="submit" disabled={loading} style={{ marginTop:8, padding:"12px" }}>{loading?"Entrando...":"Entrar"}</Btn>
+        </form>
       </Card>
     </div>
   );
@@ -661,13 +661,13 @@ function DashboardSuper() {
     setLimiteTimes(LOTE_TIMES);
   }
   const { data: _timesRaw, loading, reload } = useQuery(
-    () => api.get(`time?select=*,temporada(id_temporada,nome),usuario_time(user_id,role),time_observacao_super(observacao)${cidadeEmbed}${filtroNomeQ}${filtroNivelQ}${filtroStatusQ}${filtroUfQ}${filtroAtivQ}&order=${ordemCampo}.${ordemDir}&limit=${limiteTimes}`),
+    () => api.get(`time?select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico,id_tipo_time,id_cidade_sede,valor_mensalidade,status,nivel_mensalidade,saldo_inicial,raio_busca_km,destaque,id_subtipo,ultima_atividade,modo_gol,cobranca_desde_ano,cobranca_desde_mes,saldo_inicial_data,temporada(id_temporada,nome),usuario_time(user_id,role),time_observacao_super(observacao)${cidadeEmbed}${filtroNomeQ}${filtroNivelQ}${filtroStatusQ}${filtroUfQ}${filtroAtivQ}&order=${ordemCampo}.${ordemDir}&limit=${limiteTimes}`),
     [buscaTime, limiteTimes, ordemCampo, ordemDir, filtroNivel, filtroStatusTime, filtroUf, filtroAtividade]
   );
   const times = (_timesRaw || []).map(achatarObservacaoSuper);
   // contagem total de times (query leve, sem trazer os dados) — usa header via select mínimo
   const { data: totalTimesData } = useQuery(() => api.getAll(`time?select=id_time&order=id_time.asc`), []);
-  const { data: usuarios } = useQuery(() => api.getAll(`usuario_time?select=*&order=criado_em.desc,id.desc`));
+  const { data: usuarios } = useQuery(() => api.getAll(`usuario_time?select=id,user_id,id_time,role,criado_em,telefone,deve_trocar_senha,eh_dono&order=criado_em.desc,id.desc`));
   const { data: solPendentes, reload: reloadPendentes } = useQuery(() => api.get(`solicitacao_time?select=id&status=eq.pendente`));
   const { data: solAdminPend, reload: reloadSolAdmin } = useQuery(() => api.get(`solicitacao_admin?select=id&status=eq.pendente`));
   const { data: errosAbertos, reload: reloadErros } = useQuery(() => api.getAll(`log_erro?select=hash&resolvido=eq.false&order=id.asc`));
@@ -1290,7 +1290,7 @@ const MODULOS_ADMIN = [
 
 function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
   const { data: permissoes, reload } = useQuery(() =>
-    api.get(`usuario_permissao?user_id=eq.${user_id}&id_time=eq.${id_time}&select=*`)
+    api.get(`usuario_permissao?user_id=eq.${user_id}&id_time=eq.${id_time}&select=id,user_id,id_time,modulo,pode_ver,pode_editar,criado_em`)
   );
   const { data: vinculos } = useQuery(() =>
     api.get(`usuario_time?user_id=eq.${user_id}&id_time=eq.${id_time}&select=role,eh_dono`)
@@ -1444,7 +1444,7 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
 function GestaoAvaliacoes({ show, onMudou }) {
   const [filtro, setFiltro] = useState("pendente");
   const { data: avaliacoes, reload } = useQuery(
-    () => api.getAll(`avaliacao?select=*,time(nome,escudo_url)&order=criado_em.desc`),
+    () => api.getAll(`avaliacao?select=id,user_id,id_time,nota,texto,publicar_identidade,nome_exibicao,nome_time,status,criado_em,moderado_em,time(nome,escudo_url)&order=criado_em.desc`),
     []
   );
   const [saving, setSaving] = useState(null);
@@ -1541,7 +1541,7 @@ function GestaoAvaliacoes({ show, onMudou }) {
 // Monitor de erros: agrupa por hash, mostra contexto (app, versão, tela, navegador) e
 // permite marcar como resolvido. Alimentado pelo coletor global do index.js.
 function CrudErros({ show, onMudou }) {
-  const { data: erros, reload } = useQuery(() => api.getAll(`log_erro?select=*&order=criado_em.desc`));
+  const { data: erros, reload } = useQuery(() => api.getAll(`log_erro?select=id,criado_em,app,hash,versao,mensagem,stack,origem,url,navegador,id_time,resolvido&order=criado_em.desc`));
   const [filtroStatus, setFiltroStatus] = useState("abertos");
   const [filtroApp, setFiltroApp] = useState("todos");
   const [aberto, setAberto] = useState(null); // hash expandido
@@ -1640,7 +1640,7 @@ function CrudErros({ show, onMudou }) {
 
 function CrudSolicitacoesAdmin({ show, onMudou }) {
   const { data: solicitacoes, reload } = useQuery(() =>
-    api.getAll(`solicitacao_admin?select=*,time(nome)&order=criado_em.desc`)
+    api.getAll(`solicitacao_admin?select=id,id_time,email,telefone,permissoes,status,solicitado_por,observacoes_admin,criado_em,time(nome)&order=criado_em.desc`)
   );
   const [modalSol, setModalSol] = useState(null);
   const [obs, setObs] = useState("");
@@ -1850,9 +1850,9 @@ Abraço do Nerd!`,
 
 function CrudSolicitacoes({ show, onMudou }) {
   const { data: solicitacoes, reload } = useQuery(() =>
-    api.getAll(`solicitacao_time?select=*&order=criado_em.desc`)
+    api.getAll(`solicitacao_time?select=id,nome_time,id_tipo_time,data_fundacao,cidade,campo_principal,redes_sociais,nome_responsavel,email_responsavel,telefone,status,observacoes_admin,criado_em,id_cidade,id_time_criado,id_subtipo,origem,ip&order=criado_em.desc`)
   );
-  const { data: tipos } = useQuery(() => api.get(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
+  const { data: tipos } = useQuery(() => api.get(`tipo_time?select=id_tipo_time,descricao,status,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,eh_turma_fechada&status=eq.Ativo&order=descricao.asc`));
   const [modalSol, setModalSol] = useState(null);
   const [permsForm, setPermsForm] = useState({});
   const [obs, setObs]   = useState("");
@@ -2286,7 +2286,7 @@ const CONFIGS_LABEL = {
 
 function ConfigSistema({ show }) {
   const { data: configs, reload } = useQuery(() =>
-    api.get(`config_sistema?select=*&order=chave.asc`)
+    api.get(`config_sistema?select=chave,valor,descricao,atualizado_em&order=chave.asc`)
   );
   const [saving, setSaving] = useState(null);
   const [niveis, setNiveis] = useState({});
@@ -2577,7 +2577,7 @@ function CelulaObservacao({ time, show, reload }) {
 
 function ModalNivelMensalidade({ time, onClose, onSalvo, show }) {
   const { data: niveis } = useQuery(() =>
-    api.get(`config_sistema?chave=like.mensalidade_nivel_*&select=*`)
+    api.get(`config_sistema?chave=like.mensalidade_nivel_*&select=chave,valor,descricao,atualizado_em`)
   );
   const [nivel, setNivel] = useState(String(time.nivel_mensalidade || 1));
   const [obsSuper, setObsSuper] = useState(time.observacao_super || "");
@@ -2748,14 +2748,14 @@ function CrudMensalidadeTimes({ show }) {
     [mesSel, anoSel]
   );
   const { data: niveis } = useQuery(() =>
-    api.get(`config_sistema?chave=like.mensalidade_nivel_*&select=*`)
+    api.get(`config_sistema?chave=like.mensalidade_nivel_*&select=chave,valor,descricao,atualizado_em`)
   );
   const { data: pagamentos, reload: reloadPag } = useQuery(() =>
-    api.getAll(`mensalidade_time?mes=eq.${mesSel}&ano=eq.${anoSel}&select=*&order=id_mensalidade_time.asc`),
+    api.getAll(`mensalidade_time?mes=eq.${mesSel}&ano=eq.${anoSel}&select=id_mensalidade_time,id_time,mes,ano,status,valor_esperado,valor_pago,data_pagamento,comprovante_url,observacoes,criado_em,atualizado_em&order=id_mensalidade_time.asc`),
     [mesSel, anoSel]
   );
   const { data: todasMensTimes } = useQuery(() =>
-    api.getAll(`mensalidade_time?select=*&order=ano.desc,mes.desc,id_mensalidade_time.desc`)
+    api.getAll(`mensalidade_time?select=id_mensalidade_time,id_time,mes,ano,status,valor_esperado,valor_pago,data_pagamento,comprovante_url,observacoes,criado_em,atualizado_em&order=ano.desc,mes.desc,id_mensalidade_time.desc`)
   );
 
   function valorNivel(n) {
@@ -3332,7 +3332,7 @@ function AjudaSuper() {
           Guia completo de gestão do sistema: times, mensalidades, solicitações,
           tipos, configurações, permissões e os fluxos do dia a dia.
         </div>
-        <a href="/manual-super.pdf?v=1.77.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual-super.pdf?v=1.79.1" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -3370,7 +3370,7 @@ function AjudaSuper() {
 function GestaoCidades({ show }) {
   const { confirmar, dialogo } = useConfirm();
   const [uf, setUf] = useState("RS");
-  const { data: cidades, loading, reload } = useQuery(() => uf ? api.get(`cidade?estado=eq.${uf}&select=*&order=nome.asc`) : Promise.resolve([]), [uf]);
+  const { data: cidades, loading, reload } = useQuery(() => uf ? api.get(`cidade?estado=eq.${uf}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [uf]);
   const [busca, setBusca] = useState("");
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
@@ -3477,7 +3477,7 @@ function GestaoCidades({ show }) {
 // ══════════════════════════════════════════════════════════════
 function GestaoPosicoesTipo({ tipo, show, onClose }) {
   const { confirmar, dialogo } = useConfirm();
-  const { data: posicoes, loading, reload } = useQuery(() => api.get(`posicao?id_tipo_time=eq.${tipo.id_tipo_time}&select=*&order=ordem.asc,nome.asc`), [tipo]);
+  const { data: posicoes, loading, reload } = useQuery(() => api.get(`posicao?id_tipo_time=eq.${tipo.id_tipo_time}&select=id_posicao,nome,descricao,ordem,id_posicao_pai,data_fim,observacoes,id_tipo_time&order=ordem.asc,nome.asc`), [tipo]);
   const [form, setForm] = useState(null); // {nome, ordem, id_posicao_pai, descricao} ou null
   const [saving, setSaving] = useState(false);
   const listaBruta = posicoes || [];
@@ -3572,7 +3572,7 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
 }
 
 function CrudTipoTime({ show }) {
-  const { data: tipos, loading, reload } = useQuery(() => api.get(`tipo_time?select=*&order=id_tipo_time.asc`));
+  const { data: tipos, loading, reload } = useQuery(() => api.get(`tipo_time?select=id_tipo_time,descricao,status,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,eh_turma_fechada&order=id_tipo_time.asc`));
   const { toast } = useToast();
   const [modal, setModal] = useState(null);
   const [form, setForm]   = useState({});
@@ -3726,7 +3726,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.77.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.79.1";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

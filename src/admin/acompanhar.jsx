@@ -872,18 +872,18 @@ export function _rankearCategoria(lista, cat) {
 export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) {
   const { t } = useIdioma();
   const { data: cfgRaw, loading: loadCfg, reload: reloadCfg } = useQuery(
-    () => idTime ? api.get(`premiacao_config?id_time=eq.${idTime}&select=*`) : Promise.resolve([]), [idTime]);
+    () => idTime ? api.get(`premiacao_config?id_time=eq.${idTime}&select=id_time,peso_craque,peso_artilheiro,peso_garcom,peso_assiduidade,peso_fairplay,peso_aproveitamento,peso_rodizio,peso_lavagem,minimo_jogos,atualizado_em`) : Promise.resolve([]), [idTime]);
   const { data: base, loading: loadBase } = useQuery(
-    () => temporada?.id_temporada ? api.get(`vw_premiacao_base?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
+    () => temporada?.id_temporada ? api.get(`vw_premiacao_base?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_jogador,jogos,gols,cartoes,amarelos,vermelhos,vitorias,assistencias,nome,apelido,camisa,foto_url,aproveitamento_pct,craque_titulos`) : Promise.resolve([]),
     [temporada?.id_temporada]);
   const { data: rodizio } = useQuery(
-    () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_premiacao_rodizio?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
+    () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_premiacao_rodizio?id_temporada=eq.${temporada.id_temporada}&select=id_jogador,id_temporada,vitorias_internas,jogos_internos`) : Promise.resolve([]),
     [temporada?.id_temporada, ehTurmaFechada]);
   const { data: turmaJogsPremio } = useQuery(
-    () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
+    () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_time,id_jogador,nome,apelido,camisa,presencas,gols,assistencias,gols_contra,amarelos,vermelhos,media_gols`) : Promise.resolve([]),
     [temporada?.id_temporada, ehTurmaFechada]);
   const { data: lavagem } = useQuery(
-    () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_premiacao_lavagem?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
+    () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_premiacao_lavagem?id_temporada=eq.${temporada.id_temporada}&select=id_jogador,id_temporada,lavagens`) : Promise.resolve([]),
     [temporada?.id_temporada, ehTurmaFechada]);
 
   const PADRAO = { peso_craque:5, peso_artilheiro:4, peso_garcom:3, peso_assiduidade:2, peso_fairplay:1, peso_aproveitamento:2, peso_rodizio:0, peso_lavagem:0, minimo_jogos:5 };
@@ -1111,7 +1111,7 @@ export function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href={manualDoIdioma(idioma, "1.77.0")} target="_blank" rel="noopener noreferrer"
+        <a href={manualDoIdioma(idioma, "1.79.1")} target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,

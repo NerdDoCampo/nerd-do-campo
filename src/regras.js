@@ -516,3 +516,12 @@ export function caminhoPagina(path, offset, pagina){
     : p + "&offset=" + offset;
   return p;
 }
+
+// Preço zero da vitrine (bola no lugar do zero): símbolo e separador
+// seguem o idioma — EN "$⚽.00", ES "$⚽,00" (pesos), PT "R$⚽,00".
+// Antes era R$ fixo mesmo com o texto dizendo ZERO dollars/pesos.
+export function precoZeroPartes(idioma){
+  if (idioma === "en") return { simbolo:"$", separador:".00" };
+  if (idioma === "es") return { simbolo:"$", separador:",00" };
+  return { simbolo:"R$", separador:",00" };
+}

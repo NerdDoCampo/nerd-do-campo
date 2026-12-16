@@ -13,7 +13,7 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
   const eventoEncerrado = evento.status === "encerrado";
 
   const { data: vendedores, reload } = useQuery(
-    () => api.get(`evento_vendedor?id_evento=eq.${evento.id_evento}&select=*&order=id_evento_vendedor.asc`),
+    () => api.get(`evento_vendedor?id_evento=eq.${evento.id_evento}&select=id_evento_vendedor,id_evento,id_time,id_jogador,nome_convidado,meta_unidades,vendidos,complemento,status,criado_em,atualizado_em&order=id_evento_vendedor.asc`),
     [evento.id_evento]
   );
   // atletas do time (para o seletor) — ativos
@@ -283,7 +283,7 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
   const fm = (v) => fmtMoeda(v, idioma);
   const valorUnit = Number(evento.valor_unitario || 0);
   const { data: vendedores } = useQuery(
-    () => api.get(`evento_vendedor?id_evento=eq.${evento.id_evento}&select=*&order=id_evento_vendedor.asc`),
+    () => api.get(`evento_vendedor?id_evento=eq.${evento.id_evento}&select=id_evento_vendedor,id_evento,id_time,id_jogador,nome_convidado,meta_unidades,vendidos,complemento,status,criado_em,atualizado_em&order=id_evento_vendedor.asc`),
     [evento.id_evento]
   );
   const { data: jogadores } = useQuery(
@@ -455,13 +455,13 @@ export function CrudEventos({ idTime, show, readOnly }) {
   // idTime recebido por prop (filtrado pelo usuário logado no componente pai)
   const { data: _timeEvento } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,cidade:id_cidade_sede(nome,estado)&limit=1`) : Promise.resolve([]), [idTime]);
   const { data: eventos, loading, reload, error: erroEventos } = useQuery(
-    () => idTime ? api.getAll(`evento?id_time=eq.${idTime}&select=*,temporada(nome)&order=data_evento.desc,id_evento.desc`) : Promise.resolve([]),
+    () => idTime ? api.getAll(`evento?id_time=eq.${idTime}&select=id_evento,id_time,id_temporada,nome,data_evento,meta,modo,resultado_direto,status,resultado_final,meta_atingida,observacoes,criado_em,link_local,eh_financeiro,controla_venda,valor_unitario,meta_padrao,reaberto_em,reaberto_por,temporada(nome)&order=data_evento.desc,id_evento.desc`) : Promise.resolve([]),
     [idTime]
   );
-  const { data: temporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=*&order=data_inicio.desc`) : Promise.resolve([]), [idTime]);
-  const { data: tiposMov } = useQuery(() => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&status=eq.Ativo&select=*&order=descricao.asc`) : Promise.resolve([]), [idTime]);
+  const { data: temporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico&order=data_inicio.desc`) : Promise.resolve([]), [idTime]);
+  const { data: tiposMov } = useQuery(() => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&status=eq.Ativo&select=id_tipo_movimento,id_time,descricao,natureza,status,criado_em,codigo&order=descricao.asc`) : Promise.resolve([]), [idTime]);
   const { data: movsEvento, reload: reloadMovs, error: erroMovsEvento } = useQuery(
-    () => idTime ? api.getAll(`movimento_caixa?id_time=eq.${idTime}&origem=in.(evento,venda_evento)&select=*,tipo_movimento(descricao)&order=id_movimento.asc`) : Promise.resolve([]),
+    () => idTime ? api.getAll(`movimento_caixa?id_time=eq.${idTime}&origem=in.(evento,venda_evento)&select=id_movimento,id_time,id_tipo_movimento,natureza,valor,data_movimento,observacao,origem,id_partida,id_evento,id_mensalidade,criado_em,registrado_por,id_evento_vendedor,id_encontro,tipo_movimento(descricao)&order=id_movimento.asc`) : Promise.resolve([]),
     [idTime]
   );
   // Confirmações de presença por evento (contador nos cards). tipo="evento", id_ref=id_evento.
@@ -533,7 +533,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
       // leitura que falha aborta ANTES de qualquer escrita.
       const observacoes = {};
       if (modal==="editar" && controlaVenda) {
-        const acertados = await api.getAll(`evento_vendedor?id_evento=eq.${form.id_evento}&status=eq.acertado&select=*&order=id_evento_vendedor.asc`) || [];
+        const acertados = await api.getAll(`evento_vendedor?id_evento=eq.${form.id_evento}&status=eq.acertado&select=id_evento_vendedor,id_evento,id_time,id_jogador,nome_convidado,meta_unidades,vendidos,complemento,status,criado_em,atualizado_em&order=id_evento_vendedor.asc`) || [];
         for (const v of acertados) {
           let nome = v.nome_convidado || tr("eventos.atleta");
           if (!v.nome_convidado && v.id_jogador) {
@@ -568,7 +568,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
     let vendAbertos = [];
     if (ev.controla_venda) {
       try {
-        vendAbertos = await api.getAll(`evento_vendedor?id_evento=eq.${ev.id_evento}&status=eq.aberto&select=*&order=id_evento_vendedor.asc`) || [];
+        vendAbertos = await api.getAll(`evento_vendedor?id_evento=eq.${ev.id_evento}&status=eq.aberto&select=id_evento_vendedor,id_evento,id_time,id_jogador,nome_convidado,meta_unidades,vendidos,complemento,status,criado_em,atualizado_em&order=id_evento_vendedor.asc`) || [];
       } catch(e) { show(tr("eventos.erro_buscar_vendedores"), "error"); return; }
     }
     const resultado = ev.modo==="direto" ? Number(ev.resultado_direto||0) : resultadoCalculado(ev.id_evento);

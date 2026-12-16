@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
-import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina } from "./regras";
+import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
@@ -244,7 +244,8 @@ function CardTime({ t: time, onSelect, destaque = false }) {
 }
 
 function SeletorTimes({ onSelect }) {
-  const { t } = useIdioma();
+  const { t, idioma } = useIdioma();
+  const precoZero = precoZeroPartes(idioma);
   const [dataRef, setDataRef] = useState(""); // vazio = sem filtro de data
   const [ufRef, setUfRef] = useState("");       // estado de referência do filtro de raio
   const [cidadeRef, setCidadeRef] = useState(""); // id da cidade de referência
@@ -272,7 +273,7 @@ function SeletorTimes({ onSelect }) {
   const { data: _cidadesUf } = useQuery(() => ufRef ? sb(`cidade?estado=eq.${ufRef}&select=id_cidade,nome,estado,latitude,longitude&order=nome.asc&limit=2000`) : Promise.resolve([]), [ufRef]);
   const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
   const { data: _campos } = useQuery(() => sb(`campo?select=id_campo,nome`));
-  const { data: tiposAtivos } = useQuery(() => sb(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
+  const { data: tiposAtivos } = useQuery(() => sb(`tipo_time?select=id_tipo_time,descricao,status,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,eh_turma_fechada&status=eq.Ativo&order=descricao.asc`));
   const { data: configSistema } = useQuery(() => sb(`config_sistema?chave=eq.cadastro_time_ativo&select=valor&limit=1`));
   const { data: cfgFiltroData } = useQuery(() => sb(`config_sistema?chave=eq.filtro_data_publico_ativo&select=valor&limit=1`));
   const filtroDataAtivo = cfgFiltroData == null || cfgFiltroData.length === 0 || String(cfgFiltroData[0]?.valor).toLowerCase() === "true";
@@ -385,8 +386,8 @@ function SeletorTimes({ onSelect }) {
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(125px, 1fr))", gap:14, marginBottom:30, maxWidth:760, marginLeft:"auto", marginRight:"auto" }}>
               {[
                 ["📅", t("home.hero.item1_tit"), t("home.hero.item1_desc"), "/recurso-estatisticas.webp"],
-                ["📋", t("home.hero.item2_tit"), t("home.hero.item2_desc"), "/recurso-financeiro.webp"],
-                ["💰", t("home.hero.item3_tit"), t("home.hero.item3_desc"), "/recurso-presenca.webp"],
+                ["📋", t("home.hero.item2_tit"), t("home.hero.item2_desc"), "/recurso-presenca.webp"],
+                ["💰", t("home.hero.item3_tit"), t("home.hero.item3_desc"), "/recurso-financeiro.webp"],
                 ["🎟️", t("home.hero.item4_tit"), t("home.hero.item4_desc"), "/recurso-whatsapp.webp"],
                 ["🔒", t("home.hero.item5_tit"), t("home.hero.item5_desc"), "/recurso-privacidade.webp"],
               ].map(([ic, tit, desc, img]) => (
@@ -413,9 +414,9 @@ function SeletorTimes({ onSelect }) {
             {/* Destaque do preço — a bola no lugar do zero */}
             <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:5, marginBottom:8, flexWrap:"wrap" }}>
               <span style={{ fontSize:15, color:C.dim, marginRight:6 }}>{t("home.preco.pergunta")}</span>
-              <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>R$</span>
+              <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>{precoZero.simbolo}</span>
               <span style={{ fontSize:38, lineHeight:1 }} role="img" aria-label={t("login.zero")}>⚽</span>
-              <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>,00</span>
+              <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>{precoZero.separador}</span>
               <span style={{ fontSize:15, color:C.gold, fontWeight:800, marginLeft:6 }}>{t("home.preco.zero")}</span>
             </div>
             <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>{t("home.preco.legenda")}</div>
@@ -638,9 +639,9 @@ function SeletorTimes({ onSelect }) {
 function VisaoGeralTurma({ temporada }) {
   const { t } = useIdioma();
   const tid = temporada.id_temporada;
-  const { data: aprov, loading: l1 } = useQuery(() => sb(`vw_turma_aproveitamento?id_temporada=eq.${tid}&select=*&order=aproveitamento.desc,gols_pro.desc`), [tid]);
-  const { data: jogs, loading: l2 }  = useQuery(() => sb(`vw_turma_jogador?id_temporada=eq.${tid}&select=*`), [tid]);
-  const { data: goleadas }           = useQuery(() => sb(`vw_turma_goleadas?id_temporada=eq.${tid}&select=*&order=diferenca.desc,total_gols.desc&limit=5`), [tid]);
+  const { data: aprov, loading: l1 } = useQuery(() => sb(`vw_turma_aproveitamento?id_temporada=eq.${tid}&select=id_temporada,id_time_interno,id_time,nome,cor,jogos,vitorias,empates,derrotas,gols_pro,gols_contra,aproveitamento&order=aproveitamento.desc,gols_pro.desc`), [tid]);
+  const { data: jogs, loading: l2 }  = useQuery(() => sb(`vw_turma_jogador?id_temporada=eq.${tid}&select=id_temporada,id_time,id_jogador,nome,apelido,camisa,presencas,gols,assistencias,gols_contra,amarelos,vermelhos,media_gols`), [tid]);
+  const { data: goleadas }           = useQuery(() => sb(`vw_turma_goleadas?id_temporada=eq.${tid}&select=id_temporada,id_encontro_jogo,data,id_time_interno_a,nome_a,cor_a,id_time_interno_b,nome_b,cor_b,placar_a,placar_b,diferenca,total_gols&order=diferenca.desc,total_gols.desc&limit=5`), [tid]);
   const { data: encontros }          = useQuery(() => sb(`encontro?id_temporada=eq.${tid}&select=id_encontro,data,campo:id_campo(nome)&order=data.asc`), [tid]);
 
   if (l1 || l2) return <Spinner />;
@@ -809,8 +810,8 @@ function VisaoGeral({ temporada }) {
     () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome)&order=data.asc`),
     [temporada.id_temporada]
   );
-  const { data: topGols }   = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&gols_marcados=gt.0&order=gols_marcados.desc&limit=5`), [temporada.id_temporada]);
-  const { data: topAssist } = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&assistencias=gt.0&order=assistencias.desc&limit=5`), [temporada.id_temporada]);
+  const { data: topGols }   = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_jogador,camisa,jogador,nome_completo,posicao,id_time,foto_url,total_partidas,partidas_titular,partidas_reserva,partidas_capitao,cartoes_amarelos,cartoes_vermelhos,gols_marcados,gols_penalti,gols_contra,gols_1tempo,gols_2tempo,assistencias,minuto_medio_gol&gols_marcados=gt.0&order=gols_marcados.desc&limit=5`), [temporada.id_temporada]);
+  const { data: topAssist } = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_jogador,camisa,jogador,nome_completo,posicao,id_time,foto_url,total_partidas,partidas_titular,partidas_reserva,partidas_capitao,cartoes_amarelos,cartoes_vermelhos,gols_marcados,gols_penalti,gols_contra,gols_1tempo,gols_2tempo,assistencias,minuto_medio_gol&assistencias=gt.0&order=assistencias.desc&limit=5`), [temporada.id_temporada]);
 
   if (ehTurma) return <VisaoGeralTurma temporada={temporada} />;
   if (loading) return <Spinner />;
@@ -1235,11 +1236,11 @@ function Estatisticas({ time, temporada }) {
   const [sortKey, setSortKey] = useState("gols_marcados");
   const [asc, setAsc] = useState(false);
   const { data: stats, loading } = useQuery(
-    () => temporada?.id_temporada ? sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*`) : sb(`vw_estatisticas_jogadores?id_time=eq.${time.id_time}&select=*`),
+    () => temporada?.id_temporada ? sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_jogador,camisa,jogador,nome_completo,posicao,id_time,foto_url,total_partidas,partidas_titular,partidas_reserva,partidas_capitao,cartoes_amarelos,cartoes_vermelhos,gols_marcados,gols_penalti,gols_contra,gols_1tempo,gols_2tempo,assistencias,minuto_medio_gol`) : sb(`vw_estatisticas_jogadores?id_time=eq.${time.id_time}&select=id_jogador,camisa,jogador,nome_completo,posicao,id_time,total_partidas,partidas_titular,partidas_reserva,partidas_capitao,cartoes_amarelos,cartoes_vermelhos,gols_marcados,gols_penalti,gols_contra,gols_1tempo,gols_2tempo,assistencias,minuto_medio_gol`),
     [temporada?.id_temporada, time.id_time]
   );
   const { data: turmaJogs } = useQuery(
-    () => temporada?.id_temporada ? sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
+    () => temporada?.id_temporada ? sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_time,id_jogador,nome,apelido,camisa,presencas,gols,assistencias,gols_contra,amarelos,vermelhos,media_gols`) : Promise.resolve([]),
     [temporada?.id_temporada]
   );
   const { data: encontrosStats } = useQuery(
@@ -1311,7 +1312,7 @@ function Estatisticas({ time, temporada }) {
 function Gols({ temporada }) {
   const { t } = useIdioma();
   const [filtroPartida, setFiltroPartida] = useState("todos");
-  const { data: gols, loading } = useQuery(() => sb(`vw_gols_partida?id_temporada=eq.${temporada.id_temporada}&select=*&order=data_partida.desc,periodo.asc,minuto.asc`), [temporada.id_temporada]);
+  const { data: gols, loading } = useQuery(() => sb(`vw_gols_partida?id_temporada=eq.${temporada.id_temporada}&select=id_gol,periodo,minuto,gol_contra,penalti,id_partida,data_partida,id_temporada,em_casa,adversario,jogador,camisa,id_time,assistente&order=data_partida.desc,periodo.asc,minuto.asc`), [temporada.id_temporada]);
   const { data: partidas } = useQuery(
     () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,data,adversario(nome)&or=(cancelada.eq.N,cancelada.is.null)&gols_marcados=not.is.null&order=data.asc`),
     [temporada.id_temporada]
@@ -1574,7 +1575,7 @@ function ModalSolicitacao({ onClose }) {
     onClose();
   };
   useModalAcessivel(refModal, entrando ? null : tentarFechar);
-  const { data: tipos } = useQuery(() => sb(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
+  const { data: tipos } = useQuery(() => sb(`tipo_time?select=id_tipo_time,descricao,status,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,eh_turma_fechada&status=eq.Ativo&order=descricao.asc`));
   const { data: _posPorTipo } = useQuery(() => sb(`posicao?select=id_tipo_time,nome,data_fim`));
   const _qtdPosPorTipo = {};
   (_posPorTipo||[]).forEach(p => { if (p.id_tipo_time && !p.data_fim && nomePosicaoLimpo(p.nome) === String(p.nome||'').trim()) _qtdPosPorTipo[p.id_tipo_time] = (_qtdPosPorTipo[p.id_tipo_time]||0) + 1; });
