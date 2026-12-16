@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma } from "../i18n";
 import { montarDataHoraUTC, horaDeTS, dataDeTS, inteiroPlanilha } from "../regras";
-import { C, NIVEIS_FORCA, carregarLogo, logoCacheAtual, desenharLogoCard, emailUsuarioLogado, api, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
+import { C, NIVEIS_FORCA, carregarLogo, logoCacheAtual, desenharLogoCard, api, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao, BlocoCraque } from "./jogos";
 
 export function ListaEncontros({ idTime, temporada, show, readOnly }) {
@@ -228,18 +228,14 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
   async function salvar() {
     setSalvando(true);
     try {
-      const partPorJog = {}; (parts || []).forEach(p => { partPorJog[p.id_jogador] = p; });
-      for (const time of resultado) {
-        for (const jog of time.jogadores) {
-          const existente = partPorJog[jog.id_jogador];
-          if (existente) {
-            await api.patch(`encontro_participacao?id_encontro_part=eq.${existente.id_encontro_part}`, { id_time_interno: time.id_time_interno });
-          } else {
-            await api.post("encontro_participacao", { id_encontro: idEncontro, id_jogador: jog.id_jogador, id_time_interno: time.id_time_interno, gols:0, assistencias:0, gols_contra:0, cartao_amarelo:0, cartao_vermelho:0 });
-          }
-        }
-      }
-      await api.patch(`encontro?id_encontro=eq.${idEncontro}`, { times_ajustados_manual: !!ajustadoManual });
+      // v1.76: sorteio inteiro numa transação (upsert + limpa quem ficou
+      // fora + marca ajuste manual); força/posição do dia agora persistem.
+      const atribuicoes = resultado.flatMap(time => time.jogadores.map(jog => ({
+        id_jogador: jog.id_jogador, id_time_interno: time.id_time_interno,
+        forca_dia: forcaDe(jog.id_jogador), id_posicao_dia: posicaoDe(jog.id_jogador),
+      })));
+      await rpcTransacional("salvar_encontro_transacional", { p_acao: "sorteio",
+        p_dados: { id_encontro: idEncontro, atribuicoes, ajustado_manual: !!ajustadoManual } });
       show(ajustadoManual ? tr("encontro.sorteio_salvo_manual") : tr("encontro.sorteio_salvo"), "success");
       reloadParts && reloadParts();
       reloadEncontro && reloadEncontro();
@@ -542,12 +538,10 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
     if (!formMovEnc.valor || Number(formMovEnc.valor)<=0) { show(tr("eventos.valor_valido"), "error"); return; }
     setSavingMovEnc(true);
     try {
-      await api.post(`movimento_caixa`, {
-        id_time: idTime, id_tipo_movimento: tipo.id_tipo_movimento, natureza: tipo.natureza,
+      await rpcTransacional("salvar_encontro_transacional", { p_acao: "movimento_lancar", p_dados: {
+        id_encontro: idEncontro, id_tipo_movimento: tipo.id_tipo_movimento,
         valor: Number(formMovEnc.valor), data_movimento: formMovEnc.data_movimento,
-        observacao: formMovEnc.observacao||null, origem:"encontro", id_encontro: idEncontro,
-        registrado_por: emailUsuarioLogado(),
-      });
+        observacao: formMovEnc.observacao||null } });
       show(tr("eventos.lancamento_adicionado")); setModalMovEnc(false); reloadMovsEnc();
     } catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
     finally { setSavingMovEnc(false); }
@@ -568,12 +562,10 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
     try {
       const _dataHora = montarDataHoraUTC(cabecalho.data, cabecalho.hora || "12:00");
       const body = { id_temporada: temporada.id_temporada, data: _dataHora, id_campo: cabecalho.id_campo ? Number(cabecalho.id_campo) : null, observacao: cabecalho.observacao || null, id_responsavel_lavagem: cabecalho.id_responsavel_lavagem ? Number(cabecalho.id_responsavel_lavagem) : null, link_local: normalizarLink(cabecalho.link_local) };
-      if (idEncontro) { await api.patch(`encontro?id_encontro=eq.${idEncontro}`, body); show(tr("encontro.atualizado")); }
-      else {
-        const r = await api.post("encontro", body);
-        const novoId = Array.isArray(r) ? r[0]?.id_encontro : r?.id_encontro;
-        setIdEncontro(novoId); show(tr("encontro.criado_msg"));
-      }
+      const r = await rpcTransacional("salvar_encontro_transacional", { p_acao: "cabecalho",
+        p_dados: { id_encontro: idEncontro || null, ...body } });
+      if (idEncontro) show(tr("encontro.atualizado"));
+      else { setIdEncontro(r.id_encontro); show(tr("encontro.criado_msg")); }
     } catch (e) { show(e.message, "error"); } finally { setSavingCab(false); }
   }
 
@@ -740,23 +732,22 @@ export function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload
     const dados = resultadoImport?._dados || [];
     setSaving(true);
     try {
-      const _resImp = await processarImportacao(dados, async (row) => {
-        const na = String(row["time_a"]||"").trim().toUpperCase();
-        const nb = String(row["time_b"]||"").trim().toUpperCase();
-        const ta = (timesInternos||[]).find(ti => ti.nome.toUpperCase() === na);
-        const tb = (timesInternos||[]).find(ti => ti.nome.toUpperCase() === nb);
+      const _linhas = dados.map((row, _i) => {
+        const ta = (timesInternos||[]).find(ti => ti.nome.toUpperCase() === String(row["time_a"]||"").trim().toUpperCase());
+        const tb = (timesInternos||[]).find(ti => ti.nome.toUpperCase() === String(row["time_b"]||"").trim().toUpperCase());
         if (!ta || !tb) throw new Error(tr("encontro.import_times_obrigatorios"));
-        const body = {
-          id_encontro: idEncontro, id_time_interno_a: ta.id_time_interno, id_time_interno_b: tb.id_time_interno,
+        return { _linha: row._linha || _i + 2, id_encontro_jogo: row["id"] || null,
+          id_time_interno_a: ta.id_time_interno, id_time_interno_b: tb.id_time_interno,
           placar_a: Number(row["placar_a"])||0, placar_b: Number(row["placar_b"])||0,
-          ordem: row["ordem"] ? Number(row["ordem"]) : null, observacao: String(row["observacao"]||"").trim()||null,
-        };
-        if (row["id"]) await api.patch(`encontro_jogo?id_encontro_jogo=eq.${row["id"]}`, body);
-        else { const _criado = await api.post("encontro_jogo", body); row["id"] = (Array.isArray(_criado) ? _criado[0]?.id_encontro_jogo : _criado?.id_encontro_jogo) || row["id"]; }
+          ordem: row["ordem"] ? Number(row["ordem"]) : null,
+          observacao: String(row["observacao"]||"").trim()||null };
       });
-      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(tr("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
+      await rpcTransacional("importar_encontro_jogos", { p_id_encontro: idEncontro, p_linhas: _linhas });
       show(tr("encontro.jogos_importados")); setResultadoImport(null); reload();
-    } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
+    } catch (e) {
+      setResultadoImport(resultadoFalhaImportacao(resultadoImport, e));
+      show(e.message, "error");
+    } finally { setSaving(false); }
   }
 
   async function addJogo() {
@@ -764,7 +755,7 @@ export function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload
     if (form.a === form.b) { show(tr("encontro.times_diferentes"), "error"); return; }
     setSaving(true);
     try {
-      await api.post("encontro_jogo", { id_encontro: idEncontro, id_time_interno_a: Number(form.a), id_time_interno_b: Number(form.b), placar_a: Number(form.pa)||0, placar_b: Number(form.pb)||0, ordem: (jogos.length+1) });
+      await rpcTransacional("salvar_encontro_transacional", { p_acao: "jogo_adicionar", p_dados: { id_encontro: idEncontro, id_time_interno_a: Number(form.a), id_time_interno_b: Number(form.b), placar_a: Number(form.pa)||0, placar_b: Number(form.pb)||0 } });
       setForm({ a:"", b:"", pa:"0", pb:"0" }); show(tr("encontro.jogo_adicionado")); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
@@ -879,24 +870,22 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
     const dados = resultadoImport?._dados || [];
     setSaving(true);
     try {
-      const _resImp = await processarImportacao(dados, async (row) => {
+      const _linhas = dados.map((row, _i) => {
         const idJog = Number(row["id_jogador"]); if (!idJog) throw new Error(tr("encontro.import_sem_jogador"));
-        const tiNome = String(row["time_interno"]||"").trim().toUpperCase();
-        const ti = (timesInternos||[]).find(ti2 => ti2.nome.toUpperCase() === tiNome);
-        const existente = row.id_encontro_part ? { id_encontro_part: row.id_encontro_part } : (parts||[]).find(p => p.id_jogador === idJog);
-        const body = {
-          id_encontro: idEncontro, id_jogador: idJog,
-          id_time_interno: ti ? ti.id_time_interno : (existente?.id_time_interno || null),
+        const ti = (timesInternos||[]).find(ti2 => ti2.nome.toUpperCase() === String(row["time_interno"]||"").trim().toUpperCase());
+        return { _linha: row._linha || _i + 2, id_jogador: idJog,
+          id_time_interno: ti ? ti.id_time_interno : null,
           gols: Number(row["gols"])||0, assistencias: Number(row["assistencias"])||0,
           gols_contra: Number(row["gols_contra"])||0, cartao_amarelo: Number(row["amarelos"])||0,
-          cartao_vermelho: Number(row["vermelhos"])||0, observacao: String(row["observacao"]||"").trim()||null,
-        };
-        if (existente) await api.patch(`encontro_participacao?id_encontro_part=eq.${existente.id_encontro_part}`, body);
-        else { const _criado = await api.post("encontro_participacao", body); row.id_encontro_part = Array.isArray(_criado) ? _criado[0]?.id_encontro_part : _criado?.id_encontro_part; }
+          cartao_vermelho: Number(row["vermelhos"])||0,
+          observacao: String(row["observacao"]||"").trim()||null };
       });
-      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(tr("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
+      await rpcTransacional("importar_encontro_stats", { p_id_encontro: idEncontro, p_linhas: _linhas });
       show(tr("encontro.stats_importadas")); setResultadoImport(null); reload();
-    } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
+    } catch (e) {
+      setResultadoImport(resultadoFalhaImportacao(resultadoImport, e));
+      show(e.message, "error");
+    } finally { setSaving(false); }
   }
 
 
@@ -912,21 +901,14 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
   async function trazerConfirmados() {
     setSaving(true);
     try {
-      const links = await api.get(`link_confirmacao?tipo=eq.encontro&id_ref=eq.${idEncontro}&select=id_link&limit=1`);
-      if (!links?.[0]) { show(tr("encontro.sem_link_encontro"), "error"); setSaving(false); return; }
-      const confs = await api.get(`confirmacao_presenca?id_link=eq.${links[0].id_link}&status=eq.vou&id_jogador=not.is.null&select=id_jogador`);
-      const jaPresentesSet = new Set((parts||[]).map(p => p.id_jogador));
-      const aAdicionar = (confs||[]).filter(c => !jaPresentesSet.has(c.id_jogador));
-      const convidados = await api.get(`confirmacao_presenca?id_link=eq.${links[0].id_link}&status=eq.vou&id_jogador=is.null&select=id_confirmacao`);
-      if (aAdicionar.length === 0) {
-        show((convidados||[]).length > 0 ? tr("encontro.confirmados_ja_lista_convidados", { n: convidados.length }) : tr("jogos.nenhum_confirmado_novo"));
-        setSaving(false); return;
+      // v1.76: confirmados entram numa transação só (servidor lê o link)
+      const r = await rpcTransacional("salvar_encontro_transacional", { p_acao: "trazer_confirmados", p_dados: { id_encontro: idEncontro } });
+      if (!r.adicionados) {
+        show(r.convidados_ignorados > 0 ? tr("encontro.confirmados_ja_lista_convidados", { n: r.convidados_ignorados }) : tr("jogos.nenhum_confirmado_novo"));
+        return;
       }
-      for (const c of aAdicionar) {
-        await api.post("encontro_participacao", { id_encontro: idEncontro, id_jogador: c.id_jogador, id_time_interno: null, gols:0, assistencias:0, gols_contra:0, cartao_amarelo:0, cartao_vermelho:0 });
-      }
-      const aviso = (convidados||[]).length > 0 ? tr("encontro.convidados_ignorados_cadastro_sufixo", { n: convidados.length }) : "";
-      show(tr(aAdicionar.length === 1 ? "encontro.confirmados_add_sing" : "encontro.confirmados_add_plur", { n: aAdicionar.length }) + aviso); reload();
+      const aviso = r.convidados_ignorados > 0 ? tr("encontro.convidados_ignorados_cadastro_sufixo", { n: r.convidados_ignorados }) : "";
+      show(tr(r.adicionados === 1 ? "encontro.confirmados_add_sing" : "encontro.confirmados_add_plur", { n: r.adicionados }) + aviso); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
   async function atualizarCampo(p, campo, valor) {
@@ -945,9 +927,10 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
     if (totais.assistExcede) { show(tr("encontro.assist_excede_erro"), "error"); return; }
     setSalvandoStatus(true);
     try {
-      const novoStatus = totais.somaConfere ? "ok" : "pendente_conferencia";
-      await api.patch(`encontro?id_encontro=eq.${idEncontro}`, { status: novoStatus });
-      show(totais.somaConfere ? tr("encontro.conferido_ok") : tr("encontro.pendente_salvo"));
+      // v1.76: totais recalculados no banco (nada de dado velho da tela)
+      const r = await rpcTransacional("salvar_encontro_transacional", { p_acao: "conferencia", p_dados: { id_encontro: idEncontro } });
+      show(r.status === "ok" ? tr("encontro.conferido_ok") : tr("encontro.pendente_salvo"));
+      reload();
     } catch (e) { show(e.message, "error"); } finally { setSalvandoStatus(false); }
   }
 

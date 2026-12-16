@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
 import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, expiracaoLinkConfirmacao, expiracaoEfetivaLink } from "../regras";
-import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, garantirParticipacaoJogadorZero, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
+import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 
 export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow }) {
@@ -36,7 +36,6 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
   const lista = filtro === "pendentes" ? pendentes : filtro === "jogados" ? jogados : all;
 
   async function confirmarImportPartidas() {
-    let falhasJogadorZero = 0;
     try {
       // REGRA 10 (confirmação): reconfere contra o banco antes de gravar
       // qualquer linha (outra aba/temporada pode ter ocupado o dia depois
@@ -58,53 +57,33 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
         try { idCampoPrincipal = (await api.get(`time?id_time=eq.${temporada.id_time}&select=id_campo&limit=1`))?.[0]?.id_campo || null; } catch (e) { /* segue sem; campo da planilha/adversário ainda vale */ }
       }
       const _totalPartidas = resultadoImportPartida._dados.length;
-      const _resImp = await processarImportacao(resultadoImportPartida._dados, async (row) => {
+      // v1.76: lote inteiro numa RPC transacional (tudo-ou-nada, jogador 0 junto)
+      const _linhas = resultadoImportPartida._dados.map((row, _i) => {
         const adv = row._adv;
         const campo = (campos||[]).find(c => c.nome.toUpperCase() === String(row.campo||"").trim().toUpperCase());
         const partes = String(row.data||"").split("/");
         const dia = partes[0]?.padStart(2,"0") || "01";
         const mes = partes[1]?.padStart(2,"0") || "01";
         const ano = partes[2] || new Date().getFullYear();
-        const hora = String(row.hora||"00:00");
-        const dataISO = montarDataHoraUTC(`${ano}-${mes}-${dia}`, hora); // mesma convenção da tela (hora da parede com Z)
-        const gm = row["gols_marcados"] !== "" ? Number(row["gols_marcados"]) : null;
-        const gs = row["gols_sofridos"] !== "" ? Number(row["gols_sofridos"]) : null;
         const emCasaImport = String(row.em_casa||"NAO").toUpperCase()==="SIM";
-        const body = {
-          id_temporada: temporada.id_temporada,
+        return { _linha: row._linha || _i + 2, id_partida: row.id_partida || null,
           id_adversario: adv?.id_adversario || null,
-          data: dataISO,
+          data: montarDataHoraUTC(`${ano}-${mes}-${dia}`, String(row.hora||"00:00")),
           em_casa: emCasaImport?"S":"N",
           cancelada: String(row.cancelada||"NAO").toUpperCase()==="SIM"?"S":"N",
-          // Campo explícito da planilha vence (pode ser neutro); sem ele,
-          // em casa = campo principal do time, fora = campo do adversário.
           id_campo: campo?.id_campo || (emCasaImport ? idCampoPrincipal : adv?.id_campo) || null,
-          gols_marcados: gm,
-          gols_sofridos: gs,
-          observacoes: row.observacoes||null,
-        };
-        let idPartidaImportada = row.id_partida || null;
-        if (row.id_partida) await api.patch(`partida?id_partida=eq.${row.id_partida}`, body);
-        else {
-          const criada = await api.post("partida", body);
-          idPartidaImportada = Array.isArray(criada) ? criada[0]?.id_partida : criada?.id_partida;
-          row.id_partida = idPartidaImportada; // retry vira atualização, não duplica
-        }
-        // REGRA 11 (importação): toda partida importada/atualizada ganha a
-        // participação do jogador 0 — sem ela o modo simples de gols não
-        // tinha a linha do gol contra do adversário. Falha aqui não desfaz
-        // a importação, mas é contada e avisada no fim (nada de silêncio).
-        try { await garantirParticipacaoJogadorZero(idPartidaImportada); }
-        catch (e) { falhasJogadorZero++; }
+          gols_marcados: row["gols_marcados"] !== "" ? Number(row["gols_marcados"]) : null,
+          gols_sofridos: row["gols_sofridos"] !== "" ? Number(row["gols_sofridos"]) : null,
+          observacoes: row.observacoes||null };
       });
-      if (_resImp.erros.length) {
-        setResultadoImportPartida(resultadoParcialImportacao(resultadoImportPartida, _resImp));
-        onShow && onShow(tr("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error");
+      try {
+        await rpcTransacional("importar_partidas", { p_id_temporada: temporada.id_temporada, p_linhas: _linhas });
+      } catch (e) {
+        setResultadoImportPartida(resultadoFalhaImportacao(resultadoImportPartida, e));
+        onShow && onShow(e.message, "error");
         reload(); return;
       }
-      onShow && onShow(falhasJogadorZero
-        ? tr(_totalPartidas === 1 ? "jogos.importadas_sem_zero_sing" : "jogos.importadas_sem_zero_plur", { n: _totalPartidas, falhas: falhasJogadorZero })
-        : tr(_totalPartidas === 1 ? "jogos.importadas_sing" : "jogos.importadas_plur", { n: _totalPartidas }), falhasJogadorZero ? "error" : undefined);
+      onShow && onShow(tr(_totalPartidas === 1 ? "jogos.importadas_sing" : "jogos.importadas_plur", { n: _totalPartidas }));
       setResultadoImportPartida(null); reload();
     } catch(e) { onShow && onShow(e.message, "error"); }
   }
@@ -301,30 +280,15 @@ export function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = fal
       }
 
       const dataTs = montarDataHoraUTC(form.data, form.horario);
-      const nova = await api.post("partida", {
+      // v1.76: partida + jogador 0 na mesma transação
+      await rpcTransacional("salvar_partida_gols", { p_acao: "criar_partida", p_dados: {
         id_temporada: temporada.id_temporada,
         id_adversario: form.id_adversario ? Number(form.id_adversario) : null,
-        data: dataTs,
-        em_casa: form.em_casa,
-        id_campo: Number(form.id_campo),
-        observacoes: form.observacoes,
-        link_local: normalizarLink(form.link_local),
-        cancelada: "N",
-      });
-      // REGRA 11: registrar automaticamente a participação do jogador 0
-      // (adversário). Se falhar, a partida NÃO se perde — mas avisa na tela
-      // (antes era silêncio total e o modo simples ficava sem a linha).
-      const idPartida = Array.isArray(nova) ? nova[0]?.id_partida : nova?.id_partida;
-      let avisoJogadorZero = null;
-      try { await garantirParticipacaoJogadorZero(idPartida); }
-      catch (e) { avisoJogadorZero = e; }
-      if (avisoJogadorZero) {
-        show(tr("jogos.partida_criada_sem_zero"), "error");
-        setTimeout(onSalvo, 3500);
-      } else {
-        show(form.id_adversario ? tr("jogos.partida_criada") : tr("jogos.partida_criada_procurando"));
-        setTimeout(onSalvo, 800);
-      }
+        data: dataTs, em_casa: form.em_casa, id_campo: Number(form.id_campo),
+        observacoes: form.observacoes, link_local: normalizarLink(form.link_local),
+      }});
+      show(form.id_adversario ? tr("jogos.partida_criada") : tr("jogos.partida_criada_procurando"));
+      setTimeout(onSalvo, 800);
     } catch (e) { show(e.message, "error"); }
     finally { setSaving(false); }
   }
@@ -1034,7 +998,7 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
   async function salvarCampo(p, campo, valor) {
     setSalvandoId(p.id_participacao + campo);
     try {
-      await api.patch(`participacao?id_participacao=eq.${p.id_participacao}`, { [campo]: Number(valor)||0 });
+      await rpcTransacional("salvar_partida_gols", { p_acao: "salvar_gol_simples", p_dados: { id_partida: partida.id_partida, id_participacao: p.id_participacao, campo, valor: Number(valor)||0 } });
       if (onMudou) onMudou();
       reloadZero();
     } catch (e) { show(tr("comum.erro_salvar_detalhe", { msg: e.message }), "error"); }
@@ -1048,7 +1012,7 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
     if (partZero) { setMostrarZero(true); return; }
     setCriandoZero(true);
     try {
-      await garantirParticipacaoJogadorZero(partida.id_partida);
+      await rpcTransacional("salvar_partida_gols", { p_acao: "garantir_zero", p_dados: { id_partida: partida.id_partida } });
       await reloadZero();
       setMostrarZero(true);
     } catch (e) { show(tr("jogos.erro_criar_linha_gol_contra", { msg: e.message }), "error"); }
@@ -1058,7 +1022,7 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
     if (!partZero) return;
     if (!(await confirmar(tr("jogos.zerar_gol_contra_confirma"), { perigoso:true, textoOk:tr("jogos.zerar") }))) return;
     try {
-      await api.patch(`participacao?id_participacao=eq.${partZero.id_participacao}`, { gols_contra: 0 });
+      await rpcTransacional("salvar_partida_gols", { p_acao: "salvar_gol_simples", p_dados: { id_partida: partida.id_partida, id_participacao: partZero.id_participacao, campo: "gols_contra", valor: 0 } });
       setMostrarZero(false);
       reloadZero();
       if (onMudou) onMudou();
@@ -1155,7 +1119,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
         id_campo: editDados.id_campo ? Number(editDados.id_campo) : null,
         link_local: normalizarLink(editDados.link_local),
       };
-      await api.patch(`partida?id_partida=eq.${partida.id_partida}`, body);
+      await rpcTransacional("salvar_partida_gols", { p_acao: "editar_dados", p_dados: { id_partida: partida.id_partida, ...body } });
       setPartida(u => ({ ...u, ...body }));
       setEditDados(null);
       show(tr("jogos.dados_atualizados"));
@@ -1268,10 +1232,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
     }
     setSavingPlacar(true);
     try {
-      await api.patch(`partida?id_partida=eq.${partida.id_partida}`, {
-        gols_marcados: gm,
-        gols_sofridos: gs,
-      });
+      await rpcTransacional("salvar_partida_gols", { p_acao: "salvar_placar", p_dados: { id_partida: partida.id_partida, gols_marcados: gm, gols_sofridos: gs } });
       setPlacar({ gols_marcados: gm, gols_sofridos: gs });
       setPartida(u => ({ ...u, gols_marcados: gm, gols_sofridos: gs }));
       show(tr("jogos.placar_salvo"));
@@ -1282,7 +1243,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
   async function cancelarPartida() {
     if (!(await confirmar(tr("jogos.cancelar_partida_confirma"), { perigoso:true, textoOk:tr("jogos.sim_cancelar") }))) return;
     try {
-      await api.patch(`partida?id_partida=eq.${partida.id_partida}`, { cancelada: "S" });
+      await rpcTransacional("salvar_partida_gols", { p_acao: "cancelar_partida", p_dados: { id_partida: partida.id_partida, cancelada: "S" } });
       setPartida(u => ({ ...u, cancelada: "S" }));
       show(tr("jogos.partida_cancelada_msg"));
     } catch (e) { show(e.message, "error"); }
@@ -1298,25 +1259,13 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
     setSavingAdv(true);
     try {
       if (novoId) {
-        // Definir/trocar adversário (não mexe em placar/escalação)
-        await api.patch(`partida?id_partida=eq.${partida.id_partida}`, { id_adversario: novoId });
+        await rpcTransacional("salvar_partida_gols", { p_acao: "definir_adversario", p_dados: { id_partida: partida.id_partida, id_adversario: novoId } });
         const adv = (advsFicha || []).find(a => String(a.id_adversario) === String(advSel));
         setPartida(u => ({ ...u, id_adversario: novoId, adversario: adv ? { nome: adv.nome } : u.adversario }));
         show(tr("jogos.adversario_definido"));
       } else {
-        // Remover adversário: apaga gols + participações + zera placar e remove o campo
-        const parts = await api.get(`participacao?id_partida=eq.${partida.id_partida}&select=id_participacao`);
-        const ids = (parts || []).map(p => p.id_participacao);
-        if (ids.length) {
-          // 1) deletar gols dessas participações
-          await api.delete(`gol?id_participacao=in.(${ids.join(",")})`, { permitirZero:true });
-          // 2) deletar as participações
-          await api.delete(`participacao?id_partida=eq.${partida.id_partida}`, { permitirZero:true });
-        }
-        // 3) zerar adversário, placar, campo e link da partida (o link vem do campo)
-        await api.patch(`partida?id_partida=eq.${partida.id_partida}`, {
-          id_adversario: null, id_campo: null, gols_marcados: null, gols_sofridos: null, link_local: null,
-        });
+        // v1.76: gols + participações + zerar partida numa transação só
+        await rpcTransacional("salvar_partida_gols", { p_acao: "remover_adversario", p_dados: { id_partida: partida.id_partida } });
         setPartida(u => ({ ...u, id_adversario: null, adversario: null, id_campo: null, gols_marcados: null, gols_sofridos: null, link_local: null }));
         setPlacar({ gols_marcados: "", gols_sofridos: "" });
         show(tr("jogos.adversario_removido"));
@@ -1329,7 +1278,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
   async function removerGol(id_gol) {
     if (!(await confirmar(tr("jogos.remover_gol_confirma"), { perigoso:true, textoOk:tr("comum.remover") }))) return;
     try {
-      await api.delete(`gol?id_gol=eq.${id_gol}`);
+      await rpcTransacional("salvar_partida_gols", { p_acao: "remover_gol", p_dados: { id_partida: partida.id_partida, id_gol } });
       show(tr("jogos.gol_removido")); reloadGols();
     } catch (e) { show(e.message, "error"); }
   }
@@ -1363,7 +1312,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
   async function removerParticipacao(id) {
     if (!(await confirmar(tr("jogos.remover_jogador_partida_confirma"), { perigoso:true, textoOk:tr("comum.remover") }))) return;
     try {
-      await api.delete(`participacao?id_participacao=eq.${id}`);
+      await rpcTransacional("salvar_partida_gols", { p_acao: "remover_participacao", p_dados: { id_partida: partida.id_partida, id_participacao: id } });
       show(tr("jogos.jogador_removido")); reloadPart();
     } catch (e) { show(e.message, "error"); }
   }
@@ -1694,10 +1643,10 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           <div style={{fontSize:13,color:C.gold,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:700,marginBottom:10}}>{tr("jogos.status_subst_titulo")}</div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
             {cancelada ? (
-              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{cancelada:"N"}); setPartida(u=>({...u,cancelada:"N"})); show(tr("jogos.cancelamento_desfeito")); }catch(e){ show(tr("jogos.erro_desfazer"),"error"); } }}>{tr("jogos.desfazer_cancelamento")}</Btn>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ try{ await rpcTransacional("salvar_partida_gols",{p_acao:"cancelar_partida",p_dados:{id_partida:partida.id_partida,cancelada:"N"}}); setPartida(u=>({...u,cancelada:"N"})); show(tr("jogos.cancelamento_desfeito")); }catch(e){ show(tr("jogos.erro_desfazer"),"error"); } }}>{tr("jogos.desfazer_cancelamento")}</Btn>
             ) : (<>
-              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ if(!(await confirmar(tr("jogos.wo_confirma"),{textoOk:tr("jogos.registrar_wo")})))return; const obs=`[WO] ${partida.observacoes||""}`.trim(); try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{gols_marcados:3,gols_sofridos:0,observacoes:obs}); setPartida(u=>({...u,gols_marcados:3,gols_sofridos:0,observacoes:obs})); setPlacar({gols_marcados:3,gols_sofridos:0}); show(tr("jogos.wo_registrado")); }catch(e){ show(tr("jogos.wo_erro"),"error"); } }}>{tr("jogos.wo_btn")}</Btn>
-              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ const obs=`[ADIADA] ${partida.observacoes||""}`.trim(); try{ await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}); setPartida(u=>({...u,observacoes:obs})); show(tr("jogos.adiada_msg")); }catch(e){ show(tr("jogos.adiada_erro"),"error"); } }}>{tr("jogos.adiada_btn")}</Btn>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ if(!(await confirmar(tr("jogos.wo_confirma"),{textoOk:tr("jogos.registrar_wo")})))return; const obs=`[WO] ${partida.observacoes||""}`.trim(); try{ await rpcTransacional("salvar_partida_gols",{p_acao:"registrar_status",p_dados:{id_partida:partida.id_partida,gols_marcados:3,gols_sofridos:0,observacoes:obs}}); setPartida(u=>({...u,gols_marcados:3,gols_sofridos:0,observacoes:obs})); setPlacar({gols_marcados:3,gols_sofridos:0}); show(tr("jogos.wo_registrado")); }catch(e){ show(tr("jogos.wo_erro"),"error"); } }}>{tr("jogos.wo_btn")}</Btn>
+              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ const obs=`[ADIADA] ${partida.observacoes||""}`.trim(); try{ await rpcTransacional("salvar_partida_gols",{p_acao:"registrar_status",p_dados:{id_partida:partida.id_partida,observacoes:obs}}); setPartida(u=>({...u,observacoes:obs})); show(tr("jogos.adiada_msg")); }catch(e){ show(tr("jogos.adiada_erro"),"error"); } }}>{tr("jogos.adiada_btn")}</Btn>
               <Btn variant="secondary" style={{fontSize:11}} onClick={()=>setModalSubst({ sai:"", entra:"", minuto:"", erro:"", salvando:false })}>{tr("jogos.subst_btn")}</Btn>
             </>)}
           </div>
@@ -1737,7 +1686,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                 const obs=[partida.observacoes,linha].filter(Boolean).join(" ");
                 setModalSubst(m=>({...m, salvando:true, erro:""}));
                 try{
-                  exigirLinhas(await api.patch(`partida?id_partida=eq.${partida.id_partida}`,{observacoes:obs}), tr("jogos.subst_nao_registrada"));
+                  await rpcTransacional("salvar_partida_gols",{p_acao:"registrar_status",p_dados:{id_partida:partida.id_partida,observacoes:obs}});
                   setPartida(u=>({...u,observacoes:obs})); setModalSubst(null); show(tr("jogos.subst_registrada"));
                 }catch(e){ setModalSubst(m=>({...m, salvando:false, erro:tr("jogos.subst_erro_registrar", { msg: e.message })})); show(tr("jogos.subst_erro"),"error"); }
               }}>{modalSubst.salvando ? tr("comum.registrando") : tr("comum.registrar")}</Btn>
@@ -1861,11 +1810,12 @@ export function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteT
           }
         }
       }
-      // campo exclusivo (ex: capitão): só um por partida — desmarca os outros antes
-      if (exclusivo && novo === "S" && pa.id_partida) {
-        await api.patch(`participacao?id_partida=eq.${pa.id_partida}&id_participacao=neq.${pa.id_participacao}`, { [field]: "N" }, { permitirZero:true });
+      // campo exclusivo (capitão): desmarcar os outros + marcar este numa transação
+      if (exclusivo && pa.id_partida) {
+        await rpcTransacional("salvar_partida_gols", { p_acao: "capitao_exclusivo", p_dados: { id_partida: pa.id_partida, id_participacao: pa.id_participacao, novo } });
+      } else {
+        await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { [field]: novo });
       }
-      await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { [field]: novo });
       setVal(novo);
       reload && reload(); // contagem de titulares/capitão da tela precisa refletir já
     } catch (e) { show(e.message, "error"); }
@@ -1990,21 +1940,16 @@ export function FormEscalacao({ partida, jogadores, posicoes, participacoes, meu
         setSaving(false); return;
       }
       const semCamisa = [];
-      for (const c of aAdicionar) {
+      const _atribuicoes = aAdicionar.map(c => {
         const jog = jogadores.find(j => j.id_jogador === c.id_jogador);
         let camisa = camisaNormalizada(jog?.camisa);
         if (camisa && camisasUsadas.has(camisa)) {
-          // Não perde o confirmado por causa do número: entra SEM camisa
-          // (vazia não bloqueia) e o aviso diz quem precisa de número novo.
           semCamisa.push(tr("jogos.sem_camisa_item", { nome: jog?.apelido || jog?.nome || tr("comum.jogador"), camisa }));
           camisa = null;
         } else if (camisa) camisasUsadas.add(camisa);
-        await api.post("participacao", {
-          id_partida: partida.id_partida, id_jogador: c.id_jogador,
-          camisa, id_posicao: jog?.id_posicao || null,
-          titular: "N", capitao: "N", cartao_amarelo: 0, cartao_vermelho: 0, gols_contra: 0,
-        });
-      }
+        return { id_jogador: c.id_jogador, camisa, id_posicao: jog?.id_posicao || null };
+      });
+      await rpcTransacional("salvar_partida_gols", { p_acao: "trazer_confirmados", p_dados: { id_partida: partida.id_partida, atribuicoes: _atribuicoes } });
       const aviso = (convidados||[]).length > 0 ? tr("jogos.convidados_ignorados_sufixo", { n: convidados.length }) : "";
       const avisoCamisa = semCamisa.length ? tr("jogos.sem_camisa_aviso", { lista: semCamisa.join(", ") }) : "";
       show(tr(aAdicionar.length === 1 ? "jogos.confirmados_add_sing" : "jogos.confirmados_add_plur", { n: aAdicionar.length }) + aviso + avisoCamisa, semCamisa.length ? "error" : undefined);
@@ -2120,13 +2065,6 @@ export function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOn
   const minPorPeriodo = meuTime?.minutos_padrao_periodo || 45;
   const permiteAcres  = (meuTime?.permite_acrescimos || "N") === "S";
 
-  // REGRA 11/7/8: garante a participação do jogador 0 (só gol contra do
-  // adversário, com período/minuto neste modo detalhado) e devolve o id.
-  async function obterParticipacaoAdversario() {
-    const zero = await garantirParticipacaoJogadorZero(partida.id_partida);
-    return zero?.id_participacao;
-  }
-
   async function salvar() {
     const ehAdversario = form.id_participacao === "ADVERSARIO";
     if ((!form.id_participacao) || !form.minuto) { show(tr("jogos.selecione_autor_minuto"), "error"); return; }
@@ -2154,21 +2092,13 @@ export function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOn
 
     setSaving(true);
     try {
-      let idParticipacao;
-      if (ehAdversario) {
-        idParticipacao = await obterParticipacaoAdversario();
-        if (!idParticipacao) throw new Error(tr("jogos.erro_gol_adversario"));
-      } else {
-        idParticipacao = Number(form.id_participacao);
-      }
-      await api.post("gol", {
-        id_participacao: idParticipacao,
-        periodo: periodo,
-        minuto: minuto,
-        penalti: (ehAdversario || form.gol_contra === "S") ? "N" : form.penalti,
-        gol_contra: ehAdversario ? "S" : form.gol_contra,
+      // v1.76: jogador 0 (se adversário) + gol na mesma transação
+      await rpcTransacional("salvar_partida_gols", { p_acao: "registrar_gol", p_dados: {
+        id_partida: partida.id_partida, adversario: ehAdversario,
+        id_participacao: ehAdversario ? null : Number(form.id_participacao),
+        periodo, minuto, penalti: form.penalti, gol_contra: form.gol_contra,
         id_assistente: (!ehAdversario && form.gol_contra !== "S" && form.id_assistente) ? Number(form.id_assistente) : null,
-      });
+      }});
       onSalvo();
     } catch (e) { show(e.message, "error"); }
     finally { setSaving(false); }

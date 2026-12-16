@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useIdioma } from "../i18n";
 import { camisaNormalizada, telefoneValido, emailValido, excecaoVigenteJogador, escudoNovaTemporada, publicoImportado } from "../regras";
-import { localeNerd, UFS_BR, C, NIVEIS_FORCA, api, exigirLinhas, ImageUpload, hojeLocalYMD, fmtDataParede, linkLocalValido, normalizarLink, carregarTodasCidades, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, calcularIdade, sortData, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, _semAcento, nomeNormalizado, nomePosicaoLimpo, nomePosicaoExibicao, descricaoPosicaoExibicao, posicoesSelecionaveis, posicoesSomenteAtivas, fmtData, resultado, _corAvatar, _iniciais, sb, fmtMoeda, nomeMes } from "./compartilhado";
+import { localeNerd, UFS_BR, C, NIVEIS_FORCA, api, exigirLinhas, ImageUpload, hojeLocalYMD, fmtDataParede, linkLocalValido, normalizarLink, carregarTodasCidades, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, calcularIdade, sortData, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, _semAcento, nomeNormalizado, nomePosicaoLimpo, nomePosicaoExibicao, descricaoPosicaoExibicao, posicoesSelecionaveis, posicoesSomenteAtivas, fmtData, resultado, _corAvatar, _iniciais, sb, fmtMoeda, nomeMes } from "./compartilhado";
 import { EscolherModoGol } from "./acompanhar";
 
 export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readOnly, mapaPosJog }) {
@@ -244,38 +244,33 @@ export function CrudJogadores({ idTime, show, readOnly }) {
   async function confirmarImport() {
     setSaving(true);
     try {
-      const id_time_val = idTime || null;
-      const _resImp = await processarImportacao(resultadoImport._dados, async (row) => {
-        const pos = (_idTimeJ ? posicoes : posicoes||[]).find ? 
-          posicoes.find(p => nomeNormalizado(p.nome) === nomeNormalizado(row.posicao)) : null;
-        const body = {
-          nome: String(row.nome||"").trim(),
-          apelido: row.apelido||null,
-          camisa: row.camisa ? String(row.camisa) : null,
-          id_posicao: pos?.id_posicao || null,
-          data_inicio: row.data_inicio||null,
-          data_fim: row.data_fim||null,
-          id_time: id_time_val,
-        };
-        if (row.id_jogador) await api.patch(`jogador?id_jogador=eq.${row.id_jogador}`, body);
-        else { const _criado = await api.post("jogador", body); row.id_jogador = (Array.isArray(_criado) ? _criado[0]?.id_jogador : _criado?.id_jogador) || row.id_jogador; }
-        await gravarDadosPrivados(row.id_jogador, {
-          telefone: row.telefone||null, email: row.email||null,
-          data_nascimento: row.data_nascimento||null,
-          observacoes: row.observacoes||null,
-        });
-        // Coluna ausente (planilha antiga) não mexe; vazia volta ao valor
-        // do time; número/0 vira exceção do mês atual em diante.
-        if (row["mensalidade_individual"] !== undefined && row.id_jogador) {
+      // v1.76: lote inteiro numa RPC (jogador+contato+privados+exceção por
+      // linha, tudo-ou-nada no lote)
+      const _linhas = resultadoImport._dados.map((row, _i) => {
+        const pos = posicoes.find(p => nomeNormalizado(p.nome) === nomeNormalizado(row.posicao));
+        let gravar_excecao = false, valor_excecao = null;
+        if (row["mensalidade_individual"] !== undefined) {
           const _txt = String(row["mensalidade_individual"]).trim();
           const _val = _txt === "" ? null : Number(_txt.replace(",", "."));
-          const _atual = excecaoAtual({ id_jogador: Number(row.id_jogador) });
-          if (_val !== _atual) await gravarExcecao(row.id_jogador, _val, _hojeJog.getFullYear(), _hojeJog.getMonth()+1);
+          const _atual = row.id_jogador ? excecaoAtual({ id_jogador: Number(row.id_jogador) }) : null;
+          if (_val !== _atual) { gravar_excecao = true; valor_excecao = _val; }
         }
+        return { _linha: row._linha || _i + 2, id_jogador: row.id_jogador || null,
+          nome: String(row.nome||"").trim(), apelido: row.apelido||null,
+          camisa: row.camisa ? String(row.camisa) : null,
+          id_posicao: pos?.id_posicao || null,
+          data_inicio: row.data_inicio||null, data_fim: row.data_fim||null,
+          telefone: row.telefone||null, email: row.email||null,
+          data_nascimento: row.data_nascimento||null, observacoes: row.observacoes||null,
+          gravar_excecao, valor_excecao,
+          ano_inicio: _hojeJog.getFullYear(), mes_inicio: _hojeJog.getMonth()+1 };
       });
-      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(t("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
+      await rpcTransacional("importar_jogadores", { p_id_time: idTime, p_linhas: _linhas });
       show(t("cadjogadores.importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload(); reloadVigJog && reloadVigJog();
-    } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
+    } catch(e) {
+      setResultadoImport(resultadoFalhaImportacao(resultadoImport, e));
+      show(e.message, "error");
+    } finally { setSaving(false); }
   }
 
   async function inativar(j) {
@@ -534,16 +529,18 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
   async function confirmarImport() {
     setSaving(true);
     try {
-      const id_time_val = idTime || null;
-      const _resImp = await processarImportacao(resultadoImport._dados, async (row) => {
+      const _linhas = resultadoImport._dados.map((row, _i) => {
         const campo = (campos||[]).find(c => c.nome.toUpperCase() === String(row.campo||"").trim().toUpperCase());
-        const body = { nome: String(row.nome||"").trim(), id_campo: campo?.id_campo||null, contato: row.contato||null, observacoes: row.observacoes||null, id_time: id_time_val };
-        if (row.id_adversario) await api.patch(`adversario?id_adversario=eq.${row.id_adversario}`, body);
-        else { const _criado = await api.post("adversario", body); row.id_adversario = (Array.isArray(_criado) ? _criado[0]?.id_adversario : _criado?.id_adversario) || row.id_adversario; }
+        return { _linha: row._linha || _i + 2, id_adversario: row.id_adversario || null,
+          nome: String(row.nome||"").trim(), id_campo: campo?.id_campo||null,
+          contato: row.contato||null, observacoes: row.observacoes||null };
       });
-      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(t("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
+      await rpcTransacional("importar_adversarios", { p_id_time: idTime, p_linhas: _linhas });
       show(t("comum.registros_importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload();
-    } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
+    } catch(e) {
+      setResultadoImport(resultadoFalhaImportacao(resultadoImport, e));
+      show(e.message, "error");
+    } finally { setSaving(false); }
   }
 
   function abrirNovo() { setForm({ nome:"", id_campo:"", id_cidade:"", contato:"", observacoes:"" }); setModal("novo"); }
@@ -694,7 +691,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
   async function confirmarImport() {
     setSaving(true);
     try {
-      const _resImp = await processarImportacao(resultadoImport._dados, async (row) => {
+      const _linhas = resultadoImport._dados.map((row, _i) => {
         const cidadeNome = String(row.cidade||"").trim().toUpperCase();
         const ufRow = String(row.uf||"").trim().toUpperCase();
         let cidade = null;
@@ -703,13 +700,16 @@ export function CrudCampos({ idTime, show, readOnly }) {
           if (ufRow) cand = cand.filter(c => (c.estado||"").toUpperCase() === ufRow);
           cidade = cand[0] || null;
         }
-        const body = { nome: String(row.nome||"").trim(), endereco: row.endereco||null, id_cidade: cidade?.id_cidade||null, id_time: idTime||null };
-        if (row.id_campo) await api.patch(`campo?id_campo=eq.${row.id_campo}`, body);
-        else { const _criado = await api.post("campo", body); row.id_campo = (Array.isArray(_criado) ? _criado[0]?.id_campo : _criado?.id_campo) || row.id_campo; }
+        return { _linha: row._linha || _i + 2, id_campo: row.id_campo || null,
+          nome: String(row.nome||"").trim(), endereco: row.endereco||null,
+          id_cidade: cidade?.id_cidade||null };
       });
-      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(t("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
+      await rpcTransacional("importar_campos", { p_id_time: idTime, p_linhas: _linhas });
       show(t("comum.registros_importados", { n: resultadoImport._dados.length })); setResultadoImport(null); reload();
-    } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
+    } catch(e) {
+      setResultadoImport(resultadoFalhaImportacao(resultadoImport, e));
+      show(e.message, "error");
+    } finally { setSaving(false); }
   }
 
   function abrirNovo() { setForm({ nome:"", endereco:"", id_cidade:"", observacoes:"" }); setModal("novo"); }
@@ -852,21 +852,17 @@ export function CrudTimesInternos({ idTime, show, readOnly }) {
     const dados = resultadoImport?._dados || [];
     setSaving(true);
     try {
-      const _resImp = await processarImportacao(dados, async (row) => {
-        const body = {
-          nome: String(row["nome"]||"").trim(),
-          cor: String(row["cor"]||"").trim() || null,
-          data_inicio: row["data_inicio"] || null,
-          data_fim: row["data_fim"] || null,
-          observacao: String(row["observacao"]||"").trim() || null,
-          id_time: idTime,
-        };
-        if (row["id"]) await api.patch(`time_interno?id_time_interno=eq.${row["id"]}`, body);
-        else { const _criado = await api.post("time_interno", body); row["id"] = (Array.isArray(_criado) ? _criado[0]?.id_time_interno : _criado?.id_time_interno) || row["id"]; }
-      });
-      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(tr("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
+      const _linhas = dados.map((row, _i) => ({ _linha: row._linha || _i + 2,
+        id_time_interno: row["id"] || null, nome: String(row["nome"]||"").trim(),
+        cor: String(row["cor"]||"").trim() || null,
+        data_inicio: row["data_inicio"] || null, data_fim: row["data_fim"] || null,
+        observacao: String(row["observacao"]||"").trim() || null }));
+      await rpcTransacional("importar_times_internos", { p_id_time: idTime, p_linhas: _linhas });
       show(tr("comum.importacao_concluida")); setResultadoImport(null); reload();
-    } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
+    } catch(e) {
+      setResultadoImport(resultadoFalhaImportacao(resultadoImport, e));
+      show(e.message, "error");
+    } finally { setSaving(false); }
   }
 
 
@@ -1027,33 +1023,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
   const [modal, setModal]   = useState(null);
   const [form, setForm]     = useState({});
   const [saving, setSaving] = useState(false);
-  const [loadingImport, setLoadingImport] = useState(null);
-  const [resultadoImport, setResultadoImport] = useState(null);
 
-  async function confirmarImportPosicoes() {
-    setSaving(true);
-    try {
-      // Posição só entra se ainda não existir uma com o mesmo nome (normalizado)
-      // neste tipo — reimportar a planilha não duplica. E sempre com id_tipo_time:
-      // sem ele a posição nascia órfã e nunca aparecia para time nenhum.
-      const existentes = new Set(posicoesSelecionaveis(posicoes).map(p => nomeNormalizado(p.nome)));
-      let importadas = 0, puladas = 0;
-      const _resImp = await processarImportacao(resultadoImport._dados, async (row) => {
-        const nome = String(row.nome||"").trim();
-        if (!nome) { puladas++; return; }
-        if (!row.id_posicao && existentes.has(nomeNormalizado(nome))) { puladas++; return; }
-        const body = { nome, id_posicao_pai: row.id_grupo ? Number(row.id_grupo) : null, ordem: row.ordem ? Number(row.ordem) : null, descricao: row.descricao||null, id_tipo_time: _tipoTimeP || null };
-        if (row.id_posicao) await api.patch(`posicao?id_posicao=eq.${row.id_posicao}`, body);
-        else { const _criado = await api.post("posicao", body); row.id_posicao = (Array.isArray(_criado) ? _criado[0]?.id_posicao : _criado?.id_posicao) || row.id_posicao; }
-        existentes.add(nomeNormalizado(nome)); importadas++;
-      });
-      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(t("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
-      show(puladas
-        ? t("posicoes.importadas_puladas", { n: importadas, p: puladas })
-        : t("comum.registros_importados", { n: importadas }));
-      setResultadoImport(null); reload();
-    } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
-  }
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   function abrirNovo() { setForm({ nome:"", descricao:"", ordem:"", id_posicao_pai:"" }); setModal("novo"); }
@@ -1126,7 +1096,6 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
           </div>
         );
       })}
-      <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImportPosicoes} salvando={saving}/>
       {modal && (
         <Modal title={modal === "novo" ? t("cadposicoes.modal_novo") : t("cadposicoes.modal_editar")} onClose={() => setModal(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
@@ -1169,21 +1138,22 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
   async function confirmarImportTemporadas() {
     setSaving(true);
     try {
-      const id_time_val = idTime || null;
-      const _resImp = await processarImportacao(resultadoImport._dados, async (row) => {
-        const body = { nome: String(row.nome||"").trim(), data_inicio: row.data_inicio||null, data_fim: row.data_fim||null, publico: publicoImportado(row.publico), tecnico: row.tecnico||null, presidente: row.presidente||null, vice_presidente: row.vice_presidente||null, financeiro: row.financeiro||null, vice_financeiro: row.vice_financeiro||null, marca_jogos: row.marca_jogos||null, resp_redes_sociais: row.resp_redes_sociais||null, resp_eventos: row.resp_eventos||null, id_time: id_time_val,
-          // Decisão do dono (v1.65): temporada NOVA nasce com o escudo
-          // padrão do time (ou o da planilha, se vier), nunca o da última
-          // temporada. Atualização não mexe no escudo já cadastrado.
-          ...(row.id_temporada ? {} : { escudo_url: escudoNovaTemporada(times?.[0], row.escudo_url) }) };
-        if (row.id_temporada) await api.patch(`temporada?id_temporada=eq.${row.id_temporada}`, body);
-        else { const _criado = await api.post("temporada", body); row.id_temporada = (Array.isArray(_criado) ? _criado[0]?.id_temporada : _criado?.id_temporada) || row.id_temporada; }
-      });
-      if (_resImp.erros.length) { setResultadoImport(resultadoParcialImportacao(resultadoImport, _resImp)); show(tr("comum.import_parcial", { ok: _resImp.ok, falhas: _resImp.erros.length }), "error"); reload(); return; }
+      const _linhas = resultadoImport._dados.map((row, _i) => ({
+        _linha: row._linha || _i + 2, id_temporada: row.id_temporada || null,
+        nome: String(row.nome||"").trim(), data_inicio: row.data_inicio||null,
+        data_fim: row.data_fim||null, publico: publicoImportado(row.publico),
+        tecnico: row.tecnico||null, presidente: row.presidente||null,
+        vice_presidente: row.vice_presidente||null, financeiro: row.financeiro||null,
+        vice_financeiro: row.vice_financeiro||null, marca_jogos: row.marca_jogos||null,
+        resp_redes_sociais: row.resp_redes_sociais||null, resp_eventos: row.resp_eventos||null,
+        escudo_url: row.id_temporada ? null : escudoNovaTemporada(times?.[0], row.escudo_url) }));
+      await rpcTransacional("importar_temporadas", { p_id_time: idTime, p_linhas: _linhas });
       show(tr(resultadoImport._dados.length === 1 ? "temporada.importadas_sing" : "temporada.importadas_plur", { n: resultadoImport._dados.length })); setResultadoImport(null); reload(); onMudou && onMudou();
-    } catch(e) { show(e.message, "error"); } finally { setSaving(false); }
+    } catch(e) {
+      setResultadoImport(resultadoFalhaImportacao(resultadoImport, e));
+      show(e.message, "error");
+    } finally { setSaving(false); }
   }
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   function abrirNovo() {
     const t = times?.[0];

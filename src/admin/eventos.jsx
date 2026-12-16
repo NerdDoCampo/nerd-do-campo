@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma, localeAtual } from "../i18n";
 import { eventoVencido } from "../regras";
-import { C, emailUsuarioLogado, api, hojeLocalYMD, temporadaPadrao, linkLocalValido, normalizarLink, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, MenuAcoes, useQuery, ErroLeitura, _semAcento, nomeTipoMovExibicao, nomeMes, resultado, fmtMoeda, fmtNumeroExport, obterTipoMovimentoSistema, sincronizarMovimentoUnico } from "./compartilhado";
+import { C, emailUsuarioLogado, api, hojeLocalYMD, temporadaPadrao, linkLocalValido, normalizarLink, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, MenuAcoes, useQuery, ErroLeitura, _semAcento, nomeTipoMovExibicao, nomeMes, resultado, fmtMoeda, fmtNumeroExport, rpcTransacional } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao } from "./jogos";
 
 export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
@@ -122,25 +122,6 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
     if (c.faltante > 0) obs += tr("eventos.obs_faltaram", { valor: fm(c.faltante) });
     return obs;
   }
-  async function lancarReceitaVendedor(v) {
-    const c = calc(v);
-    // acha (ou cria) o lançamento de receita vinculado a este vendedor
-    // tipo do sistema pelo código interno (cria se não existir no time)
-    const idTipo = await obterTipoMovimentoSistema(idTime, "venda_cartoes", "Venda de cartões");
-    const body = {
-      id_time: idTime, id_tipo_movimento: idTipo, natureza: "receita",
-      valor: c.entregue,
-      data_movimento: evento.data_evento || hojeLocalYMD(),
-      observacao: montarObservacaoVenda(v),
-      origem: "venda_evento", id_evento: evento.id_evento, id_evento_vendedor: v.id_evento_vendedor,
-      registrado_por: emailUsuarioLogado(),
-    };
-    await sincronizarMovimentoUnico("id_evento_vendedor", v.id_evento_vendedor, body);
-  }
-  async function removerReceitaVendedor(v) {
-    await api.delete(`movimento_caixa?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { permitirZero:true });
-  }
-
   async function acertar(v) {
     if (eventoEncerrado) { show(tr("eventos.encerrado_reabra_antes"), "error"); return; }
     const c = calc(v);
@@ -148,15 +129,11 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
     if (c.faltante > 0) msg += tr("eventos.acertar_faltante", { meta: fm(c.metaValor), falta: fm(c.faltante) });
     if (!(await confirmar(msg, { perigoso:true, textoOk: tr("comum.confirmar") }))) return;
     try {
-      // 1º lança no caixa; só marca acertado se o lançamento der certo (transacional)
-      await lancarReceitaVendedor(v);
-      await api.patch(`evento_vendedor?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { status:"acertado", atualizado_em: new Date().toISOString() });
+      // v1.76: caixa + status numa transação (sem compensação destrutiva)
+      await rpcTransacional("acertar_vendedor_evento", { p_id_evento_vendedor: v.id_evento_vendedor, p_observacao: montarObservacaoVenda(v) });
       reload();
       show(tr("eventos.acertado_caixa", { nome: nomeVend(v) }));
     } catch (e) {
-      // o caixa falhou: o status permanece "aberto", sem inconsistência.
-      // tenta desfazer um eventual lançamento parcial, por garantia.
-      try { await removerReceitaVendedor(v); } catch(_) {}
       reload();
       show(tr("eventos.erro_acertar"), "error");
     }
@@ -165,8 +142,7 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
     if (eventoEncerrado) { show(tr("eventos.encerrado_reabra_antes"), "error"); return; }
     if (!(await confirmar(tr("eventos.reabrir_confirma", { nome: nomeVend(v), valor: fm(calc(v).entregue) }), { perigoso:true, textoOk: tr("comum.reabrir") }))) return;
     try {
-      await removerReceitaVendedor(v);
-      await api.patch(`evento_vendedor?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { status:"aberto", atualizado_em: new Date().toISOString() });
+      await rpcTransacional("reabrir_vendedor_evento", { p_id_evento_vendedor: v.id_evento_vendedor });
       reload();
       show(tr("eventos.reaberto_nome", { nome: nomeVend(v) }));
     } catch (e) {
@@ -179,7 +155,7 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
     if (v.status === "acertado") { show(tr("eventos.reabra_antes_remover"), "error"); return; }
     if (!(await confirmar(tr("eventos.remover_confirma", { nome: nomeVend(v) }), { perigoso:true, textoOk: tr("comum.remover") }))) return;
     try {
-      await api.delete(`evento_vendedor?id_evento_vendedor=eq.${v.id_evento_vendedor}`);
+      await rpcTransacional("remover_vendedor_evento", { p_id_evento_vendedor: v.id_evento_vendedor });
       reload();
     } catch (e) { show(tr("eventos.erro_remover", { msg: e.message }), "error"); }
   }
@@ -553,40 +529,30 @@ export function CrudEventos({ idTime, show, readOnly }) {
         id_temporada: form.id_temporada?Number(form.id_temporada):null,
         observacoes: form.observacoes||null, id_time: idTime,
       };
-      if (modal==="editar") {
-        await api.patch(`evento?id_evento=eq.${form.id_evento}`, body);
-        // v1.67: mudar valor unitário/data/nome de evento aberto muda o
-        // "entregue" de quem já acertou — resincroniza o caixa de cada
-        // vendedor acertado, senão evento e caixa dessincronizam em silêncio.
-        if (controlaVenda) {
-          try {
-            const acertados = await api.getAll(`evento_vendedor?id_evento=eq.${form.id_evento}&status=eq.acertado&select=*&order=id_evento_vendedor.asc`) || [];
-            for (const v of acertados) {
-              let nome = v.nome_convidado || tr("eventos.atleta");
-              if (!v.nome_convidado && v.id_jogador) {
-                try { const j = await api.get(`jogador?id_jogador=eq.${v.id_jogador}&select=nome,apelido&limit=1`); nome = j?.[0]?.apelido || j?.[0]?.nome || tr("eventos.atleta"); } catch (e) { /* nome é só observação */ }
-              }
-              const entregue = Number(v.vendidos||0)*body.valor_unitario + Number(v.complemento||0);
-              const metaValor = Number(v.meta_unidades||0)*body.valor_unitario;
-              const faltante = metaValor>0 ? Math.max(0, metaValor-entregue) : 0;
-              const partes = [tr("eventos.obs_cartoes", { n: Number(v.vendidos||0) })];
-              if (Number(v.complemento||0) > 0) partes.push(tr("eventos.obs_complemento", { valor: fm(v.complemento) }));
-              let obs = tr("eventos.obs_venda", { evento: body.nome, nome, partes: partes.join(" ") });
-              if (faltante > 0) obs += tr("eventos.obs_faltaram", { valor: fm(faltante) });
-              const idTipo = await obterTipoMovimentoSistema(idTime, "venda_cartoes", "Venda de cartões");
-              await sincronizarMovimentoUnico("id_evento_vendedor", v.id_evento_vendedor, {
-                id_time:idTime, id_tipo_movimento:idTipo, natureza:"receita", valor:entregue,
-                data_movimento: body.data_evento || hojeLocalYMD(), observacao:obs,
-                origem:"venda_evento", id_evento:form.id_evento, id_evento_vendedor:v.id_evento_vendedor,
-                registrado_por: emailUsuarioLogado() });
-            }
-          } catch(e) {
-            show(tr("eventos.erro_resincronizar"), "error");
-            setModal(null); reload(); return;
+      // v1.76: evento + ressync do caixa dos acertados numa transação.
+      // As observações (i18n) são montadas aqui com os valores NOVOS;
+      // leitura que falha aborta ANTES de qualquer escrita.
+      const observacoes = {};
+      if (modal==="editar" && controlaVenda) {
+        const acertados = await api.getAll(`evento_vendedor?id_evento=eq.${form.id_evento}&status=eq.acertado&select=*&order=id_evento_vendedor.asc`) || [];
+        for (const v of acertados) {
+          let nome = v.nome_convidado || tr("eventos.atleta");
+          if (!v.nome_convidado && v.id_jogador) {
+            try { const j = await api.get(`jogador?id_jogador=eq.${v.id_jogador}&select=nome,apelido&limit=1`); nome = j?.[0]?.apelido || j?.[0]?.nome || tr("eventos.atleta"); } catch (e) { /* nome é só observação */ }
           }
+          const entregue = Number(v.vendidos||0)*body.valor_unitario + Number(v.complemento||0);
+          const metaValor = Number(v.meta_unidades||0)*body.valor_unitario;
+          const faltante = metaValor>0 ? Math.max(0, metaValor-entregue) : 0;
+          const partes = [tr("eventos.obs_cartoes", { n: Number(v.vendidos||0) })];
+          if (Number(v.complemento||0) > 0) partes.push(tr("eventos.obs_complemento", { valor: fm(v.complemento) }));
+          let obs = tr("eventos.obs_venda", { evento: body.nome, nome, partes: partes.join(" ") });
+          if (faltante > 0) obs += tr("eventos.obs_faltaram", { valor: fm(faltante) });
+          observacoes[v.id_evento_vendedor] = obs;
         }
       }
-      else await api.post(`evento`, body);
+      await rpcTransacional("salvar_evento", { p_id_time: idTime,
+        p_id_evento: modal==="editar" ? form.id_evento : null,
+        p_dados: body, p_observacoes: observacoes });
       show(tr("eventos.salvo")); setModal(null); reload();
     } catch(e){ show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
     finally { setSaving(false); }
@@ -619,51 +585,26 @@ export function CrudEventos({ idTime, show, readOnly }) {
     if (!(await confirmar(msg, { perigoso:true, textoOk: tr("comum.confirmar") }))) return;
     if (vendAbertos.length > 0) setProcessando(tr(vendAbertos.length===1 ? "eventos.processando_sing" : "eventos.processando_plur", { n: vendAbertos.length }));
     try {
-      // acerta cada vendedor em aberto: lança no caixa + marca acertado
-      // processa cada vendedor de forma resiliente; conta sucessos e falhas
-      let okCount = 0; const falhas = [];
+      // v1.76: acerto de todos + resultado + fechamento numa transação
+      // (tudo-ou-nada). Observações i18n montadas aqui; valores, no banco.
+      const observacoes = {};
       for (const v of vendAbertos) {
-        try {
-          const entregue = entregueDe(v);
-          const metaValor = Number(v.meta_unidades||0)*valorUnit;
-          const faltante = metaValor>0 ? Math.max(0, metaValor-entregue) : 0;
-          let nome = v.nome_convidado || tr("eventos.atleta");
-          if (!v.nome_convidado && v.id_jogador) {
-            try { const j = await api.get(`jogador?id_jogador=eq.${v.id_jogador}&select=nome,apelido&limit=1`); nome = j?.[0]?.apelido || j?.[0]?.nome || tr("eventos.atleta"); } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
-          }
-          const partes = [tr("eventos.obs_cartoes", { n: Number(v.vendidos||0) })];
-          if (Number(v.complemento||0) > 0) partes.push(tr("eventos.obs_complemento", { valor: fm(v.complemento) }));
-          let obs = tr("eventos.obs_venda", { evento: ev.nome, nome, partes: partes.join(" ") });
-          if (faltante > 0) obs += tr("eventos.obs_faltaram", { valor: fm(faltante) });
-          const idTipo = await obterTipoMovimentoSistema(idTime, "venda_cartoes", "Venda de cartões");
-          const body = { id_time:idTime, id_tipo_movimento:idTipo, natureza:"receita", valor:entregue,
-            data_movimento: ev.data_evento || hojeLocalYMD(), observacao:obs,
-            origem:"venda_evento", id_evento:ev.id_evento, id_evento_vendedor:v.id_evento_vendedor, registrado_por: emailUsuarioLogado() };
-          // lança no caixa PRIMEIRO; só marca acertado se o lançamento deu certo
-          await sincronizarMovimentoUnico("id_evento_vendedor", v.id_evento_vendedor, body);
-          await api.patch(`evento_vendedor?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { status:"acertado", atualizado_em:new Date().toISOString() });
-          okCount++;
-        } catch(errV) {
-          falhas.push(v); // este vendedor não foi processado; segue para os demais
+        const entregue = entregueDe(v);
+        const metaValor = Number(v.meta_unidades||0)*valorUnit;
+        const faltante = metaValor>0 ? Math.max(0, metaValor-entregue) : 0;
+        let nome = v.nome_convidado || tr("eventos.atleta");
+        if (!v.nome_convidado && v.id_jogador) {
+          try { const j = await api.get(`jogador?id_jogador=eq.${v.id_jogador}&select=nome,apelido&limit=1`); nome = j?.[0]?.apelido || j?.[0]?.nome || tr("eventos.atleta"); } catch (e){ /* nome é só observação */ }
         }
+        const partes = [tr("eventos.obs_cartoes", { n: Number(v.vendidos||0) })];
+        if (Number(v.complemento||0) > 0) partes.push(tr("eventos.obs_complemento", { valor: fm(v.complemento) }));
+        let obs = tr("eventos.obs_venda", { evento: ev.nome, nome, partes: partes.join(" ") });
+        if (faltante > 0) obs += tr("eventos.obs_faltaram", { valor: fm(faltante) });
+        observacoes[v.id_evento_vendedor] = obs;
       }
-      // Só encerra o evento se TODOS os vendedores foram acertados com sucesso.
-      if (falhas.length > 0) {
-        setProcessando(null);
-        reload();
-        show(tr("eventos.encerrar_falhas", { ok: okCount, falhas: falhas.length }), "error");
-        return;
-      }
-      // Resultado final recalculado DEPOIS do acerto dos vendedores
-      // (lançamentos novos entram); erro aqui também não encerra.
-      let resultadoFinal = resultado;
-      if (ev.modo !== "direto") {
-        const movsFinais = await api.getAll(`movimento_caixa?id_evento=eq.${ev.id_evento}&select=natureza,valor&order=id_movimento.asc`);
-        resultadoFinal = (movsFinais||[]).reduce((acc,m) => acc + (m.natureza==="receita" ? Number(m.valor||0) : -Number(m.valor||0)), 0);
-      }
-      await api.patch(`evento?id_evento=eq.${ev.id_evento}`, { status:"encerrado", resultado_final:resultadoFinal, meta_atingida:resultadoFinal >= Number(ev.meta||0) });
+      const r = await rpcTransacional("encerrar_evento", { p_id_evento: ev.id_evento, p_observacoes: observacoes });
       setProcessando(null);
-      show(vendAbertos.length>0 ? tr(vendAbertos.length===1 ? "eventos.encerrado_vendedores_sing" : "eventos.encerrado_vendedores_plur", { n: vendAbertos.length }) : tr("eventos.encerrado_ok")); reload();
+      show(r.acertados>0 ? tr(r.acertados===1 ? "eventos.encerrado_vendedores_sing" : "eventos.encerrado_vendedores_plur", { n: r.acertados }) : tr("eventos.encerrado_ok")); reload();
     } catch(e){ setProcessando(null); show(tr("eventos.erro_encerrar", { msg: e.message }), "error"); reload(); }
   }
 
