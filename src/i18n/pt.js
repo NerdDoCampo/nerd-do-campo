@@ -459,6 +459,8 @@ export default {
     "demo.banner": "👀 Demonstração somente leitura — explore tudo. Pra mexer de verdade, crie seu time grátis.",
     "demo.criar_time": "Criar meu time grátis",
     "demo.erro_salvar": "Na demonstração é só olhar 👀 Crie seu time grátis pra mexer de verdade.",
+    "jogos.conferencia_carregando": "Conferência de gols: carregando os registros…",
+    "jogos.conferencia_erro": "Conferência de gols indisponível agora — não foi possível carregar os registros. Nada aqui é divergência.",
     "jogos.conferencia_ok": "✅ Conferência de gols: {marcados} de {placar} gols registrados — conta fechada.",
     "jogos.conferencia_faltam": "⚠️ Conferência de gols: {marcados} de {placar} gols registrados — faltam {n}. Pode salvar assim mesmo e completar depois.",
     "jogos.conferencia_excedem": "⚠️ Conferência de gols: {marcados} gols registrados para placar de {placar} — {n} a mais. Confira quando puder; nada está bloqueado.",

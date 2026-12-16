@@ -6,7 +6,7 @@ import { Gols } from "./publico";
 
 export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow, readOnly = false }) {
   const { t: tr } = useIdioma();
-  const { data: partidas, loading, reload } = useQuery(
+  const { data: partidas, loading, error: _erroPartidasLista, reload } = useQuery(
     () => api.get(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,observacoes,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome),participacao(id_partida,titular,id_jogador,gols,gols_contra,posicao(id_posicao,id_posicao_pai,ordem))&order=data.asc`),
     [temporada.id_temporada]
   );
@@ -16,17 +16,21 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
   const { data: _posLista } = useQuery(() => _tipoLista ? api.get(`posicao?id_tipo_time=eq.${_tipoLista}&data_fim=is.null&select=id_posicao,id_posicao_pai,ordem`) : Promise.resolve([]), [_tipoLista]);
   // v1.80: relatório de divergências de gols da temporada (só aviso)
   const _idsPartidasLista = (partidas || []).map(p => p.id_partida).join(",");
-  const { data: _golsDetLista } = useQuery(
+  const { data: _golsDetLista, loading: _loadGolsLista, error: _erroGolsLista } = useQuery(
     () => _idsPartidasLista
       ? api.get(`gol?select=id_gol,gol_contra,participacao!inner(id_partida,id_jogador)&participacao.id_partida=in.(${_idsPartidasLista})`)
       : Promise.resolve([]),
     [_idsPartidasLista]
   );
-  const divergenciasGols = relatorioDivergenciasGols(
+  // v1.82: loading/erro de qualquer fonte = sem relatório. Antes o
+  // || [] inventava divergência (detalhado ainda carregando parecia
+  // faltar gol) ou escondia a real.
+  const _leituraGolsListaOk = !!partidas && !_loadGolsLista && !_erroGolsLista && !_erroPartidasLista;
+  const divergenciasGols = _leituraGolsListaOk ? relatorioDivergenciasGols(
     partidas || [],
     (partidas || []).flatMap(p => p.participacao || []),
     _golsDetLista || []
-  );
+  ) : [];
   const mapaPosLista = {};
   (_posLista || []).forEach(p => { mapaPosLista[p.id_posicao] = p; });
 
@@ -1194,7 +1198,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
   const [modalAdv, setModalAdv] = useState(false);
   const [advSel, setAdvSel] = useState("");
   const [savingAdv, setSavingAdv] = useState(false);
-  const { data: participacoes, reload: reloadPart } = useQuery(
+  const { data: participacoes, loading: _loadPart, error: _erroPart, reload: reloadPart } = useQuery(
     () => api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=gt.0&select=id_participacao,id_jogador,id_partida,id_posicao,camisa,titular,capitao,cartao_amarelo,cartao_vermelho,gols_contra,observacoes,gols,assistencias,jogador(nome,apelido,camisa,foto_url),posicao(nome,id_posicao,id_posicao_pai,ordem)&order=camisa.asc`),
     [partida.id_partida]
   );
@@ -1202,13 +1206,13 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
   const mapaPosicoes = {};
   [...(_posicoesFicha || []), ...(posicoes || [])].forEach(p => { mapaPosicoes[p.id_posicao] = p; });
   const esquemaTatico = calcularEsquema(participacoes, mapaPosicoes);
-  const { data: gols, reload: reloadGols } = useQuery(
+  const { data: gols, loading: _loadGols, error: _erroGols, reload: reloadGols } = useQuery(
     () => api.get(`gol?select=id_gol,id_participacao,periodo,minuto,penalti,gol_contra,id_assistente,observacoes,participacao!inner(id_partida,id_jogador,jogador(nome,apelido)),jogador(nome,apelido)&participacao.id_partida=eq.${partida.id_partida}&order=periodo.asc,minuto.asc`),
     [partida.id_partida]
   );
   // Jogador 0 (adversário) fora da query de escalação, mas o gol contra
   // a nosso favor dele conta nos marcados na conferência do placar.
-  const { data: zeroFicha, reload: reloadZeroFicha } = useQuery(
+  const { data: zeroFicha, loading: _loadZero, error: _erroZero, reload: reloadZeroFicha } = useQuery(
     () => api.get(`participacao?id_partida=eq.${partida.id_partida}&id_jogador=eq.0&select=id_participacao,id_jogador,gols,gols_contra&limit=1`),
     [partida.id_partida]
   );
@@ -1259,9 +1263,11 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
     // Conferência só dos marcados (inclui gol contra a nosso favor do
     // jogador 0); sofrido vem só do placar, gol contra do próprio
     // jogador é informativo e não entra na conta.
+    const _leituraConfOk = !!participacoes && !!gols && !!zeroFicha
+      && !_loadPart && !_loadGols && !_loadZero && !_erroPart && !_erroGols && !_erroZero;
     const _conf=somaPlacarConferencia([...(participacoes||[]), ...(zeroFicha||[])], gols);
     const somaGols=_conf.marcados;
-    if(somaGols>0&&somaGols!==gm){
+    if(_leituraConfOk&&somaGols>0&&somaGols!==gm){
       if(!(await confirmar(tr("jogos.placar_nao_bate_confirma", { gm, gs, soma: somaGols }),{textoOk:tr("jogos.salvar_assim_mesmo")}))) return;
     }
     setSavingPlacar(true);
@@ -1428,8 +1434,23 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           {(() => {
             // v1.80: conferência de gols visível na ficha, só aviso —
             // salvar nunca é bloqueado por divergência (decisão do dono).
-            if (partida.gols_marcados === null || partida.gols_marcados === undefined) return null;
-            const conf = conferenciaGolsPartida(partida,
+            // v1.82: compara com o placar DIGITADO (não o salvo) e só
+            // com leitura completa: loading/erro vira aviso neutro,
+            // nunca divergência inventada nem "conta fechada" falsa.
+            const _placarDigitado = placar.gols_marcados === "" || placar.gols_marcados === null || placar.gols_marcados === undefined
+              ? null : Number(placar.gols_marcados);
+            if (_placarDigitado === null || !Number.isInteger(_placarDigitado) || _placarDigitado < 0) return null;
+            const _leituraOk = !!participacoes && !!gols && !!zeroFicha
+              && !_loadPart && !_loadGols && !_loadZero && !_erroPart && !_erroGols && !_erroZero;
+            if (!_leituraOk) {
+              return (
+                <div role="status" style={{ marginTop:14, fontSize:13, lineHeight:1.5, color: C.dim,
+                  background: C.surf2, border: `1px solid ${C.border}`, borderRadius:8, padding:"9px 12px" }}>
+                  {tr((_erroPart || _erroGols || _erroZero) ? "jogos.conferencia_erro" : "jogos.conferencia_carregando")}
+                </div>
+              );
+            }
+            const conf = conferenciaGolsPartida({ ...partida, gols_marcados: _placarDigitado },
               [...(participacoes || []), ...(zeroFicha || [])], gols || []);
             const chave = conf.status === "ok" ? "jogos.conferencia_ok"
               : conf.status === "faltam" ? "jogos.conferencia_faltam"
@@ -1443,6 +1464,11 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                 borderRadius:8, padding:"9px 12px" }}>
                 {tr(chave, { marcados: conf.marcados, placar: conf.placar,
                   n: Math.abs(conf.diferenca || 0) })}
+                {conf.modoMisto && conf.status !== "misto" && (
+                  <div style={{ marginTop:6 }}>
+                    {tr("jogos.conferencia_misto", { marcados: conf.marcados, placar: conf.placar })}
+                  </div>
+                )}
               </div>
             );
           })()}
