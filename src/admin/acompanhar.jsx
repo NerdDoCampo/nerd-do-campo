@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useIdioma, manualDoIdioma } from "../i18n";
-import { dataParede } from "../regras";
+import { dataParede, proximaPartidaInicio } from "../regras";
 import { C, emailUsuarioLogado, sb, api, hojeLocalYMD, agoraParede, fmtDataA, Card, EstadoVazio, Btn, Spinner, Modal, useQuery, nomeMes, fmtData, fmtHora, resultado, Badge, _corAvatar, _iniciais } from "./compartilhado";
 
 export { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./menu";
@@ -310,7 +310,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
   const agora = agoraParede(); // relógio da parede (SP), comparável com dataParede()
   const hojeYMD = hojeLocalYMD();
   const partidasValidas = (partidas || []).filter(p => p.cancelada !== "S");
-  const proximaPartida = !ehTurmaFechada ? partidasValidas.find(p => p.data && dataParede(p.data) >= agora) : null;
+  const proximaPartida = !ehTurmaFechada ? proximaPartidaInicio(partidasValidas, agora) : null;
   const pendentesPlacar = !ehTurmaFechada ? partidasValidas.filter(p => p.data && dataParede(p.data) < agora && p.gols_marcados === null) : [];
   const ultimoResultado = !ehTurmaFechada ? [...partidasValidas].reverse().find(p => p.gols_marcados !== null) : null;
   const encontrosLista = (encontros || []);
@@ -1115,7 +1115,7 @@ export function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href={manualDoIdioma(idioma, "1.71.0")} target="_blank" rel="noopener noreferrer"
+        <a href={manualDoIdioma(idioma, "1.71.1")} target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
