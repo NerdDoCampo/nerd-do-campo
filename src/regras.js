@@ -379,7 +379,7 @@ export function rotaPermiteAnalytics(pathname, hash){
         || p.startsWith("/confirmar") || p.startsWith("/craque"));
 }
 
-// ── v1.73.1 hotfix bateria ──
+// ── v1.74.0 hotfix bateria ──
 // Estatísticas: campo e turma são modos EXCLUDENTES da mesma temporada.
 // Somar vw_stats_temporada + vw_turma_jogador dobrava PJ/gols/assistências
 // quando as duas fontes tinham linha do mesmo jogador. Turma só entra

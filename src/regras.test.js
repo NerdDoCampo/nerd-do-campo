@@ -448,7 +448,7 @@ describe("segurança crítica v1.72", () => {
   });
 });
 
-describe("hotfix bateria v1.73.1", () => {
+describe("hotfix bateria v1.74.0", () => {
   test("estatísticas não soma campo + turma do mesmo jogador", () => {
     const stats=[{id_jogador:1,jogador:"A",total_partidas:2,gols_marcados:3,assistencias:1}];
     const turma=[{id_jogador:1,nome:"A",presencas:4,gols:5,assistencias:2}];
