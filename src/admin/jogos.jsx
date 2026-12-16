@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
-import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia } from "../regras";
+import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, expiracaoLinkConfirmacao, expiracaoEfetivaLink } from "../regras";
 import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, garantirParticipacaoJogadorZero, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 
@@ -606,7 +606,7 @@ export function ConvocarPartida({ partida, time, idTime, show }) {
       if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = gerarTokenSeguro();
-    const expira = partida.data ? new Date(dataParede(partida.data).getTime() + 1*24*60*60*1000).toISOString() : new Date(Date.now() + 7*24*60*60*1000).toISOString(); // 1 dia após a data: confirmação encerra no fim do dia do jogo
+    const expira = expiracaoLinkConfirmacao(partida.data); // fim do dia do jogo (regra da confirmação)
     try {
       await api.post("link_confirmacao", { token, tipo:"partida", id_ref: partida.id_partida, id_time: idTime, expira_em: expira });
     } catch(e) {
@@ -821,7 +821,7 @@ export function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local,
       if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = gerarTokenSeguro();
-    const expira = data ? new Date(dataParede(data).getTime() + 1*24*60*60*1000).toISOString() : new Date(Date.now() + 7*24*60*60*1000).toISOString(); // 1 dia após a data: confirmação encerra no fim do dia
+    const expira = expiracaoLinkConfirmacao(data); // fim do dia do item (regra da confirmação)
     try {
       await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
     } catch(e) {
@@ -2257,7 +2257,7 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
     setGerando(true);
     try {
       const token = gerarTokenSeguro();
-      const expira = dataRef && dataParede(dataRef) ? new Date(dataParede(dataRef).getTime() + 1*24*60*60*1000).toISOString() : new Date(Date.now() + 7*24*60*60*1000).toISOString(); // 1 dia após a data: confirmação encerra no fim do dia
+      const expira = expiracaoLinkConfirmacao(dataRef); // fim do dia do item (regra da confirmação)
       exigirLinhas(await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), tr("link.erro_criar"));
       show(tr("link.gerado")); reload();
     } catch (e) { show(tr("link.erro_gerar", { erro: e.message }), "error"); } finally { setGerando(false); }
@@ -2276,7 +2276,7 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
       // link "revogado" continuava aceitando resposta.
       const outros = (links || []).filter(l => l.id_link !== link.id_link).map(l => l.id_link);
       if (outros.length) await api.delete(`link_confirmacao?id_link=in.(${outros.join(",")})`, { permitirZero:true });
-      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`, { token:novo }),
+      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`, { token:novo, expira_em: expiracaoLinkConfirmacao(dataRef) }),
         tr("link.erro_revogar_sem_permissao"));
       show(tr("link.revogado"));
       reload(); reloadConfs();
@@ -2349,7 +2349,7 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
               ))}
           </div>
           <div style={{ fontSize:11, color:C.dim }}>
-            {link.expira_em ? tr("link.expira", { data: `${new Date(link.expira_em).toLocaleDateString(localeAtual(idioma))} ${new Date(link.expira_em).toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit"})}` }) : tr("link.sem_expiracao")} {tr("link.qualquer_pessoa")}
+            {(() => { const efetiva = expiracaoEfetivaLink(link.expira_em, dataRef); return efetiva ? tr("link.expira", { data: `${new Date(efetiva).toLocaleDateString(localeAtual(idioma))} ${new Date(efetiva).toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit"})}` }) : tr("link.sem_expiracao"); })()} {tr("link.qualquer_pessoa")}
           </div>
         </div>
       )}

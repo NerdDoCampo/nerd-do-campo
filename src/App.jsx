@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
-import { ordenarGolsPublico } from "./regras";
+import { agregarEstatisticas, montarGolsPublico } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
@@ -1213,8 +1213,17 @@ function Estatisticas({ time, temporada }) {
     () => temporada?.id_temporada ? sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*`) : sb(`vw_estatisticas_jogadores?id_time=eq.${time.id_time}&select=*`),
     [temporada?.id_temporada, time.id_time]
   );
+  const { data: turmaJogs } = useQuery(
+    () => temporada?.id_temporada ? sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`).catch(()=>[]) : Promise.resolve([]),
+    [temporada?.id_temporada]
+  );
+  const { data: encontrosStats } = useQuery(
+    () => temporada?.id_temporada ? sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro&limit=1`).catch(()=>[]) : Promise.resolve([]),
+    [temporada?.id_temporada]
+  );
   if (loading) return <Spinner />;
-  const sorted = [...(stats||[])].sort((a,b) => {
+  // Campo x turma excludentes (mesma regra da Visão App).
+  const sorted = agregarEstatisticas(stats, turmaJogs, (encontrosStats||[]).length>0).sort((a,b) => {
     const va=a[sortKey]??0; const vb=b[sortKey]??0;
     return asc?va-vb:vb-va;
   });
@@ -1282,20 +1291,24 @@ function Gols({ temporada }) {
     () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,data,adversario(nome)&or=(cancelada.eq.N,cancelada.is.null)&gols_marcados=not.is.null&order=data.asc`),
     [temporada.id_temporada]
   );
+  // Modo simples: gol em participacao.gols (tabela gol vazia) também entra.
+  const { data: partsSimples } = useQuery(
+    () => sb(`participacao?select=id_partida,id_jogador,gols,assistencias,gols_contra,camisa,jogador(nome,apelido,camisa),partida!inner(id_temporada)&partida.id_temporada=eq.${temporada.id_temporada}&or=(gols.gt.0,gols_contra.gt.0)`),
+    [temporada.id_temporada]
+  );
   if (loading) return <Spinner />;
-  // vw_gols_partida inclui gol de partida CANCELADA: filtra pelos ids
-  // das partidas válidas (não canceladas e já jogadas) — lista e contagem.
-  const idsValidas = new Set((partidas||[]).map(x=>x.id_partida));
-  const golsValidos = ordenarGolsPublico((gols||[]).filter(g=>idsValidas.has(g.id_partida)));
+  // vw_gols_partida inclui gol de partida CANCELADA: só partidas válidas
+  // (não canceladas e já jogadas) — lista e contagem, simples incluído.
+  const golsValidos = montarGolsPublico(gols, partsSimples, partidas);
   const lista = filtroPartida==="todos"?golsValidos:golsValidos.filter(g=>g.id_partida===Number(filtroPartida));
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", gap:10, alignItems:"center", flexWrap:"wrap" }}>
         <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("publico.filtrar")}</span>
         <select value={filtroPartida} onChange={e=>setFiltroPartida(e.target.value)} style={{ background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 14px", fontFamily:"inherit", fontSize:13 }}>
-          <option value="todos">{t("publico.todos_jogos",{n:golsValidos.length})}</option>
+          <option value="todos">{t("publico.todos_jogos",{n:golsValidos.reduce((a,g)=>a+(g.qtd||1),0)})}</option>
           {(partidas||[]).map(p => {
-            const qtd = golsValidos.filter(g=>g.id_partida===p.id_partida).length;
+            const qtd = golsValidos.filter(g=>g.id_partida===p.id_partida).reduce((a,g)=>a+(g.qtd||1),0);
             return <option key={p.id_partida} value={p.id_partida}>{fmtData(p.data)} — {p.adversario?.nome || t("publico.a_definir")} ({t(qtd!==1?"publico.gol_plur":"publico.gol_sing",{n:qtd})})</option>;
           })}
         </select>
@@ -1314,15 +1327,15 @@ function Gols({ temporada }) {
                   <td data-label={t("publico.data")} style={{ padding:"12px 14px", color:C.dim, fontSize:13, whiteSpace:"nowrap" }}>{fmtData(g.data_partida)}</td>
                   <td data-label={t("publico.adversario")} style={{ padding:"12px 14px", fontWeight:700 }}>{g.adversario}</td>
                   <td className="td-titulo" style={{ padding:"12px 14px" }}>
-                    <span style={{ color:C.gold, fontWeight:700 }}>⚽ {g.jogador}</span>
+                    <span style={{ color:C.gold, fontWeight:700 }}>⚽ {g.ehAdversario ? t("jogos.gol_contra_favor") : g.jogador}{g.qtd>1 ? ` ×${g.qtd}` : ""}</span>
                     {g.gol_contra==="S" && <span style={{ marginLeft:6 }}><Badge label="GC" cor={C.loss}/></span>}
                     {g.penalti==="S" && <span style={{ marginLeft:6 }}><Badge label="P" cor={C.draw}/></span>}
                   </td>
-                  <td data-label={t("publico.periodo")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.periodo}°</td>
-                  <td data-label={t("publico.minuto")} style={{ padding:"12px 14px", textAlign:"center", fontWeight:700 }}>{g.minuto}'</td>
+                  <td data-label={t("publico.periodo")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.periodo ? `${g.periodo}°` : "—"}</td>
+                  <td data-label={t("publico.minuto")} style={{ padding:"12px 14px", textAlign:"center", fontWeight:700 }}>{g.minuto ? `${g.minuto}'` : "—"}</td>
                   <td data-label={t("publico.penalti")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.penalti==="S"?<Badge label={t("comum.sim")} cor={C.draw}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
                   <td data-label={t("publico.gol_contra")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.gol_contra==="S"?<Badge label={t("comum.sim")} cor={C.loss}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
-                  <td data-label={t("publico.assistente")} style={{ padding:"12px 14px", color:g.assistente?C.win:C.dim }}>{g.assistente?`🅰️ ${g.assistente}`:"—"}</td>
+                  <td data-label={t("publico.assistente")} style={{ padding:"12px 14px", color:g.assistente?C.win:C.dim }}>{g.assistente?`🅰️ ${g.assistente}`:g.assistencias>0?t("publico.assist_n",{n:g.assistencias}):"—"}</td>
                 </tr>
               ))}
             </tbody>

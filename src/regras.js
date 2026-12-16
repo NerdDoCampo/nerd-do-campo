@@ -378,3 +378,77 @@ export function rotaPermiteAnalytics(pathname, hash){
   return !(p.startsWith("/admin") || p.startsWith("/super")
         || p.startsWith("/confirmar") || p.startsWith("/craque"));
 }
+
+// ── v1.73.1 hotfix bateria ──
+// Estatísticas: campo e turma são modos EXCLUDENTES da mesma temporada.
+// Somar vw_stats_temporada + vw_turma_jogador dobrava PJ/gols/assistências
+// quando as duas fontes tinham linha do mesmo jogador. Turma só entra
+// quando a temporada é de turma (tem encontro); senão vale só o campo.
+export function agregarEstatisticas(stats, turmaJogs, ehTurma){
+  if (!ehTurma) return [...(stats||[])];
+  return (turmaJogs||[]).map(j => ({
+    id_jogador: j.id_jogador,
+    jogador: j.apelido || j.nome,
+    camisa: j.camisa || "",
+    posicao: "",
+    total_partidas: j.presencas || 0,
+    partidas_titular: 0, partidas_reserva: 0, partidas_capitao: 0,
+    gols_marcados: j.gols || 0,
+    gols_1tempo: 0, gols_2tempo: 0, gols_penalti: 0,
+    assistencias: j.assistencias || 0,
+    gols_contra: j.gols_contra || 0,
+    cartoes_amarelos: j.cartoes_amarelos || j.amarelos || 0,
+    cartoes_vermelhos: j.cartoes_vermelhos || j.vermelhos || 0,
+  }));
+}
+// Aba GOLS pública: gol detalhado (tabela gol) e gol simples
+// (participacao.gols) são fontes alternativas POR PARTIDA. Partida com
+// detalhe mostra só o detalhe; partida só com simples ganha linha-resumo
+// por jogador (qtd, sem período/minuto inventados). Gol contra simples
+// vira linha própria (informativo); jogador 0 = gol nosso feito por
+// jogador adversário (nome resolvido na tela via ehAdversario).
+export function montarGolsPublico(detalhados, participacoes, partidasValidas){
+  const validas = new Map((partidasValidas||[]).map(p => [p.id_partida, p]));
+  const det = (detalhados||[]).filter(g => validas.has(g.id_partida));
+  const comDetalhe = new Set(det.map(g => g.id_partida));
+  const simples = [];
+  (participacoes||[]).forEach(p => {
+    if (!validas.has(p.id_partida) || comDetalhe.has(p.id_partida)) return;
+    const base = {
+      id_partida: p.id_partida,
+      data_partida: validas.get(p.id_partida)?.data,
+      adversario: validas.get(p.id_partida)?.adversario?.nome || validas.get(p.id_partida)?.adversario || null,
+      jogador: p.jogador?.apelido || p.jogador?.nome || null,
+      camisa: p.jogador?.camisa ?? p.camisa ?? null,
+      ehAdversario: Number(p.id_jogador) === 0,
+      simples: true, periodo: null, minuto: null, penalti: "N", assistente: null,
+    };
+    if (Number(p.gols) > 0) simples.push({ ...base, qtd: Number(p.gols),
+      assistencias: Number(p.assistencias) || 0, gol_contra: "N" });
+    if (Number(p.gols_contra) > 0 && Number(p.id_jogador) > 0)
+      simples.push({ ...base, qtd: Number(p.gols_contra), assistencias: 0, gol_contra: "S" });
+  });
+  return ordenarGolsPublico([...det, ...simples]);
+}
+// Expiração do link de confirmação: a regra é "encerra no fim do dia do
+// jogo/encontro/evento" (confirmacaoVencida). O expira_em gravado precisa
+// ser esse mesmo instante — meia-noite de São Paulo do dia seguinte —,
+// senão o texto "Expira em ..." mostrava outra data/hora que a regra
+// (link legado de turma exibia 31/12 para encontro de 15/12 já fechado).
+// Sem data do item: +7 dias a partir de agora.
+export function expiracaoLinkConfirmacao(dataRef, agora){
+  const p = partesParede(dataRef);
+  if (!p) return new Date((agora || new Date()).getTime() + 7*24*60*60*1000).toISOString();
+  // Meia-noite do dia seguinte em America/Sao_Paulo (UTC-3, sem horário
+  // de verão desde 2019) = 03:00 UTC.
+  return new Date(Date.UTC(p.ano, p.mes-1, p.dia+1, 3, 0)).toISOString();
+}
+// Expiração EFETIVA para exibir: o menor entre o expira_em gravado e o
+// fim do dia do item (link legado com validade longa já está fechado
+// pela regra, e o texto precisa dizer isso).
+export function expiracaoEfetivaLink(expiraEm, dataRef){
+  const regra = partesParede(dataRef) ? expiracaoLinkConfirmacao(dataRef) : null;
+  if (!expiraEm) return regra;
+  if (!regra) return expiraEm;
+  return new Date(expiraEm) <= new Date(regra) ? expiraEm : regra;
+}
