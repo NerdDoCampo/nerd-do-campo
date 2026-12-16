@@ -110,7 +110,7 @@ export function ConfigTime({ idTime, show, readOnly }) {
   const { data: tipos   } = useQuery(() => api.get(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
   // Quantas posições cada tipo tem — entre tipos duplicados ("Futebol de Campo"
   // x2), o select mostra só o que tem posições, nunca o órfão vazio.
-  const { data: _posPorTipo } = useQuery(() => api.get(`posicao?select=id_tipo_time,nome,data_fim`).catch(() => []));
+  const { data: _posPorTipo } = useQuery(() => api.get(`posicao?select=id_tipo_time,nome,data_fim`));
   const [form, setForm]   = useState(null);
   const [saving, setSaving] = useState(false);
   const [tipoOriginal, setTipoOriginal] = useState("");
@@ -122,10 +122,10 @@ export function ConfigTime({ idTime, show, readOnly }) {
   const [mensalidadeTocada, setMensalidadeTocada] = useState(false);
   const _proxMes = anoMesDeNumero(mesNumero(new Date().getFullYear(), new Date().getMonth()+1)+1);
   const [vigenciaForm, setVigenciaForm] = useState({ mes:_proxMes.mes, ano:_proxMes.ano });
-  const { data: vigencias, reload: reloadVigencias } = useQuery(() => idTime ? api.get(`mensalidade_vigencia?id_time=eq.${idTime}&select=ano_inicio,mes_inicio,valor,origem&order=ano_inicio.asc,mes_inicio.asc`).catch(()=>null) : Promise.resolve(null), [idTime]);
+  const { data: vigencias, reload: reloadVigencias, error: erroVigencias } = useQuery(() => idTime ? api.get(`mensalidade_vigencia?id_time=eq.${idTime}&select=ano_inicio,mes_inicio,valor,origem&order=ano_inicio.asc,mes_inicio.asc`) : Promise.resolve(null), [idTime]);
   const _hojeCfg = new Date();
   const valorVigenteAtual = vigencias ? valorVigenteMensalidade(vigencias,_hojeCfg.getFullYear(),_hojeCfg.getMonth()+1,times?.[0]?.valor_mensalidade||0) : (times?.[0]?.valor_mensalidade||0);
-  const { data: solicitacoesPend, reload: reloadSolic } = useQuery(() => idTime ? api.get(`solicitacao_admin?id_time=eq.${idTime}&status=eq.pendente&select=id,email,criado_em&order=criado_em.desc`).catch(()=>[]) : Promise.resolve([]), [idTime]);
+  const { data: solicitacoesPend, reload: reloadSolic } = useQuery(() => idTime ? api.get(`solicitacao_admin?id_time=eq.${idTime}&status=eq.pendente&select=id,email,criado_em&order=criado_em.desc`) : Promise.resolve([]), [idTime]);
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setDirty(true); if (k === "valor_mensalidade") setMensalidadeTocada(true); };
   // v1.67: o campo da mensalidade mostra o valor VIGENTE de hoje. Antes
   // carregava time.valor_mensalidade (gravado); quando um reajuste futuro
@@ -227,6 +227,14 @@ export function ConfigTime({ idTime, show, readOnly }) {
   }
 
   async function salvarDefinitivo(zerarPosicoes) {
+    // v1.77: vigência não carregada (erro) não salva valor direto pulando
+    // a vigência — reajuste no mês errado é dado mentiroso.
+    if ((erroVigencias || !vigencias) && form.valor_mensalidade !== ""
+        && Number(form.valor_mensalidade) !== Number(times?.[0]?.valor_mensalidade || 0)) {
+      show(t("comum.erro_leitura"), "error");
+      reloadVigencias && reloadVigencias();
+      return;
+    }
     setSaving(true);
     try {
       const body = {

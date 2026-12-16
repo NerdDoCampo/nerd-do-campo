@@ -69,3 +69,48 @@ describe("useQuery: sucesso, erro e reload", () => {
     act(() => root.unmount()); container.remove();
   });
 });
+
+describe("tela não mente (v1.77)", () => {
+  const fetchOriginal = global.fetch;
+  afterEach(() => { global.fetch = fetchOriginal; });
+
+  test("api.get sem limit pagina além de 1.000 (sem truncar)", async () => {
+    const loteCheio = Array.from({ length: 1000 }, (_, i) => ({ id: i }));
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce(respostaJson(loteCheio))
+      .mockResolvedValueOnce(respostaJson([{ id: 1000 }]));
+    const todos = await api.get("time?select=id_time&order=id_time.asc");
+    expect(todos).toHaveLength(1001);
+    expect(global.fetch.mock.calls[1][0]).toContain("offset=1000");
+  });
+
+  test("api.get com limit pequeno é uma chamada só", async () => {
+    global.fetch = jest.fn().mockResolvedValue(respostaJson([{ id: 1 }]));
+    await api.get("time?select=id_time&limit=1");
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("useQuery: erro de reload mantém dado anterior (não vira vazio)", async () => {
+    let chamadas = 0;
+    const fetcher = jest.fn(async () => {
+      chamadas += 1;
+      if (chamadas === 1) return [{ n: 1 }];
+      throw new Error("sem rede");
+    });
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    let atual = null;
+    function Sonda() {
+      atual = useQuery(fetcher, []);
+      return <div>{atual.error ? `erro:${atual.error}` : "ok"}:{JSON.stringify(atual.data)}</div>;
+    }
+    act(() => { root.render(<Sonda />); });
+    await act(async () => {});
+    expect(container.textContent).toContain('ok:[{"n":1}]');
+    await act(async () => { await atual.reload(); });
+    expect(container.textContent).toContain("erro:sem rede");
+    expect(container.textContent).toContain('[{"n":1}]');
+    act(() => root.unmount()); container.remove();
+  });
+});

@@ -880,7 +880,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
     () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_premiacao_rodizio?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
     [temporada?.id_temporada, ehTurmaFechada]);
   const { data: turmaJogsPremio } = useQuery(
-    () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`).catch(()=>[]) : Promise.resolve([]),
+    () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
     [temporada?.id_temporada, ehTurmaFechada]);
   const { data: lavagem } = useQuery(
     () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_premiacao_lavagem?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
@@ -1111,7 +1111,7 @@ export function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href={manualDoIdioma(idioma, "1.76.0")} target="_blank" rel="noopener noreferrer"
+        <a href={manualDoIdioma(idioma, "1.77.0")} target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,

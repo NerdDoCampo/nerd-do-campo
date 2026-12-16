@@ -5,7 +5,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { IdiomaProvider } from "../i18n";
-import { Btn, EstadoVazio, Input, ErroLeitura } from "./compartilhado";
+import { Btn, EstadoVazio, Input, ErroLeitura, Modal, useConfirm } from "./compartilhado";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -67,6 +67,82 @@ describe("componentes-base do painel", () => {
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
     act(() => { container.querySelector("button").click(); });
     expect(onRetry).toHaveBeenCalledTimes(1);
+    desmontar();
+  });
+});
+
+describe("tela não mente (v1.77)", () => {
+  test("Btn assíncrono trava duplo clique até terminar", async () => {
+    let liberar;
+    const onClick = jest.fn(() => new Promise(r => { liberar = r; }));
+    const { container, desmontar } = montar(<Btn onClick={onClick}>Salvar</Btn>);
+    const btn = container.querySelector("button");
+    act(() => { btn.click(); });
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(btn.disabled).toBe(true);
+    act(() => { btn.click(); });
+    expect(onClick).toHaveBeenCalledTimes(1);
+    await act(async () => { liberar(); });
+    expect(btn.disabled).toBe(false);
+    desmontar();
+  });
+
+  test("segunda confirmação resolve a primeira com false", async () => {
+    let apiConfirm = null;
+    function Sonda() {
+      apiConfirm = useConfirm();
+      return <div>{apiConfirm.dialogo}</div>;
+    }
+    const { container, desmontar } = montar(<Sonda />);
+    let p1, p2;
+    act(() => { p1 = apiConfirm.confirmar("Primeira?"); });
+    act(() => { p2 = apiConfirm.confirmar("Segunda?"); });
+    await expect(p1).resolves.toBe(false);
+    expect(container.textContent).toContain("Segunda?");
+    const botoes = [...container.querySelectorAll("button")];
+    const confirmar = botoes[botoes.length - 1];
+    act(() => { confirmar.click(); });
+    await expect(p2).resolves.toBe(true);
+    desmontar();
+  });
+
+  test("Modal com campo alterado pede confirmação antes de fechar", () => {
+    const onClose = jest.fn();
+    const { container, desmontar } = montar(
+      <Modal title="Editar" onClose={onClose}><Input label="Nome" defaultValue="A" /></Modal>
+    );
+    const input = container.querySelector("input");
+    act(() => { input.focus(); });
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(input, "B");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const fechar = container.querySelector('button[aria-label="Fechar"]');
+    act(() => { fechar.click(); });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("descarta as alterações");
+    const continuar = [...container.querySelectorAll("button")]
+      .find(b => b.textContent.includes("Continuar editando"));
+    act(() => { continuar.click(); });
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => { fechar.click(); });
+    const descartar = [...container.querySelectorAll("button")]
+      .find(b => b.textContent.includes("Descartar alterações"));
+    act(() => { descartar.click(); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    desmontar();
+  });
+
+  test("Modal bloqueado não fecha", () => {
+    const onClose = jest.fn();
+    const { container, desmontar } = montar(
+      <Modal title="Salvando" onClose={onClose} bloqueado><div>...</div></Modal>
+    );
+    const fechar = container.querySelector('button[aria-label="Fechar"]');
+    expect(fechar.disabled).toBe(true);
+    act(() => { fechar.click(); });
+    expect(onClose).not.toHaveBeenCalled();
     desmontar();
   });
 });

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
-import { agregarEstatisticas, montarGolsPublico } from "./regras";
+import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
@@ -44,6 +44,21 @@ function tiposSemDuplicar(tipos, qtdPosicoes) {
 }
 
 async function sb(path) {
+  // v1.77: lista sem limit (ou limit > 1.000) pagina até acabar; o
+  // PostgREST corta em 1.000 sem avisar e time sumia da home pública.
+  const plano = planoPaginacao(path);
+  if (plano) {
+    const todos = [];
+    for (let offset = 0; ; offset += plano.pagina) {
+      const pagina = plano.total === null ? plano.pagina
+        : Math.min(plano.pagina, plano.total - todos.length);
+      if (pagina <= 0) return todos;
+      const lote = await sb(caminhoPagina(path, offset, pagina));
+      if (!Array.isArray(lote)) return lote;
+      todos.push(...lote);
+      if (lote.length < pagina) return todos;
+    }
+  }
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
   });
@@ -117,21 +132,31 @@ function useQuery(fetcher, deps = []) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const _seq = useRef(0);
-  const load = useCallback(async () => {
+  const _emCurso = useRef(null);
+  const load = useCallback(() => {
+    // v1.77: dedup de reload, dado anterior fica no reload (refreshing)
+    // e erro não zera dado — erro nunca vira vazio.
+    if (_emCurso.current) return _emCurso.current;
     const seq = ++_seq.current;
     setLoading(true); setError(null);
-    try {
-      const r = await fetcher();
-      if (_seq.current === seq) { setData(r); _leiturasFalhadas.delete(load); _avisarLeitura(); }
-      return r;
-    } catch (e) {
-      if (_seq.current === seq) { setError(e.message); _leiturasFalhadas.add(load); _avisarLeitura(); }
-      return null;
-    } finally { if (_seq.current === seq) setLoading(false); }
+    _emCurso.current = (async () => {
+      try {
+        const r = await fetcher();
+        if (_seq.current === seq) { setData(r); _leiturasFalhadas.delete(load); _avisarLeitura(); }
+        return r;
+      } catch (e) {
+        if (_seq.current === seq) { setError(e.message); _leiturasFalhadas.add(load); _avisarLeitura(); }
+        return null;
+      } finally {
+        if (_seq.current === seq) setLoading(false);
+        _emCurso.current = null;
+      }
+    })();
+    return _emCurso.current;
   }, deps);
   useEffect(() => { setData(null); load(); }, [load]);
   useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
-  return { data, loading, error, reload: load };
+  return { data, loading, refreshing: loading && data !== null, error, reload: load };
 }
 function AvisoErroLeitura() {
   const { t } = useIdioma();
@@ -616,7 +641,7 @@ function VisaoGeralTurma({ temporada }) {
   const { data: aprov, loading: l1 } = useQuery(() => sb(`vw_turma_aproveitamento?id_temporada=eq.${tid}&select=*&order=aproveitamento.desc,gols_pro.desc`), [tid]);
   const { data: jogs, loading: l2 }  = useQuery(() => sb(`vw_turma_jogador?id_temporada=eq.${tid}&select=*`), [tid]);
   const { data: goleadas }           = useQuery(() => sb(`vw_turma_goleadas?id_temporada=eq.${tid}&select=*&order=diferenca.desc,total_gols.desc&limit=5`), [tid]);
-  const { data: encontros }          = useQuery(() => sb(`encontro?id_temporada=eq.${tid}&select=id_encontro,data,campo:id_campo(nome)&order=data.asc`).catch(()=>[]), [tid]);
+  const { data: encontros }          = useQuery(() => sb(`encontro?id_temporada=eq.${tid}&select=id_encontro,data,campo:id_campo(nome)&order=data.asc`), [tid]);
 
   if (l1 || l2) return <Spinner />;
 
@@ -1214,11 +1239,11 @@ function Estatisticas({ time, temporada }) {
     [temporada?.id_temporada, time.id_time]
   );
   const { data: turmaJogs } = useQuery(
-    () => temporada?.id_temporada ? sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`).catch(()=>[]) : Promise.resolve([]),
+    () => temporada?.id_temporada ? sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
     [temporada?.id_temporada]
   );
   const { data: encontrosStats } = useQuery(
-    () => temporada?.id_temporada ? sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro&limit=1`).catch(()=>[]) : Promise.resolve([]),
+    () => temporada?.id_temporada ? sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro&limit=1`) : Promise.resolve([]),
     [temporada?.id_temporada]
   );
   if (loading) return <Spinner />;
@@ -1539,10 +1564,18 @@ function ModalSolicitacao({ onClose }) {
   const [erro, setErro]     = useState("");
   const refModal = useRef(null);
   const tituloModalId = useId();
-  // Escape fecha, exceto enquanto entra no painel (fechar não é seguro).
-  useModalAcessivel(refModal, entrando ? null : onClose);
+  // v1.77: fechar com formulário preenchido pede confirmação; salvando/
+  // entrando não fecha. Escape idem.
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  const sujo = Object.values(form).some(v => String(v || "").trim() !== "") || !!modoJogo || !!uf;
+  const tentarFechar = () => {
+    if (saving || entrando) return;
+    if (sujo && !enviado) { setConfirmarDescarte(true); return; }
+    onClose();
+  };
+  useModalAcessivel(refModal, entrando ? null : tentarFechar);
   const { data: tipos } = useQuery(() => sb(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
-  const { data: _posPorTipo } = useQuery(() => sb(`posicao?select=id_tipo_time,nome,data_fim`).catch(() => []));
+  const { data: _posPorTipo } = useQuery(() => sb(`posicao?select=id_tipo_time,nome,data_fim`));
   const _qtdPosPorTipo = {};
   (_posPorTipo||[]).forEach(p => { if (p.id_tipo_time && !p.data_fim && nomePosicaoLimpo(p.nome) === String(p.nome||'').trim()) _qtdPosPorTipo[p.id_tipo_time] = (_qtdPosPorTipo[p.id_tipo_time]||0) + 1; });
   const tiposUnicos = tiposSemDuplicar(tipos, _qtdPosPorTipo);
@@ -1664,7 +1697,7 @@ function ModalSolicitacao({ onClose }) {
             <div id={tituloModalId} style={{ fontSize:18, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("cadastro.titulo")}</div>
             <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{t("cadastro.passo", { n: step })}</div>
           </div>
-          <button onClick={onClose} aria-label={t("comum.fechar")}
+          <button onClick={tentarFechar} disabled={saving} aria-label={t("comum.fechar")}
             style={{ background:"none", border:"none", color:C.dim, cursor:"pointer", fontSize:22, lineHeight:1, minWidth:44, minHeight:44 }}>✕</button>
         </div>
 
@@ -1675,6 +1708,16 @@ function ModalSolicitacao({ onClose }) {
               background: step >= s ? C.gold : C.surf2, transition:"background 0.3s" }}/>
           ))}
         </div>
+
+        {confirmarDescarte && (
+          <div role="alert" style={{ background:"#E5393522", border:"1px solid #E5393555", borderRadius:8, padding:"12px 16px", marginBottom:16 }}>
+            <div style={{ color:"#FF9E94", fontWeight:700, marginBottom:10 }}>⚠️ {t("comum.descartar_alteracoes")}</div>
+            <div style={{ display:"flex", gap:10, justifyContent:"flex-end", flexWrap:"wrap" }}>
+              <button onClick={() => setConfirmarDescarte(false)} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"9px 18px", color:C.cream, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{t("comum.continuar_editando")}</button>
+              <button onClick={() => { setConfirmarDescarte(false); onClose(); }} style={{ background:C.lossBg || "#C62828", border:"none", borderRadius:8, padding:"9px 18px", color:"#fff", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{t("comum.descartar")}</button>
+            </div>
+          </div>
+        )}
 
         {step === 1 && (
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
