@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useIdioma, manualDoIdioma } from "../i18n";
 import { dataParede, proximaPartidaInicio } from "../regras";
-import { C, emailUsuarioLogado, sb, api, hojeLocalYMD, agoraParede, fmtDataA, Card, EstadoVazio, Btn, Spinner, Modal, useQuery, nomeMes, fmtData, fmtHora, resultado, Badge, _corAvatar, _iniciais } from "./compartilhado";
+import { C, emailUsuarioLogado, sb, api, hojeLocalYMD, agoraParede, fmtDataA, Card, EstadoVazio, Btn, Spinner, Modal, useQuery, nomeMes, fmtData, fmtHora, resultado, Badge, _corAvatar, _iniciais, ErroLeitura } from "./compartilhado";
 
 export { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./menu";
 
@@ -227,6 +227,8 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
   // Sem esta trava o checklist "regredia" para 0% e a Home virava onboarding
   // até as respostas chegarem. Dado null = ainda carregando, não "não tem".
   if (dados.carregando) return <Spinner />;
+  // Erro de leitura nao vira checklist zerado mandando cadastrar o que existe.
+  if (dados.erroLeitura) return <ErroLeitura onRetry={dados.onRetry} />;
 
   // v1.54 ativação: ordem pelo caminho até o valor, terminando na primeira
   // partida/encontro. Posições saiu da lista: vem pré-cadastrada pela
@@ -300,7 +302,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
   const concluidas = etapas.filter(e => e.concluido).length;
   const pct = Math.round((concluidas / etapas.length) * 100);
   const proxima = etapas.find(e => !e.concluido);
-  const configurado = pct === 100;
+  const configurado = pct === 100 || readOnly; // demo/somente-leitura nao recebe onboarding de cadastro
 
   // ── Dados operacionais (para a Home pós-configuração) ──
   const agora = agoraParede(); // relógio da parede (SP), comparável com dataParede()
@@ -348,16 +350,16 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
           )}
           <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
             <Btn onClick={() => onNavegar("partidas")}>{ehTurmaFechada ? t("inicio.abrir_encontro") : t("inicio.abrir_partida")}</Btn>
-            <span style={{ alignSelf:"center", fontSize:12, color:C.dim }}>
+            {!readOnly && <span style={{ alignSelf:"center", fontSize:12, color:C.dim }}>
               {ehTurmaFechada ? t("inicio.organize_presenca") : t("inicio.convoque")}
-            </span>
+            </span>}
           </div>
         </Card>
       ) : (
         <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#174D36)" }}>
           <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>{t("inicio.agenda")}</div>
           <div style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:12 }}>{ehTurmaFechada ? t("inicio.nenhum_encontro") : t("inicio.nenhuma_partida")}</div>
-          <Btn onClick={() => onNavegar("partidas")}>+ {ehTurmaFechada ? t("inicio.registrar_encontro") : t("inicio.marcar_partida")}</Btn>
+          <Btn onClick={() => onNavegar("partidas")}>{readOnly ? t(ehTurmaFechada ? "inicio.abrir_encontro" : "inicio.abrir_partida") : <>+ {ehTurmaFechada ? t("inicio.registrar_encontro") : t("inicio.marcar_partida")}</>}</Btn>
         </Card>
       )}
 
@@ -370,7 +372,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
           <span style={{ fontSize:24 }} aria-hidden="true">⚠️</span>
           <span style={{ flex:1 }}>
             <span style={{ fontWeight:800, color:C.gold }}>{t(pendentesPlacar.length === 1 ? "inicio.sem_placar_sing" : "inicio.sem_placar_plur", { n: pendentesPlacar.length })}</span>
-            <span style={{ display:"block", fontSize:12, color:C.dim, marginTop:2 }}>{t("inicio.lancar_resultados")}</span>
+            {!readOnly && <span style={{ display:"block", fontSize:12, color:C.dim, marginTop:2 }}>{t("inicio.lancar_resultados")}</span>}
           </span>
           <span style={{ color:C.gold, fontSize:20 }} aria-hidden="true">›</span>
         </button>
@@ -714,8 +716,8 @@ export function PaginaIndique({ show }) {
     ["🎲", t("indique.sorteio_tit"), t("indique.sorteio_desc")],
     ["🔒", t("home.hero.item5_tit"), t("home.hero.item5_desc")],
   ];
-  function copiarLink() {
-    try { navigator.clipboard.writeText("https://nerddocampo.com.br"); show && show(t("indique.link_copiado"), "success"); }
+  async function copiarLink() {
+    try { await navigator.clipboard.writeText("https://nerddocampo.com.br"); show && show(t("indique.link_copiado"), "success"); }
     catch { show && show("nerddocampo.com.br", "success"); }
   }
   async function compartilhar() {
@@ -871,18 +873,18 @@ export function _rankearCategoria(lista, cat) {
 
 export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) {
   const { t } = useIdioma();
-  const { data: cfgRaw, loading: loadCfg, reload: reloadCfg } = useQuery(
+  const { data: cfgRaw, loading: loadCfg, reload: reloadCfg, error: erroCfg } = useQuery(
     () => idTime ? api.get(`premiacao_config?id_time=eq.${idTime}&select=id_time,peso_craque,peso_artilheiro,peso_garcom,peso_assiduidade,peso_fairplay,peso_aproveitamento,peso_rodizio,peso_lavagem,minimo_jogos,atualizado_em`) : Promise.resolve([]), [idTime]);
-  const { data: base, loading: loadBase } = useQuery(
+  const { data: base, loading: loadBase, error: erroBase, reload: reloadBase } = useQuery(
     () => temporada?.id_temporada ? api.get(`vw_premiacao_base?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_jogador,jogos,gols,cartoes,amarelos,vermelhos,vitorias,assistencias,nome,apelido,camisa,foto_url,aproveitamento_pct,craque_titulos`) : Promise.resolve([]),
     [temporada?.id_temporada]);
-  const { data: rodizio } = useQuery(
+  const { data: rodizio, error: erroRodizio } = useQuery(
     () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_premiacao_rodizio?id_temporada=eq.${temporada.id_temporada}&select=id_jogador,id_temporada,vitorias_internas,jogos_internos`) : Promise.resolve([]),
     [temporada?.id_temporada, ehTurmaFechada]);
-  const { data: turmaJogsPremio } = useQuery(
+  const { data: turmaJogsPremio, error: erroTurma } = useQuery(
     () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_time,id_jogador,nome,apelido,camisa,presencas,gols,assistencias,gols_contra,amarelos,vermelhos,media_gols`) : Promise.resolve([]),
     [temporada?.id_temporada, ehTurmaFechada]);
-  const { data: lavagem } = useQuery(
+  const { data: lavagem, error: erroLavagem } = useQuery(
     () => (ehTurmaFechada && temporada?.id_temporada) ? api.get(`vw_premiacao_lavagem?id_temporada=eq.${temporada.id_temporada}&select=id_jogador,id_temporada,lavagens`) : Promise.resolve([]),
     [temporada?.id_temporada, ehTurmaFechada]);
 
@@ -891,6 +893,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
   const [salvando, setSalvando] = useState(false);
   const [abertos, setAbertos] = useState({});
   useEffect(() => { if (cfgRaw) setCfg(cfgRaw[0] ? { ...PADRAO, ...cfgRaw[0] } : PADRAO); }, [cfgRaw]);
+  const erroPremiacao = erroCfg || erroBase || erroRodizio || erroTurma || erroLavagem;
 
   // junta rodízio e lavagem (turma fechada) na base por jogador
   const jogadores = useMemo(() => {
@@ -966,6 +969,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
     </span>
   );
 
+  if (erroPremiacao) return <ErroLeitura onRetry={() => { reloadCfg && reloadCfg(); reloadBase && reloadBase(); }} />;
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
       <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>🏆 {t("premio.titulo")}</div>
@@ -1111,7 +1115,7 @@ export function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href={manualDoIdioma(idioma, "1.82.0")} target="_blank" rel="noopener noreferrer"
+        <a href={manualDoIdioma(idioma, "1.83.0")} target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,

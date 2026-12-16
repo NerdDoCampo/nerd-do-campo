@@ -269,7 +269,7 @@ function SeletorTimes({ onSelect }) {
   const [mostrarDemo, setMostrarDemo] = useState(false); // diretório nasce sem os [DEMO]
   const ehDemo = (tm) => /\[\s*demo\s*\]/i.test(String(tm?.nome||""));
 
-  const { data: allTimes, loading } = useQuery(() => sb(`time?select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol,temporada(id_temporada,nome,data_inicio,data_fim,publico)&publico=eq.true&order=nome.asc`));
+  const { data: allTimes, loading, error: erroTimes, reload: reloadTimes } = useQuery(() => sb(`time?select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol,temporada(id_temporada,nome,data_inicio,data_fim,publico)&publico=eq.true&order=nome.asc`));
   // resolve apenas as cidades que os times realmente usam (poucas — evita o limite de 1000 do Brasil inteiro)
   const idsCidadesTimes = useMemo(() => {
     const ids = [...new Set((allTimes||[]).map(t => t.id_cidade_sede).filter(Boolean))];
@@ -283,10 +283,12 @@ function SeletorTimes({ onSelect }) {
   const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
   const { data: _campos } = useQuery(() => sb(`campo?select=id_campo,nome`));
   const { data: tiposAtivos } = useQuery(() => sb(`tipo_time?select=id_tipo_time,descricao,status,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,eh_turma_fechada&status=eq.Ativo&order=descricao.asc`));
-  const { data: configSistema } = useQuery(() => sb(`config_sistema?chave=eq.cadastro_time_ativo&select=valor&limit=1`));
+  const { data: configSistema, error: erroCfgCadastro, loading: loadCfgCadastro } = useQuery(() => sb(`config_sistema?chave=eq.cadastro_time_ativo&select=valor&limit=1`));
   const { data: cfgFiltroData } = useQuery(() => sb(`config_sistema?chave=eq.filtro_data_publico_ativo&select=valor&limit=1`));
   const filtroDataAtivo = cfgFiltroData == null || cfgFiltroData.length === 0 || String(cfgFiltroData[0]?.valor).toLowerCase() === "true";
-  const cadastroAtivo = ["true","1"].includes(String(configSistema?.[0]?.valor ?? "").trim().toLowerCase());
+  // Erro/loading na config nao desliga o cadastro em silencio: o backend
+  // (criar-time-self) e quem recusa com mensagem se estiver desligado.
+  const cadastroAtivo = loadCfgCadastro || erroCfgCadastro ? true : ["true","1"].includes(String(configSistema?.[0]?.valor ?? "").trim().toLowerCase());
   const tipoFutebolCampo = (tiposAtivos||[]).find(t => t.descricao.toLowerCase().includes("campo"))?.id_tipo_time || null;
   const [tipoFiltro, setTipoFiltro] = useState(null);
   // Mapa id_tipo_time -> descrição, para filtrar por NOME (robusto a tipos duplicados)
@@ -572,7 +574,12 @@ function SeletorTimes({ onSelect }) {
           <div style={{ fontSize:13, fontWeight:800, color:C.dim, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:16 }}>{t("home.destaque.todos_times")}</div>
         )}
 
-        {times.length===0 ? (
+        {erroTimes && !allTimes ? (
+          <div style={{textAlign:"center",padding:"32px 16px",color:C.dim}}>
+            <div role="alert" style={{fontSize:15,fontWeight:700,color:C.cream,marginBottom:8}}>{t("publico.erro_carregar_times")}</div>
+            <button onClick={()=>reloadTimes && reloadTimes()} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>{t("shell.tentar_de_novo")}</button>
+          </div>
+        ) : times.length===0 ? (
           <div style={{textAlign:"center",padding:"32px 16px",color:C.dim}}>
             <div style={{fontSize:15,fontWeight:700,color:C.cream,marginBottom:8}}>{t("publico.nenhum_time_filtros")}</div>
             <button onClick={()=>{setTipoFiltro("todos"); setBuscaNome(""); setMostrarDemo(false); setDataRef("");}} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>{t("publico.limpar_filtros")}</button>
@@ -1963,9 +1970,14 @@ export default function App() {
 
 function AppConteudo() {
   const [timeSel, setTimeSel] = useState(null);
+  const [deepLink, setDeepLink] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get("time") ? "carregando" : null; } catch(e) { return null; }
+  });
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("time");
-    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol&limit=1`).then(r=>{ if(r?.[0]) setTimeSel(r[0]); }).catch(()=>{});
+    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&publico=eq.true&status=neq.Inativo&select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol&limit=1`)
+      .then(r=>{ if(r?.[0]) { setTimeSel(r[0]); setDeepLink(null); } else setDeepLink("nao-encontrado"); })
+      .catch(()=>setDeepLink("nao-encontrado"));
     // eslint-disable-next-line
   }, []);
   useEffect(() => {
@@ -1974,18 +1986,31 @@ function AppConteudo() {
     // antes do SeletorTimes montar (loadManut) e o CTA do /conheca caía
     // na home sem abrir o cadastro.
     const querCadastro = !timeSel && new URLSearchParams(window.location.search).get("cadastro") === "1";
-    const url = timeSel ? `${window.location.pathname}?time=${timeSel.id_time}` : querCadastro ? `${window.location.pathname}?cadastro=1` : window.location.pathname;
+    const idDeep = !timeSel && deepLink ? new URLSearchParams(window.location.search).get("time") : null;
+    const url = timeSel ? `${window.location.pathname}?time=${timeSel.id_time}` : idDeep ? `${window.location.pathname}?time=${encodeURIComponent(idDeep)}` : querCadastro ? `${window.location.pathname}?cadastro=1` : window.location.pathname;
     window.history.replaceState(null,"",url);
-  }, [timeSel]);
-  const { data: manut, loading: loadManut } = useQuery(() =>
+  }, [timeSel, deepLink]);
+  const { data: manut, loading: loadManut, error: erroManut } = useQuery(() =>
     sb(`config_sistema?chave=eq.sistema_manutencao&select=valor&limit=1`)
   );
 
-  if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>{traduzirSalvo("shell.carregando")}</div>;
+  if (loadManut || deepLink === "carregando") return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>{traduzirSalvo("shell.carregando")}</div>;
+  if (erroManut) return (
+    <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",flexDirection:"column",gap:16,alignItems:"center",justifyContent:"center",fontFamily:"inherit",padding:24,textAlign:"center"}}>
+      <div role="alert">{traduzirSalvo("shell.erro_vinculo")}</div>
+      <button onClick={() => window.location.reload()} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>{traduzirSalvo("shell.tentar_de_novo")}</button>
+    </div>
+  );
   if (["true","1"].includes(String(manut?.[0]?.valor ?? "").trim().toLowerCase())) return <TelaManutencao/>;
 
   return (<>
       <AvisoErroLeitura/>
+      {deepLink === "nao-encontrado" && !timeSel && (
+        <div role="alert" style={{background:"#3a2a12",color:"#F0E8D0",padding:"12px 16px",textAlign:"center",fontSize:14,fontFamily:"inherit"}}>
+          {traduzirSalvo("publico.time_nao_encontrado")}{" "}
+          <button onClick={() => setDeepLink(null)} style={{background:"none",border:"none",color:"#E8A020",fontWeight:800,cursor:"pointer",fontFamily:"inherit",textDecoration:"underline"}}>OK</button>
+        </div>
+      )}
       <style>{`
         /* ── v1.47.1 mobile opção A: sem rolagem lateral, toque ≥44px, tabelas → cards ── */
         html, body { overflow-x:clip; max-width:100vw; }

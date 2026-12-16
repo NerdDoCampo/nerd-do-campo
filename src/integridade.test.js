@@ -163,3 +163,22 @@ describe("apuração/resumo sem token v1.81.3 (bateria v1.81.2)", () => {
     }
   });
 });
+
+describe("demo honesta e erro nunca vazio (v1.83)", () => {
+  test("login distingue servidor de credencial e nunca trava", () => {
+    const s = ler("src/admin/compartilhado.jsx");
+    expect(s).toContain('t("login.erro_servidor")');
+    expect(s).toContain("_status: res.status");
+  });
+  test("tour e onboarding não aparecem para demo/somente-leitura", () => {
+    expect(ler("src/Admin.jsx")).toContain("!ehDemoLogado() && !localStorage.getItem");
+    expect(ler("src/admin/acompanhar.jsx")).toContain("configurado = pct === 100 || readOnly");
+  });
+  test("deep link só abre time público e ativo", () => {
+    expect(ler("src/App.jsx")).toContain("publico=eq.true&status=neq.Inativo");
+    expect(ler("src/App.jsx")).toContain("publico.time_nao_encontrado");
+  });
+  test("CI roda em branch de trabalho", () => {
+    expect(ler(".github/workflows/ci.yml")).toContain("branches: ['**']");
+  });
+});

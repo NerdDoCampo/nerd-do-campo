@@ -83,6 +83,8 @@ function AdminAppConteudo() {
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
   }, [idTime]);
   const [timeInativo, setTimeInativo] = useState(false);
+  const [erroVinculo, setErroVinculo] = useState(false);
+  const [semVinculo, setSemVinculo] = useState(false);
   const [deveTrocarSenha, setDeveTrocarSenha] = useState(null); // null = ainda conferindo o vínculo
   const [isSuperadmin, setIsSuperadmin] = useState(false);
   const [menu, setMenu] = useState("inicio");
@@ -147,7 +149,7 @@ function AdminAppConteudo() {
   const [mostrarTour, setMostrarTour] = useState(false);
   useEffect(() => {
     try {
-      if (idTime && !localStorage.getItem("ndc_tour_visto")) setMostrarTour(true);
+      if (idTime && !ehDemoLogado() && !localStorage.getItem("ndc_tour_visto")) setMostrarTour(true);
     } catch(e) { /* localStorage indisponível: simplesmente não mostra */ }
   }, [idTime]);
   function fecharTour() {
@@ -181,7 +183,7 @@ function AdminAppConteudo() {
   const observacaoSuperAtual = isSuperadmin
     ? (todosTimesSuper.find(tm => tm.id_time === idTime)?.observacao_super || null)
     : null;
-  const { data: manutCfg, loading: loadManut } = useQuery(() =>
+  const { data: manutCfg, loading: loadManut, error: erroManut } = useQuery(() =>
     api.get(`config_sistema?chave=eq.sistema_manutencao&select=valor&limit=1`)
   );
   const emManutencao = ["true","1"].includes(String(manutCfg?.[0]?.valor ?? "").trim().toLowerCase());
@@ -192,7 +194,7 @@ function AdminAppConteudo() {
     if (session && !session.user?.id) {
       buscarUsuarioAtual().then(u => {
         if (u?.id) setSession(s => ({ ...(s||{}), user: u }));
-        else setDeveTrocarSenha(false);
+        else setErroVinculo(true); // erro nao dispensa troca de senha nem libera painel
       });
     }
   }, [session]);
@@ -243,9 +245,10 @@ function AdminAppConteudo() {
         } else {
           setIsSuperadmin(false);
           setMeusTimes([]);
+          setSemVinculo(true);
           setDeveTrocarSenha(false);
         }
-      }).catch(() => { setIsSuperadmin(false); setDeveTrocarSenha(false); });
+      }).catch(() => { setErroVinculo(true); });
   }, [session]);
 
   const { data: times, reload: reloadTimes, error: _errTimes }      = useQuery(() => 
@@ -339,6 +342,18 @@ function AdminAppConteudo() {
 
   if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</div>;
 
+  // Erro lendo a config de manutenção nunca libera em silêncio.
+  if (erroManut && !isSuperadmin) {
+    return (
+      <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+        <div style={{ textAlign:"center", maxWidth:420 }}>
+          <div role="alert" style={{ fontSize:15, color:C.cream, lineHeight:1.7, marginBottom:20 }}>{t("shell.erro_vinculo")}</div>
+          <button onClick={() => window.location.reload()} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase" }}>{t("shell.tentar_de_novo")}</button>
+        </div>
+      </div>
+    );
+  }
+
   // Sistema em manutenção — bloqueia tudo, exceto superadmin já logado
   if (emManutencao && !isSuperadmin) {
     return (
@@ -360,6 +375,16 @@ function AdminAppConteudo() {
   }
 
   if (!session) return <Login onLogin={(r) => { setSessaoExpirou(false); setDeveTrocarSenha(null); setSession(r); }} aviso={sessaoExpirou ? t("shell.sessao_expirou") : ""} />;
+
+  if (erroVinculo || semVinculo) return (
+    <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+      <div style={{ textAlign:"center", maxWidth:420 }}>
+        <div role="alert" style={{ fontSize:15, color:C.cream, lineHeight:1.7, marginBottom:20 }}>{t(erroVinculo ? "shell.erro_vinculo" : "shell.sem_vinculo")}</div>
+        {erroVinculo && <button onClick={() => window.location.reload()} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase", marginRight:12 }}>{t("shell.tentar_de_novo")}</button>}
+        <button onClick={sair} style={{ background:"none", color:C.gold, border:`1px solid ${C.gold}`, borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase" }}>{t("menu.sair")}</button>
+      </div>
+    </div>
+  );
 
   if (deveTrocarSenha === null) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</div>;
 
@@ -697,6 +722,8 @@ function AdminAppConteudo() {
             <PaginaInicio
               key={idTime}
               dados={{ cidades:_cidades, campos:_campos, posicoes:_posicoes, adversarios:_adversarios, jogadores:_jogadores, temporadas, partidas:_partidas, ehTurmaFechada, timesInternos:_timesInternos, encontros:_encontros,
+                erroLeitura: [_errTimes,_errTipoDoTime,_errTemporadas,_errCampos,_errAdversarios,_errJogadores,_errPartidas,_errTimesInternos,_errEncontros].some(Boolean),
+                onRetry: () => { reloadTimes && reloadTimes(); reloadTemporadas && reloadTemporadas(); _reloadCampos && _reloadCampos(); _reloadAdversarios && _reloadAdversarios(); _reloadJogadores && _reloadJogadores(); _reloadPartidas && _reloadPartidas(); _reloadTimesInternos && _reloadTimesInternos(); _reloadEncontros && _reloadEncontros(); },
                 carregando: ([times, temporadas, _campos, _adversarios, _jogadores, _partidas, _timesInternos, _encontros].some(d => d === null)
                   || (times?.[0]?.id_tipo_time && _tipoDoTime === null))
                   && ![_errTimes,_errTipoDoTime,_errTemporadas,_errCampos,_errAdversarios,_errJogadores,_errPartidas,_errTimesInternos,_errEncontros].some(Boolean) }}
@@ -709,7 +736,7 @@ function AdminAppConteudo() {
             />)}
           {mostrarTour && <TourBoasVindas ehTurmaFechada={ehTurmaFechada} onFechar={fecharTour} onIr={setMenu} />}
           {menu === "app" && (
-            <VisaoAppPublico time={(times||[])[0]} temporadas={temporadas} onNavegar={setMenu}/>
+            <VisaoAppPublico time={(times||[])[0]} temporadas={temporadas} onNavegar={setMenu} readOnly={!canEdit("temporadas")}/>
           )}
           {/* Turma fechada: "Partidas" vira "Encontros" */}
           {menu === "partidas" && ehTurmaFechada && (<>{secTitle(t("menu.encontros"))}

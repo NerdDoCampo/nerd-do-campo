@@ -1,0 +1,277 @@
+-- v1.73 isolamento entre times (auditoria v1.71.1, plano itens 2-3)
+-- Idempotente. Ordem: SQL antes do código novo (storage prefixado exige
+-- policy nova; código antigo continua lendo imagens públicas).
+begin;
+
+-- ── 1. Tenant: resolvedor + trigger genérico mesmo-time ──────────────
+create or replace function public.tenant_de(p_modo text, p_id integer)
+returns integer language plpgsql stable security definer set search_path = public as $$
+declare v integer;
+begin
+  if p_id is null or p_id = 0 then return null; end if;
+  case p_modo
+    when 'time' then return p_id;
+    when 'jogador' then select id_time into v from jogador where id_jogador = p_id;
+    when 'campo' then select id_time into v from campo where id_campo = p_id;
+    when 'adversario' then select id_time into v from adversario where id_adversario = p_id;
+    when 'temporada' then select id_time into v from temporada where id_temporada = p_id;
+    when 'partida' then select t.id_time into v from partida p join temporada t on t.id_temporada = p.id_temporada where p.id_partida = p_id;
+    when 'encontro' then select t.id_time into v from encontro e join temporada t on t.id_temporada = e.id_temporada where e.id_encontro = p_id;
+    when 'participacao' then select public.tenant_de('partida', id_partida) into v from participacao where id_participacao = p_id;
+    when 'evento' then select id_time into v from evento where id_evento = p_id;
+    when 'evento_vendedor' then select id_time into v from evento_vendedor where id_evento_vendedor = p_id;
+    when 'mensalidade' then select id_time into v from mensalidade where id_mensalidade = p_id;
+    when 'tipo_movimento' then select id_time into v from tipo_movimento where id_tipo_movimento = p_id;
+    when 'time_interno' then select id_time into v from time_interno where id_time_interno = p_id;
+    when 'link' then select id_time into v from link_confirmacao where id_link = p_id;
+    else return null;
+  end case;
+  return v;
+end $$;
+revoke all on function public.tenant_de(text, integer) from public, anon, authenticated;
+
+-- TG_ARGV: fonte_modo, fonte_coluna, depois pares (coluna_fk, modo_ref).
+-- Referência sem time (campo/adversário legado compartilhado, jogador 0)
+-- é permitida; referência de OUTRO time é barrada.
+create or replace function public.validar_tenant()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_new jsonb := to_jsonb(NEW);
+  v_time integer;
+  v_ref integer;
+  v_fk integer;
+  i integer;
+begin
+  v_time := public.tenant_de(TG_ARGV[0], nullif(v_new ->> TG_ARGV[1], '')::integer);
+  if v_time is null then return NEW; end if;
+  i := 2;
+  while i < array_length(TG_ARGV, 1) loop
+    v_fk := nullif(v_new ->> TG_ARGV[i], '')::integer;
+    if v_fk is not null and v_fk <> 0 then
+      v_ref := public.tenant_de(TG_ARGV[i + 1], v_fk);
+      if v_ref is not null and v_ref <> v_time then
+        raise exception 'registro de outro time: %.% aponta para time % (esperado %)',
+          TG_TABLE_NAME, TG_ARGV[i], v_ref, v_time using errcode = '23514';
+      end if;
+    end if;
+    i := i + 2;
+  end loop;
+  return NEW;
+end $$;
+revoke all on function public.validar_tenant() from public, anon, authenticated;
+
+do $$
+declare r record;
+begin
+  for r in select * from (values
+    ('mensalidade','time','id_time', array['id_jogador','jogador']),
+    ('jogador_mensalidade_vigencia','time','id_time', array['id_jogador','jogador']),
+    ('jogador_contato','time','id_time', array['id_jogador','jogador']),
+    ('jogador_dados_privados','time','id_time', array['id_jogador','jogador']),
+    ('evento_vendedor','time','id_time', array['id_jogador','jogador','id_evento','evento']),
+    ('movimento_caixa','time','id_time', array['id_tipo_movimento','tipo_movimento','id_mensalidade','mensalidade','id_evento','evento','id_evento_vendedor','evento_vendedor','id_partida','partida','id_encontro','encontro']),
+    ('participacao','partida','id_partida', array['id_jogador','jogador']),
+    ('gol','participacao','id_participacao', array['id_assistente','jogador']),
+    ('partida','temporada','id_temporada', array['id_adversario','adversario','id_campo','campo']),
+    ('encontro','temporada','id_temporada', array['id_campo','campo','id_responsavel_lavagem','jogador']),
+    ('encontro_participacao','encontro','id_encontro', array['id_jogador','jogador','id_time_interno','time_interno']),
+    ('encontro_jogo','encontro','id_encontro', array['id_time_interno_a','time_interno','id_time_interno_b','time_interno']),
+    ('evento','time','id_time', array['id_temporada','temporada']),
+    ('adversario','time','id_time', array['id_campo','campo']),
+    ('time','time','id_time', array['id_campo','campo']),
+    ('confirmacao_presenca','link','id_link', array['id_jogador','jogador']),
+    ('voto_craque','time','id_time', array['id_jogador_votante','jogador','id_jogador_votado','jogador'])
+  ) as t(tabela, fonte_modo, fonte_col, pares)
+  loop
+    if to_regclass('public.' || quote_ident(r.tabela)) is null then continue; end if;
+    execute format('drop trigger if exists trg_tenant_%s on public.%I', r.tabela, r.tabela);
+    execute format('create trigger trg_tenant_%s before insert or update on public.%I for each row execute function public.validar_tenant(%L, %L%s)',
+      r.tabela, r.tabela, r.fonte_modo, r.fonte_col,
+      (select string_agg(format(', %L, %L', r.pares[k], r.pares[k+1]), '') from generate_series(1, array_length(r.pares,1), 2) k));
+  end loop;
+end $$;
+
+-- ── 2. Links: um por referência, expiração obrigatória, tenant ───────
+-- link_craque sem unique: mantém o mais recente por (tipo, id_ref).
+delete from public.link_craque a using public.link_craque b
+ where a.tipo = b.tipo and a.id_ref = b.id_ref and a.id_link < b.id_link;
+create unique index if not exists link_craque_tipo_id_ref_key
+  on public.link_craque (tipo, id_ref);
+create unique index if not exists link_confirmacao_tipo_id_ref_key
+  on public.link_confirmacao (tipo, id_ref);
+
+update public.link_craque set id_time = public.tenant_de(
+  case tipo when 'partida' then 'partida' when 'encontro' then 'encontro' else 'evento' end, id_ref)
+ where id_time is null;
+update public.link_confirmacao set expira_em = criado_em + interval '30 days' where expira_em is null;
+update public.link_craque set expira_em = criado_em + interval '30 days' where expira_em is null;
+alter table public.link_confirmacao alter column expira_em set not null;
+alter table public.link_craque alter column expira_em set not null;
+do $$ begin
+  if not exists (select 1 from public.link_craque where id_time is null) then
+    alter table public.link_craque alter column id_time set not null;
+  end if;
+end $$;
+
+create or replace function public.validar_link_tenant()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_ref integer;
+begin
+  v_ref := public.tenant_de(case NEW.tipo when 'partida' then 'partida'
+    when 'encontro' then 'encontro' else 'evento' end, NEW.id_ref);
+  if v_ref is null then
+    raise exception 'link para referencia inexistente: % %', NEW.tipo, NEW.id_ref using errcode = '23514';
+  end if;
+  if NEW.id_time is null then NEW.id_time := v_ref; end if;
+  if NEW.id_time <> v_ref then
+    raise exception 'link de outro time: % % e do time %', NEW.tipo, NEW.id_ref, v_ref using errcode = '23514';
+  end if;
+  if NEW.expira_em is null then NEW.expira_em := now() + interval '30 days'; end if;
+  return NEW;
+end $$;
+revoke all on function public.validar_link_tenant() from public, anon, authenticated;
+drop trigger if exists trg_link_tenant on public.link_confirmacao;
+create trigger trg_link_tenant before insert or update on public.link_confirmacao
+  for each row execute function public.validar_link_tenant();
+drop trigger if exists trg_link_tenant on public.link_craque;
+create trigger trg_link_tenant before insert or update on public.link_craque
+  for each row execute function public.validar_link_tenant();
+
+-- Voto de convidado: 1 por nome normalizado por referência.
+create unique index if not exists uq_voto_craque_convidado
+  on public.voto_craque (tipo, id_ref, lower(trim(nome_convidado)))
+  where id_jogador_votante is null and nome_convidado is not null;
+
+-- ── 3. RPCs de link: expirado não vaza, votante validado ─────────────
+create or replace function public.confirmacao_dados(p_token text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare
+  v_link link_confirmacao%rowtype; v_resultado json; v_info json;
+  v_titulo text; v_quando timestamptz; v_local text; v_desc text; v_nome_time text;
+begin
+  select * into v_link from link_confirmacao where token = p_token;
+  if not found then return json_build_object('erro', 'link_invalido'); end if;
+  if v_link.expira_em < now() then return json_build_object('erro', 'link_expirado'); end if;
+  select nome into v_nome_time from time where id_time = v_link.id_time;
+  if v_link.tipo = 'encontro' then
+    select 'Encontro', e.data, c.nome, e.observacao into v_titulo, v_quando, v_local, v_desc
+      from encontro e left join campo c on c.id_campo = e.id_campo where e.id_encontro = v_link.id_ref;
+  elsif v_link.tipo = 'partida' then
+    select 'Partida' || coalesce(' vs ' || adv.nome, ''), p.data, c.nome,
+           case when p.em_casa = 'S' then 'Em casa' else 'Fora' end
+      into v_titulo, v_quando, v_local, v_desc
+      from partida p left join adversario adv on adv.id_adversario = p.id_adversario
+      left join campo c on c.id_campo = p.id_campo where p.id_partida = v_link.id_ref;
+  elsif v_link.tipo = 'evento' then
+    select ev.nome, ev.data_evento::timestamptz, null, ev.observacoes
+      into v_titulo, v_quando, v_local, v_desc from evento ev where ev.id_evento = v_link.id_ref;
+  end if;
+  v_info := json_build_object('titulo', v_titulo, 'quando', v_quando, 'local', v_local,
+                              'descricao', v_desc, 'nome_time', v_nome_time);
+  select json_build_object(
+    'tipo', v_link.tipo, 'id_ref', v_link.id_ref, 'id_time', v_link.id_time,
+    'expira_em', v_link.expira_em, 'expirado', false, 'info', v_info,
+    'jogadores', (
+      select coalesce(json_agg(json_build_object('id_jogador', j.id_jogador, 'nome', j.nome, 'apelido', j.apelido, 'camisa', j.camisa) order by j.nome), '[]'::json)
+      from jogador j where j.id_time = v_link.id_time and j.id_jogador > 0 and j.data_fim is null),
+    'confirmacoes', (
+      select coalesce(json_agg(json_build_object('id_jogador', c.id_jogador, 'nome_convidado', c.nome_convidado, 'status', c.status, 'observacao', c.observacao) order by c.respondido_em), '[]'::json)
+      from confirmacao_presenca c where c.id_link = v_link.id_link)
+  ) into v_resultado;
+  return v_resultado;
+end $$;
+
+create or replace function public.craque_apurar(p_token text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare v_link link_craque%rowtype; v_res json;
+begin
+  select * into v_link from link_craque where token = p_token;
+  if not found then return json_build_object('erro','link_invalido'); end if;
+  if v_link.expira_em < now() then return json_build_object('erro','link_expirado'); end if;
+  select coalesce(json_agg(x order by x.votos desc), '[]') into v_res from (
+    select j.id_jogador, j.nome, j.apelido, j.camisa, j.foto_url, count(v.id) as votos
+    from voto_craque v join jogador j on j.id_jogador = v.id_jogador_votado
+    where v.tipo = v_link.tipo and v.id_ref = v_link.id_ref
+    group by j.id_jogador, j.nome, j.apelido, j.camisa, j.foto_url
+  ) x;
+  return json_build_object('resultado', v_res);
+end $$;
+
+create or replace function public.craque_votar(p_token text, p_id_votante integer, p_nome_convidado text, p_id_votado integer)
+returns json language plpgsql security definer set search_path = public as $$
+declare v_link link_craque%rowtype; v_estado text; v_elegivel boolean;
+begin
+  select * into v_link from link_craque where token = p_token;
+  if not found then return json_build_object('erro','link_invalido'); end if;
+  if v_link.expira_em < now() then return json_build_object('erro','link_expirado'); end if;
+  if v_link.tipo = 'partida' then
+    select votacao_craque into v_estado from partida where id_partida = v_link.id_ref;
+  else
+    select votacao_craque into v_estado from encontro where id_encontro = v_link.id_ref;
+  end if;
+  if coalesce(v_estado,'') <> 'aberta' then return json_build_object('erro','votacao_fechada'); end if;
+  if p_id_votante is not null and p_id_votante = p_id_votado then
+    return json_build_object('erro','voto_proprio');
+  end if;
+  -- votante identificado precisa ser do time do link; convidado precisa de nome
+  if p_id_votante is not null then
+    if not exists (select 1 from jogador j where j.id_jogador = p_id_votante
+                     and j.id_time = v_link.id_time and j.data_fim is null) then
+      return json_build_object('erro','votante_invalido');
+    end if;
+  elsif p_nome_convidado is null or trim(p_nome_convidado) = '' then
+    return json_build_object('erro','nome_convidado_obrigatorio');
+  end if;
+  if v_link.tipo = 'partida' then
+    select exists(select 1 from participacao where id_partida = v_link.id_ref and id_jogador = p_id_votado) into v_elegivel;
+  else
+    select exists(select 1 from encontro_participacao where id_encontro = v_link.id_ref and id_jogador = p_id_votado) into v_elegivel;
+  end if;
+  if not v_elegivel then return json_build_object('erro','votado_invalido'); end if;
+  begin
+    insert into voto_craque(tipo, id_ref, id_time, id_jogador_votante, nome_convidado, id_jogador_votado)
+    values (v_link.tipo, v_link.id_ref, v_link.id_time, p_id_votante,
+            case when p_id_votante is null then trim(p_nome_convidado) end, p_id_votado);
+  exception when unique_violation then
+    return json_build_object('erro','ja_votou');
+  end;
+  return json_build_object('ok', true);
+end $$;
+
+-- ── 4. Storage: escrita só no prefixo do próprio time ────────────────
+-- Caminho novo: <id_time>/<arquivo>. Objeto antigo sem prefixo continua
+-- legível (leitura pública) mas ninguém sobrescreve mais.
+create or replace function public.storage_pode_escrever(p_bucket text, p_name text)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+declare v_time integer;
+begin
+  if auth.role() <> 'authenticated' or public.senha_provisoria_pendente() then return false; end if;
+  if public.is_superadmin() then return true; end if;
+  if p_name !~ '^[0-9]+/[^/]+$' then return false; end if;
+  v_time := split_part(p_name, '/', 1)::integer;
+  return case p_bucket
+    when 'jogadores' then public.pode_modulo(v_time, 'jogadores', 'editar')
+    when 'uniformes' then public.pode_modulo(v_time, 'temporadas', 'editar')
+    when 'escudos' then public.pode_modulo(v_time, 'temporadas', 'editar')
+                      or public.pode_modulo(v_time, 'time', 'editar')
+    else false end;
+end $$;
+revoke all on function public.storage_pode_escrever(text, text) from public, anon;
+grant execute on function public.storage_pode_escrever(text, text) to authenticated;
+
+do $$
+declare b text;
+begin
+  foreach b in array array['escudos','jogadores','uniformes'] loop
+    execute format('drop policy if exists "auth insert %s" on storage.objects', b);
+    execute format('drop policy if exists "auth update %s" on storage.objects', b);
+    execute format('drop policy if exists "time insert %s" on storage.objects', b);
+    execute format('drop policy if exists "time update %s" on storage.objects', b);
+    execute format('drop policy if exists "time delete %s" on storage.objects', b);
+    execute format('create policy "time insert %s" on storage.objects for insert to public with check (bucket_id = %L and public.storage_pode_escrever(bucket_id, name))', b, b);
+    execute format('create policy "time update %s" on storage.objects for update to public using (bucket_id = %L and public.storage_pode_escrever(bucket_id, name)) with check (bucket_id = %L and public.storage_pode_escrever(bucket_id, name))', b, b, b);
+    execute format('create policy "time delete %s" on storage.objects for delete to public using (bucket_id = %L and public.storage_pode_escrever(bucket_id, name))', b, b);
+  end loop;
+end $$;
+
+commit;

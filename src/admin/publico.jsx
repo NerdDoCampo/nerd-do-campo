@@ -623,7 +623,7 @@ export function Gols({ temporada }) {
 }
 
 
-export function VisaoAppPublico({ time, temporadas, onNavegar }) {
+export function VisaoAppPublico({ time, temporadas, onNavegar, readOnly }) {
   const { t: tr } = useIdioma();
   const [aba, setAba] = useState(0);
   const [temporadaSel, setTemporadaSel] = useState(null);
@@ -653,7 +653,7 @@ export function VisaoAppPublico({ time, temporadas, onNavegar }) {
     return (
       <EstadoVazio icone="📅" titulo={tr("publico.nenhuma_temporada")}
         texto={tr("publico.visao_sem_temporada")}
-        acaoLabel={onNavegar ? tr("publico.criar_temporada") : null} onAcao={onNavegar ? () => onNavegar("temporadas") : null}/>
+        acaoLabel={onNavegar && !readOnly ? tr("publico.criar_temporada") : null} onAcao={onNavegar && !readOnly ? () => onNavegar("temporadas") : null}/>
     );
   }
 

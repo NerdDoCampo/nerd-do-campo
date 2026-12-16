@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: ['**']  # v1.83: branch de trabalho tambem roda (fluxo real e branch por versao)
   pull_request:
 
 permissions:
@@ -25,6 +25,12 @@ jobs:
           cache: npm
       - name: Instalar dependências travadas pelo lockfile
         run: npm ci
+      - name: Manuais na mesma versão do package.json
+        run: |
+          V=$(node -p "require('./package.json').version")
+          for f in docs/manuais/manual-usuario.html docs/manuais/manual-usuario-en.html docs/manuais/manual-usuario-es.html docs/manuais/manual-super.html; do
+            grep -q "v$V" "$f" || { echo "$f fora da versao $V"; exit 1; }
+          done
       - name: Testes automatizados
         run: CI=true npm test -- --watchAll=false
       - name: Build de produção (warning vira erro)
