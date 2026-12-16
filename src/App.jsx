@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
+import { ordenarGolsPublico } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
@@ -1276,7 +1277,7 @@ function Estatisticas({ time, temporada }) {
 function Gols({ temporada }) {
   const { t } = useIdioma();
   const [filtroPartida, setFiltroPartida] = useState("todos");
-  const { data: gols, loading } = useQuery(() => sb(`vw_gols_partida?id_temporada=eq.${temporada.id_temporada}&select=*&order=data_partida.asc,periodo.asc,minuto.asc`), [temporada.id_temporada]);
+  const { data: gols, loading } = useQuery(() => sb(`vw_gols_partida?id_temporada=eq.${temporada.id_temporada}&select=*&order=data_partida.desc,periodo.asc,minuto.asc`), [temporada.id_temporada]);
   const { data: partidas } = useQuery(
     () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,data,adversario(nome)&or=(cancelada.eq.N,cancelada.is.null)&gols_marcados=not.is.null&order=data.asc`),
     [temporada.id_temporada]
@@ -1285,7 +1286,7 @@ function Gols({ temporada }) {
   // vw_gols_partida inclui gol de partida CANCELADA: filtra pelos ids
   // das partidas válidas (não canceladas e já jogadas) — lista e contagem.
   const idsValidas = new Set((partidas||[]).map(x=>x.id_partida));
-  const golsValidos = (gols||[]).filter(g=>idsValidas.has(g.id_partida));
+  const golsValidos = ordenarGolsPublico((gols||[]).filter(g=>idsValidas.has(g.id_partida)));
   const lista = filtroPartida==="todos"?golsValidos:golsValidos.filter(g=>g.id_partida===Number(filtroPartida));
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>

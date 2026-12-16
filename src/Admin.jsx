@@ -1,15 +1,35 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
-import { VisaoAppPublico } from "./admin/publico";
-import { ListaPartidasWrapper, FormNovaPartida, FichaPartida } from "./admin/jogos";
-import { ListaEncontros } from "./admin/encontros";
-import { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY, TourBoasVindas, PaginaInicio, PaginaAvaliar, PaginaIndique, PaginaPremiacao, PaginaDicas, PaginaAjuda } from "./admin/acompanhar";
-import { CrudMensalidades } from "./admin/mensalidades";
-import { CrudTiposMov, CrudCaixa, RelatorioFinanceiro } from "./admin/financeiro";
-import { CrudEventos } from "./admin/eventos";
-import { CrudJogadores, CrudAdversarios, CrudCampos, CrudTimesInternos, CrudPosicoes, CrudTemporadas } from "./admin/cadastros";
-import { ConfigTime } from "./admin/configuracao";
+import { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./admin/menu";
+
+// v1.71 pacote por módulo: cada área do painel baixa só quando o gestor
+// entra nela (antes o Admin era um chunk monolítico com tudo dentro).
+const lazyNomeado = (carregar, nome) => React.lazy(() => carregar().then(m => ({ default: m[nome] })));
+const VisaoAppPublico = lazyNomeado(() => import(/* webpackChunkName: "admin-publico" */ "./admin/publico"), "VisaoAppPublico");
+const ListaPartidasWrapper = lazyNomeado(() => import(/* webpackChunkName: "admin-jogos" */ "./admin/jogos"), "ListaPartidasWrapper");
+const FormNovaPartida = lazyNomeado(() => import(/* webpackChunkName: "admin-jogos" */ "./admin/jogos"), "FormNovaPartida");
+const FichaPartida = lazyNomeado(() => import(/* webpackChunkName: "admin-jogos" */ "./admin/jogos"), "FichaPartida");
+const ListaEncontros = lazyNomeado(() => import(/* webpackChunkName: "admin-encontros" */ "./admin/encontros"), "ListaEncontros");
+const TourBoasVindas = lazyNomeado(() => import(/* webpackChunkName: "admin-acompanhar" */ "./admin/acompanhar"), "TourBoasVindas");
+const PaginaInicio = lazyNomeado(() => import(/* webpackChunkName: "admin-acompanhar" */ "./admin/acompanhar"), "PaginaInicio");
+const PaginaAvaliar = lazyNomeado(() => import(/* webpackChunkName: "admin-acompanhar" */ "./admin/acompanhar"), "PaginaAvaliar");
+const PaginaIndique = lazyNomeado(() => import(/* webpackChunkName: "admin-acompanhar" */ "./admin/acompanhar"), "PaginaIndique");
+const PaginaPremiacao = lazyNomeado(() => import(/* webpackChunkName: "admin-acompanhar" */ "./admin/acompanhar"), "PaginaPremiacao");
+const PaginaDicas = lazyNomeado(() => import(/* webpackChunkName: "admin-acompanhar" */ "./admin/acompanhar"), "PaginaDicas");
+const PaginaAjuda = lazyNomeado(() => import(/* webpackChunkName: "admin-acompanhar" */ "./admin/acompanhar"), "PaginaAjuda");
+const CrudMensalidades = lazyNomeado(() => import(/* webpackChunkName: "admin-mensalidades" */ "./admin/mensalidades"), "CrudMensalidades");
+const CrudTiposMov = lazyNomeado(() => import(/* webpackChunkName: "admin-financeiro" */ "./admin/financeiro"), "CrudTiposMov");
+const CrudCaixa = lazyNomeado(() => import(/* webpackChunkName: "admin-financeiro" */ "./admin/financeiro"), "CrudCaixa");
+const RelatorioFinanceiro = lazyNomeado(() => import(/* webpackChunkName: "admin-financeiro" */ "./admin/financeiro"), "RelatorioFinanceiro");
+const CrudEventos = lazyNomeado(() => import(/* webpackChunkName: "admin-eventos" */ "./admin/eventos"), "CrudEventos");
+const CrudJogadores = lazyNomeado(() => import(/* webpackChunkName: "admin-cadastros" */ "./admin/cadastros"), "CrudJogadores");
+const CrudAdversarios = lazyNomeado(() => import(/* webpackChunkName: "admin-cadastros" */ "./admin/cadastros"), "CrudAdversarios");
+const CrudCampos = lazyNomeado(() => import(/* webpackChunkName: "admin-cadastros" */ "./admin/cadastros"), "CrudCampos");
+const CrudTimesInternos = lazyNomeado(() => import(/* webpackChunkName: "admin-cadastros" */ "./admin/cadastros"), "CrudTimesInternos");
+const CrudPosicoes = lazyNomeado(() => import(/* webpackChunkName: "admin-cadastros" */ "./admin/cadastros"), "CrudPosicoes");
+const CrudTemporadas = lazyNomeado(() => import(/* webpackChunkName: "admin-cadastros" */ "./admin/cadastros"), "CrudTemporadas");
+const ConfigTime = lazyNomeado(() => import(/* webpackChunkName: "admin-configuracao" */ "./admin/configuracao"), "ConfigTime");
 
 export default function AdminAppCompleto() {
   return (
@@ -619,6 +639,7 @@ function AdminAppConteudo() {
 
         {/* Conteúdo */}
         <main ref={mainRef} tabIndex={-1} className="admin-main" style={{ flex:1, padding:"28px 28px", minWidth:0, maxWidth:1150, margin:"0 auto", width:"100%", outline:"none" }}>
+          <Suspense fallback={<div role="status" style={{ textAlign:"center", padding:"48px 20px", color:C.dim }}>{t("geral.carregando")}</div>}>
           {isSuperadmin && !idTime ? (
             <div style={{ textAlign:"center", padding:"60px 20px", color:C.dim }}>
               <div style={{ fontSize:48, marginBottom:16 }}>👑</div>
@@ -722,6 +743,7 @@ function AdminAppConteudo() {
           {menu === "ajuda"         && (<PaginaAjuda/>)}
           {menu === "time"        && (<>{secTitle(t("tela.config_time"))}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} /></>)}
           </>)}
+          </Suspense>
         </main>
       </div>
       <footer className="admin-footer" style={{ position:"sticky", bottom:0, zIndex:90, background:"#091F15", borderTop:`1px solid ${C.border}`,

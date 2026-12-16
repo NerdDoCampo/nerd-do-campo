@@ -327,3 +327,24 @@ export function inteiroPlanilha(v){
   const n = Number(String(v).replace(",", "."));
   return Number.isInteger(n) && n >= 0 ? n : null;
 }
+
+// ── v1.71.1 hotfix bateria ──
+// Próxima partida do Início: partida JÁ JOGADA (placar lançado, inclusive
+// hoje/seed futuro) nunca é "próxima" — ela é o último resultado. Vale a
+// primeira não cancelada, sem placar, de agora em diante (ordem da lista).
+export function proximaPartidaInicio(partidas, agora){
+  return (partidas||[]).find(p => p && p.cancelada !== "S"
+    && (p.gols_marcados === null || p.gols_marcados === undefined)
+    && p.data && dataParede(p.data) >= agora) || null;
+}
+// Aba GOLS pública: mais recente primeiro (data decrescente); dentro da
+// mesma partida, ordem do jogo (período/minuto crescente).
+export function ordenarGolsPublico(gols){
+  return [...(gols||[])].sort((a,b)=>{
+    const da=String(a?.data_partida||""), db=String(b?.data_partida||"");
+    if(da!==db) return db.localeCompare(da);
+    const pa=Number(a?.periodo)||0, pb=Number(b?.periodo)||0;
+    if(pa!==pb) return pa-pb;
+    return (Number(a?.minuto)||0)-(Number(b?.minuto)||0);
+  });
+}

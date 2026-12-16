@@ -8,6 +8,7 @@ import {
   excecaoVigenteJogador, valorVigenteJogador,
   escudoNovaTemporada, STATUS_SOLICITACAO_ADMIN, podeCancelarSolicitacaoAdmin,
   somaPlacarConferencia, eventoVencido, confirmacaoVencida, cabecalhoImportacaoValido, inteiroPlanilha,
+  proximaPartidaInicio, ordenarGolsPublico,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -384,5 +385,31 @@ describe("dados que mentem v1.68", () => {
     expect(inteiroPlanilha("")).toBe(0); expect(inteiroPlanilha("3")).toBe(3);
     expect(inteiroPlanilha("-1")).toBeNull(); expect(inteiroPlanilha("1.5")).toBeNull();
     expect(inteiroPlanilha("abc")).toBeNull();
+  });
+});
+
+describe("hotfix v1.71.1 bateria", () => {
+  test("próxima partida ignora jogada hoje (placar lançado) e cancelada", () => {
+    const agora = dataParede("2026-12-16T08:00:00");
+    const jogadaHoje = { id_partida:1, data:"2026-12-16T14:00:00", gols_marcados:0, gols_sofridos:0, cancelada:"N" };
+    const cancelada = { id_partida:2, data:"2026-12-16T18:00:00", gols_marcados:null, cancelada:"S" };
+    const proxima = { id_partida:3, data:"2026-12-17T20:00:00", gols_marcados:null, cancelada:"N" };
+    expect(proximaPartidaInicio([jogadaHoje,cancelada,proxima], agora)).toBe(proxima);
+    // hoje mais tarde sem placar continua sendo a próxima
+    const hojeSemPlacar = { id_partida:4, data:"2026-12-16T20:00:00", gols_marcados:null };
+    expect(proximaPartidaInicio([jogadaHoje,hojeSemPlacar,proxima], agora)).toBe(hojeSemPlacar);
+    // só jogada/passada: nenhuma próxima
+    expect(proximaPartidaInicio([jogadaHoje], agora)).toBeNull();
+    expect(proximaPartidaInicio([], agora)).toBeNull();
+  });
+  test("aba GOLS pública em ordem decrescente de data, jogo em ordem interna", () => {
+    const gols=[
+      {data_partida:"2026-12-01",periodo:1,minuto:10,jogador:"A"},
+      {data_partida:"2026-12-15",periodo:2,minuto:30,jogador:"C"},
+      {data_partida:"2026-12-15",periodo:1,minuto:5,jogador:"B"},
+      {data_partida:"2026-12-10",periodo:1,minuto:20,jogador:"D"},
+    ];
+    expect(ordenarGolsPublico(gols).map(g=>g.jogador)).toEqual(["B","C","D","A"]);
+    expect(gols[0].jogador).toBe("A"); // não muta a lista original
   });
 });
