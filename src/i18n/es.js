@@ -2146,4 +2146,12 @@ export default {
     "craque.registrando": "Registrando...",
     "craque.confirmar_voto": "🏆 Confirmar mi voto",
     // ── CADASTROS (fim)
+    "encontro.import_placar_invalido": "Marcador/orden inválido: usá números enteros, sin negativos.",
+    "encontro.import_id_outro_encontro": "Este id es de un partido de otro encuentro; exportá de este encuentro o borrá el id.",
+    "encontro.import_sem_jogador": "Fila sin id_jogador.",
+    "encontro.import_jogador_outro_time": "El jugador no es de este equipo; revisá el id_jogador.",
+    "encontro.import_numero_invalido": "Goles/asistencias/tarjetas inválidos: usá números enteros, sin negativos.",
+    "eventos.badge_vencido": "⏰ Vencido — cerralo",
+    "publico.visao_time_privado": "PRIVADO: tu equipo está privado, el público no ve esta pantalla.",
+    "publico.visao_temporada_privada": "PRIVADO: esta temporada está privada, el público no ve esta pantalla.",
 };

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma, localeAtual } from "../i18n";
+import { eventoVencido } from "../regras";
 import { C, emailUsuarioLogado, api, hojeLocalYMD, temporadaPadrao, linkLocalValido, normalizarLink, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, MenuAcoes, useQuery, ErroLeitura, _semAcento, nomeTipoMovExibicao, nomeMes, resultado, fmtMoeda, fmtNumeroExport, obterTipoMovimentoSistema, sincronizarMovimentoUnico } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao } from "./jogos";
 
@@ -792,7 +793,9 @@ export function CrudEventos({ idTime, show, readOnly }) {
           const d = ev.data_evento ? new Date(ev.data_evento+"T12:00:00") : null;
 
           // badge de tipo/situação
+          const vencido = eventoVencido(ev, hojeLocalYMD());
           const badge = encerrado ? { txt:tr("eventos.badge_encerrado"), bg:C.surf2, cor:C.dim, bd:C.border }
+                       : vencido   ? { txt:tr("eventos.badge_vencido"), bg:C.loss+"22", cor:"#ff8a87", bd:C.loss }
                        : ehFin    ? { txt:tr("eventos.badge_arrecadacao"), bg:C.gold+"22", cor:C.gold, bd:C.gold }
                                   : { txt:tr("eventos.badge_presenca"), bg:C.surf2, cor:C.dim, bd:C.border };
 

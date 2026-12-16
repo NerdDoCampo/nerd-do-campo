@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
-import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome } from "../regras";
+import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia } from "../regras";
 import { C, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, garantirParticipacaoJogadorZero, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 
@@ -606,7 +606,7 @@ export function ConvocarPartida({ partida, time, idTime, show }) {
       if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
-    const expira = partida.data ? new Date(dataParede(partida.data).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (regra original de 1 dia + 15 dias para ajustes pós-jogo)
+    const expira = partida.data ? new Date(dataParede(partida.data).getTime() + 1*24*60*60*1000).toISOString() : null; // 1 dia após a data: confirmação encerra no fim do dia do jogo
     try {
       await api.post("link_confirmacao", { token, tipo:"partida", id_ref: partida.id_partida, id_time: idTime, expira_em: expira });
     } catch(e) {
@@ -821,7 +821,7 @@ export function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local,
       if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)));
-    const expira = data ? new Date(dataParede(data).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
+    const expira = data ? new Date(dataParede(data).getTime() + 1*24*60*60*1000).toISOString() : null; // 1 dia após a data: confirmação encerra no fim do dia
     try {
       await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
     } catch(e) {
@@ -1252,8 +1252,8 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
     }
     const gm=gmVazio?0:Number(placar.gols_marcados), gs=gsVazio?0:Number(placar.gols_sofridos);
     if(!Number.isInteger(gm)||!Number.isInteger(gs)||gm<0||gs<0){show(tr("jogos.placar_inteiro"),"error");return;}
-    const somaGols=(participacoes||[]).reduce((sum,x)=>sum+(x.gols||0),0)+(gols||[]).length;
-    const somaContra=(participacoes||[]).reduce((sum,x)=>sum+(x.gols_contra||0),0);
+    const _conf=somaPlacarConferencia(participacoes, gols);
+    const somaGols=_conf.marcados, somaContra=_conf.sofridos;
     if((somaGols>0&&somaGols!==gm)||(somaContra>0&&somaContra!==gs)){
       if(!(await confirmar(tr("jogos.placar_nao_bate_confirma", { gm, gs, soma: somaGols, contra: somaContra ? tr("jogos.placar_nao_bate_contra", { n: somaContra }) : "" }),{textoOk:tr("jogos.salvar_assim_mesmo")}))) return;
     }
@@ -2248,7 +2248,7 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
     setGerando(true);
     try {
       const token = (crypto?.randomUUID ? crypto.randomUUID().replace(/-/g,"") : (Math.random().toString(36).slice(2)+Date.now().toString(36)+Math.random().toString(36).slice(2)));
-      const expira = dataRef && dataParede(dataRef) ? new Date(dataParede(dataRef).getTime() + 16*24*60*60*1000).toISOString() : null; // 16 dias após a data (1 dia original + 15 dias para ajustes pós-jogo)
+      const expira = dataRef && dataParede(dataRef) ? new Date(dataParede(dataRef).getTime() + 1*24*60*60*1000).toISOString() : null; // 1 dia após a data: confirmação encerra no fim do dia
       exigirLinhas(await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), tr("link.erro_criar"));
       show(tr("link.gerado")); reload();
     } catch (e) { show(tr("link.erro_gerar", { erro: e.message }), "error"); } finally { setGerando(false); }

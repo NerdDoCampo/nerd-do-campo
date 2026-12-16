@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma } from "../i18n";
-import { montarDataHoraUTC, horaDeTS, dataDeTS } from "../regras";
+import { montarDataHoraUTC, horaDeTS, dataDeTS, inteiroPlanilha } from "../regras";
 import { C, NIVEIS_FORCA, carregarLogo, logoCacheAtual, desenharLogoCard, emailUsuarioLogado, api, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, processarImportacao, resultadoParcialImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao, BlocoCraque } from "./jogos";
 
@@ -10,7 +10,7 @@ export function ListaEncontros({ idTime, temporada, show, readOnly }) {
   const [novo, setNovo] = useState(false);
   const { data: encontros, loading, reload } = useQuery(
     () => temporada?.id_temporada
-      ? api.get(`encontro?id_temporada=eq.${temporada.id_temporada}&select=*,campo:id_campo(nome)&order=data.desc`)
+      ? api.get(`encontro?id_temporada=eq.${temporada.id_temporada}&select=*,campo:id_campo(nome),encontro_jogo(count)&order=data.desc`)
       : Promise.resolve([]),
     [temporada]
   );
@@ -52,7 +52,7 @@ export function ListaEncontros({ idTime, temporada, show, readOnly }) {
               <tr key={e.id_encontro} style={{ background: i%2===0?C.surface:C.bg, cursor:"pointer" }} onClick={() => setEncontroSel(e)} tabIndex={0} aria-label={tr("encontro.abrir_aria", { data: fmtData(e.data) })} onKeyDown={ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setEncontroSel(e); } }}>
                 <td className="td-titulo" style={{ padding:"11px 14px", fontWeight:700, whiteSpace:"nowrap" }}>{fmtData(e.data)} {fmtHora(e.data)}</td>
                 <td data-label={tr("comum.local")} style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{e.campo?.nome || "—"}</td>
-                <td data-label={tr("encontro.col_jogos")} style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{e._njogos != null ? e._njogos : ""}</td>
+                <td data-label={tr("encontro.col_jogos")} style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{e.encontro_jogo?.[0]?.count ?? 0}</td>
                 <td data-label={tr("encontro.col_lavagem")} style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{nomeResponsavel(e.id_responsavel_lavagem) || "—"}</td>
                 <td data-label={tr("encontro.col_situacao")} style={{ padding:"11px 14px", fontSize:12 }}>
                   {e.status === "pendente_conferencia"
@@ -166,8 +166,17 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
     if (fonte === "presenca") {
       return (parts || []).map(p => mapaJog[p.id_jogador]).filter(Boolean);
     }
-    return jogadores || [];
+    return (jogadores || []).filter(j => j.id_jogador > 0 && !j.data_fim);
   }, [fonte, parts, jogadores, mapaJog]);
+
+  function trocarFonte(nova) {
+    setFonte(nova);
+    const lista = nova === "presenca"
+      ? (parts || []).map(p => mapaJog[p.id_jogador]).filter(Boolean)
+      : (jogadores || []).filter(j => j.id_jogador > 0 && !j.data_fim);
+    const sel = {}; lista.forEach(j => { sel[j.id_jogador] = true; });
+    setSelecionados(sel);
+  }
 
   // inicia seleção: todos marcados por padrão
   function abrir() {
@@ -369,8 +378,8 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
             <div>
               <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:8 }}>{tr("encontro.sorteio_de_onde")}</div>
               <div style={{ display:"flex", gap:8, marginBottom:18 }}>
-                <Btn variant={fonte==="presenca"?"primary":"secondary"} onClick={() => { setFonte("presenca"); }} style={{ flex:1, fontSize:13 }}>{tr("encontro.fonte_presenca")}</Btn>
-                <Btn variant={fonte==="todos"?"primary":"secondary"} onClick={() => { setFonte("todos"); }} style={{ flex:1, fontSize:13 }}>{tr("encontro.fonte_todos")}</Btn>
+                <Btn variant={fonte==="presenca"?"primary":"secondary"} onClick={() => trocarFonte("presenca")} style={{ flex:1, fontSize:13 }}>{tr("encontro.fonte_presenca")}</Btn>
+                <Btn variant={fonte==="todos"?"primary":"secondary"} onClick={() => trocarFonte("todos")} style={{ flex:1, fontSize:13 }}>{tr("encontro.fonte_todos")}</Btn>
               </div>
 
               <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:8 }}>{tr("encontro.quais_times")}</div>
@@ -736,7 +745,7 @@ export function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload
         const nb = String(row["time_b"]||"").trim().toUpperCase();
         const ta = (timesInternos||[]).find(ti => ti.nome.toUpperCase() === na);
         const tb = (timesInternos||[]).find(ti => ti.nome.toUpperCase() === nb);
-        if (!ta || !tb) return;
+        if (!ta || !tb) throw new Error(tr("encontro.import_times_obrigatorios"));
         const body = {
           id_encontro: idEncontro, id_time_interno_a: ta.id_time_interno, id_time_interno_b: tb.id_time_interno,
           placar_a: Number(row["placar_a"])||0, placar_b: Number(row["placar_b"])||0,
@@ -787,6 +796,8 @@ export function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload
                   if (!tiNomes.has(na)) { erros.push({ linha, mensagem: tr("encontro.import_time_nao_encontrado", { nome: row["time_a"] }) }); return; }
                   if (!tiNomes.has(nb)) { erros.push({ linha, mensagem: tr("encontro.import_time_nao_encontrado", { nome: row["time_b"] }) }); return; }
                   if (na === nb) { erros.push({ linha, mensagem: tr("encontro.times_diferentes") }); return; }
+                  if (inteiroPlanilha(row["placar_a"]) === null || inteiroPlanilha(row["placar_b"]) === null || inteiroPlanilha(row["ordem"]) === null) { erros.push({ linha, mensagem: tr("encontro.import_placar_invalido") }); return; }
+                  if (row["id"] && !(jogos||[]).some(j => String(j.id_encontro_jogo) === String(row["id"]))) { erros.push({ linha, mensagem: tr("encontro.import_id_outro_encontro") }); return; }
                   validos++;
                 });
                 setResultadoImport({ erros, validos, mensagem: tr(validos === 1 ? "encontro.import_jogos_msg_sing" : "encontro.import_jogos_msg_plur", { n: validos }), _dados: rows });
@@ -869,7 +880,7 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
     setSaving(true);
     try {
       const _resImp = await processarImportacao(dados, async (row) => {
-        const idJog = Number(row["id_jogador"]); if (!idJog) return;
+        const idJog = Number(row["id_jogador"]); if (!idJog) throw new Error(tr("encontro.import_sem_jogador"));
         const tiNome = String(row["time_interno"]||"").trim().toUpperCase();
         const ti = (timesInternos||[]).find(ti2 => ti2.nome.toUpperCase() === tiNome);
         const existente = row.id_encontro_part ? { id_encontro_part: row.id_encontro_part } : (parts||[]).find(p => p.id_jogador === idJog);
@@ -956,9 +967,11 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
                 const tiNomes = new Set((timesInternos||[]).map(ti => ti.nome.toUpperCase()));
                 rows.forEach((row, i) => {
                   const linha = i + 2;
-                  if (!Number(row["id_jogador"])) return; // ignora linha sem jogador
+                  if (!Number(row["id_jogador"])) { erros.push({ linha, mensagem: tr("encontro.import_sem_jogador") }); return; }
+                  if (!(jogadores||[]).some(j => String(j.id_jogador) === String(row["id_jogador"]))) { erros.push({ linha, mensagem: tr("encontro.import_jogador_outro_time") }); return; }
                   const ti = String(row["time_interno"]||"").trim().toUpperCase();
                   if (ti && !tiNomes.has(ti)) { erros.push({ linha, mensagem: tr("encontro.import_ti_nao_encontrado", { nome: row["time_interno"] }) }); return; }
+                  if (["gols","assistencias","gols_contra","amarelos","vermelhos"].some(k => inteiroPlanilha(row[k]) === null)) { erros.push({ linha, mensagem: tr("encontro.import_numero_invalido") }); return; }
                   validos++;
                 });
                 setResultadoImport({ erros, validos, mensagem: tr(validos === 1 ? "encontro.import_stats_msg_sing" : "encontro.import_stats_msg_plur", { n: validos }), _dados: rows.filter(row2 => Number(row2["id_jogador"])) });

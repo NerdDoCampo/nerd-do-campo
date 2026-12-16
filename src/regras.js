@@ -263,3 +263,54 @@ export function escudoNovaTemporada(time, escudoExplicito){
 // só solicitação pendente pode ser cancelada.
 export const STATUS_SOLICITACAO_ADMIN = ["pendente","aprovado","recusado","cancelada"];
 export function podeCancelarSolicitacaoAdmin(status){ return status === "pendente"; }
+
+// ── v1.68 dados que mentem rodada 2 ──
+// Conferência do placar: detalhado manda quando existe (não soma com o
+// simples, senão dobra); gol contra detalhado conta nos sofridos, nunca
+// nos marcados; jogador 0 (adversário) só registra gol do adversário.
+export function somaPlacarConferencia(participacoes, golsDetalhados){
+  const parts = participacoes || [];
+  const det = golsDetalhados || [];
+  if (det.length) {
+    let marcados = 0, sofridos = 0;
+    det.forEach(g => {
+      const idJog = g.id_jogador ?? g.participacao?.id_jogador;
+      if (g.gol_contra === "S" || idJog === 0) sofridos++;
+      else marcados++;
+    });
+    // gol contra simples lançado à mão soma aos sofridos se não há detalhe dele
+    return { marcados, sofridos };
+  }
+  return {
+    marcados: parts.filter(p => p.id_jogador > 0).reduce((s,p)=>s+(Number(p.gols)||0),0),
+    sofridos: parts.reduce((s,p)=>s+(Number(p.gols_contra)||0),0),
+  };
+}
+// Evento aberto cuja data já passou não está "em andamento": está vencido
+// aguardando encerramento. Data vazia/futura = em andamento normal.
+export function eventoVencido(evento, hojeYMD){
+  if (!evento || evento.status === "encerrado") return false;
+  const d = String(evento.data_evento || "").slice(0,10);
+  return !!d && !!hojeYMD && d < hojeYMD;
+}
+// Confirmação de presença encerra no fim do dia do jogo/encontro/evento:
+// responder depois não muda presença nenhuma. quando = ISO/data parede.
+export function confirmacaoVencida(quando, agora){
+  if (!quando) return false;
+  const m = String(quando).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return false;
+  const fim = new Date(+m[1], +m[2]-1, +m[3]+1); // meia-noite local seguinte
+  return (agora || new Date()) >= fim;
+}
+// Cabeçalhos que o lerExcel aceita: inclui os que as próprias exportações
+// geram (jogos do encontro e estatísticas do dia), fechando exportar→importar.
+export const CABECALHOS_IMPORTACAO = ["nome","descricao","data","time_a","time_b","jogador","id_jogador"];
+export function cabecalhoImportacaoValido(cabecalhos){
+  return (cabecalhos||[]).some(c => CABECALHOS_IMPORTACAO.includes(String(c).trim().toLowerCase()));
+}
+// Inteiro >= 0 de planilha: vazio = 0; negativo/decimal/texto = null (erro).
+export function inteiroPlanilha(v){
+  if (v === "" || v === null || v === undefined) return 0;
+  const n = Number(String(v).replace(",", "."));
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}

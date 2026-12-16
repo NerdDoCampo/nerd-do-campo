@@ -2146,4 +2146,12 @@ export default {
     "craque.registrando": "Saving...",
     "craque.confirmar_voto": "🏆 Confirm my vote",
     // ── CADASTROS (fim)
+    "encontro.import_placar_invalido": "Invalid score/order: use whole numbers, no negatives.",
+    "encontro.import_id_outro_encontro": "This id belongs to a game from another meetup; export from this meetup or clear the id.",
+    "encontro.import_sem_jogador": "Row without id_jogador.",
+    "encontro.import_jogador_outro_time": "Player is not on this team; check id_jogador.",
+    "encontro.import_numero_invalido": "Invalid goals/assists/cards: use whole numbers, no negatives.",
+    "eventos.badge_vencido": "⏰ Past due — close it",
+    "publico.visao_time_privado": "PRIVATE: your team is private, the public cannot see this screen.",
+    "publico.visao_temporada_privada": "PRIVATE: this season is private, the public cannot see this screen.",
 };

@@ -411,7 +411,7 @@ function SeletorTimes({ onSelect }) {
             style={{ flex:"1 1 260px", maxWidth:420, background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"11px 14px", outline:"none" }} />
           <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:12, color:C.dim, cursor:"pointer" }}>
             <input type="checkbox" checked={mostrarDemo} onChange={e=>setMostrarDemo(e.target.checked)} />
-            {mostrarDemo ? t("home.filtro.mostrar_demo") : t("home.filtro.somente_reais")}
+            {t("home.filtro.mostrar_demo")}
           </label>
         </div>
 
@@ -1305,13 +1305,13 @@ function Gols({ temporada }) {
                   <td data-label={t("publico.adversario")} style={{ padding:"12px 14px", fontWeight:700 }}>{g.adversario}</td>
                   <td className="td-titulo" style={{ padding:"12px 14px" }}>
                     <span style={{ color:C.gold, fontWeight:700 }}>⚽ {g.jogador}</span>
-                    {g.gol_contra==="Sim" && <span style={{ marginLeft:6 }}><Badge label="GC" cor={C.loss}/></span>}
-                    {g.penalti==="Sim" && <span style={{ marginLeft:6 }}><Badge label="P" cor={C.draw}/></span>}
+                    {g.gol_contra==="S" && <span style={{ marginLeft:6 }}><Badge label="GC" cor={C.loss}/></span>}
+                    {g.penalti==="S" && <span style={{ marginLeft:6 }}><Badge label="P" cor={C.draw}/></span>}
                   </td>
                   <td data-label={t("publico.periodo")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.periodo}°</td>
                   <td data-label={t("publico.minuto")} style={{ padding:"12px 14px", textAlign:"center", fontWeight:700 }}>{g.minuto}'</td>
-                  <td data-label={t("publico.penalti")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.penalti==="Sim"?<Badge label={t("comum.sim")} cor={C.draw}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
-                  <td data-label={t("publico.gol_contra")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.gol_contra==="Sim"?<Badge label={t("comum.sim")} cor={C.loss}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
+                  <td data-label={t("publico.penalti")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.penalti==="S"?<Badge label={t("comum.sim")} cor={C.draw}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
+                  <td data-label={t("publico.gol_contra")} style={{ padding:"12px 14px", textAlign:"center" }}>{g.gol_contra==="S"?<Badge label={t("comum.sim")} cor={C.loss}/>:<span style={{color:C.dim,fontSize:13}}>{t("comum.nao")}</span>}</td>
                   <td data-label={t("publico.assistente")} style={{ padding:"12px 14px", color:g.assistente?C.win:C.dim }}>{g.assistente?`🅰️ ${g.assistente}`:"—"}</td>
                 </tr>
               ))}

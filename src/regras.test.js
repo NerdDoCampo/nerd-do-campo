@@ -7,6 +7,7 @@ import {
   mesNumero, valorVigenteMensalidade, saldoJogadorMensalidade,
   excecaoVigenteJogador, valorVigenteJogador,
   escudoNovaTemporada, STATUS_SOLICITACAO_ADMIN, podeCancelarSolicitacaoAdmin,
+  somaPlacarConferencia, eventoVencido, confirmacaoVencida, cabecalhoImportacaoValido, inteiroPlanilha,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -328,5 +329,36 @@ describe("decisões do dono v1.65", () => {
     expect(podeCancelarSolicitacaoAdmin("aprovado")).toBe(false);
     expect(podeCancelarSolicitacaoAdmin("recusado")).toBe(false);
     expect(podeCancelarSolicitacaoAdmin("cancelada")).toBe(false);
+  });
+});
+
+describe("dados que mentem v1.68", () => {
+  test("placar: detalhado manda, não dobra com simples; gol contra é sofrido", () => {
+    const parts=[{id_jogador:1,gols:2,gols_contra:0},{id_jogador:0,gols:0,gols_contra:1}];
+    const det=[{id_jogador:1,gol_contra:"N"},{id_jogador:2,gol_contra:"S"},{id_jogador:0,gol_contra:"S"}];
+    expect(somaPlacarConferencia(parts,det)).toEqual({marcados:1,sofridos:2});
+    expect(somaPlacarConferencia(parts,[])).toEqual({marcados:2,sofridos:1});
+    expect(somaPlacarConferencia([],[])).toEqual({marcados:0,sofridos:0});
+  });
+  test("evento passado aberto está vencido; encerrado/futuro não", () => {
+    expect(eventoVencido({status:"aberto",data_evento:"2026-12-01"},"2026-12-15")).toBe(true);
+    expect(eventoVencido({status:"encerrado",data_evento:"2026-12-01"},"2026-12-15")).toBe(false);
+    expect(eventoVencido({status:"aberto",data_evento:"2026-12-20"},"2026-12-15")).toBe(false);
+    expect(eventoVencido({status:"aberto"},"2026-12-15")).toBe(false);
+  });
+  test("confirmação vence no fim do dia do jogo", () => {
+    expect(confirmacaoVencida("2026-12-10T20:00:00", new Date(2026,11,10,23,59))).toBe(false);
+    expect(confirmacaoVencida("2026-12-10T20:00:00", new Date(2026,11,11,0,1))).toBe(true);
+    expect(confirmacaoVencida(null)).toBe(false);
+  });
+  test("cabeçalho de exportação de encontros é aceito na importação", () => {
+    expect(cabecalhoImportacaoValido(["id","time_a","placar_a","placar_b","time_b"])).toBe(true);
+    expect(cabecalhoImportacaoValido(["id_jogador","jogador","camisa","gols"])).toBe(true);
+    expect(cabecalhoImportacaoValido(["foo","bar"])).toBe(false);
+  });
+  test("inteiro de planilha recusa negativo e decimal", () => {
+    expect(inteiroPlanilha("")).toBe(0); expect(inteiroPlanilha("3")).toBe(3);
+    expect(inteiroPlanilha("-1")).toBeNull(); expect(inteiroPlanilha("1.5")).toBeNull();
+    expect(inteiroPlanilha("abc")).toBeNull();
   });
 });

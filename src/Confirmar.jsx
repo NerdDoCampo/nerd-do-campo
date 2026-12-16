@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual } from "./i18n";
+import { confirmacaoVencida } from "./regras";
 
 
 const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
@@ -93,7 +94,7 @@ function ConfirmarInner() {
   if (loading) return <div style={wrap}><div style={card} role="status" aria-live="polite">{t("comum.carregando")}</div></div>;
   if (erro && !dados) return <div style={wrap}><div style={{ ...card, textAlign:"center" }}><div style={{ fontSize:34, marginBottom:10 }}>🔗</div><div style={{ color:C.loss, fontWeight:700 }}>{erro}</div></div></div>;
 
-  const expirado = dados?.expirado;
+  const expirado = dados?.expirado || confirmacaoVencida(dados?.info?.quando);
   const jogadores = (dados?.jogadores || []).filter(j => !j.data_fim); // inativo fora da confirmação
   const info = dados?.info || {};
   const TIPO_LABEL = { encontro: t("confirmar.tipo_encontro"), partida: t("confirmar.tipo_partida"), evento: t("confirmar.tipo_evento") };
