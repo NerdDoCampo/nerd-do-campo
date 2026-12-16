@@ -66,11 +66,12 @@ begin
   -- demonstracao contar a historia sem login tambem na pagina publica.
   update public."time" t set publico = true
    where t.id_time in (select id_time from public.usuario_time where user_id = v_demo)
-     and t.nome ilike '[DEMO]%';
+     and t.nome ilike '[DEMO]%' and t.publico is distinct from true;
   update public.temporada te set publico = true
    where te.id_time in (select id_time from public.usuario_time where user_id = v_demo)
      and exists (select 1 from public."time" t
-                  where t.id_time = te.id_time and t.nome ilike '[DEMO]%');
+                  where t.id_time = te.id_time and t.nome ilike '[DEMO]%')
+     and te.publico is distinct from true;
 end $$;
 
 -- Avaliacao: demo nao avalia (escrita fora de pode_modulo).
