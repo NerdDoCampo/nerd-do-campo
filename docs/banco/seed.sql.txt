@@ -1,0 +1,83 @@
+-- Seed dados iniciais Nerd do Campo (v1.74) - extraido producao 2026-12-16, idempotente
+-- Cidade (5570 linhas IBGE) NAO incluida: importar da base IBGE antes do uso real.
+
+insert into public.tipo_time (status, descricao, id_tipo_time, eh_turma_fechada, numero_titulares, permite_acrescimos, quantidade_periodos, minutos_padrao_periodo) values ('Ativo', 'Futebol de Campo', 1, false, 11, 'S', 2, 45) on conflict (id_tipo_time) do nothing;
+insert into public.tipo_time (status, descricao, id_tipo_time, eh_turma_fechada, numero_titulares, permite_acrescimos, quantidade_periodos, minutos_padrao_periodo) values ('Ativo', 'Futebol 7', 2, false, 7, 'S', 2, 25) on conflict (id_tipo_time) do nothing;
+insert into public.tipo_time (status, descricao, id_tipo_time, eh_turma_fechada, numero_titulares, permite_acrescimos, quantidade_periodos, minutos_padrao_periodo) values ('Ativo', 'Futebol Society', 3, false, 7, 'S', 2, 25) on conflict (id_tipo_time) do nothing;
+insert into public.tipo_time (status, descricao, id_tipo_time, eh_turma_fechada, numero_titulares, permite_acrescimos, quantidade_periodos, minutos_padrao_periodo) values ('Ativo', 'Futsal', 4, false, 5, 'S', 2, 20) on conflict (id_tipo_time) do nothing;
+insert into public.tipo_time (status, descricao, id_tipo_time, eh_turma_fechada, numero_titulares, permite_acrescimos, quantidade_periodos, minutos_padrao_periodo) values ('Ativo', 'Futebol de Areia', 5, false, 5, 'N', 3, 15) on conflict (id_tipo_time) do nothing;
+insert into public.tipo_time (status, descricao, id_tipo_time, eh_turma_fechada, numero_titulares, permite_acrescimos, quantidade_periodos, minutos_padrao_periodo) values ('Ativo', 'Turma Fechada', 6, true, 5, 'N', 1, 60) on conflict (id_tipo_time) do nothing;
+
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Goleiro (duplicada mesclada em #5)', 1, '2026-12-15', 'Linha do gol', 1, null, 1, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Defesa', 2, null, 'Linha defensiva', 2, null, 1, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Meio-Campo', 3, null, 'Linha do meio', 3, null, 1, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Ataque', 4, null, 'Linha ofensiva', 4, null, 1, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Goleiro', 1, null, 'GOL', 5, null, 1, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Lateral Direito', 2, null, 'LD', 6, null, 1, 2) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Zagueiro', 2, null, 'ZAG', 7, null, 1, 2) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Lateral Esquerdo', 2, null, 'LE', 8, null, 1, 2) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Volante', 3, null, 'VOL', 9, null, 1, 3) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Meia Central', 3, null, 'MC', 10, null, 1, 3) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Meia Direito', 3, null, 'MD', 11, null, 1, 3) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Meia Esquerdo', 3, null, 'ME', 12, null, 1, 3) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Ponta Direita', 4, null, 'PD', 13, null, 1, 4) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Ponta Esquerda', 4, null, 'PE', 14, null, 1, 4) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('Centroavante', 4, null, 'CA', 15, null, 1, 4) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('GOLEIRO', 1, null, 'Goleiro', 16, null, 4, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('DEFESA', 2, null, 'Setor defensivo', 17, null, 4, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('MEIO', 3, null, 'Setor de meio', 18, null, 4, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('ATAQUE', 4, null, 'Setor ofensivo', 19, null, 4, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('FIXO', 1, null, 'Fixo (defesa)', 20, null, 4, 17) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('ALA DIREITA', 1, null, 'Ala direita', 21, null, 4, 18) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('ALA ESQUERDA', 2, null, 'Ala esquerda', 22, null, 4, 18) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('PIVÔ', 1, null, 'Pivô (ataque)', 23, null, 4, 19) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('LINHA', 5, null, 'Jogadores de linha (controle simples)', 24, null, 4, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('JOGADOR DE LINHA', 1, null, 'Qualquer jogador de linha', 25, null, 4, 24) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('GOLEIRO', 1, null, 'Goleiro', 26, null, 3, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('DEFESA', 2, null, 'Setor defensivo', 27, null, 3, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('MEIO', 3, null, 'Setor de meio', 28, null, 3, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('ATAQUE', 4, null, 'Setor ofensivo', 29, null, 3, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('ZAGUEIRO', 1, null, 'Zagueiro', 30, null, 3, 27) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('LATERAL DIREITO', 2, null, 'Lateral direito', 31, null, 3, 27) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('LATERAL ESQUERDO', 3, null, 'Lateral esquerdo', 32, null, 3, 27) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('MEIA', 1, null, 'Meio-campista', 33, null, 3, 28) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('ATACANTE', 1, null, 'Atacante', 34, null, 3, 29) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('LINHA', 5, null, 'Jogadores de linha (controle simples)', 35, null, 3, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('JOGADOR DE LINHA', 1, null, 'Qualquer jogador de linha', 36, null, 3, 35) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('GOLEIRO', 1, null, 'Goleiro', 37, null, 2, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('LINHA', 2, null, 'Jogadores de linha', 38, null, 2, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('JOGADOR DE LINHA', 1, null, 'Qualquer jogador de linha', 39, null, 2, 38) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('GOLEIRO', 1, null, 'Goleiro', 40, null, 5, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('LINHA', 2, null, 'Jogadores de linha', 41, null, 5, null) on conflict (id_posicao) do nothing;
+insert into public.posicao (nome, ordem, data_fim, descricao, id_posicao, observacoes, id_tipo_time, id_posicao_pai) values ('JOGADOR DE LINHA', 1, null, 'Qualquer jogador de linha', 42, null, 5, 41) on conflict (id_posicao) do nothing;
+
+insert into public.config_sistema (chave, valor, descricao) values ('atividade_dias_ativo', '30', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('atividade_dias_risco', '90', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('autocadastro_ativo', 'true', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('cadastro_time_ativo', 'true', 'Exibe o botão Cadastrar meu Time no app público') on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('filtro_data_publico_ativo', 'false', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_1', '0', 'Valor da mensalidade do Nível 1') on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_1_desc', '', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_10', '750', 'Valor da mensalidade do Nível 10') on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_10_desc', '', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_2', '50', 'Valor da mensalidade do Nível 2') on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_2_desc', '', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_3', '100', 'Valor da mensalidade do Nível 3') on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_3_desc', '', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_4', '150', 'Valor da mensalidade do Nível 4') on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_4_desc', '', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_5', '200', 'Valor da mensalidade do Nível 5') on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_5_desc', '', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_6', '250', 'Valor da mensalidade do Nível 6') on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_6_desc', '', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_7', '300', 'Valor da mensalidade do Nível 7') on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_7_desc', '', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_8', '400', 'Valor da mensalidade do Nível 8') on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_8_desc', '', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_9', '500', 'Valor da mensalidade do Nível 9') on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('mensalidade_nivel_9_desc', '', null) on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('raio_busca_padrao_km', '50', 'Raio padrão (km) com que novos times nascem para a busca de adversários') on conflict (chave) do nothing;
+insert into public.config_sistema (chave, valor, descricao) values ('sistema_manutencao', 'false', 'Quando ativo, exibe tela de manutenção e bloqueia todo o acesso (público e admin)') on conflict (chave) do nothing;
+
+insert into public.jogador (nome, apelido, id_time, id_jogador) values ('0 - Adversário', null, null, 0) on conflict (id_jogador) do nothing;
+

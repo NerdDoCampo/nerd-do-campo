@@ -107,10 +107,17 @@ O arquivo já está na ordem de execução; rode de cima para baixo:
 9. Grants (seções 15–18) e, por último, *default privileges* (seção 19,
    que valem só para objetos criados depois).
 
-Este snapshot **não foi testado numa restauração de verdade** (a extração
-foi somente leitura). Trate a primeira restauração como ensaio: rode num
-projeto descartável, confira erros seção a seção e corrija o arquivo com o
-que aprender.
+**Atualização v1.74 (2026-12-16):** existe agora
+[`schema-producao.sql.txt`](schema-producao.sql.txt) — snapshot da
+**produção**, sanitizado (URL/token do webhook em placeholder) — e
+[`seed.sql.txt`](seed.sql.txt) idempotente (tipo_time, posicao,
+config_sistema, jogador 0; cidade IBGE de 5.570 linhas fica fora).
+Restauração **ensaiada** no dev em schema descartável `ensaio_v174`
+(snapshot de produção + seed): 40 tabelas, 25 views, 50 funções, 150
+policies public, seed completo; schema apagado depois. O ensaio pegou
+constraint sem schema qualificado no gerador, corrigido antes de valer.
+Diff dev×produção em [`diff-dev-prod.md`](diff-dev-prod.md). Edge
+Functions versionadas em `supabase/functions/` (ver `supabase/README.md`).
 
 ## Ressalvas — o que NÃO está aqui
 
@@ -118,13 +125,9 @@ que aprender.
   traz times, jogadores, usuários nem nada. Os valores atuais das sequences
   também não estão: depois de carregar dados, ajuste com `setval` para não
   colidir com IDs existentes.
-- **Edge Functions.** Não moram no banco e não estão neste snapshot.
-  Conhecidas pelo código e pelo trigger de webhook, precisam ser
-  redeployadas à parte (código-fonte e secrets delas não estão no repo):
-  - `criar-time-self` — chamada em `src/App.jsx`;
-  - `criar-usuario-time` — chamada em `src/Super.jsx`;
-  - `notificar-solicitacao` — chamada pelo trigger `nova-solicitacao`
-    (webhook em `solicitacao_time`), ver placeholder na seção 10.
+- **Edge Functions.** Não moram no banco; desde a v1.74 a fonte está em
+  `supabase/functions/` e precisa ser redeployada à parte numa
+  restauração (secrets fora do repo, ver `supabase/README.md`).
 - **Auth.** Configuração de autenticação (provedores, Site URL, URLs de
   redirect, templates de e-mail, usuários) não vem do schema `public`.
 - **Arquivos do storage.** Só a configuração dos 4 buckets
