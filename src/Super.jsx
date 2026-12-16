@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { useModalAcessivel } from "./modalAcessivel";
+import { montarCsv, planoPaginacao, caminhoPagina } from "./regras";
 
 // Formatação regional usada nos painéis do Super.
 const localeNerd = () => {
@@ -102,6 +103,21 @@ async function revogarSessaoSuper() {
 }
 
 async function sb(path, opts = {}, _jaTentou = false) {
+  // v1.77: lista sem limit (ou limit > 1.000) pagina até acabar — sem
+  // truncamento silencioso nos contadores/listas do Super.
+  const plano = planoPaginacao(path, opts.method);
+  if (plano && !_jaTentou) {
+    const todos = [];
+    for (let offset = 0; ; offset += plano.pagina) {
+      const pagina = plano.total === null ? plano.pagina
+        : Math.min(plano.pagina, plano.total - todos.length);
+      if (pagina <= 0) return todos;
+      const lote = await sb(caminhoPagina(path, offset, pagina), opts);
+      if (!Array.isArray(lote)) return lote;
+      todos.push(...lote);
+      if (lote.length < pagina) return todos;
+    }
+  }
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: {
       apikey: SUPABASE_KEY,
@@ -184,9 +200,21 @@ function Card({ children, style: s = {}, className }) {
   return <div className={className} style={{ background:C.surface, borderRadius:12, border:`1px solid ${C.border}`, ...s }}>{children}</div>;
 }
 function Btn({ children, variant="primary", onClick, disabled, style:s={} }) {
-  const bg = disabled?C.surf2:variant==="primary"?C.gold:variant==="danger"?C.lossBg:C.surf2;
-  const color = disabled?C.dim:variant==="primary"?"#0B1A2E":variant==="danger"?"#FFFFFF":C.cream;
-  return <button onClick={onClick} disabled={disabled} style={{ background:bg, color, border:"none", borderRadius:8, padding:"9px 18px", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:disabled?"not-allowed":"pointer", textTransform:"uppercase", letterSpacing:"0.06em", ...s }}>{children}</button>;
+  // v1.77: trava de reentrada desde o primeiro clique (ação assíncrona
+  // desabilita o próprio botão até terminar).
+  const [ocupado, setOcupado] = useState(false);
+  const travado = disabled || ocupado;
+  const bg = travado?C.surf2:variant==="primary"?C.gold:variant==="danger"?C.lossBg:C.surf2;
+  const color = travado?C.dim:variant==="primary"?"#0B1A2E":variant==="danger"?"#FFFFFF":C.cream;
+  const clicar = async (e) => {
+    if (travado || !onClick) return;
+    const r = onClick(e);
+    if (r && typeof r.then === "function") {
+      setOcupado(true);
+      try { await r; } finally { setOcupado(false); }
+    }
+  };
+  return <button onClick={clicar} disabled={travado} aria-busy={ocupado || undefined} style={{ background:bg, color, border:"none", borderRadius:8, padding:"9px 18px", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:travado?"not-allowed":"pointer", textTransform:"uppercase", letterSpacing:"0.06em", ...s }}>{children}</button>;
 }
 function Input({ label, error, style:s={}, ...p }) {
   const id = useId();
@@ -234,15 +262,31 @@ function Toast({ msg, type, onClose }) {
     </div>
   );
 }
-function Modal({ title, children, onClose, size="md" }) {
+function Modal({ title, children, onClose, size="md", bloqueado=false }) {
   const ref = useRef(null);
   const titleId = useId();
   const larguras = { sm:420, md:560, lg:760 };
+  // v1.77: fechar com campo alterado pede confirmação; bloqueado não fecha.
+  const fotoRef = useRef(null);
+  const mexeuRef = useRef(false);
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  const lerCampos = () => [...(ref.current?.querySelectorAll("input, select, textarea") || [])]
+    .filter(el => el.type !== "search" && !el.dataset.semGuarda)
+    .map(el => el.type === "checkbox" || el.type === "radio" ? String(el.checked) : String(el.value ?? ""));
+  const tentarFechar = () => {
+    if (bloqueado) return;
+    if (mexeuRef.current && fotoRef.current
+        && JSON.stringify(lerCampos()) !== JSON.stringify(fotoRef.current)) {
+      setConfirmarDescarte(true);
+      return;
+    }
+    onClose();
+  };
   // v1.69: foco inicial, armadilha de Tab, Escape e devolução de foco.
-  useModalAcessivel(ref, onClose);
+  useModalAcessivel(ref, tentarFechar);
 
   return (
-    <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} className="ndc-modal-overlay"
+    <div onClick={(e) => { if (e.target === e.currentTarget) tentarFechar(); }} className="ndc-modal-overlay"
       style={{ position:"fixed", inset:0, background:"#00000088", display:"flex", alignItems:"center", justifyContent:"center", zIndex:500, padding:24 }}>
       <style>{`
         @media(max-width:768px){
@@ -252,12 +296,26 @@ function Modal({ title, children, onClose, size="md" }) {
         }
       `}</style>
       <Card className="ndc-modal-card" style={{ width:"100%", maxWidth:larguras[size]||560, maxHeight:"90vh", overflowY:"auto" }}>
-        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline:"none" }}>
+        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline:"none" }}
+          onFocusCapture={() => { if (!fotoRef.current) fotoRef.current = lerCampos(); }}
+          onInputCapture={() => { mexeuRef.current = true; }}
+          onChangeCapture={() => { mexeuRef.current = true; }}>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 20px", borderBottom:`1px solid ${C.border}` }}>
             <span id={titleId} style={{ fontWeight:700, fontSize:16, textTransform:"uppercase", letterSpacing:"0.06em", color:C.cream }}>{title}</span>
-            <button className="ndc-modal-fechar" onClick={onClose} aria-label="Fechar" style={{ background:"none", border:"none", color:C.dim, fontSize:20, cursor:"pointer", lineHeight:1, padding:8, margin:-8 }}>✕</button>
+            <button className="ndc-modal-fechar" onClick={tentarFechar} disabled={bloqueado} aria-label="Fechar" style={{ background:"none", border:"none", color:C.dim, fontSize:20, cursor:bloqueado?"not-allowed":"pointer", lineHeight:1, padding:8, margin:-8 }}>✕</button>
           </div>
-          <div style={{ padding:20 }}>{children}</div>
+          <div style={{ padding:20 }}>
+            {confirmarDescarte && (
+              <div role="alert" style={{ background:"#E5393522", border:"1px solid #E5393555", borderRadius:8, padding:"12px 16px", marginBottom:16 }}>
+                <div style={{ color:"#FF9E94", fontWeight:700, marginBottom:10 }}>⚠️ Você alterou campos desta janela. Fechar agora descarta as alterações não salvas.</div>
+                <div style={{ display:"flex", gap:10, justifyContent:"flex-end", flexWrap:"wrap" }}>
+                  <Btn variant="secondary" onClick={() => setConfirmarDescarte(false)}>Continuar editando</Btn>
+                  <Btn variant="danger" onClick={() => { setConfirmarDescarte(false); onClose(); }}>Descartar alterações</Btn>
+                </div>
+              </div>
+            )}
+            {children}
+          </div>
         </div>
       </Card>
     </div>
@@ -267,9 +325,21 @@ function Modal({ title, children, onClose, size="md" }) {
 // Uso: const { confirmar, dialogo } = useConfirm();  →  renderize {dialogo} no JSX
 function useConfirm() {
   const [estado, setEstado] = useState(null); // { msg, resolve, titulo, perigoso, textoOk }
-  const confirmar = (msg, opts = {}) =>
-    new Promise((resolve) => setEstado({ msg, resolve, ...opts }));
-  const responder = (ok) => { estado?.resolve(ok); setEstado(null); };
+  const estadoRef = useRef(null);
+  // v1.77: segunda confirmação resolve a anterior com false.
+  const confirmar = (msg, opts = {}) => new Promise((resolve) => {
+    estadoRef.current?.resolve(false);
+    const novo = { msg, resolve, ...opts };
+    estadoRef.current = novo;
+    setEstado(novo);
+  });
+  const responder = (ok) => {
+    const e = estadoRef.current;
+    estadoRef.current = null;
+    setEstado(null);
+    e?.resolve(ok);
+  };
+  useEffect(() => () => { estadoRef.current?.resolve(false); estadoRef.current = null; }, []);
   const dialogo = estado ? (
     <Modal title={estado.titulo || "Confirmar"} onClose={() => responder(false)}>
       <div style={{ fontSize:14, color:C.cream, whiteSpace:"pre-line", marginBottom:20, lineHeight:1.5 }}>{estado.msg}</div>
@@ -305,17 +375,26 @@ function useQuery(fetcher, deps=[], opts={}) {
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
   const _seq = useRef(0);
-  const load = useCallback(async () => {
+  const _emCurso = useRef(null);
+  const load = useCallback(() => {
+    // v1.77: dedup, refreshing sem zerar, erro não vira vazio.
+    if (_emCurso.current) return _emCurso.current;
     const seq = ++_seq.current;
     setLoading(true); setError(null);
-    try {
-      const r = await fetcher();
-      if (_seq.current === seq) { setData(r); _leiturasFalhadas.delete(load); _avisarLeitura(); }
-      return r;
-    } catch(e) {
-      if (_seq.current === seq) { setError(e.message); _leiturasFalhadas.add(load); _avisarLeitura(); }
-      return null;
-    } finally { if (_seq.current === seq) setLoading(false); }
+    _emCurso.current = (async () => {
+      try {
+        const r = await fetcher();
+        if (_seq.current === seq) { setData(r); _leiturasFalhadas.delete(load); _avisarLeitura(); }
+        return r;
+      } catch(e) {
+        if (_seq.current === seq) { setError(e.message); _leiturasFalhadas.add(load); _avisarLeitura(); }
+        return null;
+      } finally {
+        if (_seq.current === seq) setLoading(false);
+        _emCurso.current = null;
+      }
+    })();
+    return _emCurso.current;
   }, deps);
   useEffect(() => { setData(null); load(); }, [load]);
   useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
@@ -324,7 +403,7 @@ function useQuery(fetcher, deps=[], opts={}) {
     const id = setInterval(() => { load(); }, opts.refetchInterval);
     return () => clearInterval(id);
   }, [load, opts.refetchInterval]);
-  return { data, loading, error, reload: load };
+  return { data, loading, refreshing: loading && data !== null, error, reload: load };
 }
 
 function AvisoErroLeitura() {
@@ -591,12 +670,12 @@ function DashboardSuper() {
   const { data: usuarios } = useQuery(() => api.getAll(`usuario_time?select=*&order=criado_em.desc,id.desc`));
   const { data: solPendentes, reload: reloadPendentes } = useQuery(() => api.get(`solicitacao_time?select=id&status=eq.pendente`));
   const { data: solAdminPend, reload: reloadSolAdmin } = useQuery(() => api.get(`solicitacao_admin?select=id&status=eq.pendente`));
-  const { data: errosAbertos, reload: reloadErros } = useQuery(() => api.get(`log_erro?select=hash&resolvido=eq.false&limit=1000`));
+  const { data: errosAbertos, reload: reloadErros } = useQuery(() => api.getAll(`log_erro?select=hash&resolvido=eq.false&order=id.asc`));
   const { data: _novosSelf } = useQuery(() => api.get(`solicitacao_time?select=id&origem=eq.self&status=eq.aprovado&criado_em=gte.${new Date(Date.now()-7*86400000).toISOString()}`));
   const nErrosAbertos = useMemo(() => new Set((errosAbertos||[]).map(e=>e.hash)).size, [errosAbertos]);
   const { data: avalPendentes, reload: reloadAvalPend } = useQuery(() => api.get(`avaliacao?select=id&status=eq.pendente`));
   // Telefone e nome do responsável da solicitação (fallback p/ times sem esses dados gravados)
-  const { data: _solTelefones } = useQuery(() => api.get(`solicitacao_time?select=telefone,nome_responsavel,id_time_criado&id_time_criado=not.is.null&limit=2000`));
+  const { data: _solTelefones } = useQuery(() => api.get(`solicitacao_time?select=telefone,nome_responsavel,id_time_criado&id_time_criado=not.is.null&order=id.asc`));
   const mapaSolTel = useMemo(() => {
     const m = {}; (_solTelefones||[]).forEach(s => { if (s.id_time_criado && s.telefone) m[s.id_time_criado] = s.telefone; });
     return m;
@@ -630,8 +709,7 @@ function DashboardSuper() {
     }));
     if (!linhas.length) { show("Nada para exportar."); return; }
     const cols = Object.keys(linhas[0]);
-    const esc = (v) => `"${String(v).replace(/"/g,'""')}"`;
-    const csv = [cols.join(","), ...linhas.map(l => cols.map(c => esc(l[c])).join(","))].join("\n");
+    const csv = montarCsv(cols, linhas.map(l => cols.map(c => l[c])), ",");
     const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -926,7 +1004,7 @@ function UsuariosTable({ times, reload, show, onPermissoes }) {
   // Telefone por admin (usuario_time.telefone) com fallback no telefone do time / da solicitação
   const { data: _telAdmins } = useQuery(() => api.getAll(`usuario_time?select=id,telefone&telefone=not.is.null&order=id.asc`));
   const { data: _telTimes } = useQuery(() => api.getAll(`time?select=id_time,telefone&telefone=not.is.null&order=id_time.asc`));
-  const { data: _telSol } = useQuery(() => api.get(`solicitacao_time?select=telefone,id_time_criado&id_time_criado=not.is.null&telefone=not.is.null&limit=2000`));
+  const { data: _telSol } = useQuery(() => api.get(`solicitacao_time?select=telefone,id_time_criado&id_time_criado=not.is.null&telefone=not.is.null&order=id.asc`));
   const mapaTelAdmin = useMemo(() => {
     const m = {}; (_telAdmins||[]).forEach(u => { if (u.telefone) m[u.id] = u.telefone; });
     return m;
@@ -1366,7 +1444,7 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
 function GestaoAvaliacoes({ show, onMudou }) {
   const [filtro, setFiltro] = useState("pendente");
   const { data: avaliacoes, reload } = useQuery(
-    () => api.get(`avaliacao?select=*,time(nome,escudo_url)&order=criado_em.desc&limit=500`),
+    () => api.getAll(`avaliacao?select=*,time(nome,escudo_url)&order=criado_em.desc`),
     []
   );
   const [saving, setSaving] = useState(null);
@@ -1463,7 +1541,7 @@ function GestaoAvaliacoes({ show, onMudou }) {
 // Monitor de erros: agrupa por hash, mostra contexto (app, versão, tela, navegador) e
 // permite marcar como resolvido. Alimentado pelo coletor global do index.js.
 function CrudErros({ show, onMudou }) {
-  const { data: erros, reload } = useQuery(() => api.get(`log_erro?select=*&order=criado_em.desc&limit=500`));
+  const { data: erros, reload } = useQuery(() => api.getAll(`log_erro?select=*&order=criado_em.desc`));
   const [filtroStatus, setFiltroStatus] = useState("abertos");
   const [filtroApp, setFiltroApp] = useState("todos");
   const [aberto, setAberto] = useState(null); // hash expandido
@@ -1562,7 +1640,7 @@ function CrudErros({ show, onMudou }) {
 
 function CrudSolicitacoesAdmin({ show, onMudou }) {
   const { data: solicitacoes, reload } = useQuery(() =>
-    api.get(`solicitacao_admin?select=*,time(nome)&order=criado_em.desc&limit=500`)
+    api.getAll(`solicitacao_admin?select=*,time(nome)&order=criado_em.desc`)
   );
   const [modalSol, setModalSol] = useState(null);
   const [obs, setObs] = useState("");
@@ -1772,7 +1850,7 @@ Abraço do Nerd!`,
 
 function CrudSolicitacoes({ show, onMudou }) {
   const { data: solicitacoes, reload } = useQuery(() =>
-    api.get(`solicitacao_time?select=*&order=criado_em.desc&limit=500`)
+    api.getAll(`solicitacao_time?select=*&order=criado_em.desc`)
   );
   const { data: tipos } = useQuery(() => api.get(`tipo_time?select=*&status=eq.Ativo&order=descricao.asc`));
   const [modalSol, setModalSol] = useState(null);
@@ -2625,7 +2703,7 @@ function CrudMensalidadeTimes({ show }) {
   // só dígitos, para comparar telefones salvos em formatos diferentes
   const soDigitos = (v) => String(v||"").replace(/\D/g, "");
   // solicitações (têm telefone + id_time_criado) — segunda trilha
-  const { data: solicitacoes } = useQuery(() => api.get(`solicitacao_time?select=telefone,id_time_criado&id_time_criado=not.is.null&limit=2000`), []);
+  const { data: solicitacoes } = useQuery(() => api.get(`solicitacao_time?select=telefone,id_time_criado&id_time_criado=not.is.null&order=id.asc`), []);
   // times com telefone (primeira trilha) — busca sob demanda quando há número confirmado
   const { data: timesPorTel } = useQuery(() => {
     const d = soDigitos(telConfirmado);
@@ -3254,7 +3332,7 @@ function AjudaSuper() {
           Guia completo de gestão do sistema: times, mensalidades, solicitações,
           tipos, configurações, permissões e os fluxos do dia a dia.
         </div>
-        <a href="/manual-super.pdf?v=1.76.0" target="_blank" rel="noopener noreferrer"
+        <a href="/manual-super.pdf?v=1.77.0" target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,
@@ -3648,7 +3726,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.76.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.77.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

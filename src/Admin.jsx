@@ -277,12 +277,12 @@ function AdminAppConteudo() {
   const { data: _campos, reload: _reloadCampos, error: _errCampos }     = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo&limit=1`) : Promise.resolve([]), [session, idTime]);
   const { data: _posicoes }   = useQuery(() => api.get(`posicao?select=id_posicao&limit=1`), [session]);
   const { data: _adversarios, reload: _reloadAdversarios, error: _errAdversarios } = useQuery(() => idTime ? api.get(`adversario?id_time=eq.${idTime}&select=id_adversario&limit=1`) : Promise.resolve([]), [session, idTime]);
-  const { data: _jogadores, reload: _reloadJogadores, error: _errJogadores }  = useQuery(() => idTime ? api.get(`jogador?id_time=eq.${idTime}&id_jogador=gt.0&select=id_jogador,data_fim&limit=500`) : Promise.resolve([]), [session, idTime]);
+  const { data: _jogadores, reload: _reloadJogadores, error: _errJogadores }  = useQuery(() => idTime ? api.getAll(`jogador?id_time=eq.${idTime}&id_jogador=gt.0&select=id_jogador,data_fim&order=id_jogador.asc`) : Promise.resolve([]), [session, idTime]);
   const _idsTemp = (temporadas||[]).map(t=>t.id_temporada).join(",");
   // Dados ricos (com limite defensivo): alimentam tanto o checklist quanto a Home operacional
-  const { data: _partidas, reload: _reloadPartidas, error: _errPartidas }   = useQuery(() => _idsTemp ? api.get(`partida?id_temporada=in.(${_idsTemp})&select=id_partida,data,cancelada,gols_marcados,gols_sofridos,id_adversario,adversario(nome)&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
-  const { data: _timesInternos, reload: _reloadTimesInternos, error: _errTimesInternos } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=id_time_interno&limit=50`) : Promise.resolve([]), [session, idTime]);
-  const { data: _encontros, reload: _reloadEncontros, error: _errEncontros }  = useQuery(() => _idsTemp ? api.get(`encontro?id_temporada=in.(${_idsTemp})&select=id_encontro,data,status&order=data.asc&limit=500`) : Promise.resolve([]), [_idsTemp]);
+  const { data: _partidas, reload: _reloadPartidas, error: _errPartidas }   = useQuery(() => _idsTemp ? api.getAll(`partida?id_temporada=in.(${_idsTemp})&select=id_partida,data,cancelada,gols_marcados,gols_sofridos,id_adversario,adversario(nome)&order=data.asc,id_partida.asc`) : Promise.resolve([]), [_idsTemp]);
+  const { data: _timesInternos, reload: _reloadTimesInternos, error: _errTimesInternos } = useQuery(() => idTime ? api.getAll(`time_interno?id_time=eq.${idTime}&select=id_time_interno&order=id_time_interno.asc`) : Promise.resolve([]), [session, idTime]);
+  const { data: _encontros, reload: _reloadEncontros, error: _errEncontros }  = useQuery(() => _idsTemp ? api.getAll(`encontro?id_temporada=in.(${_idsTemp})&select=id_encontro,data,status&order=data.asc,id_encontro.asc`) : Promise.resolve([]), [_idsTemp]);
   // Ao voltar para o Início, refaz a busca de partidas/encontros — assim o que foi
   // cadastrado durante a sessão aparece na agenda sem precisar relogar.
   useEffect(() => {

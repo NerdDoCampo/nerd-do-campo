@@ -11,9 +11,9 @@ export function VisaoGeral({ temporada }) {
   );
   const { data: topGols }   = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&gols_marcados=gt.0&order=gols_marcados.desc&limit=5`), [temporada.id_temporada]);
   const { data: topAssist } = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=*&assistencias=gt.0&order=assistencias.desc&limit=5`), [temporada.id_temporada]);
-  const { data: turmaJogsVG } = useQuery(() => sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`).catch(()=>[]), [temporada.id_temporada]);
-  const { data: encontrosVG } = useQuery(() => sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro,data,campo:id_campo(nome)&order=data.asc`).catch(()=>[]), [temporada.id_temporada]);
-  const { data: jogosVG } = useQuery(() => sb(`encontro_jogo?select=id_encontro_jogo,placar_a,placar_b,encontro!inner(id_temporada)&encontro.id_temporada=eq.${temporada.id_temporada}`).catch(()=>[]), [temporada.id_temporada]);
+  const { data: turmaJogsVG } = useQuery(() => sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`), [temporada.id_temporada]);
+  const { data: encontrosVG } = useQuery(() => sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro,data,campo:id_campo(nome)&order=data.asc`), [temporada.id_temporada]);
+  const { data: jogosVG } = useQuery(() => sb(`encontro_jogo?select=id_encontro_jogo,placar_a,placar_b,encontro!inner(id_temporada)&encontro.id_temporada=eq.${temporada.id_temporada}`), [temporada.id_temporada]);
 
   if (loading) return <Spinner />;
   const ehTurmaVG = (encontrosVG||[]).length>0;
@@ -473,11 +473,11 @@ export function Estatisticas({ time, temporada }) {
     [temporada?.id_temporada]
   );
   const { data: encontrosStats } = useQuery(
-    () => temporada?.id_temporada ? sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro&limit=1`).catch(()=>[]) : Promise.resolve([]),
+    () => temporada?.id_temporada ? sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro&limit=1`) : Promise.resolve([]),
     [temporada?.id_temporada]
   );
   const { data: turmaJogs } = useQuery(
-    () => temporada?.id_temporada ? sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`).catch(()=>[]) : Promise.resolve([]),
+    () => temporada?.id_temporada ? sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=*`) : Promise.resolve([]),
     [temporada?.id_temporada]
   );
   if (loading) return <Spinner />;

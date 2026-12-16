@@ -461,3 +461,58 @@ export function publicoImportado(v){
   const t = String(v ?? "").trim().toUpperCase();
   return t === "SIM" || t === "S" || t === "TRUE" || t === "1";
 }
+
+// ── v1.77 tela não mente ──
+// CSV/planilha: célula de texto começando com = + - @ (ou tab/CR antes)
+// vira fórmula no Excel/Sheets de quem recebe. Prefixa apóstrofo, que a
+// planilha mostra como texto. Número de verdade continua número.
+export function celulaPlanilhaSegura(v){
+  if (typeof v !== "string") return v;
+  return /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
+}
+export function celulaCsv(v){
+  const seguro = celulaPlanilhaSegura(v ?? "");
+  return '"' + String(seguro).replace(/"/g, '""') + '"';
+}
+export function montarCsv(colunas, linhas, separador = ";"){
+  return [colunas.map(celulaCsv).join(separador),
+    ...(linhas || []).map(l => l.map(celulaCsv).join(separador))].join("\n");
+}
+// Parser de planilha com teto: arquivo gigante/linhas demais travava a
+// aba com o token na memória (DoS local) e a importação já barra >1.000.
+export const PLANILHA_MAX_BYTES = 5 * 1024 * 1024;
+export const PLANILHA_MAX_LINHAS = 1000;
+export const PLANILHA_MAX_COLUNAS = 50;
+export function erroArquivoPlanilha({ tamanho, linhas, colunas } = {}){
+  if (Number(tamanho) > PLANILHA_MAX_BYTES) return "tamanho";
+  if (Number(linhas) > PLANILHA_MAX_LINHAS) return "linhas";
+  if (Number(colunas) > PLANILHA_MAX_COLUNAS) return "colunas";
+  return null;
+}
+// Paginação PostgREST sem truncamento silencioso: leitura de lista sem
+// limit (ou com limit acima do teto de 1.000) pagina até acabar ou até
+// o limit pedido. limit pequeno (top 5, limit=1) e página explícita
+// (offset presente, ex.: getAll) ficam como estão.
+export const PAGINA_POSTGREST = 1000;
+export function planoPaginacao(path, metodo){
+  if (metodo && String(metodo).toUpperCase() !== "GET") return null;
+  const p = String(path || "");
+  if (p.startsWith("rpc/")) return null;
+  const q = p.split("?")[1] || "";
+  const params = new URLSearchParams(q);
+  if (params.has("offset")) return null;
+  const limitBruto = params.get("limit");
+  const limit = limitBruto === null ? null : Number(limitBruto);
+  if (limit !== null && (!Number.isFinite(limit) || limit <= PAGINA_POSTGREST)) return null;
+  return { total: limit, pagina: PAGINA_POSTGREST };
+}
+export function caminhoPagina(path, offset, pagina){
+  // Preserva a query crua (in.(1,2), embeds com parênteses): só troca/
+  // acrescenta limit e offset, sem recodificar o resto.
+  let p = String(path || "");
+  p = /([?&])limit=\d+/.test(p) ? p.replace(/([?&])limit=\d+/, "$1limit=" + pagina)
+    : p + (p.includes("?") ? "&" : "?") + "limit=" + pagina;
+  p = /([?&])offset=\d+/.test(p) ? p.replace(/([?&])offset=\d+/, "$1offset=" + offset)
+    : p + "&offset=" + offset;
+  return p;
+}

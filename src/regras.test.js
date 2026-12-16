@@ -11,6 +11,7 @@ import {
   proximaPartidaInicio, ordenarGolsPublico,
   resolverPermissoes, rotaPermiteAnalytics,
   agregarEstatisticas, montarGolsPublico, expiracaoLinkConfirmacao, expiracaoEfetivaLink, publicoImportado,
+  celulaPlanilhaSegura, montarCsv, erroArquivoPlanilha, planoPaginacao, caminhoPagina,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -492,5 +493,38 @@ describe("hotfix bateria v1.74.0", () => {
     expect(publicoImportado(null)).toBe(false);
     expect(publicoImportado(undefined)).toBe(false);
     expect(publicoImportado(false)).toBe(false);
+  });
+});
+
+describe("tela não mente (v1.77)", () => {
+  test("CSV neutraliza fórmula e mantém número/texto normal", () => {
+    expect(celulaPlanilhaSegura("=2+2")).toBe("'=2+2");
+    expect(celulaPlanilhaSegura("+cmd")).toBe("'+cmd");
+    expect(celulaPlanilhaSegura("-cmd")).toBe("'-cmd");
+    expect(celulaPlanilhaSegura("@cmd")).toBe("'@cmd");
+    expect(celulaPlanilhaSegura("\t=cmd")).toBe("'\t=cmd");
+    expect(celulaPlanilhaSegura("Time A")).toBe("Time A");
+    expect(celulaPlanilhaSegura(-5)).toBe(-5);
+    const csv = montarCsv(["Nome", "Valor"], [["=HYPERLINK(1)", 10], ['a"b', "1,5"]]);
+    expect(csv).toContain('"\'=HYPERLINK(1)";"10"');
+    expect(csv).toContain('"a""b";"1,5"');
+  });
+  test("tetos da planilha importada", () => {
+    expect(erroArquivoPlanilha({ tamanho: 6 * 1024 * 1024 })).toBe("tamanho");
+    expect(erroArquivoPlanilha({ linhas: 1001 })).toBe("linhas");
+    expect(erroArquivoPlanilha({ colunas: 51 })).toBe("colunas");
+    expect(erroArquivoPlanilha({ tamanho: 100, linhas: 1000, colunas: 50 })).toBeNull();
+  });
+  test("plano de paginação só para lista que truncaria", () => {
+    expect(planoPaginacao("time?select=id")).toEqual({ total: null, pagina: 1000 });
+    expect(planoPaginacao("cidade?select=id&limit=2000")).toEqual({ total: 2000, pagina: 1000 });
+    expect(planoPaginacao("time?select=id&limit=5")).toBeNull();
+    expect(planoPaginacao("time?select=id&limit=1000&offset=1000")).toBeNull();
+    expect(planoPaginacao("rpc/foo", "POST")).toBeNull();
+    expect(planoPaginacao("time?select=id", "PATCH")).toBeNull();
+    expect(caminhoPagina("partida?id_temporada=in.(1,2)&order=data.asc", 1000, 1000))
+      .toBe("partida?id_temporada=in.(1,2)&order=data.asc&limit=1000&offset=1000");
+    expect(caminhoPagina("cidade?limit=2000&order=nome.asc", 1000, 1000))
+      .toBe("cidade?limit=1000&order=nome.asc&offset=1000");
   });
 });

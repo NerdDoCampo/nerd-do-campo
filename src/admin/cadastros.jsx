@@ -128,7 +128,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
   // v1.62: exceção individual de mensalidade (vigência por jogador).
   // Tolerante sem o SQL: campo some do cálculo, cadastro segue normal.
   const { data: vigJogadores, reload: reloadVigJog } = useQuery(
-    () => _idTimeJ ? api.getAll(`jogador_mensalidade_vigencia?id_time=eq.${_idTimeJ}&select=id_jogador,ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc`).catch(()=>null) : Promise.resolve(null),
+    () => _idTimeJ ? api.getAll(`jogador_mensalidade_vigencia?id_time=eq.${_idTimeJ}&select=id_jogador,ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc`) : Promise.resolve(null),
     [_idTimeJ]
   );
   const _hojeJog = new Date();

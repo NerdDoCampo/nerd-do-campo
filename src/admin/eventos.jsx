@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma, localeAtual } from "../i18n";
-import { eventoVencido } from "../regras";
+import { eventoVencido, montarCsv } from "../regras";
 import { C, emailUsuarioLogado, api, hojeLocalYMD, temporadaPadrao, linkLocalValido, normalizarLink, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, MenuAcoes, useQuery, ErroLeitura, _semAcento, nomeTipoMovExibicao, nomeMes, resultado, fmtMoeda, fmtNumeroExport, rpcTransacional } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao } from "./jogos";
 
@@ -334,7 +334,6 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
   function exportarCSV() {
     if (!linhas.length) return;
     const cols = [tr("eventos.vendedor"),tr("comum.tipo"),tr("eventos.vendidos"),tr("eventos.csv_venda_rs"),tr("eventos.csv_complemento_rs"),tr("eventos.csv_meta_un"),tr("eventos.csv_meta_rs"),tr("eventos.csv_entregue_rs"),tr("eventos.csv_falta_rs"),tr("comum.status")];
-    const esc = (x) => `"${String(x).replace(/"/g,'""')}"`;
     const fmt = (n) => fmtNumeroExport(n, idioma);
     const rows = ordenadas.map(l => [
       l.nome, l.v.nome_convidado ? tr("eventos.convidado_tag") : tr("eventos.atleta_tag"),
@@ -342,7 +341,7 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
       l.v.meta_unidades||0, fmt(l.metaValor), fmt(l.entregue),
       fmt(l.faltante), tr(l.v.status==="acertado" ? "eventos.acertado" : "eventos.aberto"),
     ]);
-    const csv = [cols.join(";"), ...rows.map(r => r.map(esc).join(";"))].join("\n");
+    const csv = montarCsv(cols, rows);
     const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8;" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");

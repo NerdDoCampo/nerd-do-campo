@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma, localeAtual } from "../i18n";
-import { extratoAcumulado, resumoCaixa, resumoPeriodo } from "../regras";
+import { extratoAcumulado, resumoCaixa, resumoPeriodo, montarCsv, celulaPlanilhaSegura } from "../regras";
 import { C, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, fmtDataParede, carregarXLSX, exportarExcel, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeTipoMovExibicao, nomeMes, erroCaixaAmigavel, fmtMoeda, fmtNumeroExport } from "./compartilhado";
 
 export function CrudTiposMov({ idTime, show, readOnly }) {
@@ -213,7 +213,8 @@ export function CrudCaixa({ idTime, show, readOnly }) {
   async function exportarExcel() {
     let XLSX;
     try { XLSX = await carregarXLSX(); } catch { show(tr("fin.recarregue_funcao"), "error"); return; }
-    const linhas = linhasRelatorio();
+    const linhas = linhasRelatorio().map(l => Object.fromEntries(
+      Object.entries(l).map(([k, v]) => [k, celulaPlanilhaSegura(v)])));
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(linhas);
     XLSX.utils.book_append_sheet(wb, ws, tr("caixa.aba_extrato"));
@@ -238,13 +239,11 @@ export function CrudCaixa({ idTime, show, readOnly }) {
     const cab = Object.keys(linhas[0]);
     const linhaResumo = (rotulo, saldo) => ({ [tr("comum.data")]:"", [tr("comum.descricao")]:rotulo, [tr("comum.origem")]:"", [tr("comum.tipo")]:"", [tr("comum.valor")]:"", [tr("comum.saldo")]:saldo, [tr("comum.observacao")]:"", [tr("comum.lancado_por")]:"" });
     const todas = [linhaResumo(tr("caixa.saldo_abertura"), aberturaExtrato), ...linhas, linhaResumo(tr("caixa.saldo_fechamento"), fechamentoExtrato)];
-    const csv = [cab.join(";")].concat(
-      todas.map(l => cab.map(k => {
-        let v = l[k];
-        if (typeof v === "number") v = fmtNumeroExport(v, idioma);
-        return `"${String(v).replace(/"/g,'""')}"`;
-      }).join(";"))
-    ).join("\n");
+    // v1.77: montarCsv neutraliza célula que viraria fórmula (= + - @).
+    const csv = montarCsv(cab, todas.map(l => cab.map(k => {
+      const v = l[k];
+      return typeof v === "number" ? fmtNumeroExport(v, idioma) : v;
+    })));
     const blob = new Blob(["\uFEFF"+csv], { type:"text/csv;charset=utf-8;" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -621,8 +620,7 @@ export function RelatorioFinanceiro({ idTime, show }) {
     const linhaResumo = (rotulo, saldo) => ({ [tr("comum.data")]:"", [tr("relfin.csv_natureza")]:"", [tr("relfin.csv_categoria")]:rotulo, [tr("comum.valor")]:"", [tr("comum.saldo")]:fmtNumeroExport(saldo, idioma), [tr("comum.origem")]:"", [tr("comum.observacao")]:"" });
     const todas = [linhaResumo(tr("relfin.saldo_abertura"), resumoPer.abertura), ...linhas, linhaResumo(tr("relfin.saldo_fechamento"), resumoPer.fechamento)];
     const cols = Object.keys(linhas[0]);
-    const esc = (v) => `"${String(v).replace(/"/g,'""')}"`;
-    const csv = [cols.join(";"), ...todas.map(l => cols.map(c => esc(l[c])).join(";"))].join("\n");
+    const csv = montarCsv(cols, todas.map(l => cols.map(c => l[c])));
     const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8;" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");

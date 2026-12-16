@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } from "../i18n";
-import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido } from "../regras";
+import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina } from "../regras";
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.76.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.77.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -247,6 +247,23 @@ export async function revogarSessaoAtual() {
 }
 
 export async function sb(path, opts = {}, _jaTentou = false) {
+  // v1.77: lista sem limit (ou limit > 1.000) pagina até acabar — o
+  // PostgREST corta em 1.000 sem avisar e a tela concluía que o resto
+  // não existia. Escrita, RPC, limit pequeno e página explícita (getAll)
+  // seguem numa chamada só.
+  const plano = planoPaginacao(path, opts.method);
+  if (plano && !_jaTentou) {
+    const todos = [];
+    for (let offset = 0; ; offset += plano.pagina) {
+      const pagina = plano.total === null ? plano.pagina
+        : Math.min(plano.pagina, plano.total - todos.length);
+      if (pagina <= 0) return todos;
+      const lote = await sb(caminhoPagina(path, offset, pagina), opts); // offset na query: sem repaginar, com retry de sessão
+      if (!Array.isArray(lote)) return lote;
+      todos.push(...lote);
+      if (lote.length < pagina) return todos;
+    }
+  }
   const headers = {
     apikey: ANON,
     Authorization: `Bearer ${SESSION_TOKEN || ANON}`,
@@ -758,8 +775,9 @@ export async function exportarExcel(dados, colunas, nomeArquivo, instrucoes, aba
   const rows = dados.map(row => colunas.map(c => {
     const val = row[c.key];
     if (val === null || val === undefined) return "";
-    if (c.format) return c.format(val);
-    return val;
+    // v1.77: texto começando com = + - @ vira fórmula na planilha de quem
+    // recebe (CSV/Excel injection); neutraliza também no .xlsx.
+    return celulaPlanilhaSegura(c.format ? c.format(val) : val);
   }));
   const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
   ws["!cols"] = colunas.map(c => ({ wch: c.width || 20 }));
@@ -783,6 +801,9 @@ export async function exportarExcel(dados, colunas, nomeArquivo, instrucoes, aba
 }
 
 export async function lerExcel(file) {
+  // v1.77: teto de tamanho antes de ler (parser antigo, aba com token).
+  if (erroArquivoPlanilha({ tamanho: file?.size }) === "tamanho")
+    throw new Error(traduzirSalvo("comum.arquivo_grande"));
   let XLSX;
   try { XLSX = await carregarXLSX(); } catch { throw new Error(traduzirSalvo("comum.excel_indisponivel")); }
   return new Promise((resolve, reject) => {
@@ -794,6 +815,8 @@ export async function lerExcel(file) {
         const rows = XLSX.utils.sheet_to_json(ws, { defval: "", raw: false });
         const uteis = (rows||[]).filter(r=>Object.values(r).some(v=>String(v||"").trim()!==""));
         if(!uteis.length) { reject(new Error(traduzirSalvo("comum.arquivo_vazio"))); return; }
+        const erroTeto = erroArquivoPlanilha({ linhas: uteis.length, colunas: Object.keys(uteis[0]||{}).length });
+        if (erroTeto) { reject(new Error(traduzirSalvo(erroTeto === "linhas" ? "comum.arquivo_linhas" : "comum.arquivo_colunas"))); return; }
         const cabecalhos = Object.keys(uteis[0]||{});
         if(!cabecalhoImportacaoValido(cabecalhos)) { reject(new Error(traduzirSalvo("comum.formato_nao_reconhecido", { cols: cabecalhos.join(", ")||"—" }))); return; }
         uteis.forEach(r=>{ if(r.id!==undefined&&r.id!==""){ ["id_jogador","id_adversario","id_campo","id_temporada","id_partida","id_time_interno","id_evento"].forEach(k=>{ if(r[k]===undefined||r[k]==="") r[k]=r.id; }); } });
@@ -808,9 +831,15 @@ export async function lerExcel(file) {
 export function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
   const { t } = useIdioma();
   const inputRef = React.useRef();
+  const [exportando, setExportando] = useState(false);
+  const exportarUmaVez = async () => {
+    if (exportando || loadingImport) return;
+    setExportando(true);
+    try { await onExportar(); } finally { setExportando(false); }
+  };
   return (
     <div style={{ display:"flex", gap:8 }}>
-      <button onClick={onExportar} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
+      <button onClick={exportarUmaVez} disabled={exportando || loadingImport} aria-busy={exportando || undefined} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:(exportando||loadingImport)?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📥 {t("comum.exportar")} / {t("comum.modelo")}
       </button>
       <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
@@ -841,7 +870,17 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
   const { t } = useIdioma();
   const refModal = React.useRef(null);
   const tituloId = React.useId();
-  useModalAcessivel(refModal, onClose, !!resultado);
+  // v1.77: importação em curso não fecha (fechar e reimportar duplicava)
+  // e confirmar é uma vez só, mesmo se o pai esquecer o estado salvando.
+  const [confirmando, setConfirmando] = useState(false);
+  const ocupado = !!salvando || confirmando;
+  const fechar = () => { if (!ocupado) onClose(); };
+  const confirmarUmaVez = async () => {
+    if (ocupado) return;
+    setConfirmando(true);
+    try { await onConfirmar(); } finally { setConfirmando(false); }
+  };
+  useModalAcessivel(refModal, fechar, !!resultado);
   if (!resultado) return null;
   const { erros, validos, mensagem, resumo } = resultado;
   const temErros = (erros && erros.length > 0) || !validos;
@@ -852,7 +891,7 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
           <span id={tituloId} style={{ fontWeight:700, fontSize:16, textTransform:"uppercase", color:temErros?"#FF9E94":"#81C784" }}>
             {temErros?t("comum.nada_importar"):`✅ ${t("comum.pronto_importar")}`}
           </span>
-          <button onClick={onClose} aria-label={t("comum.fechar")} style={{ background:"none", border:"none", color:"#A8C3B2", fontSize:20, cursor:"pointer", minWidth:44, minHeight:44 }}>✕</button>
+          <button onClick={fechar} disabled={ocupado} aria-label={t("comum.fechar")} style={{ background:"none", border:"none", color:"#A8C3B2", fontSize:20, cursor:ocupado?"not-allowed":"pointer", minWidth:44, minHeight:44 }}>✕</button>
         </div>
         <div style={{ padding:20, overflowY:"auto", display:"flex", flexDirection:"column", gap:16 }}>
           {temErros ? (
@@ -863,9 +902,9 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
               </div>
               {resultado._parcial && validos > 0 && (
                 <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
-                  <button onClick={onClose} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
-                  <button onClick={onConfirmar} disabled={salvando} style={{ background:"#E8A020", border:"none", borderRadius:8, padding:"9px 18px", color:"#0B3D2E", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:salvando?"not-allowed":"pointer", textTransform:"uppercase" }}>
-                    {salvando?t("comum.importando"):t("link.tentar_novo")}
+                  <button onClick={fechar} disabled={ocupado} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
+                  <button onClick={confirmarUmaVez} disabled={ocupado} aria-busy={ocupado || undefined} style={{ background:"#E8A020", border:"none", borderRadius:8, padding:"9px 18px", color:"#0B3D2E", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>
+                    {ocupado?t("comum.importando"):t("link.tentar_novo")}
                   </button>
                 </div>
               )}
@@ -885,9 +924,9 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
                 <div style={{ fontSize:12, color:"#A8C3B2" }}>{resumo ? t("comum.resumo_upd_new", resumo) : mensagem}</div>
               </div>
               <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
-                <button onClick={onClose} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
-                <button onClick={onConfirmar} disabled={salvando} style={{ background:"#E8A020", border:"none", borderRadius:8, padding:"9px 18px", color:"#0B3D2E", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:salvando?"not-allowed":"pointer", textTransform:"uppercase" }}>
-                  {salvando?t("comum.importando"):t("comum.confirmar")}
+                <button onClick={fechar} disabled={ocupado} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
+                <button onClick={confirmarUmaVez} disabled={ocupado} aria-busy={ocupado || undefined} style={{ background:"#E8A020", border:"none", borderRadius:8, padding:"9px 18px", color:"#0B3D2E", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>
+                  {ocupado?t("comum.importando"):t("comum.confirmar")}
                 </button>
               </div>
             </>
@@ -980,10 +1019,23 @@ export function EstadoVazio({ icone, titulo, texto, acaoLabel, onAcao }) {
   );
 }
 export function Btn({ children, variant = "primary", onClick, disabled, style: s = {}, type = "button" }) {
-  const bg = disabled ? C.surf2 : variant === "primary" ? C.gold : variant === "danger" ? C.lossBg : C.surf2;
-  const color = disabled ? C.dim : variant === "primary" ? "#0B3D2E" : variant === "danger" ? "#FFFFFF" : C.cream;
+  // v1.77: trava de reentrada desde o primeiro clique — ação assíncrona
+  // desabilita o próprio botão até terminar (duplo clique não duplica
+  // escrita nem dispara confirmação concorrente).
+  const [ocupado, setOcupado] = useState(false);
+  const travado = disabled || ocupado;
+  const bg = travado ? C.surf2 : variant === "primary" ? C.gold : variant === "danger" ? C.lossBg : C.surf2;
+  const color = travado ? C.dim : variant === "primary" ? "#0B3D2E" : variant === "danger" ? "#FFFFFF" : C.cream;
+  const clicar = async (e) => {
+    if (travado || !onClick) return;
+    const r = onClick(e);
+    if (r && typeof r.then === "function") {
+      setOcupado(true);
+      try { await r; } finally { setOcupado(false); }
+    }
+  };
   return (
-    <button type={type} onClick={onClick} disabled={disabled} style={{ background: bg, color, border: "none", borderRadius: 8, padding: "9px 18px", fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: disabled ? "not-allowed" : "pointer", textTransform: "uppercase", letterSpacing: "0.06em", transition: "opacity 0.15s", ...s }}>
+    <button type={type} onClick={clicar} disabled={travado} aria-busy={ocupado || undefined} style={{ background: bg, color, border: "none", borderRadius: 8, padding: "9px 18px", fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: travado ? "not-allowed" : "pointer", textTransform: "uppercase", letterSpacing: "0.06em", transition: "opacity 0.15s", ...s }}>
       {children}
     </button>
   );
@@ -1047,16 +1099,34 @@ export function Toast({ msg, type, onClose }) {
     </div>
   );
 }
-export function Modal({ title, children, onClose, size = "md" }) {
+export function Modal({ title, children, onClose, size = "md", bloqueado = false }) {
   const { t } = useIdioma();
   const ref = React.useRef(null);
   const titleId = React.useId();
   const larguras = { sm: 420, md: 560, lg: 760 };
+  // v1.77: fechar não perde alteração em silêncio. Campo mexido e
+  // diferente do valor ao focar pela 1ª vez = sujo; fechar pede
+  // confirmação dentro do próprio modal. bloqueado (salvando) nem fecha.
+  const fotoRef = React.useRef(null);
+  const mexeuRef = React.useRef(false);
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  const lerCampos = () => [...(ref.current?.querySelectorAll("input, select, textarea") || [])]
+    .filter(el => el.type !== "search" && !el.dataset.semGuarda)
+    .map(el => el.type === "checkbox" || el.type === "radio" ? String(el.checked) : String(el.value ?? ""));
+  const tentarFechar = () => {
+    if (bloqueado) return;
+    if (mexeuRef.current && fotoRef.current
+        && JSON.stringify(lerCampos()) !== JSON.stringify(fotoRef.current)) {
+      setConfirmarDescarte(true);
+      return;
+    }
+    onClose();
+  };
   // v1.69: foco inicial, armadilha de Tab, Escape e devolução de foco.
-  useModalAcessivel(ref, onClose);
+  useModalAcessivel(ref, tentarFechar);
 
   return (
-    <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} className="ndc-modal-overlay"
+    <div onClick={(e) => { if (e.target === e.currentTarget) tentarFechar(); }} className="ndc-modal-overlay"
       style={{ position: "fixed", inset: 0, background: "#00000088", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 500, padding: 24 }}>
       <style>{`
         @media(max-width:768px){
@@ -1066,12 +1136,26 @@ export function Modal({ title, children, onClose, size = "md" }) {
         }
       `}</style>
       <Card className="ndc-modal-card" style={{ width: "100%", maxWidth: larguras[size] || 560, maxHeight: "90vh", overflowY: "auto" }}>
-        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline: "none" }} className="ndc-modal-card-inner">
+        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline: "none" }} className="ndc-modal-card-inner"
+          onFocusCapture={() => { if (!fotoRef.current) fotoRef.current = lerCampos(); }}
+          onInputCapture={() => { mexeuRef.current = true; }}
+          onChangeCapture={() => { mexeuRef.current = true; }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: `1px solid ${C.border}` }}>
             <span id={titleId} style={{ fontWeight: 700, fontSize: 16, textTransform: "uppercase", letterSpacing: "0.06em" }}>{title}</span>
-            <button className="ndc-modal-fechar" onClick={onClose} aria-label={t("comum.fechar")} style={{ background: "none", border: "none", color: C.dim, fontSize: 20, cursor: "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
+            <button className="ndc-modal-fechar" onClick={tentarFechar} disabled={bloqueado} aria-label={t("comum.fechar")} style={{ background: "none", border: "none", color: C.dim, fontSize: 20, cursor: bloqueado ? "not-allowed" : "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
           </div>
-          <div style={{ padding: 20 }}>{children}</div>
+          <div style={{ padding: 20 }}>
+            {confirmarDescarte && (
+              <div role="alert" style={{ background: "#E5393522", border: "1px solid #E5393555", borderRadius: 8, padding: "12px 16px", marginBottom: 16 }}>
+                <div style={{ color: "#FF9E94", fontWeight: 700, marginBottom: 10 }}>⚠️ {t("comum.descartar_alteracoes")}</div>
+                <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                  <Btn variant="secondary" onClick={() => setConfirmarDescarte(false)}>{t("comum.continuar_editando")}</Btn>
+                  <Btn variant="danger" onClick={() => { setConfirmarDescarte(false); onClose(); }}>{t("comum.descartar")}</Btn>
+                </div>
+              </div>
+            )}
+            {children}
+          </div>
         </div>
       </Card>
     </div>
@@ -1100,8 +1184,22 @@ export function useToast() {
 export function useConfirm() {
   const { t } = useIdioma();
   const [estado, setEstado] = useState(null); // { msg, resolve, titulo?, perigoso?, textoOk? }
-  const confirmar = (msg, opts = {}) => new Promise((resolve) => setEstado({ msg, resolve, ...opts }));
-  const responder = (ok) => { const e = estado; setEstado(null); e?.resolve(ok); };
+  const estadoRef = React.useRef(null);
+  // v1.77: segunda confirmação resolve a anterior com false — nenhuma
+  // Promise fica pendurada esperando um diálogo que já foi trocado.
+  const confirmar = (msg, opts = {}) => new Promise((resolve) => {
+    estadoRef.current?.resolve(false);
+    const novo = { msg, resolve, ...opts };
+    estadoRef.current = novo;
+    setEstado(novo);
+  });
+  const responder = (ok) => {
+    const e = estadoRef.current;
+    estadoRef.current = null;
+    setEstado(null);
+    e?.resolve(ok);
+  };
+  React.useEffect(() => () => { estadoRef.current?.resolve(false); estadoRef.current = null; }, []);
 
   const dialogo = estado ? (
     <Modal title={estado.titulo || t("comum.confirmar")} onClose={() => responder(false)} size="sm">
@@ -1166,21 +1264,34 @@ export function useQuery(fetcher, deps = []) {
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
   const _seq = useRef(0);
-  const load = useCallback(async () => {
+  const _emCurso = useRef(null);
+  const load = useCallback(() => {
+    // v1.77: reload concorrente é a mesma leitura (dedup); dado anterior
+    // fica na tela durante o reload (refreshing) e erro de reload NÃO
+    // zera o dado — erro nunca vira vazio/zerado.
+    if (_emCurso.current) return _emCurso.current;
     const seq = ++_seq.current;
     setLoading(true); setError(null);
-    try {
-      const r = await fetcher();
-      if (_seq.current === seq) { setData(r); _leiturasFalhadas.delete(load); _avisarLeitura(); }
-      return r;
-    } catch (e) {
-      if (_seq.current === seq) { setError(e.message); _leiturasFalhadas.add(load); _avisarLeitura(); }
-      return null;
-    } finally { if (_seq.current === seq) setLoading(false); }
+    _emCurso.current = (async () => {
+      try {
+        const r = await fetcher();
+        if (_seq.current === seq) { setData(r); _leiturasFalhadas.delete(load); _avisarLeitura(); }
+        return r;
+      } catch (e) {
+        if (_seq.current === seq) { setError(e.message); _leiturasFalhadas.add(load); _avisarLeitura(); }
+        return null;
+      } finally {
+        if (_seq.current === seq) setLoading(false);
+        _emCurso.current = null;
+      }
+    })();
+    return _emCurso.current;
   }, deps);
+  // Troca de dependência (ex.: outro time) limpa: dado do anterior não
+  // pode aparecer como se fosse do novo.
   useEffect(() => { setData(null); load(); }, [load]);
   useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
-  return { data, loading, error, reload: load };
+  return { data, loading, refreshing: loading && data !== null, error, reload: load };
 }
 export function ErroLeitura({ onRetry }) {
   const { t } = useIdioma();
