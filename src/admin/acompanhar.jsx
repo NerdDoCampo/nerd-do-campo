@@ -51,13 +51,13 @@ export function TourBoasVindas({ ehTurmaFechada, onFechar, onIr }) {
 // ── Escolha do modo de registro de gols (simples × detalhado) ──
 // Aparece quando o time ainda não definiu o modo (modo_gol nulo).
 // Neutro entre as opções; avisa que pode ser alterado depois.
-export function EscolherModoGol({ idTime, time, show, onDefinido, compacto }) {
+export function EscolherModoGol({ idTime, time, show, onDefinido, compacto, readOnly }) {
   const { t: tr } = useIdioma();
   const [salvando, setSalvando] = useState(false);
   const [definido, setDefinido] = useState(null);
   // Some na hora ao escolher: quem renderiza decide por time.modo_gol, que é
   // dado velho até o pai recarregar — sem este estado o card permanecia.
-  if (definido || time?.modo_gol) return null;
+  if (readOnly || definido || time?.modo_gol) return null;
   async function definir(modo) {
     setSalvando(true);
     try {
@@ -220,7 +220,7 @@ export function AniversariantesDoMes({ idTime }) {
   );
 }
 
-export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido }) {
+export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDefinido, readOnly }) {
   const { t } = useIdioma();
   const { cidades, campos, posicoes, adversarios, jogadores, temporadas, partidas, ehTurmaFechada, timesInternos, encontros } = dados;
   // Ao trocar de time as queries voltam a null (useQuery limpa o dado velho).
@@ -323,7 +323,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
 
       {/* Escolha do modo de registro de gols (só para times normais que ainda não definiram) */}
       {!ehTurmaFechada && time && !time.modo_gol && (
-        <EscolherModoGol idTime={idTime} time={time} show={show} onDefinido={onModoGolDefinido} />
+        <EscolherModoGol idTime={idTime} time={time} show={show} onDefinido={onModoGolDefinido} readOnly={readOnly} />
       )}
 
       {/* ── Card herói: o próximo compromisso do time ── */}
@@ -430,7 +430,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
             <div style={{ fontWeight:800, fontSize:16, color:C.cream, marginBottom:4 }}>{t("inicio.gostando")}</div>
             <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>{t("inicio.deixe_avaliacao")}</div>
           </div>
-          <Btn onClick={() => onNavegar("avaliar")} style={{ fontSize:13, whiteSpace:"nowrap" }}>{t("inicio.avaliar_app")}</Btn>
+          <Btn onClick={() => onNavegar("avaliar")} disabled={readOnly} style={{ fontSize:13, whiteSpace:"nowrap" }}>{readOnly ? t("comum.somente_leitura") : t("inicio.avaliar_app")}</Btn>
         </div>
       </Card>
     </div>
@@ -442,7 +442,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
 
       {/* Escolha do modo de registro de gols (só para times normais que ainda não definiram) */}
       {!ehTurmaFechada && time && !time.modo_gol && (
-        <EscolherModoGol idTime={idTime} time={time} show={show} onDefinido={onModoGolDefinido} />
+        <EscolherModoGol idTime={idTime} time={time} show={show} onDefinido={onModoGolDefinido} readOnly={readOnly} />
       )}
 
       {/* Header de boas-vindas */}
@@ -570,7 +570,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
             <div style={{ fontWeight:800, fontSize:16, color:C.cream, marginBottom:4 }}>{t("inicio.gostando")}</div>
             <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>{t("inicio.deixe_avaliacao")}</div>
           </div>
-          <Btn onClick={() => onNavegar("avaliar")} style={{ fontSize:13, whiteSpace:"nowrap" }}>{t("inicio.avaliar_app")}</Btn>
+          <Btn onClick={() => onNavegar("avaliar")} disabled={readOnly} style={{ fontSize:13, whiteSpace:"nowrap" }}>{readOnly ? t("comum.somente_leitura") : t("inicio.avaliar_app")}</Btn>
         </div>
       </Card>
     </div>
@@ -582,7 +582,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
 // CONTROLE DE MENSALIDADES
 // ══════════════════════════════════════════════════════════════
 
-export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
+export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, readOnly }) {
   const { t } = useIdioma();
   const [nota, setNota] = useState(0);
   const [hover, setHover] = useState(0);
@@ -659,7 +659,7 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
           <button key={n} type="button" role="radio" aria-checked={nota === n} data-estrela={n}
             tabIndex={nota === n || (!nota && n === 1) ? 0 : -1}
             aria-label={t("avaliar.estrela_aria", { n })}
-            onClick={() => setNota(n)} onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)}
+            disabled={readOnly} onClick={() => setNota(n)} onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)}
             onFocus={() => setHover(n)} onBlur={() => setHover(0)}
             style={{ background:"none", border:"none", padding:"0 3px", minWidth:44, minHeight:44, fontSize:44, lineHeight:1, cursor:"pointer", color: n <= estrelaAtiva ? C.gold : C.border, transition:"color .1s" }}>
             <span aria-hidden="true">★</span>
@@ -669,13 +669,13 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
       <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>{nota ? t("avaliar.deu_nota", { n: nota }) : t("avaliar.toque_estrelas")}</div>
 
       <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>{t("avaliar.experiencia")}</div>
-      <textarea value={texto} onChange={e => setTexto(e.target.value.slice(0,500))} rows={4}
+      <textarea disabled={readOnly} value={texto} onChange={e => setTexto(e.target.value.slice(0,500))} rows={4}
         placeholder={t("avaliar.placeholder")}
         style={{ width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"14px 16px", resize:"vertical", boxSizing:"border-box", lineHeight:1.5 }}/>
       <div style={{ fontSize:11, color:C.dim, textAlign:"right", marginTop:4, marginBottom:22 }}>{texto.length} / 500</div>
 
       <label style={{ display:"flex", alignItems:"flex-start", gap:12, background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, padding:16, marginBottom:14, cursor:"pointer" }}>
-        <input type="checkbox" checked={publicar} onChange={e => setPublicar(e.target.checked)} style={{ width:20, height:20, marginTop:2, flexShrink:0, accentColor:C.gold }}/>
+        <input type="checkbox" disabled={readOnly} checked={publicar} onChange={e => setPublicar(e.target.checked)} style={{ width:20, height:20, marginTop:2, flexShrink:0, accentColor:C.gold }}/>
         <div style={{ fontSize:13, color:C.cream, lineHeight:1.5 }}>
           <b style={{ color:C.gold }}>{t("avaliar.publicar")}</b><br/>
           {t("avaliar.publicar_desc")}
@@ -695,7 +695,7 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado }) {
       </div>
 
       <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
-        <Btn onClick={enviar} disabled={enviando || !texto.trim() || !nota}>{enviando ? t("login.enviando") : t("avaliar.enviar")}</Btn>
+        <Btn onClick={enviar} disabled={readOnly || enviando || !texto.trim() || !nota}>{readOnly ? t("comum.somente_leitura") : enviando ? t("login.enviando") : t("avaliar.enviar")}</Btn>
       </div>
     </Card>
   );
@@ -1111,7 +1111,7 @@ export function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href={manualDoIdioma(idioma, "1.81.1")} target="_blank" rel="noopener noreferrer"
+        <a href={manualDoIdioma(idioma, "1.81.2")} target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,

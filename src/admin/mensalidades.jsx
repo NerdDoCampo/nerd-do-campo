@@ -371,8 +371,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                       onClick={() => marcarPago(j)}>{tr("mensal.pago_btn")}</Btn>
                   )}
                   <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }}
-                    onClick={() => !readOnly && abrirModal(j)}
-                    disabled={readOnly}>
+                    onClick={() => abrirModal(j)}>
                     {readOnly ? tr("comum.ver") : tr("comum.detalhes")}
                   </Btn>
                 </td>
@@ -518,7 +517,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
         </Card>
       )}
 
-      {modalMarco && (
+      {!readOnly && modalMarco && (
         <Modal title={tr("mensal.marco_titulo")} onClose={()=>setModalMarco(false)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>{tr("mensal.marco_desc")}</div>
@@ -548,7 +547,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
               <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:8 }}>{tr("comum.status")}</div>
               <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
                 {Object.entries(STATUS_CFG).map(([k,v]) => (
-                  <button key={k} onClick={() => {
+                  <button key={k} disabled={readOnly} onClick={() => {
                     setFP("status", k);
                     if (k === "pago") { setFP("valor_pago", formPag.valor_esperado); if(!formPag.data_pagamento) setFP("data_pagamento", hojeLocalYMD()); }
                     if (k === "isento") { setFP("valor_pago", 0); }
@@ -567,18 +566,18 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
             {/* Valores */}
             {formPag.status !== "isento" && (
               <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-                <Input label={tr("mensal.valor_esperado_rs")} type="number" min="0" step="0.01"
+                <Input label={tr("mensal.valor_esperado_rs")} type="number" min="0" step="0.01" disabled={readOnly}
                   value={formPag.valor_esperado||""} onChange={e => setFP("valor_esperado", e.target.value)}/>
                 <Input label={formPag.status==="parcial" ? tr("mensal.valor_pago_parcial_rs") : tr("mensal.valor_pago_rs")}
-                  type="number" min="0" step="0.01"
+                  type="number" min="0" step="0.01" disabled={readOnly}
                   value={formPag.valor_pago||""} onChange={e => setFP("valor_pago", e.target.value)}/>
               </div>
             )}
             {formPag.status !== "isento" && formPag.status !== "nao_pago" && (
-              <Input label={tr("mensal.data_pagamento")} type="date"
+              <Input label={tr("mensal.data_pagamento")} type="date" disabled={readOnly}
                 value={formPag.data_pagamento||""} onChange={e => setFP("data_pagamento", e.target.value)}/>
             )}
-            <Input label={tr("comum.observacoes")} value={formPag.observacoes||""}
+            <Input label={tr("comum.observacoes")} disabled={readOnly} value={formPag.observacoes||""}
               onChange={e => setFP("observacoes", e.target.value)}/>
             {/* Saldo do mês + saldo total do jogador (parcial/crédito) */}
             {formPag.status !== "isento" && (() => {

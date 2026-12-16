@@ -664,7 +664,7 @@ function AdminAppConteudo() {
             </div>
           )}
           {/* Badge somente leitura */}
-          {menu !== "inicio" && menu !== "app" && menu !== "dicas" && menu !== "ajuda" && !canEdit(menu) && (
+          {menu !== "inicio" && menu !== "app" && menu !== "dicas" && menu !== "ajuda" && menu !== "indique" && !canEdit(menu) && (
             <div style={{ background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:8,
               padding:"8px 16px", marginBottom:16, display:"flex", alignItems:"center", gap:8, fontSize:12 }}>
               <span style={{ fontSize:16 }}>👁️</span>
@@ -684,6 +684,7 @@ function AdminAppConteudo() {
               time={time}
               show={show}
               onModoGolDefinido={() => reloadTimes && reloadTimes()}
+              readOnly={!canEdit("inicio")}
             />)}
           {mostrarTour && <TourBoasVindas ehTurmaFechada={ehTurmaFechada} onFechar={fecharTour} onIr={setMenu} />}
           {menu === "app" && (
@@ -709,7 +710,7 @@ function AdminAppConteudo() {
           {menu === "partidas" && !ehTurmaFechada && !partida && !novaPartida && temporadaSel && (<>
             {secTitle(t("menu.partidas"))}
             <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={selecionarTemporada}/>
-            <ListaPartidasWrapper temporada={temporadaSel} onSelect={p=>{setPartida(p);}} onNova={()=>setNovaPartida(true)} show={show} />
+            <ListaPartidasWrapper temporada={temporadaSel} onSelect={p=>{setPartida(p);}} onNova={()=>setNovaPartida(true)} show={show} readOnly={!canEdit("partidas")} />
           </>)}
 
           {menu === "partidas" && !ehTurmaFechada && novaPartida && temporadaSel && (<>
@@ -744,7 +745,7 @@ function AdminAppConteudo() {
           {menu === "tiposmov"      && (<CrudTiposMov idTime={idTime} show={show} readOnly={!canEdit("tiposmov")}/>)}
           {menu === "dicas"         && (<PaginaDicas ehTurmaFechada={ehTurmaFechada}/>)}
           {menu === "indique"       && (<PaginaIndique show={show}/>)}
-          {menu === "avaliar"       && (<PaginaAvaliar idTime={idTime} meusTimes={meusTimes} session={session} show={show} onEnviado={() => {}}/>)}
+          {menu === "avaliar"       && (<PaginaAvaliar idTime={idTime} meusTimes={meusTimes} session={session} show={show} onEnviado={() => {}} readOnly={!canEdit("avaliar")}/>)}
           {menu === "ajuda"         && (<PaginaAjuda/>)}
           {menu === "time"        && (<>{secTitle(t("tela.config_time"))}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} /></>)}
           </>)}

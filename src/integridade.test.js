@@ -116,3 +116,28 @@ describe("P0 + vitrine v1.81.1 (escopo v1.80.2)", () => {
     expect(ler("src/App.jsx")).toContain('sessionStorage.removeItem("ndc_token")');
   });
 });
+
+describe("demo somente leitura honesta v1.81.2 (bateria v1.81.1)", () => {
+  test("placar da ficha travado com aviso em somente leitura", () => {
+    const jogos = ler("src/admin/jogos.jsx");
+    expect(jogos).toContain('disabled={savingPlacar || readOnly}');
+    expect(jogos).toContain('readOnly ? tr("comum.somente_leitura") : tr("jogos.salvar_placar")');
+    expect(jogos).toContain("{!readOnly && <Btn onClick={onNova}>");
+  });
+  test("importar/upload somem em somente leitura, exportar fica", () => {
+    const comp = ler("src/admin/compartilhado.jsx");
+    expect(comp).toContain("function BotoesImportExport({ onExportar, onImportar, loadingImport, readOnly = false })");
+    expect(comp).toContain("function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readOnly = false })");
+    expect(comp).toContain("if (!resultado || readOnly) return null;");
+    for (const arq of ["src/admin/cadastros.jsx", "src/admin/configuracao.jsx", "src/admin/encontros.jsx", "src/admin/jogos.jsx"]) {
+      expect(ler(arq)).toContain("readOnly={readOnly}");
+    }
+  });
+  test("configuração, avaliar e modo de gol travados; editar jogador vira ver", () => {
+    expect(ler("src/admin/configuracao.jsx")).toContain('<ImageUpload readOnly={readOnly}');
+    expect(ler("src/admin/acompanhar.jsx")).toContain("if (readOnly || definido || time?.modo_gol) return null;");
+    expect(ler("src/admin/acompanhar.jsx")).toContain("disabled={readOnly || enviando");
+    expect(ler("src/admin/cadastros.jsx")).toContain('readOnly ? t("comum.ver") : t("comum.editar")');
+    expect(ler("src/Admin.jsx")).toContain('readOnly={!canEdit("avaliar")}');
+  });
+});

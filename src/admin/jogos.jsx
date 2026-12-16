@@ -4,7 +4,7 @@ import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, mon
 import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 
-export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow }) {
+export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow, readOnly = false }) {
   const { t: tr } = useIdioma();
   const { data: partidas, loading, reload } = useQuery(
     () => api.get(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,observacoes,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome),participacao(id_partida,titular,id_jogador,gols,gols_contra,posicao(id_posicao,id_posicao_pai,ordem))&order=data.asc`),
@@ -198,8 +198,9 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
               } catch(e) { onShow(e.message, "error"); } finally { setLoadingImportPartida(false); }
             }}
             loadingImport={loadingImportPartida}
+            readOnly={readOnly}
           />
-          <Btn onClick={onNova}>{tr("jogos.nova_partida_btn")}</Btn>
+          {!readOnly && <Btn onClick={onNova}>{tr("jogos.nova_partida_btn")}</Btn>}
         </div>
       </div>
 
@@ -223,7 +224,7 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
           </div>
         </Card>
       )}
-      <ModalImportacao resultado={resultadoImportPartida} onClose={() => setResultadoImportPartida(null)} onConfirmar={confirmarImportPartidas} salvando={false}/>
+      <ModalImportacao resultado={resultadoImportPartida} onClose={() => setResultadoImportPartida(null)} onConfirmar={confirmarImportPartidas} salvando={false} readOnly={readOnly}/>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {lista.map(p => {
           const res = resultado(p);
@@ -267,7 +268,7 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
 export function ListaPartidasWrapper({ temporada, onSelect, onNova, show, readOnly }) {
   const { data: adversarios } = useQuery(() => temporada?.id_time ? api.get(`adversario?id_time=eq.${temporada.id_time}&select=id_adversario,nome,id_campo,id_cidade,data_fim,contato,observacoes,id_time&order=nome.asc`) : Promise.resolve([]), [temporada]);
   const { data: campos }      = useQuery(() => temporada?.id_time ? api.get(`campo?id_time=eq.${temporada.id_time}&select=id_campo,nome,endereco,id_cidade,data_fim,observacoes,id_time,link_local&order=nome.asc`) : Promise.resolve([]), [temporada]);
-  return <ListaPartidas temporada={temporada} onSelect={onSelect} onNova={onNova} adversarios={adversarios} campos={campos} show={show}/>;
+  return <ListaPartidas temporada={temporada} onSelect={onSelect} onNova={onNova} adversarios={adversarios} campos={campos} show={show} readOnly={readOnly}/>;
 }
 
 // ── FORM NOVA PARTIDA ─────────────────────────────────────────
@@ -338,23 +339,23 @@ export function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = fal
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <Toast {...(toast || { msg: null })} onClose={close} />
       <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Input label={tr("jogos.data_obrigatoria_label")} type="date" value={form.data} onChange={e => set("data", e.target.value)} />
-        <Input label={tr("jogos.horario_obrigatorio_label")} type="time" value={form.horario} onChange={e => set("horario", e.target.value)} />
+        <Input label={tr("jogos.data_obrigatoria_label")} type="date" disabled={readOnly} value={form.data} onChange={e => set("data", e.target.value)} />
+        <Input label={tr("jogos.horario_obrigatorio_label")} type="time" disabled={readOnly} value={form.horario} onChange={e => set("horario", e.target.value)} />
       </div>
-      <Select label={tr("jogos.adversario_opcional_label")} value={form.id_adversario} onChange={e => set("id_adversario", e.target.value)}>
+      <Select label={tr("jogos.adversario_opcional_label")} disabled={readOnly} value={form.id_adversario} onChange={e => set("id_adversario", e.target.value)}>
         <option value="">{tr("jogos.procurando_adversario")}</option>
         {(adversarios || []).map(a => <option key={a.id_adversario} value={a.id_adversario}>{a.nome}</option>)}
       </Select>
-      <Select label={tr("jogos.local_label")} value={form.em_casa} onChange={e => set("em_casa", e.target.value)}>
+      <Select label={tr("jogos.local_label")} disabled={readOnly} value={form.em_casa} onChange={e => set("em_casa", e.target.value)}>
         <option value="S">{tr("jogos.em_casa")}</option>
         <option value="N">{tr("jogos.fora")}</option>
       </Select>
-      <Select label={tr("jogos.campo_obrigatorio_label")} value={form.id_campo} onChange={e => selecionarCampo(e.target.value)}>
+      <Select label={tr("jogos.campo_obrigatorio_label")} disabled={readOnly} value={form.id_campo} onChange={e => selecionarCampo(e.target.value)}>
         <option value="">{tr("comum.selecione")}</option>
         {(campos || []).map(c => <option key={c.id_campo} value={c.id_campo}>{c.nome}</option>)}
       </Select>
-      <Input label={tr("comum.observacoes")} value={form.observacoes} onChange={e => set("observacoes", e.target.value)} placeholder={tr("jogos.obs_placeholder")} />
-      <Input label={tr("comum.link_local_opcional")} value={form.link_local} onChange={e => set("link_local", e.target.value)} placeholder="https://maps.google.com/..." />
+      <Input label={tr("comum.observacoes")} disabled={readOnly} value={form.observacoes} onChange={e => set("observacoes", e.target.value)} placeholder={tr("jogos.obs_placeholder")} />
+      <Input label={tr("comum.link_local_opcional")} disabled={readOnly} value={form.link_local} onChange={e => set("link_local", e.target.value)} placeholder="https://maps.google.com/..." />
       <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 8 }}>
         <Btn variant="secondary" onClick={onCancelar}>{tr("comum.cancelar")}</Btn>
         <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? tr("comum.salvando") : readOnly ? tr("comum.somente_leitura") : tr("jogos.criar_partida")}</Btn>
@@ -1415,13 +1416,13 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
         <Card style={{ padding: "20px 24px" }}>
           <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700, marginBottom: 16 }}>{tr("jogos.placar_final")}</div>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
-            <Input label={tr("jogos.gols_marcados_label")} type="number" min="0" value={placar.gols_marcados}
+            <Input label={tr("jogos.gols_marcados_label")} type="number" min="0" disabled={readOnly} value={placar.gols_marcados}
               onChange={e => setPlacar(p => ({ ...p, gols_marcados: e.target.value }))} style={{ width: 140 }} />
             <div style={{ fontSize: 28, fontWeight: 800, color: C.dim, marginBottom: 2 }}>×</div>
-            <Input label={tr("jogos.gols_sofridos_label")} type="number" min="0" value={placar.gols_sofridos}
+            <Input label={tr("jogos.gols_sofridos_label")} type="number" min="0" disabled={readOnly} value={placar.gols_sofridos}
               onChange={e => setPlacar(p => ({ ...p, gols_sofridos: e.target.value }))} style={{ width: 140 }} />
-            <Btn onClick={salvarPlacar} disabled={savingPlacar}>
-              {savingPlacar ? tr("comum.salvando") : tr("jogos.salvar_placar")}
+            <Btn onClick={salvarPlacar} disabled={savingPlacar || readOnly}>
+              {savingPlacar ? tr("comum.salvando") : readOnly ? tr("comum.somente_leitura") : tr("jogos.salvar_placar")}
             </Btn>
           </div>
           {(() => {
@@ -1455,7 +1456,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
             <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>
               {tr((participacoes || []).length === 1 ? "jogos.escalacao_titulo_sing" : "jogos.escalacao_titulo_plur", { n: (participacoes || []).length })}
             </div>
-            <Btn onClick={() => setModalEscalacao(true)}>{tr("jogos.add_jogador_btn")}</Btn>
+            {!readOnly && <Btn onClick={() => setModalEscalacao(true)}>{tr("jogos.add_jogador_btn")}</Btn>}
           </div>
           {(participacoes || []).length === 0
             ? <div style={{ color: C.dim, fontSize: 13 }}>{tr("jogos.nenhum_jogador_add")}</div>
@@ -1475,13 +1476,13 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                         <td data-label="#" style={{ padding: "10px 12px" }}><CamisaCell pa={pa} reload={reloadPart} show={show} readOnly={readOnly} /></td>
                         <td className="td-titulo" style={{ padding: "10px 12px", fontWeight: 700 }}>{pa.jogador?.apelido || pa.jogador?.nome}</td>
                         <td data-label={tr("jogos.col_posicao")} style={{ padding: "10px 12px" }}><PosicaoCell pa={pa} posicoes={posicoes} reload={reloadPart} show={show} readOnly={readOnly} /></td>
-                        <td data-label={tr("jogos.col_titular")} style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="titular" reload={reloadPart} show={show} idTime={idTime} limiteTitulares={limiteTitularesFicha} titularesAtuais={(participacoes||[]).filter(x=>x.titular==="S"&&x.id_jogador>0).length} /></td>
-                        <td data-label={tr("jogos.col_capitao")} style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="capitao" reload={reloadPart} show={show} exclusivo /></td>
-                        <td data-label="🟨" style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_amarelo" reload={reloadPart} show={show} /></td>
-                        <td data-label="🟥" style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_vermelho" reload={reloadPart} show={show} /></td>
-                        <td data-label={tr("jogos.badge_gc")} style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="gols_contra" reload={reloadPart} show={show} /></td>
+                        <td data-label={tr("jogos.col_titular")} style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="titular" reload={reloadPart} show={show} readOnly={readOnly} idTime={idTime} limiteTitulares={limiteTitularesFicha} titularesAtuais={(participacoes||[]).filter(x=>x.titular==="S"&&x.id_jogador>0).length} /></td>
+                        <td data-label={tr("jogos.col_capitao")} style={{ padding: "10px 12px", textAlign: "center" }}><ToggleCell pa={pa} field="capitao" reload={reloadPart} show={show} readOnly={readOnly} exclusivo /></td>
+                        <td data-label="🟨" style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_amarelo" reload={reloadPart} show={show} readOnly={readOnly} /></td>
+                        <td data-label="🟥" style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="cartao_vermelho" reload={reloadPart} show={show} readOnly={readOnly} /></td>
+                        <td data-label={tr("jogos.badge_gc")} style={{ padding: "10px 12px", textAlign: "center" }}><NumCell pa={pa} field="gols_contra" reload={reloadPart} show={show} readOnly={readOnly} /></td>
                         <td className="td-acoes" style={{ padding: "10px 12px" }}>
-                          <button onClick={() => !readOnly && removerParticipacao(pa.id_participacao)} aria-label={tr("jogos.remover_jogador_aria")} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>
+                          {!readOnly && <button onClick={() => removerParticipacao(pa.id_participacao)} aria-label={tr("jogos.remover_jogador_aria")} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>}
                         </td>
                       </tr>
                     ))}
@@ -1517,7 +1518,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
             <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>
               {tr("jogos.gols_titulo", { n: (gols || []).length })}
             </div>
-            <Btn onClick={() => { setEditGol(null); setModalGol(true); }}>{tr("jogos.registrar_gol_btn")}</Btn>
+            {!readOnly && <Btn onClick={() => { setEditGol(null); setModalGol(true); }}>{tr("jogos.registrar_gol_btn")}</Btn>}
           </div>
           {(gols || []).length === 0
             ? <div style={{ color: C.dim, fontSize: 13 }}>{tr("jogos.nenhum_gol")}</div>
@@ -1539,7 +1540,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                         {assist && <span style={{ color: C.win, fontSize: 13, marginLeft: 8 }}>🅰️ {assist.apelido || assist.nome}</span>}
                       </div>
                       <span style={{ color: C.dim, fontSize: 13 }}>{tr("jogos.periodo_minuto", { periodo: g.periodo, minuto: g.minuto })}</span>
-                      <button onClick={() => !readOnly && removerGol(g.id_gol)} aria-label={tr("jogos.remover_gol_aria")} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>
+                      {!readOnly && <button onClick={() => removerGol(g.id_gol)} aria-label={tr("jogos.remover_gol_aria")} style={{ background: "none", border: "none", color: C.loss, cursor: "pointer", fontSize: 16 }}>✕</button>}
                     </div>
                   );
                 })}
@@ -1715,7 +1716,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
       )}
 
       {/* Modais */}
-      {modalSubst && (
+      {!readOnly && modalSubst && (
         <Modal title={tr("jogos.subst_modal_titulo")} onClose={() => setModalSubst(null)} size="sm">
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
             <Select label={tr("jogos.quem_saiu")} value={modalSubst.sai} onChange={e=>setModalSubst(m=>({...m, sai:e.target.value, erro:""}))}>
@@ -1748,7 +1749,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           </div>
         </Modal>
       )}
-      {editDados && (
+      {!readOnly && editDados && (
         <Modal title={tr("jogos.editar_dados_titulo")} onClose={() => setEditDados(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
@@ -1767,7 +1768,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           </div>
         </Modal>
       )}
-      {modalAdv && (
+      {!readOnly && modalAdv && (
         <Modal title={partida.id_adversario || p0.id_adversario ? tr("jogos.trocar_remover_adv_titulo") : tr("jogos.definir_adv_titulo")} onClose={() => setModalAdv(false)}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <Select label={tr("comum.adversario")} value={advSel} onChange={e => setAdvSel(e.target.value)}>
@@ -1782,7 +1783,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           </div>
         </Modal>
       )}
-      {modalMovP && (
+      {!readOnly && modalMovP && (
         <Modal title={tr("jogos.lancar_mov_partida_titulo")} onClose={() => setModalMovP(false)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Select label={tr("jogos.tipo_receita_despesa_label")} value={formMovP.id_tipo_movimento} onChange={e=>setFormMovP(f=>({...f,id_tipo_movimento:e.target.value}))}>
@@ -1806,7 +1807,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           </div>
         </Modal>
       )}
-      {modalEscalacao && (
+      {!readOnly && modalEscalacao && (
         <Modal title={tr("jogos.add_jogador_titulo")} onClose={() => setModalEscalacao(false)}>
           <FormEscalacao
             partida={partida}
@@ -1821,7 +1822,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           />
         </Modal>
       )}
-      {modalGol && (
+      {!readOnly && modalGol && (
         <Modal title={tr("jogos.registrar_gol_titulo")} onClose={() => setModalGol(false)}>
           <FormGol
             partida={partida}
@@ -1838,7 +1839,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
 }
 
 // ── Células editáveis da escalação ────────────────────────────
-export function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteTitulares=null, titularesAtuais=0, idTime=null }) {
+export function ToggleCell({ pa, field, reload, show, readOnly = false, exclusivo = false, limiteTitulares=null, titularesAtuais=0, idTime=null }) {
   const { t: tr } = useIdioma();
   const [val, setVal]     = useState(pa[field]);
   const [saving, setSaving] = useState(false);
@@ -1876,12 +1877,12 @@ export function ToggleCell({ pa, field, reload, show, exclusivo = false, limiteT
     finally { setSaving(false); }
   }
   return (
-    <button onClick={toggle} disabled={saving} aria-pressed={val === "S"} aria-label={field === "titular" ? tr("jogos.col_titular") : tr("jogos.col_capitao")} style={{ background: val === "S" ? C.win + "33" : C.surf2, border: `1px solid ${val === "S" ? C.win : C.border}`, borderRadius: 6, padding: "3px 10px", color: val === "S" ? C.win : C.dim, fontFamily: "inherit", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
+    <button onClick={toggle} disabled={saving || readOnly} aria-pressed={val === "S"} aria-label={field === "titular" ? tr("jogos.col_titular") : tr("jogos.col_capitao")} style={{ background: val === "S" ? C.win + "33" : C.surf2, border: `1px solid ${val === "S" ? C.win : C.border}`, borderRadius: 6, padding: "3px 10px", color: val === "S" ? C.win : C.dim, fontFamily: "inherit", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
       {val === "S" ? tr("comum.sim") : tr("comum.nao")}
     </button>
   );
 }
-export function NumCell({ pa, field, reload, show }) {
+export function NumCell({ pa, field, reload, show, readOnly = false }) {
   const { t: tr } = useIdioma();
   const [val, setVal]     = useState(pa[field] || 0);
   const [saving, setSaving] = useState(false);
@@ -1901,9 +1902,9 @@ export function NumCell({ pa, field, reload, show }) {
   }
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-      <button onClick={() => change(val - 1)} disabled={val <= 0 || saving} aria-label={tr("jogos.diminuir_aria")} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>−</button>
+      <button onClick={() => change(val - 1)} disabled={val <= 0 || saving || readOnly} aria-label={tr("jogos.diminuir_aria")} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>−</button>
       <span style={{ minWidth: 16, textAlign: "center", fontWeight: 700, color: val > 0 ? C.cream : C.dim }}>{val}</span>
-      <button onClick={() => change(val + 1)} disabled={saving} aria-label={tr("jogos.aumentar_aria")} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>+</button>
+      <button onClick={() => change(val + 1)} disabled={saving || readOnly} aria-label={tr("jogos.aumentar_aria")} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>+</button>
     </div>
   );
 }
@@ -2071,13 +2072,13 @@ export function FormEscalacao({ partida, jogadores, posicoes, participacoes, meu
           {tr("jogos.titulares_contador", { atuais: titularesAtuais, limite: numeroTitulares })}{escalacaoCompleta ? tr("jogos.titulares_completa_nota") : ""}
         </div>
       )}
-      <Select label={tr("jogos.jogador_obrigatorio_label")} value={form.id_jogador} onChange={e => set("id_jogador", e.target.value)}>
+      <Select label={tr("jogos.jogador_obrigatorio_label")} disabled={readOnly} value={form.id_jogador} onChange={e => set("id_jogador", e.target.value)}>
         <option value="">{tr("comum.selecione")}</option>
         {disponiveis.map(j => <option key={j.id_jogador} value={j.id_jogador}>#{j.camisa} — {j.apelido || j.nome}</option>)}
       </Select>
       <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Input label={tr("jogos.camisa_label")} value={form.camisa} onChange={e => set("camisa", e.target.value)} />
-        <Select label={tr("jogos.col_posicao")} value={form.id_posicao} onChange={e => set("id_posicao", e.target.value)}>
+        <Input label={tr("jogos.camisa_label")} disabled={readOnly} value={form.camisa} onChange={e => set("camisa", e.target.value)} />
+        <Select label={tr("jogos.col_posicao")} disabled={readOnly} value={form.id_posicao} onChange={e => set("id_posicao", e.target.value)}>
           <option value="">{tr("comum.selecione")}</option>
           {(() => {
             // IDs que são grupos-pai (têm filhas) — esses não são selecionáveis, só organizam.
@@ -2091,10 +2092,10 @@ export function FormEscalacao({ partida, jogadores, posicoes, participacoes, meu
         </Select>
       </div>
       <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Select label={tr("jogos.col_titular")} value={form.titular} onChange={e => set("titular", e.target.value)}>
+        <Select label={tr("jogos.col_titular")} disabled={readOnly} value={form.titular} onChange={e => set("titular", e.target.value)}>
           <option value="S" disabled={escalacaoCompleta}>{escalacaoCompleta ? tr("jogos.sim_completo") : tr("comum.sim")}</option><option value="N">{tr("comum.nao")}</option>
         </Select>
-        <Select label={tr("jogos.col_capitao")} value={form.capitao} onChange={e => set("capitao", e.target.value)}>
+        <Select label={tr("jogos.col_capitao")} disabled={readOnly} value={form.capitao} onChange={e => set("capitao", e.target.value)}>
           <option value="N">{tr("comum.nao")}</option><option value="S">{tr("comum.sim")}</option>
         </Select>
       </div>
@@ -2168,7 +2169,7 @@ export function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOn
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {dialogo}
-      <Select label={tr("jogos.quem_fez_gol_label")} value={form.id_participacao}
+      <Select label={tr("jogos.quem_fez_gol_label")} disabled={readOnly} value={form.id_participacao}
         onChange={e => {
           const v = e.target.value;
           // se o novo autor era o assistente escolhido, limpa a assistência
@@ -2186,19 +2187,19 @@ export function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOn
         </div>
       )}
       <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Select label={tr("jogos.periodo_label")} value={form.periodo} onChange={e => set("periodo", e.target.value)}>
+        <Select label={tr("jogos.periodo_label")} disabled={readOnly} value={form.periodo} onChange={e => set("periodo", e.target.value)}>
           {Array.from({ length: qtdPeriodos }, (_, i) => i + 1).map(n => <option key={n} value={n}>{tr("jogos.periodo_n", { n })}</option>)}
         </Select>
-        <Input label={tr("jogos.minuto_padrao_label", { min: minPorPeriodo })} type="number" min="1" value={form.minuto} onChange={e => set("minuto", e.target.value)} />
+        <Input label={tr("jogos.minuto_padrao_label", { min: minPorPeriodo })} type="number" min="1" disabled={readOnly} value={form.minuto} onChange={e => set("minuto", e.target.value)} />
       </div>
       {!ehAdversario && (
         <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           {form.gol_contra !== "S" && (
-            <Select label={tr("jogos.penalti_label")} value={form.penalti} onChange={e => set("penalti", e.target.value)}>
+            <Select label={tr("jogos.penalti_label")} disabled={readOnly} value={form.penalti} onChange={e => set("penalti", e.target.value)}>
               <option value="N">{tr("comum.nao")}</option><option value="S">{tr("comum.sim")}</option>
             </Select>
           )}
-          <Select label={tr("jogos.gol_contra_label")} value={form.gol_contra}
+          <Select label={tr("jogos.gol_contra_label")} disabled={readOnly} value={form.gol_contra}
             onChange={e => {
               const v = e.target.value;
               // gol contra não é pênalti nem tem assistência: limpa os dois
@@ -2209,7 +2210,7 @@ export function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOn
         </div>
       )}
       {!ehAdversario && form.gol_contra !== "S" && (
-        <Select label={tr("jogos.assistencia_opcional_label")} value={form.id_assistente} onChange={e => set("id_assistente", e.target.value)}>
+        <Select label={tr("jogos.assistencia_opcional_label")} disabled={readOnly} value={form.id_assistente} onChange={e => set("id_assistente", e.target.value)}>
           <option value="">{tr("jogos.sem_assistencia")}</option>
           {assistentesElegiveis.map(pa => <option key={pa.id_participacao} value={pa.id_jogador}>#{pa.camisa} — {pa.jogador?.apelido || pa.jogador?.nome}</option>)}
         </Select>
@@ -2619,7 +2620,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
         </>
       )}
 
-      {modalCoroar && (
+      {!readOnly && modalCoroar && (
         <Modal title={tr("craque.modal_coroar_titulo")} onClose={() => setModalCoroar(false)}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {empatados.length > 1 && (

@@ -334,49 +334,49 @@ export function ConfigTime({ idTime, show, readOnly }) {
         {/* Identidade do Time */}
         <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.identidade")}</div>
         <div className="identidade-row">
-          <ImageUpload label={t("temporada.escudo")} value={form.escudo_url||""} onUpload={url => set("escudo_url", url)} bucket="escudos" nomeArquivo={`time_${form.id_time}`}/>
+          <ImageUpload readOnly={readOnly} label={t("temporada.escudo")} value={form.escudo_url||""} onUpload={url => set("escudo_url", url)} bucket="escudos" nomeArquivo={`time_${form.id_time}`}/>
           <div className="cfg-grid-2">
-            <Input label={t("config.nome_time")} value={form.nome||""} onChange={e => set("nome", e.target.value)}/>
-            <div><Input label={t("config.telefone")} value={form.telefone||""} onChange={e => set("telefone", e.target.value)}/>{form.publico!==false&&<div style={{fontSize:11,color:C.gold,marginTop:4}}>{t("config.telefone_publico")}</div>}</div>
-            <Input label={t("config.data_fundacao")} type="date" value={form.data_fundacao||""} onChange={e => set("data_fundacao", e.target.value)}/>
-            <Select label={t("config.estado_uf")} value={ufSede} onChange={e => { setUfSede(e.target.value); set("id_cidade_sede", ""); }}>
+            <Input disabled={readOnly} label={t("config.nome_time")} value={form.nome||""} onChange={e => set("nome", e.target.value)}/>
+            <div><Input disabled={readOnly} label={t("config.telefone")} value={form.telefone||""} onChange={e => set("telefone", e.target.value)}/>{form.publico!==false&&<div style={{fontSize:11,color:C.gold,marginTop:4}}>{t("config.telefone_publico")}</div>}</div>
+            <Input disabled={readOnly} label={t("config.data_fundacao")} type="date" value={form.data_fundacao||""} onChange={e => set("data_fundacao", e.target.value)}/>
+            <Select disabled={readOnly} label={t("config.estado_uf")} value={ufSede} onChange={e => { setUfSede(e.target.value); set("id_cidade_sede", ""); }}>
               {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
             </Select>
-            <Select label={t("config.cidade_sede")} value={form.id_cidade_sede||""} onChange={e => set("id_cidade_sede", e.target.value)}>
+            <Select disabled={readOnly} label={t("config.cidade_sede")} value={form.id_cidade_sede||""} onChange={e => set("id_cidade_sede", e.target.value)}>
               <option value="">{cidades === null ? t("comum.carregando") : t("comum.selecione")}</option>
               {(cidades||[]).map(c => <option key={c.id_cidade} value={c.id_cidade}>{c.nome}</option>)}
             </Select>
-            <Select label={t("config.campo_principal")} value={form.id_campo||""} onChange={e => set("id_campo", e.target.value)}>
+            <Select disabled={readOnly} label={t("config.campo_principal")} value={form.id_campo||""} onChange={e => set("id_campo", e.target.value)}>
               <option value="">{t("comum.selecione")}</option>
               {(campos||[]).map(c => <option key={c.id_campo} value={c.id_campo}>{c.nome}</option>)}
             </Select>
             <div>
-              <Input label={t("config.valor_mensalidade")} type="number" min="0" step="0.01" value={form.valor_mensalidade||""} onChange={e => set("valor_mensalidade", e.target.value)}/>
+              <Input disabled={readOnly} label={t("config.valor_mensalidade")} type="number" min="0" step="0.01" value={form.valor_mensalidade||""} onChange={e => set("valor_mensalidade", e.target.value)}/>
               {vigencias && form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(valorVigenteAtual) && (
                 <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginTop:8 }}>
-                  <Input label={t("config.vigencia_mes")} type="number" min="1" max="12" value={vigenciaForm.mes} onChange={e=>{ setVigenciaForm(f=>({...f,mes:e.target.value})); setDirty(true); }}/>
-                  <Input label={t("config.vigencia_ano")} type="number" min="2000" max="2100" value={vigenciaForm.ano} onChange={e=>{ setVigenciaForm(f=>({...f,ano:e.target.value})); setDirty(true); }}/>
+                  <Input disabled={readOnly} label={t("config.vigencia_mes")} type="number" min="1" max="12" value={vigenciaForm.mes} onChange={e=>{ setVigenciaForm(f=>({...f,mes:e.target.value})); setDirty(true); }}/>
+                  <Input disabled={readOnly} label={t("config.vigencia_ano")} type="number" min="2000" max="2100" value={vigenciaForm.ano} onChange={e=>{ setVigenciaForm(f=>({...f,ano:e.target.value})); setDirty(true); }}/>
                 </div>)}
               {vigencias?.length>0 && <div style={{ fontSize:11, color:C.dim, marginTop:6 }}>
                 {t("config.vigencias_historico")}: {vigencias.map(v=>`${String(v.mes_inicio).padStart(2,"0")}/${v.ano_inicio}: ${fmtMoeda(v.valor)}`).join(" · ")}
               </div>}
             </div>
-            <Input label={t("config.raio_busca")} type="number" min="1" step="1" value={form.raio_busca_km ?? 50} onChange={e => set("raio_busca_km", e.target.value)}/>
+            <Input disabled={readOnly} label={t("config.raio_busca")} type="number" min="1" step="1" value={form.raio_busca_km ?? 50} onChange={e => set("raio_busca_km", e.target.value)}/>
             {!ehTurmaFechada && (
-              <Select label={t("config.registro_gols")} value={form.modo_gol||""} onChange={e => set("modo_gol", e.target.value)}>
+              <Select disabled={readOnly} label={t("config.registro_gols")} value={form.modo_gol||""} onChange={e => set("modo_gol", e.target.value)}>
                 <option value="" disabled>{t("config.selecione_ellipsis")}</option>
                 <option value="simples">{t("config.modo_simples")}</option>
                 <option value="detalhado">{t("config.modo_detalhado")}</option>
               </Select>
             )}
-            <Input label={t("config.saldo_inicial")} type="number" step="0.01" value={form.saldo_inicial||""} onChange={e => set("saldo_inicial", e.target.value)}/>
+            <Input disabled={readOnly} label={t("config.saldo_inicial")} type="number" step="0.01" value={form.saldo_inicial||""} onChange={e => set("saldo_inicial", e.target.value)}/>
           </div>
         </div>
 
         {/* Tipo de Time */}
         <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.tipo_time")}</div>
         <div className="cfg-grid-2" style={{ alignItems:"end" }}>
-          <Select label={t("config.tipo_time")} value={form.id_tipo_time||""} onChange={e => aplicarTipo(e.target.value)}>
+          <Select disabled={readOnly} label={t("config.tipo_time")} value={form.id_tipo_time||""} onChange={e => aplicarTipo(e.target.value)}>
             <option value="">{t("comum.selecione")}</option>
             {tiposDoSelect.map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
           </Select>
@@ -387,7 +387,7 @@ export function ConfigTime({ idTime, show, readOnly }) {
 
         {ehTurmaFechada && (
           <div className="cfg-grid-2" style={{ alignItems:"end" }}>
-            <Select label={t("config.modalidade")} value={form.id_subtipo||""} onChange={e => aplicarSubtipo(e.target.value)}>
+            <Select disabled={readOnly} label={t("config.modalidade")} value={form.id_subtipo||""} onChange={e => aplicarSubtipo(e.target.value)}>
               <option value="">{t("config.selecione_modalidade")}</option>
               {subtiposDisponiveis.map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
             </Select>
@@ -400,10 +400,10 @@ export function ConfigTime({ idTime, show, readOnly }) {
         {/* Regras do Jogo */}
         <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.regras_jogo")}</div>
         <div className="cfg-grid-auto">
-          <Input label={t("config.num_titulares")}    type="number" min="1" value={form.numero_titulares||""} onChange={e => set("numero_titulares", e.target.value)} />
-          <Input label={t("config.qtd_periodos")}   type="number" min="1" value={form.quantidade_periodos||""} onChange={e => set("quantidade_periodos", e.target.value)} />
-          <Input label={t("config.min_periodo")} type="number" min="1" value={form.minutos_padrao_periodo||""} onChange={e => set("minutos_padrao_periodo", e.target.value)} />
-          <Select label={t("config.permite_acrescimos")} value={form.permite_acrescimos||"N"} onChange={e => set("permite_acrescimos", e.target.value)}>
+          <Input disabled={readOnly} label={t("config.num_titulares")}    type="number" min="1" value={form.numero_titulares||""} onChange={e => set("numero_titulares", e.target.value)} />
+          <Input disabled={readOnly} label={t("config.qtd_periodos")}   type="number" min="1" value={form.quantidade_periodos||""} onChange={e => set("quantidade_periodos", e.target.value)} />
+          <Input disabled={readOnly} label={t("config.min_periodo")} type="number" min="1" value={form.minutos_padrao_periodo||""} onChange={e => set("minutos_padrao_periodo", e.target.value)} />
+          <Select disabled={readOnly} label={t("config.permite_acrescimos")} value={form.permite_acrescimos||"N"} onChange={e => set("permite_acrescimos", e.target.value)}>
             <option value="N">{t("comum.nao")}</option>
             <option value="S">{t("comum.sim")}</option>
           </Select>
@@ -414,17 +414,17 @@ export function ConfigTime({ idTime, show, readOnly }) {
             {t("config.comissao_atual")} <span style={{ color:C.dim, fontWeight:400, textTransform:"none" }}>{t("config.toque_expandir")}</span>
           </summary>
           <div className="cfg-grid-2" style={{ marginTop:14 }}>
-            <Input label={t("temporada.tecnico")}         value={form.tecnico||""}         onChange={e => set("tecnico",          e.target.value)} />
-            <Input label={t("temporada.presidente")}      value={form.presidente||""}      onChange={e => set("presidente",       e.target.value)} />
-            <Input label={t("temporada.vice_presidente")} value={form.vice_presidente||""} onChange={e => set("vice_presidente",  e.target.value)} />
-            <Input label={t("temporada.financeiro")}      value={form.financeiro||""}      onChange={e => set("financeiro",       e.target.value)} />
-            <Input label={t("temporada.vice_financeiro")} value={form.vice_financeiro||""} onChange={e => set("vice_financeiro",  e.target.value)} />
-            <Input label={t("temporada.marca_jogos")}     value={form.marca_jogos||""}     onChange={e => set("marca_jogos",      e.target.value)} />
-            <Input label={t("temporada.resp_redes")}     value={form.resp_redes_sociais||""} onChange={e => set("resp_redes_sociais", e.target.value)} />
-            <Input label={t("temporada.resp_eventos")}   value={form.resp_eventos||""}    onChange={e => set("resp_eventos",     e.target.value)} />
+            <Input disabled={readOnly} label={t("temporada.tecnico")}         value={form.tecnico||""}         onChange={e => set("tecnico",          e.target.value)} />
+            <Input disabled={readOnly} label={t("temporada.presidente")}      value={form.presidente||""}      onChange={e => set("presidente",       e.target.value)} />
+            <Input disabled={readOnly} label={t("temporada.vice_presidente")} value={form.vice_presidente||""} onChange={e => set("vice_presidente",  e.target.value)} />
+            <Input disabled={readOnly} label={t("temporada.financeiro")}      value={form.financeiro||""}      onChange={e => set("financeiro",       e.target.value)} />
+            <Input disabled={readOnly} label={t("temporada.vice_financeiro")} value={form.vice_financeiro||""} onChange={e => set("vice_financeiro",  e.target.value)} />
+            <Input disabled={readOnly} label={t("temporada.marca_jogos")}     value={form.marca_jogos||""}     onChange={e => set("marca_jogos",      e.target.value)} />
+            <Input disabled={readOnly} label={t("temporada.resp_redes")}     value={form.resp_redes_sociais||""} onChange={e => set("resp_redes_sociais", e.target.value)} />
+            <Input disabled={readOnly} label={t("temporada.resp_eventos")}   value={form.resp_eventos||""}    onChange={e => set("resp_eventos",     e.target.value)} />
           </div>
         </details>
-        <Input label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
+        <Input disabled={readOnly} label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
         {/* Toggle público/privado */}
         <div style={{ background: form.publico !== false ? C.win+"11" : C.loss+"11", border:`1px solid ${form.publico !== false ? C.win+"44" : C.loss+"44"}`, borderRadius:10, padding:"16px 20px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:16 }}>
           <div>
@@ -438,7 +438,7 @@ export function ConfigTime({ idTime, show, readOnly }) {
             </div>
           </div>
           <button type="button" role="switch" aria-checked={form.publico !== false}
-            aria-label={t("config.perfil_publico_aria")}
+            aria-label={t("config.perfil_publico_aria")} disabled={readOnly}
             onClick={() => set("publico", form.publico === false ? true : false)}
             style={{ flexShrink:0, width:52, height:28, borderRadius:14, border:"none", cursor:"pointer", position:"relative", background: form.publico !== false ? C.win : C.dim, transition:"background 0.2s" }}>
             <span style={{ position:"absolute", top:3, left: form.publico !== false ? 26 : 3, width:22, height:22, borderRadius:"50%", background:"white", transition:"left 0.2s", display:"block" }}/>
@@ -461,7 +461,7 @@ export function ConfigTime({ idTime, show, readOnly }) {
         )}
       </div>
 
-      {confirmaTroca && (
+      {confirmaTroca && !readOnly && (
         <Modal title={confirmaTroca.motivo === "subtipo" ? t("config.trocar_modalidade_titulo") : t("config.trocar_tipo_titulo")} onClose={() => { setConfirmaTroca(null); setTextoConfirma(""); }}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <div style={{ background:`${C.loss}1A`, border:`1px solid ${C.loss}55`, borderRadius:8, padding:"12px 14px", fontSize:14, color:C.cream, lineHeight:1.5 }}>
@@ -476,7 +476,7 @@ export function ConfigTime({ idTime, show, readOnly }) {
             </div>
             <div>
               <div style={{ fontSize:13, color:C.dim, marginBottom:6 }}>{t("config.digite_antes")}<b style={{color:C.gold}}>TROCAR</b>{t("config.digite_depois")}</div>
-              <Input value={textoConfirma} onChange={e => setTextoConfirma(e.target.value)} placeholder={t("config.digite_placeholder")}/>
+              <Input disabled={readOnly} value={textoConfirma} onChange={e => setTextoConfirma(e.target.value)} placeholder={t("config.digite_placeholder")}/>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
               <Btn variant="secondary" onClick={() => { setConfirmaTroca(null); setTextoConfirma(""); }}>{t("comum.cancelar")}</Btn>
@@ -503,7 +503,7 @@ export function ConfigTime({ idTime, show, readOnly }) {
           ))}
         </div>
       )}
-      {pedirAdmin && <ModalSolicitarAdmin idTime={idTime} show={show} onClose={() => setPedirAdmin(false)}/>}
+      {pedirAdmin && !readOnly && <ModalSolicitarAdmin idTime={idTime} show={show} onClose={() => setPedirAdmin(false)}/>}
     </Card>
   );
 }

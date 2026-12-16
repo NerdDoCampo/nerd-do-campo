@@ -4,7 +4,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.81.1";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.81.2";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -423,7 +423,7 @@ export async function uploadImagem(bucket, file, nomeArquivo) {
 }
 
 // ── Componente de upload de imagem ────────────────────────────
-export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
+export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readOnly = false }) {
   const { t } = useIdioma();
   const [uploading, setUploading] = useState(false);
   const [erro, setErro] = useState(null); // erro inline: melhor que alert() (não bloqueia a página)
@@ -457,7 +457,7 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
         ) : (
           <div style={{ width:64, height:64, borderRadius:8, background:"#174D36", border:"2px dashed #1F5C3E", display:"flex", alignItems:"center", justifyContent:"center", fontSize:24 }}>📷</div>
         )}
-        <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+        {!readOnly && <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
           <button onClick={() => inputRef.current?.click()} disabled={uploading}
             style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:uploading?"not-allowed":"pointer", textTransform:"uppercase" }}>
             {uploading ? t("comum.enviando") : value ? t("comum.trocar_imagem") : t("comum.escolher_imagem")}
@@ -468,9 +468,9 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo }) {
               ✕ {t("comum.remover")}
             </button>
           )}
-        </div>
+        </div>}
       </div>
-      <input ref={inputRef} type="file" accept="image/*" onChange={handleFile} style={{ display:"none" }}/>
+      {!readOnly && <input ref={inputRef} type="file" accept="image/*" onChange={handleFile} style={{ display:"none" }}/>}
     </div>
   );
 }
@@ -844,7 +844,7 @@ export async function lerExcel(file) {
   });
 }
 
-export function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
+export function BotoesImportExport({ onExportar, onImportar, loadingImport, readOnly = false }) {
   const { t } = useIdioma();
   const inputRef = React.useRef();
   const [exportando, setExportando] = useState(false);
@@ -858,11 +858,11 @@ export function BotoesImportExport({ onExportar, onImportar, loadingImport }) {
       <button onClick={exportarUmaVez} disabled={exportando || loadingImport} aria-busy={exportando || undefined} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:(exportando||loadingImport)?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📥 {t("comum.exportar")} / {t("comum.modelo")}
       </button>
-      <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
+      {!readOnly && <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📤 {loadingImport?t("comum.validando"):t("comum.importar")}
-      </button>
-      <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={e => { if(e.target.files[0]) onImportar(e.target.files[0]); e.target.value=""; }} style={{ display:"none" }}/>
-      <span style={{ fontSize:11, color:"#A8C3B2", alignSelf:"center" }}>{t("comum.importar_dica")}</span>
+      </button>}
+      {!readOnly && <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={e => { if(e.target.files[0]) onImportar(e.target.files[0]); e.target.value=""; }} style={{ display:"none" }}/>}
+      {!readOnly && <span style={{ fontSize:11, color:"#A8C3B2", alignSelf:"center" }}>{t("comum.importar_dica")}</span>}
     </div>
   );
 }
@@ -882,7 +882,7 @@ export function resultadoFalhaImportacao(resultado, e) {
     resumo: { upd: dados.filter(r => r.id_partida || r.id_jogador || r.id_adversario || r.id_campo || r.id || r.id_posicao || r.id_temporada).length,
               new: dados.filter(r => !(r.id_partida || r.id_jogador || r.id_adversario || r.id_campo || r.id || r.id_posicao || r.id_temporada)).length } };
 }
-export function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
+export function ModalImportacao({ resultado, onClose, onConfirmar, salvando, readOnly = false }) {
   const { t } = useIdioma();
   const refModal = React.useRef(null);
   const tituloId = React.useId();
@@ -897,7 +897,7 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando }) {
     try { await onConfirmar(); } finally { setConfirmando(false); }
   };
   useModalAcessivel(refModal, fechar, !!resultado);
-  if (!resultado) return null;
+  if (!resultado || readOnly) return null;
   const { erros, validos, mensagem, resumo } = resultado;
   const temErros = (erros && erros.length > 0) || !validos;
   return (
