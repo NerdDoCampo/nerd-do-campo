@@ -2227,10 +2227,18 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
   const { confirmar, dialogo } = useConfirm();
   // Busca TODOS os links deste item (pode haver duplicado antigo): o vigente é
   // o mais recente, mas as respostas de qualquer um deles contam na lista.
-  const { data: links, reload } = useQuery(
-    () => (tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,token,tipo,id_ref,id_time,expira_em,criado_em&order=id_link.desc`) : Promise.resolve([]),
-    [tipo, idRef]
+  // Somente leitura (demo): resumo sem token via RPC; token só quem edita lê
+  // (policy sel_editor). Quem tem o link confirma presença — não vaza na vitrine.
+  const { data: resumoRO, reload: reloadRO } = useQuery(
+    () => (readOnly && tipo && idRef) ? api.post("rpc/link_confirmacao_resumo", { p_tipo: tipo, p_id_ref: idRef }) : Promise.resolve(null),
+    [readOnly, tipo, idRef]
   );
+  const { data: linksEdit, reload: reloadEdit } = useQuery(
+    () => (!readOnly && tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,token,tipo,id_ref,id_time,expira_em,criado_em&order=id_link.desc`) : Promise.resolve([]),
+    [readOnly, tipo, idRef]
+  );
+  const links = readOnly ? (resumoRO?.links || []) : linksEdit;
+  const reload = readOnly ? reloadRO : reloadEdit;
   const [gerando, setGerando] = useState(false);
   const [revogando, setRevogando] = useState(false);
   const link = links?.[0];
@@ -2269,10 +2277,11 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
   }
   // Respostas do link: colunas explicitas sem embed/ordenação por coluna incerta e SEM
   // engolir erro — antes qualquer falha virava [] e a lista sumia em silêncio.
-  const { data: confsLink, error: erroConfs, loading: carregandoConfs, reload: reloadConfs } = useQuery(
-    () => idsLinks.length ? api.get(`confirmacao_presenca?id_link=in.(${idsLinks.join(",")})&select=id_confirmacao,id_link,id_jogador,nome_convidado,status,observacao,respondido_em`) : Promise.resolve([]),
-    [idsLinks.join(",")]
+  const { data: confsEdit, error: erroConfs, loading: carregandoConfs, reload: reloadConfs } = useQuery(
+    () => (!readOnly && idsLinks.length) ? api.get(`confirmacao_presenca?id_link=in.(${idsLinks.join(",")})&select=id_confirmacao,id_link,id_jogador,nome_convidado,status,observacao,respondido_em`) : Promise.resolve([]),
+    [readOnly, idsLinks.join(",")]
   );
+  const confsLink = readOnly ? (resumoRO?.respostas || []) : confsEdit;
   const idsJogadores = [...new Set((confsLink || []).map(c => c.id_jogador).filter(Boolean))];
   const { data: jogadoresConfs } = useQuery(
     () => idsJogadores.length ? api.get(`jogador?id_jogador=in.(${idsJogadores.join(",")})&select=id_jogador,nome,apelido`) : Promise.resolve([]),
@@ -2364,7 +2373,8 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
       if (r?.[0]?.token) setToken(r[0].token);
     } catch { /* best-effort */ }
   }
-  useEffect(() => { if (idRef) carregarToken(); /* eslint-disable-next-line */ }, [idRef]);
+  // Somente leitura (demo): nunca buscar o token — quem tem o link vota.
+  useEffect(() => { if (idRef && !readOnly) carregarToken(); /* eslint-disable-next-line */ }, [idRef, readOnly]);
 
   // apuração (quando aberta/encerrada)
   async function apurar(tk) {
@@ -2374,7 +2384,15 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
       if (!r?.erro) setTally(r.resultado || []);
     } catch { /* best-effort */ }
   }
-  useEffect(() => { if (token && (estado === "aberta" || estado === "encerrada")) apurar(token); /* eslint-disable-next-line */ }, [token, estado]);
+  useEffect(() => {
+    if (estado !== "aberta" && estado !== "encerrada") return;
+    if (readOnly) {
+      // Apuração sem token (RPC gated por 'ver'); token só quem edita lê.
+      api.post("rpc/craque_apurar_ref", { p_tipo: tipo, p_id_ref: idRef })
+        .then(r => { if (r && !r.erro) setTally(r.resultado || []); }).catch(() => {});
+    } else if (token) apurar(token);
+    /* eslint-disable-next-line */
+  }, [token, estado, readOnly, tipo, idRef]);
 
   async function garantirToken() {
     if (token) return token;
@@ -2569,8 +2587,8 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
               ))}
             </div>
           )}
-          {token && <input readOnly value={urlBase+token} aria-label={tr("craque.link_aria")} onFocus={e=>e.target.select()} style={{width:"100%",boxSizing:"border-box",background:C.bg,border:`1px solid ${C.border}`,borderRadius:6,color:C.cream,fontSize:12,padding:"8px 10px",fontFamily:"monospace",marginBottom:10}}/>}
-          <div style={{fontSize:11,color:C.dim,marginBottom:10}}>{tr("craque.qualquer_pessoa_vota")}</div>
+          {!readOnly && token && <input readOnly value={urlBase+token} aria-label={tr("craque.link_aria")} onFocus={e=>e.target.select()} style={{width:"100%",boxSizing:"border-box",background:C.bg,border:`1px solid ${C.border}`,borderRadius:6,color:C.cream,fontSize:12,padding:"8px 10px",fontFamily:"monospace",marginBottom:10}}/>}
+          {!readOnly && <div style={{fontSize:11,color:C.dim,marginBottom:10}}>{tr("craque.qualquer_pessoa_vota")}</div>}
           {!readOnly && (
             <div style={{ display: "flex", gap: 8 }}>
               <Btn variant="secondary" style={{ flex: 1 }} onClick={copiarLink}>{tr("craque.copiar_link_btn")}</Btn>

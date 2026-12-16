@@ -1641,8 +1641,16 @@ function ModalSolicitacao({ onClose }) {
           if (tk.access_token) {
             sessionStorage.setItem("ndc_token", tk.access_token);
             if (tk.refresh_token) sessionStorage.setItem("ndc_refresh", tk.refresh_token);
+          } else {
+            // Sem sessão nova, não carregar a antiga (ex.: demo) pro /admin:
+            // a pessoa cairia na vitrine achando que criou o time.
+            sessionStorage.removeItem("ndc_token");
+            sessionStorage.removeItem("ndc_refresh");
           }
-        } catch { /* best-effort: sem sessão, a pessoa loga na tela do admin */ }
+        } catch {
+          sessionStorage.removeItem("ndc_token");
+          sessionStorage.removeItem("ndc_refresh");
+        }
         setTimeout(() => { window.location.href = "/admin"; }, 1600);
       } else if (data.success && data.fallback) {
         // Fluxo antigo assumiu (limite/kill-switch): solicitação registrada como pendente.

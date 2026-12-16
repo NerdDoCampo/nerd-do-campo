@@ -465,7 +465,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
     [idTime]
   );
   // Confirmações de presença por evento (contador nos cards). tipo="evento", id_ref=id_evento.
-  const { data: _linksEvento } = useQuery(() => idTime ? api.get(`link_confirmacao?tipo=eq.evento&id_time=eq.${idTime}&select=id_link,id_ref`) : Promise.resolve([]), [idTime]);
+  const { data: _linksEvento } = useQuery(() => idTime ? api.post("rpc/links_confirmacao_eventos", { p_id_time: idTime }) : Promise.resolve([]), [idTime]);
   const _idLinksEv = (_linksEvento||[]).map(l=>l.id_link).join(",");
   const { data: _confsEvento } = useQuery(() => _idLinksEv ? api.get(`confirmacao_presenca?id_link=in.(${_idLinksEv})&select=id_link,status`) : Promise.resolve([]), [_idLinksEv]);
   const confirmadosPorEvento = useMemo(() => {

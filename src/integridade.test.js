@@ -91,3 +91,28 @@ describe("segurança v1.81 (auditoria v1.80.1)", () => {
     expect(sql).toContain("__NOTIFICACAO_SECRET__");
   });
 });
+
+describe("P0 + vitrine v1.81.1 (escopo v1.80.2)", () => {
+  test("SQL: FK encontro RESTRICT e token só quem edita lê", () => {
+    const sql = ler("docs/banco/v1811-p0-vitrine.sql.txt");
+    expect(sql).toContain("on delete restrict");
+    expect(sql).toContain("create policy sel_editor on public.link_craque");
+    expect(sql).toContain("create policy sel_editor on public.link_confirmacao");
+    expect(sql).toContain("craque_apurar_ref");
+    expect(sql).toContain("link_confirmacao_resumo");
+    expect(ler("docs/banco/schema.sql.txt")).not.toContain("encontro_id_temporada_fkey FOREIGN KEY (id_temporada) REFERENCES temporada(id_temporada) ON DELETE CASCADE");
+  });
+  test("front somente-leitura não busca nem exibe token do Craque/presença", () => {
+    const jogos = ler("src/admin/jogos.jsx");
+    expect(jogos).toContain("rpc/craque_apurar_ref");
+    expect(jogos).toContain("rpc/link_confirmacao_resumo");
+    expect(jogos).toContain("{!readOnly && token && <input");
+    expect(ler("src/admin/eventos.jsx")).toContain("rpc/links_confirmacao_eventos");
+  });
+  test("excluir temporada pré-checa histórico e autocadastro limpa sessão antiga", () => {
+    const cad = ler("src/admin/cadastros.jsx");
+    expect(cad).toContain("excluirTemporada");
+    expect(cad).toContain("encontro?id_temporada=eq.");
+    expect(ler("src/App.jsx")).toContain('sessionStorage.removeItem("ndc_token")');
+  });
+});

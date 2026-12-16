@@ -1,0 +1,105 @@
+-- v1.81.1 (escopo v1.80.2 da auditoria mente zerada v1.80.1) — P0 + vitrine
+-- Idempotente. Rodar no dev, depois em produção só com o sim do dono,
+-- antes/junto do código v1.81.1 (front novo usa as RPCs abaixo).
+
+-- 1) P0: excluir temporada de turma NÃO apaga encontros em cascata.
+--    Era ON DELETE CASCADE; a confirmação prometia barrar havendo histórico.
+alter table public.encontro drop constraint if exists encontro_id_temporada_fkey;
+alter table public.encontro add constraint encontro_id_temporada_fkey
+  foreign key (id_temporada) references public.temporada(id_temporada) on delete restrict;
+
+-- 2) Vitrine: token de link (Craque e presença) só quem edita lê.
+--    Antes sel_modulo aceitava 'ver': a conta demo (somente leitura) lia o
+--    token via API e qualquer visitante votava/confirmava na vitrine.
+drop policy if exists sel_modulo on public.link_craque;
+drop policy if exists sel_editor on public.link_craque;
+create policy sel_editor on public.link_craque as permissive for select to public
+  using (pode_modulo(id_time, 'partidas', 'editar') or pode_modulo(id_time, 'eventos', 'editar'));
+
+drop policy if exists sel_modulo on public.link_confirmacao;
+drop policy if exists sel_editor on public.link_confirmacao;
+create policy sel_editor on public.link_confirmacao as permissive for select to public
+  using (pode_modulo(id_time, 'partidas', 'editar') or pode_modulo(id_time, 'eventos', 'editar'));
+
+-- 3) Apuração do Craque sem token, para quem só vê (demo incluída).
+create or replace function public.craque_apurar_ref(p_tipo text, p_id_ref integer)
+ returns json
+ language plpgsql
+ stable security definer
+ set search_path to 'public'
+as $function$
+declare v_id_time integer; v_res json;
+begin
+  select id_time into v_id_time from link_craque
+   where tipo = p_tipo and id_ref = p_id_ref order by id_link desc limit 1;
+  if v_id_time is null then return json_build_object('resultado', '[]'::json); end if;
+  if not (pode_modulo(v_id_time, 'partidas', 'ver') or pode_modulo(v_id_time, 'eventos', 'ver')) then
+    return json_build_object('erro', 'sem_permissao');
+  end if;
+  select coalesce(json_agg(x order by x.votos desc), '[]') into v_res from (
+    select j.id_jogador, j.nome, j.apelido, j.camisa, j.foto_url, count(v.id) as votos
+    from voto_craque v join jogador j on j.id_jogador = v.id_jogador_votado
+    where v.tipo = p_tipo and v.id_ref = p_id_ref
+    group by j.id_jogador, j.nome, j.apelido, j.camisa, j.foto_url
+  ) x;
+  return json_build_object('resultado', v_res);
+end $function$;
+revoke all on function public.craque_apurar_ref(text, integer) from public, anon;
+grant execute on function public.craque_apurar_ref(text, integer) to authenticated, service_role;
+
+-- 4) Resumo do link de presença sem token, para quem só vê.
+create or replace function public.link_confirmacao_resumo(p_tipo text, p_id_ref integer)
+ returns json
+ language plpgsql
+ stable security definer
+ set search_path to 'public'
+as $function$
+declare v_id_time integer; v_links json; v_respostas json;
+begin
+  select id_time into v_id_time from link_confirmacao
+   where tipo = p_tipo and id_ref = p_id_ref order by id_link desc limit 1;
+  if v_id_time is null then
+    return json_build_object('links', '[]'::json, 'respostas', '[]'::json);
+  end if;
+  if not (pode_modulo(v_id_time, 'partidas', 'ver') or pode_modulo(v_id_time, 'eventos', 'ver')) then
+    return json_build_object('erro', 'sem_permissao');
+  end if;
+  select coalesce(json_agg(json_build_object(
+           'id_link', id_link, 'expira_em', expira_em, 'criado_em', criado_em)
+           order by id_link desc), '[]')
+    into v_links
+    from link_confirmacao where tipo = p_tipo and id_ref = p_id_ref;
+  select coalesce(json_agg(json_build_object(
+           'id_confirmacao', cp.id_confirmacao, 'id_link', cp.id_link,
+           'id_jogador', cp.id_jogador, 'nome_convidado', cp.nome_convidado,
+           'status', cp.status, 'observacao', cp.observacao,
+           'respondido_em', cp.respondido_em)
+           order by cp.id_confirmacao), '[]')
+    into v_respostas
+    from confirmacao_presenca cp
+    join link_confirmacao lc on lc.id_link = cp.id_link
+   where lc.tipo = p_tipo and lc.id_ref = p_id_ref;
+  return json_build_object('links', v_links, 'respostas', v_respostas);
+end $function$;
+revoke all on function public.link_confirmacao_resumo(text, integer) from public, anon;
+grant execute on function public.link_confirmacao_resumo(text, integer) to authenticated, service_role;
+
+-- 5) Contador de confirmações de evento sem token, para quem só vê.
+create or replace function public.links_confirmacao_eventos(p_id_time integer)
+ returns json
+ language plpgsql
+ stable security definer
+ set search_path to 'public'
+as $function$
+declare v_res json;
+begin
+  if not pode_modulo(p_id_time, 'eventos', 'ver') then
+    return '[]'::json;
+  end if;
+  select coalesce(json_agg(json_build_object('id_link', id_link, 'id_ref', id_ref)), '[]')
+    into v_res
+    from link_confirmacao where tipo = 'evento' and id_time = p_id_time;
+  return v_res;
+end $function$;
+revoke all on function public.links_confirmacao_eventos(integer) from public, anon;
+grant execute on function public.links_confirmacao_eventos(integer) to authenticated, service_role;

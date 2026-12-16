@@ -487,6 +487,27 @@ export function CrudJogadores({ idTime, show, readOnly }) {
 }
 
 
+// P0 v1.81.1: temporada com encontro/partida/evento não exclui — antes o
+// encontro caía em cascata (FK CASCADE) levando presenças e estatísticas,
+// com a confirmação prometendo o contrário. Pré-checagem aqui + FK RESTRICT.
+export async function excluirTemporada({id,nome,show,reload,onMudou,confirmar,tr}) {
+  try {
+    const [enc, par, eve] = await Promise.all([
+      api.get(`encontro?id_temporada=eq.${id}&select=id_encontro&limit=1`),
+      api.get(`partida?id_temporada=eq.${id}&select=id_partida&limit=1`),
+      api.get(`evento?id_temporada=eq.${id}&select=id_evento&limit=1`),
+    ]);
+    if ((enc||[]).length || (par||[]).length || (eve||[]).length) {
+      show(tr("comum.excluir_com_historico", { nome }), "error");
+      return;
+    }
+  } catch(e) {
+    show(tr("comum.excluir_erro", { nome, msg: e.message }), "error");
+    return;
+  }
+  return excluirCadastro({tabela:"temporada",idCol:"id_temporada",id,nome,show,reload,onMudou,confirmar,tr});
+}
+
 export async function excluirCadastro({tabela,idCol,id,nome,show,reload,onMudou,confirmar,tr}) {
   // Confirmação estilizada (useConfirm), NÃO window.confirm: diálogo nativo é
   // dispensado em silêncio em webview/navegador automatizado e o botão parecia morto.
@@ -1292,7 +1313,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                     <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>{fmt(t.data_inicio)} &nbsp;—&nbsp; {fmt(t.data_fim)}</div>
                   </div>
                   {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0 }} onClick={() => abrirEditar(t)}>{tr("comum.editar")}</Btn>}
-                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"temporada",idCol:"id_temporada",id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
+                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirTemporada({id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
                 </div>
 
                 {/* Linha 2 — uniformes em destaque + comissão */}
