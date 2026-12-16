@@ -3,7 +3,7 @@ import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } fro
 import { limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC } from "../regras";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.66.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.67.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -304,17 +304,22 @@ export async function obterTipoMovimentoSistema(idTime, codigo, descricao) {
 // índice único parcial no banco. Dois cliques/abas: o segundo INSERT bate
 // no índice (23505) e vira UPDATE do mesmo movimento — nunca duplica.
 export async function sincronizarMovimentoUnico(coluna, idOrigem, body) {
-  const existentes = await api.get(`movimento_caixa?${coluna}=eq.${idOrigem}&select=id_movimento`);
+  // v1.67: com duplicado pré-existente, atualiza UM movimento (o mais
+  // antigo) pelo id — patch pela origem atingia todos e multiplicava valor.
+  const existentes = await api.get(`movimento_caixa?${coluna}=eq.${idOrigem}&select=id_movimento&order=id_movimento.asc`);
   if (existentes && existentes.length > 0) {
-    await api.patch(`movimento_caixa?${coluna}=eq.${idOrigem}`, body);
+    await api.patch(`movimento_caixa?id_movimento=eq.${existentes[0].id_movimento}`, body);
     return;
   }
   try {
     await api.post(`movimento_caixa`, body);
   } catch(e) {
     if (/23505|duplicate key|uniq_mov|unique/i.test(e?.message || "")) {
-      await api.patch(`movimento_caixa?${coluna}=eq.${idOrigem}`, body);
-      return;
+      const deNovo = await api.get(`movimento_caixa?${coluna}=eq.${idOrigem}&select=id_movimento&order=id_movimento.asc`);
+      if (deNovo?.[0]?.id_movimento) {
+        await api.patch(`movimento_caixa?id_movimento=eq.${deNovo[0].id_movimento}`, body);
+        return;
+      }
     }
     throw e;
   }
