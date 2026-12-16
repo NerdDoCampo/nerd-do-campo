@@ -190,3 +190,61 @@ begin
     end if;
   end loop;
 end $$;
+
+-- ═══════════════ 5. FECHAMENTO DE LEGADO (conferido no catalogo vivo) ═══════════════
+-- Producao mantinha 6 policies legadas de storage somando por OR com as
+-- prefixadas da v1.73: qualquer autenticado escrevia/apagava escudo/foto
+-- de qualquer time e anon inseria/atualizava uniforme (so bucket_id).
+-- O upload atual ja usa caminho <id_time>/<arquivo> (v1.73).
+drop policy if exists escudos_auth_upload on storage.objects;
+drop policy if exists escudos_auth_delete on storage.objects;
+drop policy if exists jogadores_auth_upload on storage.objects;
+drop policy if exists jogadores_auth_delete on storage.objects;
+drop policy if exists "Auth insert uniformes" on storage.objects;
+drop policy if exists "Auth update uniformes" on storage.objects;
+
+-- vw_calendario (legado so-producao, sem uso no front, sem WHERE):
+-- anon lia partida/placar/observacoes de todos os times.
+do $$
+begin
+  if exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+              where n.nspname = 'public' and c.relname = 'vw_calendario' and c.relkind = 'v') then
+    revoke all on public.vw_calendario from anon, authenticated;
+  end if;
+end $$;
+
+-- Defesa em profundidade: anon sem escrita de tabela (47 objetos tinham
+-- grant, segurado so pela RLS). Insert anonimo legitimo: log_erro
+-- (policy valida) e solicitacao_time (policy barra, Edge usa service_role).
+revoke insert, update, delete on all tables in schema public from anon;
+grant insert on public.log_erro, public.solicitacao_time to anon;
+
+-- Indices compostos de tela e colunas consultadas sem FK.
+create index if not exists idx_partida_temporada_data
+  on public.partida (id_temporada, data, id_partida);
+create index if not exists idx_encontro_temporada_data
+  on public.encontro (id_temporada, data, id_encontro);
+create index if not exists idx_vendedor_evento_status
+  on public.evento_vendedor (id_evento, status, id_evento_vendedor);
+create index if not exists idx_gol_participacao_periodo
+  on public.gol (id_participacao, periodo, minuto);
+create index if not exists idx_conf_link_status
+  on public.confirmacao_presenca (id_link, status, id_jogador);
+create index if not exists idx_avaliacao_status_data
+  on public.avaliacao (status, criado_em desc);
+create index if not exists idx_cidade_estado_nome
+  on public.cidade (estado, nome);
+create index if not exists idx_posicao_tipo_ordem
+  on public.posicao (id_tipo_time, ordem, nome);
+create index if not exists idx_voto_craque_ref_votado
+  on public.voto_craque (tipo, id_ref, id_jogador_votado);
+create index if not exists idx_voto_craque_time
+  on public.voto_craque (id_time);
+create index if not exists idx_link_craque_time
+  on public.link_craque (id_time);
+create index if not exists idx_log_erro_time
+  on public.log_erro (id_time);
+create index if not exists idx_partida_craque
+  on public.partida (id_craque) where id_craque is not null;
+create index if not exists idx_encontro_craque
+  on public.encontro (id_craque) where id_craque is not null;
