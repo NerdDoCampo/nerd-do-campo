@@ -452,3 +452,12 @@ export function expiracaoEfetivaLink(expiraEm, dataRef){
   if (!regra) return expiraEm;
   return new Date(expiraEm) <= new Date(regra) ? expiraEm : regra;
 }
+
+// v1.75: público é opt-in. Na importação de temporadas, só SIM/true/1
+// explícito publica; vazio, NAO ou qualquer outra coisa nasce privado
+// (antes o padrão era público e expunha elenco/telefone por omissão).
+export function publicoImportado(v){
+  if (v === true || v === 1) return true;
+  const t = String(v ?? "").trim().toUpperCase();
+  return t === "SIM" || t === "S" || t === "TRUE" || t === "1";
+}

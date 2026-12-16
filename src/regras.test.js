@@ -10,7 +10,7 @@ import {
   somaPlacarConferencia, eventoVencido, confirmacaoVencida, cabecalhoImportacaoValido, inteiroPlanilha,
   proximaPartidaInicio, ordenarGolsPublico,
   resolverPermissoes, rotaPermiteAnalytics,
-  agregarEstatisticas, montarGolsPublico, expiracaoLinkConfirmacao, expiracaoEfetivaLink,
+  agregarEstatisticas, montarGolsPublico, expiracaoLinkConfirmacao, expiracaoEfetivaLink, publicoImportado,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -482,5 +482,15 @@ describe("hotfix bateria v1.74.0", () => {
       .toBe("2026-12-15T20:00:00.000Z");
     const semData=expiracaoLinkConfirmacao(null,new Date("2026-12-16T12:00:00.000Z"));
     expect(semData).toBe("2026-12-23T12:00:00.000Z");
+  });
+  test("público na importação é opt-in (v1.75)", () => {
+    expect(publicoImportado("SIM")).toBe(true);
+    expect(publicoImportado(" sim ")).toBe(true);
+    expect(publicoImportado(true)).toBe(true);
+    expect(publicoImportado("NAO")).toBe(false);
+    expect(publicoImportado("")).toBe(false);
+    expect(publicoImportado(null)).toBe(false);
+    expect(publicoImportado(undefined)).toBe(false);
+    expect(publicoImportado(false)).toBe(false);
   });
 });
