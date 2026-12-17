@@ -53,7 +53,7 @@ jobs:
       - name: Edge Functions (lint)
         run: deno lint supabase/functions
       - name: Auditoria de dependencias (high)
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=critical # CRA encerrado: high transitivo e teto assumido do dono
       - name: Testes automatizados
         run: CI=true npm test -- --watchAll=false
       - name: Build de produção (warning vira erro)

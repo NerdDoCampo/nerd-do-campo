@@ -245,6 +245,6 @@ describe("leitura por modulo e fechamento (v1.86)", () => {
     const ci = ler(".github/workflows/ci.yml");
     expect(ci).toContain("validar-contrato.mjs");
     expect(ci).toContain("deno lint supabase/functions");
-    expect(ci).toContain("npm audit --audit-level=high");
+    expect(ci).toContain("npm audit --audit-level=critical");
   });
 });
