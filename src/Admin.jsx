@@ -58,6 +58,8 @@ function AdminAppConteudo() {
     setMenuAberto(false);
     setDeveTrocarSenha(false);
     setTimeInativo(false);
+    setErroVinculo(false);
+    setSemVinculo(false);
     setSessaoExpirou(false);
     try { sessionStorage.removeItem("ndc_id_time"); } catch (e) { /* best-effort */ }
   }
@@ -84,6 +86,7 @@ function AdminAppConteudo() {
   }, [idTime]);
   const [timeInativo, setTimeInativo] = useState(false);
   const [erroVinculo, setErroVinculo] = useState(false);
+  const [tentativaVinculo, setTentativaVinculo] = useState(0);
   const [semVinculo, setSemVinculo] = useState(false);
   const [deveTrocarSenha, setDeveTrocarSenha] = useState(null); // null = ainda conferindo o vínculo
   const [isSuperadmin, setIsSuperadmin] = useState(false);
@@ -192,12 +195,15 @@ function AdminAppConteudo() {
   // Busca o usuário pelo token e completa o session, para o seletor de times reaparecer.
   useEffect(() => {
     if (session && !session.user?.id) {
+      let vivo = true;
       buscarUsuarioAtual().then(u => {
-        if (u?.id) setSession(s => ({ ...(s||{}), user: u }));
+        if (!vivo) return;
+        if (u?.id) { setErroVinculo(false); setSession(s => ({ ...(s||{}), user: u })); }
         else setErroVinculo(true); // erro nao dispensa troca de senha nem libera painel
       });
+      return () => { vivo = false; };
     }
-  }, [session]);
+  }, [session, tentativaVinculo]);
 
   // Buscar time do usuário logado
   const _uidAnterior = useRef(null);
@@ -206,8 +212,11 @@ function AdminAppConteudo() {
     if (!uid) return; // espera o id do usuário estar disponível (evita query com user_id vazio = erro 400)
     if (_uidAnterior.current && _uidAnterior.current !== uid) limparIdentidade();
     _uidAnterior.current = uid;
+    let vivo = true;
+    setErroVinculo(false); setSemVinculo(false); setTimeInativo(false);
     api.get(`usuario_time?user_id=eq.${uid}&select=id,user_id,id_time,role,criado_em,telefone,deve_trocar_senha,eh_dono,time(id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico,id_tipo_time,id_cidade_sede,valor_mensalidade,status,nivel_mensalidade,saldo_inicial,raio_busca_km,destaque,id_subtipo,ultima_atividade,modo_gol,cobranca_desde_ano,cobranca_desde_mes,saldo_inicial_data)`)
       .then(data => {
+        if (!vivo) return;
         if (data?.length) {
           setDeveTrocarSenha(data.some(ut => ut.deve_trocar_senha === true));
           // Superadmin: vê tudo (tem vínculo com role superadmin)
@@ -248,8 +257,9 @@ function AdminAppConteudo() {
           setSemVinculo(true);
           setDeveTrocarSenha(false);
         }
-      }).catch(() => { setErroVinculo(true); });
-  }, [session]);
+      }).catch(() => { if (vivo) setErroVinculo(true); });
+    return () => { vivo = false; };
+  }, [session, tentativaVinculo]);
 
   const { data: times, reload: reloadTimes, error: _errTimes }      = useQuery(() => 
     idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico,id_tipo_time,id_cidade_sede,valor_mensalidade,status,nivel_mensalidade,saldo_inicial,raio_busca_km,destaque,id_subtipo,ultima_atividade,modo_gol,cobranca_desde_ano,cobranca_desde_mes,saldo_inicial_data&limit=1`) : Promise.resolve([]),
@@ -340,6 +350,7 @@ function AdminAppConteudo() {
     // eslint-disable-next-line
   }, [temporadas, temporadaManual, idTime]);
 
+  if (!session) return <Login onLogin={(r) => { limparIdentidade(); setDeveTrocarSenha(null); setSession(r); }} aviso={sessaoExpirou ? t("shell.sessao_expirou") : ""} />;
   if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</div>;
 
   // Erro lendo a config de manutenção nunca libera em silêncio.
@@ -348,7 +359,8 @@ function AdminAppConteudo() {
       <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
         <div style={{ textAlign:"center", maxWidth:420 }}>
           <div role="alert" style={{ fontSize:15, color:C.cream, lineHeight:1.7, marginBottom:20 }}>{t("shell.erro_vinculo")}</div>
-          <button onClick={() => window.location.reload()} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase" }}>{t("shell.tentar_de_novo")}</button>
+          <button onClick={() => window.location.reload()} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase", marginRight:12 }}>{t("shell.tentar_de_novo")}</button>
+          <button onClick={sair} style={{ background:"none", color:C.gold, border:`1px solid ${C.gold}`, borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase" }}>{t("menu.sair")}</button>
         </div>
       </div>
     );
@@ -374,13 +386,12 @@ function AdminAppConteudo() {
     );
   }
 
-  if (!session) return <Login onLogin={(r) => { setSessaoExpirou(false); setDeveTrocarSenha(null); setSession(r); }} aviso={sessaoExpirou ? t("shell.sessao_expirou") : ""} />;
 
   if (erroVinculo || semVinculo) return (
     <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
       <div style={{ textAlign:"center", maxWidth:420 }}>
         <div role="alert" style={{ fontSize:15, color:C.cream, lineHeight:1.7, marginBottom:20 }}>{t(erroVinculo ? "shell.erro_vinculo" : "shell.sem_vinculo")}</div>
-        {erroVinculo && <button onClick={() => window.location.reload()} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase", marginRight:12 }}>{t("shell.tentar_de_novo")}</button>}
+        {erroVinculo && <button onClick={() => { setErroVinculo(false); setDeveTrocarSenha(null); setTentativaVinculo(v => v + 1); }} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase", marginRight:12 }}>{t("shell.tentar_de_novo")}</button>}
         <button onClick={sair} style={{ background:"none", color:C.gold, border:`1px solid ${C.gold}`, borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase" }}>{t("menu.sair")}</button>
       </div>
     </div>
