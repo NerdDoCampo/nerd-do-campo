@@ -52,8 +52,11 @@ jobs:
           deno-version: v2.x
       - name: Edge Functions (lint)
         run: deno lint supabase/functions
-      - name: Auditoria de dependencias (high)
-        run: npm audit --audit-level=critical # CRA encerrado: high transitivo e teto assumido do dono
+      - name: Auditoria de dependencias (aviso, nao bloqueia)
+        # CRA encerrado: vulnerabilidade transitiva e teto assumido do
+        # dono (sistema gratis); Dependabot avisa, CI nao trava a versao.
+        continue-on-error: true
+        run: npm audit --audit-level=high
       - name: Testes automatizados
         run: CI=true npm test -- --watchAll=false
       - name: Build de produção (warning vira erro)
