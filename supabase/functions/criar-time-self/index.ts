@@ -212,10 +212,10 @@ Deno.serve(async (req)=>{
     const desfazer = async (etapa, detalhe)=>{
       try {
         if (idTimeCriado) await admin.from("time").delete().eq("id_time", idTimeCriado);
-      } catch  {}
+      } catch { /* best-effort */ }
       try {
         if (usuarioNovo) await admin.auth.admin.deleteUser(user_id);
-      } catch  {}
+      } catch { /* best-effort */ }
       return json({
         success: false,
         error: `falha ao criar o time (${etapa}): ${detalhe}`
