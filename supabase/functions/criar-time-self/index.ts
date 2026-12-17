@@ -1,4 +1,4 @@
-// NERD DO CAMPO — Edge Function: criar-time-self  (v1.26.0)
+// NERD DO CAMPO — Edge Function: criar-time-self  (v1.85.0)
 // Autocadastro: cria conta + time + vínculo + permissões numa chamada, com
 // validações, kill-switch e rate limit. Publicar no Supabase Dashboard como
 // função "criar-time-self" (Deploy > New Function), igual à criar-usuario-time.
@@ -112,11 +112,27 @@ Deno.serve(async (req)=>{
     ip
   };
   // Fallback: grava como pendente (fluxo antigo assume) e avisa o front
+  // v1.85: fallback com teto — dedupe por e-mail/24h, 3 pendentes/dia por IP,
+  // 20 pendentes/dia no total. Acima do teto não grava nem dispara e-mail do
+  // trigger, mas a resposta é a mesma (genérica, sem confirmar nada).
   const cairNoFallback = async (motivo)=>{
-    await admin.from("solicitacao_time").insert({
-      ...solicitacaoBase,
-      status: "pendente"
-    });
+    const umDiaAtrasFb = new Date(Date.now() - 86400_000).toISOString();
+    const { count: pendEmail } = await admin.from("solicitacao_time")
+      .select("id", { count: "exact", head: true })
+      .eq("email_responsavel", email).eq("status", "pendente")
+      .gte("criado_em", umDiaAtrasFb);
+    const { count: pendIp } = await admin.from("solicitacao_time")
+      .select("id", { count: "exact", head: true })
+      .eq("ip", ip).eq("status", "pendente").gte("criado_em", umDiaAtrasFb);
+    const { count: pendDia } = await admin.from("solicitacao_time")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pendente").gte("criado_em", umDiaAtrasFb);
+    if ((pendEmail ?? 0) < 1 && (pendIp ?? 0) < 3 && (pendDia ?? 0) < 20) {
+      await admin.from("solicitacao_time").insert({
+        ...solicitacaoBase,
+        status: "pendente"
+      });
+    }
     return json({
       success: true,
       fallback: true,
@@ -134,18 +150,23 @@ Deno.serve(async (req)=>{
       "1",
       "sim"
     ].includes(cfgVal)) return await cairNoFallback("autocadastro desligado");
-    // ── Rate limit: 5 por IP/hora · 50 por dia (global) ─────────────────────
-    const umaHoraAtras = new Date(Date.now() - 3600_000).toISOString();
-    const umDiaAtras = new Date(Date.now() - 86400_000).toISOString();
-    const { count: porIp } = await admin.from("solicitacao_time").select("id", {
-      count: "exact",
-      head: true
-    }).eq("ip", ip).gte("criado_em", umaHoraAtras);
-    const { count: porDia } = await admin.from("solicitacao_time").select("id", {
-      count: "exact",
-      head: true
-    }).eq("origem", "self").gte("criado_em", umDiaAtras);
-    if ((porIp ?? 0) >= 5 || (porDia ?? 0) >= 50) return await cairNoFallback("limite de cadastros atingido");
+    // ── v1.85: tentativa consome limite atômico e-mail+IP ANTES de testar
+    // credencial — senha errada de conta existente também conta (sem oráculo
+    // ilimitado) e sem corrida entre chamadas simultâneas.
+    const { data: tentativa, error: errTentativa } = await admin
+      .rpc("registrar_tentativa_autocadastro", { p_email: email, p_ip: ip });
+    if (errTentativa) {
+      return json({
+        success: false,
+        error: "não foi possível concluir agora — tente novamente em alguns minutos"
+      }, 503);
+    }
+    if (!tentativa?.permitido) {
+      return json({
+        success: false,
+        error: "muitas tentativas — aguarde um pouco e tente novamente"
+      }, 429);
+    }
     // ── Criar a conta — ou VINCULAR, se o e-mail já existir e a senha bater ──
     // (caso multi-time: um admin logado criando o 2º time com o mesmo e-mail)
     let user_id;
@@ -162,7 +183,7 @@ Deno.serve(async (req)=>{
       if (!/already|registered|exists/i.test(msg)) {
         return json({
           success: false,
-          error: "não foi possível criar a conta: " + msg
+          error: "não foi possível concluir agora — tente novamente em alguns minutos"
         }, 500);
       }
       // E-mail já cadastrado: prova de posse — a senha informada precisa bater com a conta.
@@ -180,7 +201,7 @@ Deno.serve(async (req)=>{
       if (!login?.user?.id) {
         return json({
           success: false,
-          error: "Este e-mail já tem cadastro no Nerd do Campo. Se o time novo é seu, informe a MESMA senha da sua conta — ou recupere a senha em nerddocampo.com.br/admin."
+          error: "Não foi possível concluir com esses dados. Confira o e-mail e a senha: se você já usa o Nerd do Campo, a senha precisa ser a mesma da sua conta — ou recupere a senha em nerddocampo.com.br/admin."
         }, 409);
       }
       user_id = login.user.id;
@@ -249,6 +270,30 @@ Deno.serve(async (req)=>{
       status: "aprovado",
       id_time_criado: id_time
     });
+    // v1.85 posse do e-mail: confirmação prévia quebraria a ativação
+    // (mailer_autoconfirm desligado: sem confirmar, nem o login automático
+    // entra). Conta nova recebe aviso imediato — se não foi a dona do
+    // e-mail, ela sabe na hora e recupera a senha. Best-effort.
+    if (usuarioNovo) {
+      const resendKey = Deno.env.get("RESEND_API_KEY");
+      if (resendKey) {
+        try {
+          await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${resendKey}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              from: "Nerd do Campo <naoresponda@nerddocampo.com.br>",
+              to: [email],
+              subject: "Seu time foi criado no Nerd do Campo ⚽",
+              text: `O time "${nome_time}" foi criado com este e-mail no Nerd do Campo.\n\nSe foi você, é só entrar em nerddocampo.com.br/admin.\nSe não foi você, recupere a senha em nerddocampo.com.br/admin e avise a gente respondendo este e-mail.`
+            })
+          });
+        } catch { /* aviso nunca derruba o cadastro */ }
+      }
+    }
     return json({
       success: true,
       id_time

@@ -167,3 +167,10 @@ jogador 0 duplicado. O delta
 deduplica sem perder gol (reaponta `gol`, soma contadores), cria o
 índice único, dropa o trigger/função legados e deixa um trigger só,
 guardado com `ON CONFLICT`. Cadeia de deltas passa a cobrir até a v1.84.
+
+**Atualização v1.85 (2026-12-16):** delta
+[`v185-autocadastro-freio.sql.txt`](v185-autocadastro-freio.sql.txt)
+(idempotente) — tabela `tentativa_autocadastro` + RPC atômica e-mail+IP,
+insert direto anon em `solicitacao_time` fechado, tetos em `log_erro` e
+`avaliacao`, convidado Craque/presença com nome saneado e teto por link.
+Cadeia de deltas passa a cobrir até a v1.85.
