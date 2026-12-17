@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma } from "../i18n";
 import { montarDataHoraUTC, horaDeTS, dataDeTS, inteiroPlanilha } from "../regras";
-import { C, NIVEIS_FORCA, carregarLogo, logoCacheAtual, desenharLogoCard, api, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
+import { C, NIVEIS_FORCA, carregarLogo, logoCacheAtual, desenharLogoCard, api, achatarPrivado, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao, BlocoCraque } from "./jogos";
 
 export function ListaEncontros({ idTime, temporada, show, readOnly }) {
@@ -517,7 +517,7 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
   const { data: timesInternos } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&data_fim=is.null&select=id_time_interno,nome,cor&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const { data: _timeEnc } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,id_tipo_time,id_subtipo,cidade:id_cidade_sede(nome,estado)&limit=1`) : Promise.resolve([]), [idTime]);
   const { data: campos } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo,nome,link_local&order=nome.asc`) : Promise.resolve([]), [idTime]);
-  const { data: jogadores } = useQuery(() => idTime ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${idTime}&select=id_jogador,nome,apelido,camisa,id_posicao,forca&order=camisa.asc`) : Promise.resolve([]), [idTime]);
+  const { data: jogadores } = useQuery(() => idTime ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${idTime}&select=id_jogador,nome,apelido,camisa,id_posicao,jogador_forca_modulo(forca)&order=camisa.asc`).then(r => achatarPrivado(r, "jogador_forca_modulo")) : Promise.resolve([]), [idTime]);
   // Posições do tipo do time (com hierarquia pai) para agrupar GOL/DEF/MEI/ATA no sorteio
   const _tipoEnc = _timeEnc?.[0]?.id_subtipo || _timeEnc?.[0]?.id_tipo_time;
   const { data: _posicoesEnc } = useQuery(() => _tipoEnc ? api.get(`posicao?id_tipo_time=eq.${_tipoEnc}&select=id_posicao,nome,id_posicao_pai,ordem,data_fim&order=ordem.asc`) : Promise.resolve([]), [_tipoEnc]);

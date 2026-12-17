@@ -1,0 +1,470 @@
+-- v1.86.1 — fechamento fino da auditoria v1.83 (médios 4,5,6,8)
+-- Idempotente. Rodar DEPOIS do delta v1.86, dev primeiro, produção só
+-- com o sim do dono, antes/junto do código v1.86.1.
+
+-- 0) CRÍTICO: FK das tabelas privadas precisa ser diferível, senão o
+-- trigger BEFORE que move o dado quebra a criação de time/temporada novo
+-- (linha privada nasce antes da linha pai existir).
+do $$ declare r record; begin
+  for r in select conname, conrelid::regclass as tbl from pg_constraint
+    where conname in ('time_contato_modulo_id_time_fkey','time_financeiro_modulo_id_time_fkey',
+                      'temporada_dados_modulo_id_temporada_fkey')
+  loop
+    execute format('alter table %s alter constraint %I deferrable initially deferred', r.tbl, r.conname);
+  end loop;
+end $$;
+
+-- 1) Estatísticas: leitura autenticada exige módulo partidas (antes
+-- qualquer módulo lia estatística de time privado). Anon público igual.
+create or replace view public.vw_craque_ano as
+  select b.* from public.vw_craque_ano_base b
+  where is_superadmin() or pode_modulo(b.id_time,'partidas','ver')
+     or (auth.role()='anon' and exists (select 1 from temporada te join "time" t on t.id_time=te.id_time
+          where te.id_temporada=b.id_temporada and te.publico=true and t.publico=true));
+create or replace view public.vw_estatisticas_jogadores as
+  select b.* from public.vw_estatisticas_jogadores_base b
+  where is_superadmin() or pode_modulo(b.id_time,'partidas','ver')
+     or (auth.role()='anon' and exists (select 1 from "time" t where t.id_time=b.id_time and t.publico=true));
+create or replace view public.vw_gols_partida as
+  select b.* from public.vw_gols_partida_base b
+  where is_superadmin() or pode_modulo(b.id_time,'partidas','ver')
+     or (auth.role()='anon' and exists (select 1 from temporada te join "time" t on t.id_time=te.id_time
+          where te.id_temporada=b.id_temporada and te.publico=true and t.publico=true));
+create or replace view public.vw_stats_temporada as
+  select b.* from public.vw_stats_temporada_base b
+  where is_superadmin() or pode_modulo(b.id_time,'partidas','ver')
+     or (auth.role()='anon' and exists (select 1 from temporada te join "time" t on t.id_time=te.id_time
+          where te.id_temporada=b.id_temporada and te.publico=true and t.publico=true));
+create or replace view public.vw_turma_aproveitamento as
+  select b.* from public.vw_turma_aproveitamento_base b
+  where is_superadmin() or pode_modulo(b.id_time,'partidas','ver')
+     or (auth.role()='anon' and exists (select 1 from temporada te join "time" t on t.id_time=te.id_time
+          where te.id_temporada=b.id_temporada and te.publico=true and t.publico=true));
+create or replace view public.vw_turma_goleadas as
+  select b.* from public.vw_turma_goleadas_base b
+  where is_superadmin()
+     or exists (select 1 from temporada te where te.id_temporada=b.id_temporada and pode_modulo(te.id_time,'partidas','ver'))
+     or (auth.role()='anon' and exists (select 1 from temporada te join "time" t on t.id_time=te.id_time
+          where te.id_temporada=b.id_temporada and te.publico=true and t.publico=true));
+create or replace view public.vw_turma_jogador as
+  select b.* from public.vw_turma_jogador_base b
+  where is_superadmin() or pode_modulo(b.id_time,'partidas','ver')
+     or (auth.role()='anon' and exists (select 1 from temporada te join "time" t on t.id_time=te.id_time
+          where te.id_temporada=b.id_temporada and te.publico=true and t.publico=true));
+create or replace view public.vw_turma_lavagens as
+  select b.* from public.vw_turma_lavagens_base b
+  where is_superadmin() or pode_modulo(b.id_time,'partidas','ver')
+     or (auth.role()='anon' and exists (select 1 from temporada te join "time" t on t.id_time=te.id_time
+          where te.id_temporada=b.id_temporada and te.publico=true and t.publico=true));
+
+-- 2) Links/respostas: módulo pelo tipo (evento=eventos, resto=partidas).
+drop policy if exists sel_editor on public.link_craque;
+drop policy if exists ins_time on public.link_craque;
+drop policy if exists upd_time on public.link_craque;
+drop policy if exists del_time on public.link_craque;
+create policy sel_editor on public.link_craque for select to public
+  using (pode_modulo(id_time,'partidas','editar'));
+create policy ins_time on public.link_craque for insert to public
+  with check (pode_modulo(id_time,'partidas','editar'));
+create policy upd_time on public.link_craque for update to public
+  using (pode_modulo(id_time,'partidas','editar'))
+  with check (pode_modulo(id_time,'partidas','editar'));
+create policy del_time on public.link_craque for delete to public
+  using (pode_modulo(id_time,'partidas','editar'));
+
+drop policy if exists sel_editor on public.link_confirmacao;
+drop policy if exists ins_time on public.link_confirmacao;
+drop policy if exists upd_time on public.link_confirmacao;
+drop policy if exists del_time on public.link_confirmacao;
+create policy sel_editor on public.link_confirmacao for select to public
+  using (case when tipo='evento' then pode_modulo(id_time,'eventos','editar')
+              else pode_modulo(id_time,'partidas','editar') end);
+create policy ins_time on public.link_confirmacao for insert to public
+  with check (case when tipo='evento' then pode_modulo(id_time,'eventos','editar')
+              else pode_modulo(id_time,'partidas','editar') end);
+create policy upd_time on public.link_confirmacao for update to public
+  using (case when tipo='evento' then pode_modulo(id_time,'eventos','editar')
+              else pode_modulo(id_time,'partidas','editar') end)
+  with check (case when tipo='evento' then pode_modulo(id_time,'eventos','editar')
+              else pode_modulo(id_time,'partidas','editar') end);
+create policy del_time on public.link_confirmacao for delete to public
+  using (case when tipo='evento' then pode_modulo(id_time,'eventos','editar')
+              else pode_modulo(id_time,'partidas','editar') end);
+
+drop policy if exists sel_modulo on public.confirmacao_presenca;
+drop policy if exists ins_time on public.confirmacao_presenca;
+drop policy if exists upd_time on public.confirmacao_presenca;
+drop policy if exists del_time on public.confirmacao_presenca;
+create policy sel_modulo on public.confirmacao_presenca for select to public
+  using (exists (select 1 from link_confirmacao l where l.id_link=confirmacao_presenca.id_link
+    and (case when l.tipo='evento' then pode_modulo(l.id_time,'eventos','ver')
+              else pode_modulo(l.id_time,'partidas','ver') end)));
+create policy ins_time on public.confirmacao_presenca for insert to public
+  with check (exists (select 1 from link_confirmacao l where l.id_link=confirmacao_presenca.id_link
+    and (case when l.tipo='evento' then pode_modulo(l.id_time,'eventos','editar')
+              else pode_modulo(l.id_time,'partidas','editar') end)));
+create policy upd_time on public.confirmacao_presenca for update to public
+  using (exists (select 1 from link_confirmacao l where l.id_link=confirmacao_presenca.id_link
+    and (case when l.tipo='evento' then pode_modulo(l.id_time,'eventos','editar')
+              else pode_modulo(l.id_time,'partidas','editar') end)))
+  with check (exists (select 1 from link_confirmacao l where l.id_link=confirmacao_presenca.id_link
+    and (case when l.tipo='evento' then pode_modulo(l.id_time,'eventos','editar')
+              else pode_modulo(l.id_time,'partidas','editar') end)));
+create policy del_time on public.confirmacao_presenca for delete to public
+  using (exists (select 1 from link_confirmacao l where l.id_link=confirmacao_presenca.id_link
+    and (case when l.tipo='evento' then pode_modulo(l.id_time,'eventos','editar')
+              else pode_modulo(l.id_time,'partidas','editar') end)));
+
+create or replace function public.craque_apurar_ref(p_tipo text, p_id_ref integer)
+ returns json language plpgsql stable security definer set search_path to 'public'
+as $function$
+declare v_id_time integer; v_res json;
+begin
+  select id_time into v_id_time from link_craque
+   where tipo = p_tipo and id_ref = p_id_ref order by id_link desc limit 1;
+  if v_id_time is null then return json_build_object('resultado', '[]'::json); end if;
+  if not pode_modulo(v_id_time, 'partidas', 'ver') then
+    return json_build_object('erro', 'sem_permissao');
+  end if;
+  select coalesce(json_agg(x order by x.votos desc), '[]') into v_res from (
+    select j.id_jogador, j.nome, j.apelido, j.camisa, j.foto_url, count(v.id) as votos
+    from voto_craque v join jogador j on j.id_jogador = v.id_jogador_votado
+    where v.tipo = p_tipo and v.id_ref = p_id_ref
+    group by j.id_jogador, j.nome, j.apelido, j.camisa, j.foto_url
+  ) x;
+  return json_build_object('resultado', v_res);
+end $function$;
+
+create or replace function public.link_confirmacao_resumo(p_tipo text, p_id_ref integer)
+ returns json language plpgsql stable security definer set search_path to 'public'
+as $function$
+declare v_id_time integer; v_links json; v_respostas json;
+begin
+  select id_time into v_id_time from link_confirmacao
+   where tipo = p_tipo and id_ref = p_id_ref order by id_link desc limit 1;
+  if v_id_time is null then
+    return json_build_object('links', '[]'::json, 'respostas', '[]'::json);
+  end if;
+  if not (case when p_tipo='evento' then pode_modulo(v_id_time,'eventos','ver')
+               else pode_modulo(v_id_time,'partidas','ver') end) then
+    return json_build_object('erro', 'sem_permissao');
+  end if;
+  select coalesce(json_agg(json_build_object(
+           'id_link', id_link, 'expira_em', expira_em, 'criado_em', criado_em)
+           order by id_link desc), '[]')
+    into v_links
+    from link_confirmacao where tipo = p_tipo and id_ref = p_id_ref;
+  select coalesce(json_agg(json_build_object(
+           'id_confirmacao', cp.id_confirmacao, 'id_link', cp.id_link,
+           'id_jogador', cp.id_jogador, 'nome_convidado', cp.nome_convidado,
+           'status', cp.status, 'observacao', cp.observacao,
+           'respondido_em', cp.respondido_em)
+           order by cp.id_confirmacao), '[]')
+    into v_respostas
+    from confirmacao_presenca cp
+    join link_confirmacao lc on lc.id_link = cp.id_link
+   where lc.tipo = p_tipo and lc.id_ref = p_id_ref;
+  return json_build_object('links', v_links, 'respostas', v_respostas);
+end $function$;
+
+-- 3) Demo: log de erro, link da vitrine e vínculo.
+drop policy if exists log_erro_insert on public.log_erro;
+create policy log_erro_insert on public.log_erro for insert to public
+  with check (not eh_conta_demo() and resolvido=false
+    and app in ('publico','admin','super','conheca','confirmar','craque','recuperar')
+    and mensagem is not null and length(trim(mensagem))>0
+    and criado_em >= now() - interval '1 day'
+    and criado_em <= now() + interval '5 minutes');
+
+create or replace function public.link_eh_demo(p_id_time integer)
+ returns boolean language sql stable security definer set search_path to 'public'
+as $f$
+  select eh_conta_demo() or exists (
+    select 1 from usuario_time ut join auth.users u on u.id=ut.user_id
+    join "time" t on t.id_time=ut.id_time
+    where ut.id_time=p_id_time
+      and lower(u.email)='vemtestar@nerddocampo.com.br'
+      and t.nome like '[DEMO]%')
+$f$;
+revoke all on function public.link_eh_demo(integer) from public, anon, authenticated;
+grant execute on function public.link_eh_demo(integer) to service_role;
+
+create or replace function public.vincular_admin_time(p_email text, p_id_time integer, p_role text default 'admin'::text)
+returns jsonb language plpgsql security definer set search_path to 'public' as $f$
+declare v_user_id uuid;
+begin
+  if not public.is_superadmin() then raise exception 'Acesso negado. Apenas superadmins.'; end if;
+  if p_role not in ('admin','viewer') then
+    return jsonb_build_object('success', false, 'error', 'Papel invalido.');
+  end if;
+  if lower(trim(coalesce(p_email,''))) = 'vemtestar@nerddocampo.com.br' then
+    return jsonb_build_object('success', false, 'error', 'E-mail reservado para a demonstracao.');
+  end if;
+  select id into v_user_id from auth.users where lower(trim(email)) = lower(trim(p_email)) limit 1;
+  if v_user_id is null then
+    return jsonb_build_object('success', false, 'error', 'Usuario nao encontrado. Crie o usuario no Supabase Auth primeiro.');
+  end if;
+  if exists (select 1 from usuario_time where user_id = v_user_id and id_time = p_id_time) then
+    update usuario_time set role = p_role where user_id = v_user_id and id_time = p_id_time;
+  else
+    insert into usuario_time (user_id, id_time, role, eh_dono) values (v_user_id, p_id_time, p_role, false);
+  end if;
+  return jsonb_build_object('success', true, 'user_id', v_user_id, 'id_time', p_id_time);
+end $f$;
+
+-- 4) Integridade fina: checks, FKs de link/voto, órfão de evento.
+update public.partida set votacao_craque=null
+ where votacao_craque is not null and votacao_craque not in ('aberta','encerrada');
+update public.encontro set votacao_craque=null
+ where votacao_craque is not null and votacao_craque not in ('aberta','encerrada');
+update public.partida set id_craque=null where id_craque is not null and id_craque<=0;
+update public.encontro set id_craque=null where id_craque is not null and id_craque<=0;
+delete from public.link_craque where tipo not in ('partida','encontro');
+delete from public.voto_craque where tipo not in ('partida','encontro');
+delete from public.link_confirmacao where tipo not in ('partida','encontro','evento');
+update public.voto_craque v set id_time=l.id_time
+  from public.link_craque l
+ where v.id_time is null and l.tipo=v.tipo and l.id_ref=v.id_ref;
+delete from public.voto_craque where id_time is null;
+delete from public.voto_craque v where v.id_jogador_votado is not null
+  and not exists (select 1 from jogador j where j.id_jogador=v.id_jogador_votado);
+delete from public.voto_craque v where v.id_jogador_votante is not null
+  and not exists (select 1 from jogador j where j.id_jogador=v.id_jogador_votante);
+delete from public.link_craque l where not exists (select 1 from "time" t where t.id_time=l.id_time);
+delete from public.voto_craque v where not exists (select 1 from "time" t where t.id_time=v.id_time);
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname='ck_partida_votacao') then
+    alter table public.partida add constraint ck_partida_votacao
+      check (votacao_craque is null or votacao_craque in ('aberta','encerrada'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname='ck_encontro_votacao') then
+    alter table public.encontro add constraint ck_encontro_votacao
+      check (votacao_craque is null or votacao_craque in ('aberta','encerrada'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname='ck_partida_craque_pos') then
+    alter table public.partida add constraint ck_partida_craque_pos
+      check (id_craque is null or id_craque>0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname='ck_encontro_craque_pos') then
+    alter table public.encontro add constraint ck_encontro_craque_pos
+      check (id_craque is null or id_craque>0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname='ck_link_craque_tipo') then
+    alter table public.link_craque add constraint ck_link_craque_tipo
+      check (tipo in ('partida','encontro'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname='ck_voto_craque_tipo') then
+    alter table public.voto_craque add constraint ck_voto_craque_tipo
+      check (tipo in ('partida','encontro'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname='ck_encontro_jogo_placar') then
+    alter table public.encontro_jogo add constraint ck_encontro_jogo_placar
+      check (placar_a>=0 and placar_b>=0 and coalesce(ordem,0)>=0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname='ck_encontro_part_forca') then
+    alter table public.encontro_participacao add constraint ck_encontro_part_forca
+      check (forca_dia is null or forca_dia between 1 and 4);
+  end if;
+  if not exists (select 1 from pg_constraint where conname='ck_gol_periodo') then
+    alter table public.gol add constraint ck_gol_periodo
+      check (periodo is null or periodo>=1);
+  end if;
+  if not exists (select 1 from pg_constraint where conname='link_craque_id_time_fkey') then
+    alter table public.link_craque add constraint link_craque_id_time_fkey
+      foreign key (id_time) references public."time"(id_time) on delete cascade;
+  end if;
+  if not exists (select 1 from pg_constraint where conname='voto_craque_id_time_fkey') then
+    alter table public.voto_craque add constraint voto_craque_id_time_fkey
+      foreign key (id_time) references public."time"(id_time) on delete cascade;
+  end if;
+  if not exists (select 1 from pg_constraint where conname='voto_craque_votante_fkey') then
+    alter table public.voto_craque add constraint voto_craque_votante_fkey
+      foreign key (id_jogador_votante) references public.jogador(id_jogador) on delete cascade;
+  end if;
+  if not exists (select 1 from pg_constraint where conname='voto_craque_votado_fkey') then
+    alter table public.voto_craque add constraint voto_craque_votado_fkey
+      foreign key (id_jogador_votado) references public.jogador(id_jogador) on delete cascade;
+  end if;
+end $$;
+alter table public.voto_craque alter column id_time set not null;
+
+create or replace function public.limpar_link_evento_ref()
+returns trigger language plpgsql security definer set search_path to 'public' as $f$
+begin
+  delete from public.link_confirmacao where tipo='evento' and id_ref=old.id_evento;
+  return old;
+end $f$;
+drop trigger if exists trg_limpar_link_evento on public.evento;
+create trigger trg_limpar_link_evento before delete on public.evento
+  for each row execute function public.limpar_link_evento_ref();
+
+-- 5) Pessoal residual: força do jogador e contato do adversário fora da
+-- base, em tabela privada por módulo (mesmo padrão do time v1.86).
+create table if not exists public.jogador_forca_modulo (
+  id_jogador integer primary key
+    references public.jogador(id_jogador) on delete cascade
+    deferrable initially deferred,
+  id_time integer,
+  forca integer check (forca is null or forca between 1 and 4)
+);
+create table if not exists public.adversario_dados_modulo (
+  id_adversario integer primary key
+    references public.adversario(id_adversario) on delete cascade
+    deferrable initially deferred,
+  id_time integer,
+  contato varchar(200),
+  observacoes varchar(500)
+);
+alter table public.jogador_forca_modulo enable row level security;
+alter table public.adversario_dados_modulo enable row level security;
+drop policy if exists sel_modulo on public.jogador_forca_modulo;
+create policy sel_modulo on public.jogador_forca_modulo for select to authenticated
+  using (is_superadmin() or pode_modulo(id_time,'jogadores','ver')
+         or pode_modulo(id_time,'partidas','ver'));
+drop policy if exists sel_modulo on public.adversario_dados_modulo;
+create policy sel_modulo on public.adversario_dados_modulo for select to authenticated
+  using (is_superadmin() or pode_modulo(id_time,'adversarios','ver')
+         or pode_modulo(id_time,'partidas','ver'));
+revoke all on public.jogador_forca_modulo, public.adversario_dados_modulo from anon, authenticated;
+grant select on public.jogador_forca_modulo, public.adversario_dados_modulo to authenticated;
+grant all on public.jogador_forca_modulo, public.adversario_dados_modulo to service_role;
+
+insert into public.jogador_forca_modulo(id_jogador,id_time,forca)
+  select id_jogador,id_time,forca from public.jogador
+   where id_jogador>0 and id_time is not null and forca is not null
+  on conflict (id_jogador) do update
+    set id_time=excluded.id_time, forca=coalesce(excluded.forca, public.jogador_forca_modulo.forca);
+insert into public.adversario_dados_modulo(id_adversario,id_time,contato,observacoes)
+  select id_adversario,id_time,contato,observacoes from public.adversario
+   where id_time is not null and (contato is not null or observacoes is not null)
+  on conflict (id_adversario) do update
+    set id_time=excluded.id_time,
+        contato=coalesce(excluded.contato, public.adversario_dados_modulo.contato),
+        observacoes=coalesce(excluded.observacoes, public.adversario_dados_modulo.observacoes);
+
+create or replace function public.mover_forca_jogador()
+returns trigger language plpgsql security definer set search_path to 'public' as $f$
+begin
+  if new.id_jogador>0 and new.id_time is not null and new.forca is not null then
+    insert into public.jogador_forca_modulo(id_jogador,id_time,forca)
+    values (new.id_jogador,new.id_time,new.forca)
+    on conflict (id_jogador) do update set id_time=excluded.id_time, forca=excluded.forca;
+  end if;
+  new.forca := null;
+  return new;
+end $f$;
+drop trigger if exists zz_trg_jogador_forca on public.jogador;
+create trigger zz_trg_jogador_forca before insert or update on public.jogador
+  for each row execute function public.mover_forca_jogador();
+
+create or replace function public.mover_dados_adversario()
+returns trigger language plpgsql security definer set search_path to 'public' as $f$
+begin
+  if new.id_time is not null and (new.contato is not null or new.observacoes is not null) then
+    insert into public.adversario_dados_modulo(id_adversario,id_time,contato,observacoes)
+    values (new.id_adversario,new.id_time,new.contato,new.observacoes)
+    on conflict (id_adversario) do update set
+      id_time=excluded.id_time,
+      contato=coalesce(excluded.contato, public.adversario_dados_modulo.contato),
+      observacoes=coalesce(excluded.observacoes, public.adversario_dados_modulo.observacoes);
+  end if;
+  new.contato := null;
+  new.observacoes := null;
+  return new;
+end $f$;
+drop trigger if exists zz_trg_adversario_dados on public.adversario;
+create trigger zz_trg_adversario_dados before insert or update on public.adversario
+  for each row execute function public.mover_dados_adversario();
+
+update public.jogador set forca=null where forca is not null;
+update public.adversario set contato=null, observacoes=null
+ where contato is not null or observacoes is not null;
+
+-- Demo não vota/confirma nem pelo link da vitrine.
+create or replace function public.craque_votar(p_token text, p_id_votante integer, p_nome_convidado text, p_id_votado integer)
+ returns json
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare v_link link_craque%rowtype; v_estado text; v_elegivel boolean; v_convidados int;
+begin
+  select * into v_link from link_craque where token = p_token;
+  if not found then return json_build_object('erro','link_invalido'); end if;
+  if link_eh_demo(v_link.id_time) then return json_build_object('erro','demo_somente_leitura'); end if;
+  if v_link.expira_em < now() then return json_build_object('erro','link_expirado'); end if;
+  if v_link.tipo = 'partida' then
+    select votacao_craque into v_estado from partida where id_partida = v_link.id_ref;
+  else
+    select votacao_craque into v_estado from encontro where id_encontro = v_link.id_ref;
+  end if;
+  if coalesce(v_estado,'') <> 'aberta' then return json_build_object('erro','votacao_fechada'); end if;
+  if p_id_votante is not null and p_id_votante = p_id_votado then
+    return json_build_object('erro','voto_proprio');
+  end if;
+  if p_id_votante is not null then
+    if not exists (select 1 from jogador j where j.id_jogador = p_id_votante
+                     and j.id_time = v_link.id_time and j.data_fim is null) then
+      return json_build_object('erro','votante_invalido');
+    end if;
+  elsif p_nome_convidado is null or length(trim(p_nome_convidado)) < 2
+        or length(trim(p_nome_convidado)) > 60 then
+    return json_build_object('erro','nome_convidado_obrigatorio');
+  else
+    select count(*) into v_convidados from voto_craque
+     where tipo = v_link.tipo and id_ref = v_link.id_ref and id_jogador_votante is null;
+    if v_convidados >= 100 then return json_build_object('erro','limite_convidados'); end if;
+  end if;
+  if v_link.tipo = 'partida' then
+    select exists(select 1 from participacao where id_partida = v_link.id_ref and id_jogador = p_id_votado) into v_elegivel;
+  else
+    select exists(select 1 from encontro_participacao where id_encontro = v_link.id_ref and id_jogador = p_id_votado) into v_elegivel;
+  end if;
+  if not v_elegivel then return json_build_object('erro','votado_invalido'); end if;
+  begin
+    insert into voto_craque(tipo, id_ref, id_time, id_jogador_votante, nome_convidado, id_jogador_votado)
+    values (v_link.tipo, v_link.id_ref, v_link.id_time, p_id_votante,
+            case when p_id_votante is null then trim(p_nome_convidado) end, p_id_votado);
+  exception when unique_violation then
+    return json_build_object('erro','ja_votou');
+  end;
+  return json_build_object('ok', true);
+end $function$;
+
+-- Demo não vota/confirma nem pelo link da vitrine.
+create or replace function public.confirmacao_responder(p_token text, p_id_jogador integer, p_nome_convidado text, p_status text, p_observacao text)
+ returns json
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare v_link link_confirmacao%rowtype; v_convidados int;
+begin
+  if p_status not in ('vou','nao_vou','talvez') then return json_build_object('erro', 'status_invalido'); end if;
+  select * into v_link from link_confirmacao where token = p_token;
+  if not found then return json_build_object('erro', 'link_invalido'); end if;
+  if link_eh_demo(v_link.id_time) then return json_build_object('erro', 'demo_somente_leitura'); end if;
+  if v_link.expira_em is not null and v_link.expira_em < now() then return json_build_object('erro', 'link_expirado'); end if;
+  if p_id_jogador is not null then
+    if not exists (select 1 from jogador j where j.id_jogador = p_id_jogador and j.id_time = v_link.id_time and j.data_fim is null) then
+      return json_build_object('erro', 'jogador_invalido');
+    end if;
+    insert into confirmacao_presenca (id_link, id_jogador, status, observacao, respondido_em)
+      values (v_link.id_link, p_id_jogador, p_status, nullif(trim(left(coalesce(p_observacao,''), 200)),''), now())
+    on conflict (id_link, id_jogador) where id_jogador is not null
+      do update set status = excluded.status, observacao = excluded.observacao, respondido_em = now();
+  else
+    if p_nome_convidado is null or length(trim(p_nome_convidado)) < 2
+       or length(trim(p_nome_convidado)) > 60 then
+      return json_build_object('erro', 'nome_convidado_obrigatorio');
+    end if;
+    select count(*) into v_convidados from confirmacao_presenca
+     where id_link = v_link.id_link and id_jogador is null;
+    if v_convidados >= 100 then return json_build_object('erro', 'limite_convidados'); end if;
+    insert into confirmacao_presenca (id_link, nome_convidado, status, observacao, respondido_em)
+      values (v_link.id_link, trim(p_nome_convidado), p_status, nullif(trim(left(coalesce(p_observacao,''), 200)),''), now());
+  end if;
+  return json_build_object('ok', true);
+end;
+$function$;

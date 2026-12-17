@@ -4,7 +4,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.85.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.86.2";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -169,7 +169,7 @@ export function ehDemoLogado(){ return ehContaDemo(emailUsuarioLogado()); }
 // token da vitrine (v1.81.1) ficaram fora da lista e a trava bloqueava a
 // própria apuração/resumo no front — ficha com erro persistente e Craque
 // zerado mascarado. Toda RPC nova de leitura entra aqui.
-export const RPC_LEITURA_DEMO = ["rpc/aniversariantes_time","rpc/listar_usuarios_time","rpc/totais_mensalidade_sistema","rpc/craque_apurar_ref","rpc/link_confirmacao_resumo","rpc/links_confirmacao_eventos"];
+export const RPC_LEITURA_DEMO = ["rpc/aniversariantes_time","rpc/listar_usuarios_time","rpc/totais_mensalidade_sistema","rpc/craque_apurar_ref","rpc/link_confirmacao_resumo","rpc/links_confirmacao_eventos","rpc/time_admin","rpc/temporadas_admin"];
 export function escritaBloqueadaDemo(path, metodo){
   if (!ehDemoLogado()) return false;
   const m = String(metodo || "GET").toUpperCase();
@@ -207,7 +207,7 @@ export async function sbAuth(path, body) {
 export async function buscarUsuarioAtual() {
   if (!SESSION_TOKEN) return null;
   try {
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/user`, {
       headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}` },
     });
     if (!res.ok) return null;
@@ -327,8 +327,7 @@ export const api = {
   getAll: async (path) => {
     const todos = []; const pagina = 1000;
     for (let offset = 0; ; offset += pagina) {
-      const sep = path.includes("?") ? "&" : "?";
-      const lote = await sb(`${path}${sep}limit=${pagina}&offset=${offset}`);
+      const lote = await sb(caminhoPagina(path, offset, pagina));
       if (!Array.isArray(lote)) return lote;
       todos.push(...lote);
       if (lote.length < pagina) return todos;
@@ -338,6 +337,18 @@ export const api = {
   patch:  (path, body, opts) => { const r = _escrita(path, { method: "PATCH", body: JSON.stringify(body) }, opts?.permitirZero); _carimbarAtividade(); return r; },
   delete: (path, opts)   => { const r = _escrita(path, { method: "DELETE" }, opts?.permitirZero); _carimbarAtividade(); return r; },
 };
+// v1.86: leitura mascarada por modulo (financeiro/pessoal fora da base).
+// v1.86.1: força/contato em tabela privada por módulo; embed volta
+// vazio sem módulo e achata aqui para a tela não mudar.
+export function achatarPrivado(linhas, chave) {
+  return (linhas || []).map(r => {
+    const priv = Array.isArray(r[chave]) ? r[chave][0] : r[chave];
+    const resto = { ...r }; delete resto[chave];
+    return { ...resto, ...(priv || {}) };
+  });
+}
+export const timeAdmin = (idTime) => api.post("rpc/time_admin", { p_id_time: idTime }).then(r => r ? [r] : []);
+export const temporadasAdmin = (idTime) => api.post("rpc/temporadas_admin", { p_id_time: idTime });
 // v1.76: RPC transacional — uma chamada, tudo-ou-nada no banco.
 // Retorno sem ok:true é erro (nada de sucesso falso).
 export async function rpcTransacional(nome, params) {
@@ -1519,7 +1530,7 @@ export function Badge({ label, cor }) {
 export function BlocoAvaliacoesLogin() {
   const { t, idioma } = useIdioma();
   const { data: avals } = useQuery(
-    () => api.get(`avaliacao?status=eq.aprovado&select=id,nota,texto,publicar_identidade,nome_exibicao,nome_time,criado_em,time(nome,escudo_url)&order=criado_em.desc`),
+    () => api.get(`avaliacao_publica?select=id,nota,texto,publicar_identidade,nome_exibicao,nome_time,escudo_url,criado_em&order=criado_em.desc,id.desc`),
     []
   );
   const [verTodas, setVerTodas] = useState(false);
@@ -1549,7 +1560,7 @@ export function BlocoAvaliacoesLogin() {
         </div>
       </div>
       {mostrar.map(av => {
-        const escudo = av.time?.escudo_url;
+        const escudo = av.escudo_url;
         return (
           <div key={av.id} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", marginBottom:12 }}>
             <div role="img" aria-label={t("avaliar.nota_aria", { n: av.nota })} style={{ fontSize:16, color:C.gold, letterSpacing:1, marginBottom:9 }}>{estrelas(av.nota)}</div>
@@ -1560,7 +1571,7 @@ export function BlocoAvaliacoesLogin() {
                 : <div style={{ width:40, height:40, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.dim}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, fontWeight:900, color:C.cream, flexShrink:0 }}>{av.publicar_identidade ? (av.nome_time?.[0]||"?").toUpperCase() : "?"}</div>}
               <div style={{ flex:1 }}>
                 <div style={{ fontSize:14, fontWeight:800, color:C.cream }}>{av.publicar_identidade ? (av.nome_exibicao || t("aval.gestor")) : t("aval.gestor_amador")}</div>
-                <div style={{ fontSize:13, color:C.dim }}>{av.publicar_identidade ? (av.nome_time || av.time?.nome || "") : t("aval.identidade_oculta")}</div>
+                <div style={{ fontSize:13, color:C.dim }}>{av.publicar_identidade ? (av.nome_time || "") : t("aval.identidade_oculta")}</div>
               </div>
               <div style={{ fontSize:12, color:C.dim, whiteSpace:"nowrap" }}>{tempoRel(av.criado_em)}</div>
             </div>
@@ -1678,7 +1689,7 @@ export function TrocarSenhaProvisoria({ onDone, onSair }) {
     let aceita = senhaAceita;
     try {
       if (!aceita) {
-        const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+        const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/user`, {
           method: "PUT",
           headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
           body: JSON.stringify({ password: nova }),

@@ -14,7 +14,7 @@
 // As variáveis SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já são
 // injetadas automaticamente pelo Supabase no ambiente da função.
 // ============================================================
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -57,6 +57,9 @@ Deno.serve(async (req)=>{
       }, 401);
     }
     const callerId = userData.user.id;
+    if ((userData.user.email || "").toLowerCase() === "vemtestar@nerddocampo.com.br") {
+      return json({ success: false, error: "Demonstração somente leitura." }, 403);
+    }
     // Cliente admin (service_role) para as operações privilegiadas
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     // Confere na tabela usuario_time se o chamador é superadmin

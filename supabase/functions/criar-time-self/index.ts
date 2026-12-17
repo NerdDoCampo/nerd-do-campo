@@ -1,10 +1,10 @@
-// NERD DO CAMPO — Edge Function: criar-time-self  (v1.85.0)
+// NERD DO CAMPO — Edge Function: criar-time-self  (v1.86.1)
 // Autocadastro: cria conta + time + vínculo + permissões numa chamada, com
 // validações, kill-switch e rate limit. Publicar no Supabase Dashboard como
 // função "criar-time-self" (Deploy > New Function), igual à criar-usuario-time.
 // A SERVICE ROLE já vem no ambiente (SUPABASE_SERVICE_ROLE_KEY) — nada a configurar.
 // ============================================================================
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
@@ -212,10 +212,10 @@ Deno.serve(async (req)=>{
     const desfazer = async (etapa, detalhe)=>{
       try {
         if (idTimeCriado) await admin.from("time").delete().eq("id_time", idTimeCriado);
-      } catch  {}
+      } catch { /* best-effort */ }
       try {
         if (usuarioNovo) await admin.auth.admin.deleteUser(user_id);
-      } catch  {}
+      } catch { /* best-effort */ }
       return json({
         success: false,
         error: `falha ao criar o time (${etapa}): ${detalhe}`

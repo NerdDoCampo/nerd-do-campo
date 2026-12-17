@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useIdioma } from "../i18n";
 import { telefoneValido, valorVigenteMensalidade, mesNumero, anoMesDeNumero } from "../regras";
-import { UFS_BR, C, emailUsuarioLogado, api, sb, ImageUpload, hojeLocalYMD, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, tiposSemDuplicar, posicaoMesclada, fmtMoeda } from "./compartilhado";
+import { UFS_BR, C, emailUsuarioLogado, api, timeAdmin, sb, ImageUpload, hojeLocalYMD, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, tiposSemDuplicar, posicaoMesclada, fmtMoeda } from "./compartilhado";
 
 export const MODULOS_ADMIN = [
   { id:"inicio", ic:"🏠", chave:"menu.inicio" },
@@ -103,7 +103,7 @@ export function ModalSolicitarAdmin({ idTime, onClose, show }) {
 export function ConfigTime({ idTime, show, readOnly }) {
   const { t } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
-  const { data: times, loading, reload } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico,id_tipo_time,id_cidade_sede,valor_mensalidade,status,nivel_mensalidade,saldo_inicial,raio_busca_km,destaque,id_subtipo,ultima_atividade,modo_gol,cobranca_desde_ano,cobranca_desde_mes,saldo_inicial_data&limit=1`) : Promise.resolve([]), [idTime]);
+  const { data: times, loading, reload } = useQuery(() => idTime ? timeAdmin(idTime) : Promise.resolve([]), [idTime]);
   const { data: campos  } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo,nome,endereco,id_cidade,data_fim,observacoes,id_time,link_local&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const [ufSede, setUfSede] = useState("RS");
   const { data: cidades } = useQuery(() => ufSede ? api.get(`cidade?estado=eq.${ufSede}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [ufSede]);

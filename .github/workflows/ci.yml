@@ -31,6 +31,32 @@ jobs:
           for f in docs/manuais/manual-usuario.html docs/manuais/manual-usuario-en.html docs/manuais/manual-usuario-es.html docs/manuais/manual-super.html; do
             grep -q "v$V" "$f" || { echo "$f fora da versao $V"; exit 1; }
           done
+      - name: Contrato tela x banco (RPC/tabela existe no versionado)
+        run: node scripts/validar-contrato.mjs
+      - name: SQL versionado sem erro de sintaxe grosseiro
+        run: |
+          python3 -m pip install -q pglast
+          python3 - <<'PYEOF'
+          import glob, sys
+          from pglast import parse_sql
+          ruins = []
+          for f in glob.glob('docs/banco/v*.sql.txt'):
+              try: parse_sql(open(f).read())
+              except Exception as e: ruins.append((f, str(e)[:200]))
+          if ruins:
+              print(ruins); sys.exit(1)
+          print('SQL ok')
+          PYEOF
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Edge Functions (lint)
+        run: deno lint supabase/functions
+      - name: Auditoria de dependencias (aviso, nao bloqueia)
+        # CRA encerrado: vulnerabilidade transitiva e teto assumido do
+        # dono (sistema gratis); Dependabot avisa, CI nao trava a versao.
+        continue-on-error: true
+        run: npm audit --audit-level=high
       - name: Testes automatizados
         run: CI=true npm test -- --watchAll=false
       - name: Build de produção (warning vira erro)

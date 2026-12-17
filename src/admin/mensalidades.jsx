@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useIdioma } from "../i18n";
 import { normalizarStatusMensalidade, saldoJogadorMensalidade, anoMesDeNumero, valorVigenteMensalidade, valorVigenteJogador, excecaoVigenteJogador, mesNumero } from "../regras";
-import { C, emailUsuarioLogado, api, sb, exigirLinhas, hojeLocalYMD, f, Card, Btn, Input, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeMes, fmtMoeda, obterTipoMovimentoSistema, sincronizarMovimentoUnico } from "./compartilhado";
+import { C, emailUsuarioLogado, api, timeAdmin, sb, exigirLinhas, hojeLocalYMD, f, Card, Btn, Input, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeMes, fmtMoeda, obterTipoMovimentoSistema, sincronizarMovimentoUnico } from "./compartilhado";
 
 export const STATUS_CFG = {
   pago:      { chave:"mensal.status_pago",     cor: C.win,  icon:"✅" },
@@ -26,7 +26,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   const [marcoForm, setMarcoForm] = useState({ mes:1, ano:hoje.getFullYear() });
   const { confirmar, dialogo } = useConfirm();
 
-  const { data: times }     = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,valor_mensalidade&limit=1`) : Promise.resolve([]), [idTime]);
+  const { data: times }     = useQuery(() => idTime ? timeAdmin(idTime) : Promise.resolve([]), [idTime]);
   const time = times?.[0];
 
   const { data: jogadores } = useQuery(
@@ -53,7 +53,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   const { data: baseHistorica, reload: reloadBase, error: erroBase } = useQuery(
     () => time?.id_time ? Promise.all([
       api.getAll(`mensalidade_vigencia?id_time=eq.${time.id_time}&select=ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc`),
-      api.get(`time?id_time=eq.${time.id_time}&select=cobranca_desde_ano,cobranca_desde_mes&limit=1`),
+      timeAdmin(time.id_time),
       api.getAll(`jogador_mensalidade_vigencia?id_time=eq.${time.id_time}&select=id_jogador,ano_inicio,mes_inicio,valor&order=ano_inicio.asc,mes_inicio.asc,id_jogador.asc`),
     ]).then(([vigencias, marco, vigJogadores]) => ({ vigencias: vigencias||[], vigJogadores: vigJogadores||[],
           marco: marco?.[0]?.cobranca_desde_ano ? { ano:marco[0].cobranca_desde_ano, mes:marco[0].cobranca_desde_mes } : null }))

@@ -174,3 +174,15 @@ guardado com `ON CONFLICT`. Cadeia de deltas passa a cobrir até a v1.84.
 insert direto anon em `solicitacao_time` fechado, tetos em `log_erro` e
 `avaliacao`, convidado Craque/presença com nome saneado e teto por link.
 Cadeia de deltas passa a cobrir até a v1.85.
+
+**Atualização v1.86 (2026-12-16):** delta
+[`v186-leitura-modulo.sql.txt`](v186-leitura-modulo.sql.txt) — leitura por
+módulo (premiação, avaliação pública mascarada, dados financeiros/pessoais
+em tabelas privadas), buckets sem listagem, resíduos demo e integridade
+craque/links/token. Cadeia de deltas passa a cobrir até a v1.86.
+
+**Atualização v1.86.1 (2026-12-16):** delta
+[`v1861-fechamento-fino.sql.txt`](v1861-fechamento-fino.sql.txt) depois do
+v1.86 — FK diferível das tabelas privadas, estatística por módulo
+partidas, links por tipo, demo fora do link da vitrine, checks/FKs de
+voto e força/contato privados. Cadeia cobre até a v1.86.1.

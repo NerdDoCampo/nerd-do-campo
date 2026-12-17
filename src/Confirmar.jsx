@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { fetchComTimeout } from "./regras";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual } from "./i18n";
 import { confirmacaoVencida } from "./regras";
 
@@ -13,7 +14,7 @@ const C = {
 };
 
 async function rpc(fn, body) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+  const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
     method: "POST",
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),

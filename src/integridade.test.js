@@ -216,3 +216,51 @@ describe("autocadastro e abuso com freio (v1.85)", () => {
     expect(sql).toContain("with check (is_superadmin())");
   });
 });
+
+describe("leitura por modulo e fechamento (v1.86)", () => {
+  test("delta fecha premiacao, avaliacao, buckets e residuos demo", () => {
+    const sql = ler("docs/banco/v186-leitura-modulo.sql.txt");
+    expect(sql).toContain("pode_modulo(te.id_time,'premiacao','ver')");
+    expect(sql).toContain("avaliacao_publica");
+    expect(sql).toContain('drop policy if exists "public read escudos"');
+    expect(sql).toContain("time_financeiro_modulo");
+    expect(sql).toContain("trg_voto_craque_demo");
+    expect(sql).toContain("partida_id_craque_fkey");
+    expect(sql).toContain("ck_link_craque_token");
+  });
+  test("front usa leitura mascarada e avaliacao publica", () => {
+    expect(ler("src/App.jsx")).toContain("avaliacao_publica?select=");
+    expect(ler("src/App.jsx")).toContain('setDeepLink("erro-rede")');
+    expect(ler("src/admin/compartilhado.jsx")).toContain('rpc/time_admin');
+    expect(ler("supabase/functions/criar-usuario-time/index.ts")).toContain("Demonstração somente leitura");
+  });
+  test("changelog dos manuais sem bullet duplicado da versao atual", () => {
+    const v = require("../package.json").version;
+    for (const f of ["docs/manuais/manual-usuario.html","docs/manuais/manual-usuario-en.html","docs/manuais/manual-usuario-es.html","docs/manuais/manual-super.html"]) {
+      const ocorrencias = ler(f).split("• v" + v + ":").length - 1;
+      expect(ocorrencias).toBe(1);
+    }
+  });
+  test("CI valida contrato, SQL, Edge e dependencias", () => {
+    const ci = ler(".github/workflows/ci.yml");
+    expect(ci).toContain("validar-contrato.mjs");
+    expect(ci).toContain("deno lint supabase/functions");
+    expect(ci).toContain("npm audit --audit-level=high");
+  });
+});
+
+describe("fechamento fino (v1.86.1)", () => {
+  test("delta fecha modulo por tipo, demo no link e FK diferivel", () => {
+    const sql = ler("docs/banco/v1861-fechamento-fino.sql.txt");
+    expect(sql).toContain("deferrable initially deferred");
+    expect(sql).toContain("pode_modulo(b.id_time,'partidas','ver')");
+    expect(sql).toContain("link_eh_demo");
+    expect(sql).toContain("jogador_forca_modulo");
+    expect(sql).toContain("voto_craque_votado_fkey");
+  });
+  test("timeout publico e renovacao do link craque", () => {
+    expect(ler("src/regras.js")).toContain("export async function fetchComTimeout");
+    expect(ler("src/Craque.jsx")).toContain("fetchComTimeout");
+    expect(ler("src/admin/jogos.jsx")).toContain("link vencido renova a validade");
+  });
+});

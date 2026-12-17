@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useIdioma } from "../i18n";
 import { camisaNormalizada, telefoneValido, emailValido, excecaoVigenteJogador, escudoNovaTemporada, publicoImportado } from "../regras";
-import { localeNerd, UFS_BR, C, NIVEIS_FORCA, api, exigirLinhas, ImageUpload, hojeLocalYMD, fmtDataParede, linkLocalValido, normalizarLink, carregarTodasCidades, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, calcularIdade, sortData, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, _semAcento, nomeNormalizado, nomePosicaoLimpo, nomePosicaoExibicao, descricaoPosicaoExibicao, posicoesSelecionaveis, posicoesSomenteAtivas, fmtData, resultado, _corAvatar, _iniciais, sb, fmtMoeda, nomeMes } from "./compartilhado";
+import { localeNerd, UFS_BR, C, NIVEIS_FORCA, api, achatarPrivado, timeAdmin, temporadasAdmin, exigirLinhas, ImageUpload, hojeLocalYMD, fmtDataParede, linkLocalValido, normalizarLink, carregarTodasCidades, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, calcularIdade, sortData, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, _semAcento, nomeNormalizado, nomePosicaoLimpo, nomePosicaoExibicao, descricaoPosicaoExibicao, posicoesSelecionaveis, posicoesSomenteAtivas, fmtData, resultado, _corAvatar, _iniciais, sb, fmtMoeda, nomeMes } from "./compartilhado";
 import { EscolherModoGol } from "./acompanhar";
 
 export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readOnly, mapaPosJog }) {
@@ -88,18 +88,19 @@ export function CrudJogadores({ idTime, show, readOnly }) {
   const [busca, setBusca] = useState("");
   const _idTimeJ = idTime; // recebido por prop (filtrado pelo usuário logado)
   // Tipo de time, para filtrar as posições disponíveis
-  const { data: _timeInfo } = useQuery(() => _idTimeJ ? api.get(`time?id_time=eq.${_idTimeJ}&select=id_tipo_time,id_subtipo,valor_mensalidade&limit=1`) : Promise.resolve([]), [_idTimeJ]);
+  const { data: _timeInfo } = useQuery(() => _idTimeJ ? timeAdmin(_idTimeJ) : Promise.resolve([]), [_idTimeJ]);
   const _tipoTimeJ = _timeInfo?.[0]?.id_subtipo || _timeInfo?.[0]?.id_tipo_time;
   // v1.72: telefone/e-mail/nascimento/observações saíram de jogador para
   // tabelas privadas (RLS por módulo Jogadores); aqui só mescla p/ a tela.
   const { data: _jogadoresRaw, loading, reload } = useQuery(() =>
-    _idTimeJ ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${_idTimeJ}&select=id_jogador,nome,apelido,camisa,id_posicao,data_inicio,data_fim,id_time,foto_url,forca,posicao(nome,ordem,id_posicao_pai),jogador_contato(telefone,email),jogador_dados_privados(data_nascimento,observacoes)&order=camisa.asc`) : Promise.resolve([]),
+    _idTimeJ ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${_idTimeJ}&select=id_jogador,nome,apelido,camisa,id_posicao,data_inicio,data_fim,id_time,foto_url,jogador_forca_modulo(forca),posicao(nome,ordem,id_posicao_pai),jogador_contato(telefone,email),jogador_dados_privados(data_nascimento,observacoes)&order=camisa.asc`) : Promise.resolve([]),
     [_idTimeJ]
   );
   const jogadores = React.useMemo(() => (_jogadoresRaw || []).map(j => {
     const contato = Array.isArray(j.jogador_contato) ? j.jogador_contato[0] : j.jogador_contato;
     const privado = Array.isArray(j.jogador_dados_privados) ? j.jogador_dados_privados[0] : j.jogador_dados_privados;
-    return { ...j,
+    const forcaPriv = Array.isArray(j.jogador_forca_modulo) ? j.jogador_forca_modulo[0] : j.jogador_forca_modulo;
+    return { ...j, forca: forcaPriv?.forca ?? null,
       telefone: contato?.telefone || null, email: contato?.email || null,
       data_nascimento: privado?.data_nascimento || null,
       observacoes: privado?.observacoes || null };
@@ -532,10 +533,11 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
   const { confirmar, dialogo } = useConfirm();
   const [busca, setBusca] = useState("");
   const _idTimeA = idTime; // recebido por prop (filtrado pelo usuário logado)
-  const { data: adversarios, loading, reload } = useQuery(() => 
-    _idTimeA ? api.get(`adversario?id_time=eq.${_idTimeA}&select=id_adversario,nome,id_campo,id_cidade,data_fim,contato,observacoes,id_time,campo:id_campo(nome),cidade(nome,estado)&order=nome.asc`) : Promise.resolve([]),
+  const { data: _adversariosRaw, loading, reload } = useQuery(() => 
+    _idTimeA ? api.get(`adversario?id_time=eq.${_idTimeA}&select=id_adversario,nome,id_campo,id_cidade,data_fim,id_time,adversario_dados_modulo(contato,observacoes),campo:id_campo(nome),cidade(nome,estado)&order=nome.asc`) : Promise.resolve([]),
     [_idTimeA]
   );
+  const adversarios = React.useMemo(() => achatarPrivado(_adversariosRaw, "adversario_dados_modulo"), [_adversariosRaw]);
   const [_sk] = useState("nome"); const [_asc] = useState(true);
   const { data: campos }  = useQuery(() => _idTimeA ? api.get(`campo?id_time=eq.${_idTimeA}&select=id_campo,nome,endereco,id_cidade,data_fim,observacoes,id_time,link_local&order=nome.asc`) : Promise.resolve([]), [_idTimeA]);
   const [ufAdv, setUfAdv] = useState("RS");
@@ -1145,10 +1147,10 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
   const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const { data: temporadas, loading, reload } = useQuery(() =>
-    idTime ? api.get(`temporada?id_time=eq.${idTime}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico&order=data_inicio.desc`) : Promise.resolve([]),
+    idTime ? temporadasAdmin(idTime) : Promise.resolve([]),
     [idTime]
   );
-  const { data: times, reload: reloadTimesCrud } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico,id_tipo_time,id_cidade_sede,valor_mensalidade,status,nivel_mensalidade,saldo_inicial,raio_busca_km,destaque,id_subtipo,ultima_atividade,modo_gol,cobranca_desde_ano,cobranca_desde_mes,saldo_inicial_data&order=nome.asc`) : Promise.resolve([]), [idTime]);
+  const { data: times, reload: reloadTimesCrud } = useQuery(() => idTime ? timeAdmin(idTime) : Promise.resolve([]), [idTime]);
   const [_sk, _setSk] = useState("data_inicio"); const [_asc, _setAsc] = useState(false);
   const [modal, setModal]   = useState(null);
   const [form, setForm]     = useState({});

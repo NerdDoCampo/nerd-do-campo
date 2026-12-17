@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma, localeAtual } from "../i18n";
 import { eventoVencido, montarCsv } from "../regras";
-import { C, emailUsuarioLogado, api, hojeLocalYMD, temporadaPadrao, linkLocalValido, normalizarLink, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, MenuAcoes, useQuery, ErroLeitura, _semAcento, nomeTipoMovExibicao, nomeMes, resultado, fmtMoeda, fmtNumeroExport, rpcTransacional } from "./compartilhado";
+import { C, emailUsuarioLogado, api, temporadasAdmin, hojeLocalYMD, temporadaPadrao, linkLocalValido, normalizarLink, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, MenuAcoes, useQuery, ErroLeitura, _semAcento, nomeTipoMovExibicao, nomeMes, resultado, fmtMoeda, fmtNumeroExport, rpcTransacional } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao } from "./jogos";
 
 export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
@@ -458,7 +458,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
     () => idTime ? api.getAll(`evento?id_time=eq.${idTime}&select=id_evento,id_time,id_temporada,nome,data_evento,meta,modo,resultado_direto,status,resultado_final,meta_atingida,observacoes,criado_em,link_local,eh_financeiro,controla_venda,valor_unitario,meta_padrao,reaberto_em,reaberto_por,temporada(nome)&order=data_evento.desc,id_evento.desc`) : Promise.resolve([]),
     [idTime]
   );
-  const { data: temporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico&order=data_inicio.desc`) : Promise.resolve([]), [idTime]);
+  const { data: temporadas } = useQuery(() => idTime ? temporadasAdmin(idTime) : Promise.resolve([]), [idTime]);
   const { data: tiposMov } = useQuery(() => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&status=eq.Ativo&select=id_tipo_movimento,id_time,descricao,natureza,status,criado_em,codigo&order=descricao.asc`) : Promise.resolve([]), [idTime]);
   const { data: movsEvento, reload: reloadMovs, error: erroMovsEvento } = useQuery(
     () => idTime ? api.getAll(`movimento_caixa?id_time=eq.${idTime}&origem=in.(evento,venda_evento)&select=id_movimento,id_time,id_tipo_movimento,natureza,valor,data_movimento,observacao,origem,id_partida,id_evento,id_mensalidade,criado_em,registrado_por,id_evento_vendedor,id_encontro,tipo_movimento(descricao)&order=id_movimento.asc`) : Promise.resolve([]),

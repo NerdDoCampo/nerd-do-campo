@@ -60,6 +60,11 @@ function _ehRuido(msg, stack) {
 
 export function reportarErro(mensagem, stack, origem) {
   try {
+    // v1.86: demo nao polui o log de erros do Super.
+    try { const tok = sessionStorage.getItem('ndc_token') || '';
+      const payload = tok.split('.')[1];
+      if (payload && JSON.parse(decodeURIComponent(escape(atob(payload.replace(/-/g,'+').replace(/_/g,'/'))))).email === 'vemtestar@nerddocampo.com.br') return;
+    } catch { /* segue */ }
     const msg = _sanitizarTextoLog(mensagem || 'erro desconhecido').slice(0, 500);
     const st = _sanitizarTextoLog(stack || '').slice(0, 4000);
     if (_ehRuido(msg, st)) return; // ignora ruído de extensão de navegador
@@ -150,14 +155,16 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// v1.72: Google Analytics só em rota pública sem token. Rota logada
-// (/admin, /super) e link com token (/confirmar, /craque, recuperação)
-// nunca carregam script de terceiro — token em sessionStorage não fica
-// ao alcance de código externo. Page_view sanitizado (v1.55): só caminho
-// e parâmetros públicos time/cadastro.
+// v1.72/v1.86.2: Google Analytics só no domínio oficial, em rota pública
+// sem token e sem sessão logada. Dev/preview/local, rota logada (/admin,
+// /super) e link com token (/confirmar, /craque, recuperação) nunca
+// carregam script de terceiro nem contam como usuário. Page_view
+// sanitizado (v1.55): só caminho e parâmetros públicos time/cadastro.
 (function carregarAnalyticsPublico() {
   try {
-    if (!rotaPermiteAnalytics(window.location.pathname, window.location.hash)) return;
+    let logado = false;
+    try { logado = !!(sessionStorage.getItem('ndc_token') || sessionStorage.getItem('ndc_super_token')); } catch { logado = true; }
+    if (!rotaPermiteAnalytics(window.location.pathname, window.location.hash, window.location.hostname, logado)) return;
     if (window.__ndcAnalytics) return;
     window.__ndcAnalytics = true;
     const segura = urlSegura(window.location.href);

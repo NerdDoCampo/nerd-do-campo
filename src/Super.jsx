@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { useModalAcessivel } from "./modalAcessivel";
-import { montarCsv, planoPaginacao, caminhoPagina } from "./regras";
+import { montarCsv, planoPaginacao, caminhoPagina, fetchComTimeout } from "./regras";
 
 // Formatação regional usada nos painéis do Super.
 const localeNerd = () => {
@@ -56,7 +56,7 @@ function senhaProvisoriaForte(senha) {
 const MSG_SENHA_FRACA = "Senha provisória fraca: use o botão Gerar (mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo).";
 
 async function sbAuth(path, body) {
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
+  const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/${path}`, {
     method: "POST",
     headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -118,7 +118,7 @@ async function sb(path, opts = {}, _jaTentou = false) {
       if (lote.length < pagina) return todos;
     }
   }
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+  const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: {
       apikey: SUPABASE_KEY,
       Authorization: `Bearer ${SESSION_TOKEN || SUPABASE_KEY}`,
@@ -151,8 +151,7 @@ const api = {
   getAll: async (p) => {
     const todos = []; const pagina = 1000;
     for (let offset = 0; ; offset += pagina) {
-      const sep = p.includes("?") ? "&" : "?";
-      const lote = await sb(`${p}${sep}limit=${pagina}&offset=${offset}`);
+      const lote = await sb(caminhoPagina(p, offset, pagina));
       if (!Array.isArray(lote)) return lote;
       todos.push(...lote);
       if (lote.length < pagina) return todos;
@@ -531,8 +530,9 @@ function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0,
   const dAtivo = new Date(hoje.getTime() - faixaAtivo*24*60*60*1000).toISOString();
   const dRisco = new Date(hoje.getTime() - faixaRisco*24*60*60*1000).toISOString();
   // contagens leves (só ids) por faixa de atividade
-  const { data: ativosRec } = useQuery(() => api.getAll(`time?select=id_time&ultima_atividade=gte.${dAtivo}&order=id_time.asc`), [dAtivo]);
-  const { data: inativos90 } = useQuery(() => api.getAll(`time?select=id_time&ultima_atividade=lt.${dRisco}&order=id_time.asc`), [dRisco]);
+  const { data: _resumoAtiv } = useQuery(() => api.post(`rpc/times_super_resumo`, {}), []);
+  const ativosRec = (_resumoAtiv||[]).filter(t => t.ultima_atividade && t.ultima_atividade >= dAtivo);
+  const inativos90 = (_resumoAtiv||[]).filter(t => !t.ultima_atividade || t.ultima_atividade < dRisco);
   const nAtivos = (ativosRec||[]).length;
   const nInativos = (inativos90||[]).length;
   const nAtencao = Math.max(0, totalTimes - nAtivos - nInativos);
@@ -651,7 +651,7 @@ function DashboardSuper() {
 
   // busca no servidor: filtra por nome (ilike) e traz só o lote atual
   const filtroNomeQ = buscaTime ? `&nome=ilike.*${encodeURIComponent(buscaTime)}*` : "";
-  const filtroNivelQ = filtroNivel ? `&nivel_mensalidade=eq.${filtroNivel}` : "";
+  const filtroNivelQ = ""; // v1.86: nivel mora na tabela privada, filtro no cliente
   const filtroStatusQ = filtroStatusTime ? `&status=eq.${encodeURIComponent(filtroStatusTime)}` : "";
   // estado fica na cidade-sede: usa embed filter (cidade!inner) quando há UF
   const filtroUfQ = filtroUf ? `&cidade.estado=eq.${filtroUf}` : "";
@@ -662,7 +662,7 @@ function DashboardSuper() {
   const faixaRisco = Number((cfgFaixas||[]).find(c => c.chave === "atividade_dias_risco")?.valor) || 90;
   // filtro de atividade: "risco" = times sem interação há mais que a faixa de risco
   const _dRisco = new Date(Date.now() - faixaRisco*24*60*60*1000).toISOString();
-  const filtroAtivQ = filtroAtividade === "risco" ? `&ultima_atividade=lt.${_dRisco}` : "";
+  const filtroAtivQ = ""; // v1.86: atividade idem
   const [ordemCampo, setOrdemCampo] = useState("nome");
   const [ordemDir, setOrdemDir] = useState("asc");
   function alternarOrdem(campo) {
@@ -671,10 +671,14 @@ function DashboardSuper() {
     setLimiteTimes(LOTE_TIMES);
   }
   const { data: _timesRaw, loading, reload } = useQuery(
-    () => api.get(`time?select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico,id_tipo_time,id_cidade_sede,valor_mensalidade,status,nivel_mensalidade,saldo_inicial,raio_busca_km,destaque,id_subtipo,ultima_atividade,modo_gol,cobranca_desde_ano,cobranca_desde_mes,saldo_inicial_data,temporada(id_temporada,nome),usuario_time(user_id,role),time_observacao_super(observacao)${cidadeEmbed}${filtroNomeQ}${filtroNivelQ}${filtroStatusQ}${filtroUfQ}${filtroAtivQ}&order=${ordemCampo}.${ordemDir}&limit=${limiteTimes}`),
+    () => api.get(`time?select=id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,raio_busca_km,destaque,id_subtipo,modo_gol,temporada(id_temporada,nome),usuario_time(user_id,role),time_observacao_super(observacao)${cidadeEmbed}${filtroNomeQ}${filtroNivelQ}${filtroStatusQ}${filtroUfQ}${filtroAtivQ}&order=${ordemCampo}.${ordemDir}&limit=${limiteTimes}`),
     [buscaTime, limiteTimes, ordemCampo, ordemDir, filtroNivel, filtroStatusTime, filtroUf, filtroAtividade]
   );
-  const times = (_timesRaw || []).map(achatarObservacaoSuper);
+  const { data: _resumoTimes } = useQuery(() => api.post(`rpc/times_super_resumo`, {}), []);
+  const _mapaResumo = {}; (_resumoTimes||[]).forEach(r => { _mapaResumo[r.id_time] = r; });
+  const times = (_timesRaw || []).map(t => achatarObservacaoSuper({ ...t, ...(_mapaResumo[t.id_time]||{}) }))
+    .filter(t => !filtroNivel || String(t.nivel_mensalidade ?? "") === String(filtroNivel))
+    .filter(t => filtroAtividade !== "risco" || !t.ultima_atividade || t.ultima_atividade < _dRisco);
   // contagem total de times (query leve, sem trazer os dados) — usa header via select mínimo
   const { data: totalTimesData } = useQuery(() => api.getAll(`time?select=id_time&order=id_time.asc`), []);
   const { data: usuarios } = useQuery(() => api.getAll(`usuario_time?select=id,user_id,id_time,role,criado_em,telefone,deve_trocar_senha,eh_dono&order=criado_em.desc,id.desc`));
@@ -1013,7 +1017,7 @@ function UsuariosTable({ times, reload, show, onPermissoes }) {
   );
   // Telefone por admin (usuario_time.telefone) com fallback no telefone do time / da solicitação
   const { data: _telAdmins } = useQuery(() => api.getAll(`usuario_time?select=id,telefone&telefone=not.is.null&order=id.asc`));
-  const { data: _telTimes } = useQuery(() => api.getAll(`time?select=id_time,telefone&telefone=not.is.null&order=id_time.asc`));
+  const { data: _telTimes } = useQuery(() => api.post(`rpc/times_super_resumo`, {}).then(r => (r||[]).filter(t => t.telefone)));
   const { data: _telSol } = useQuery(() => api.get(`solicitacao_time?select=telefone,id_time_criado&id_time_criado=not.is.null&telefone=not.is.null&order=id.asc`));
   const mapaTelAdmin = useMemo(() => {
     const m = {}; (_telAdmins||[]).forEach(u => { if (u.telefone) m[u.id] = u.telefone; });
@@ -1175,7 +1179,7 @@ function FormNovoAdmin({ time, onSalvo, show }) {
     if (!email) { show("E-mail obrigatório.", "error"); return; }
     setSaving(true);
     try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/vincular_admin_time`, {
+      const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/vincular_admin_time`, {
         method: "POST",
         headers: {
           apikey: SUPABASE_KEY,
@@ -1454,7 +1458,7 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
 function GestaoAvaliacoes({ show, onMudou }) {
   const [filtro, setFiltro] = useState("pendente");
   const { data: avaliacoes, reload } = useQuery(
-    () => api.getAll(`avaliacao?select=id,user_id,id_time,nota,texto,publicar_identidade,nome_exibicao,nome_time,status,criado_em,moderado_em,time(nome,escudo_url)&order=criado_em.desc`),
+    () => api.post(`rpc/avaliacoes_super`, {}),
     []
   );
   const [saving, setSaving] = useState(null);
@@ -1675,7 +1679,7 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
 
       // 1. Criar o usuário no Auth (Edge Function). Best-effort: se o e-mail já existe,
       //    o passo de vínculo resolve pelo e-mail (o usuário já tem senha própria).
-      const efRes = await fetch(`${SUPABASE_URL}/functions/v1/criar-usuario-time`, {
+      const efRes = await fetchComTimeout(`${SUPABASE_URL}/functions/v1/criar-usuario-time`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ email, senha: senhaInicial }),
@@ -1684,7 +1688,7 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
       const usuarioNovo = !!(efData && efData.user_id && !efData.ja_existia);
 
       // 2. Vincular ao time (role admin). O user_id do vínculo é a fonte da verdade.
-      const vincRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
+      const vincRes = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ p_email: email, p_id_time: id_time, p_role: "admin" }),
@@ -1955,7 +1959,7 @@ function CrudSolicitacoes({ show, onMudou }) {
       // 3. Criar o USUÁRIO no Auth com a senha definida (via Edge Function segura).
       //    A Edge Function usa a service_role no servidor — cria o usuário já
       //    confirmado com a senha escolhida e retorna o user_id.
-      const efRes = await fetch(`${SUPABASE_URL}/functions/v1/criar-usuario-time`, {
+      const efRes = await fetchComTimeout(`${SUPABASE_URL}/functions/v1/criar-usuario-time`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ email: modalSol.email_responsavel, senha: senhaInicial }),
@@ -1969,7 +1973,7 @@ function CrudSolicitacoes({ show, onMudou }) {
       const usuarioNovoTime = !efData.ja_existia;
 
       // 3b. Vincular o usuário ao time (role admin) via RPC existente.
-      const vincRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
+      const vincRes = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ p_email: modalSol.email_responsavel, p_id_time: id_time, p_role: "admin" }),
@@ -2726,7 +2730,7 @@ function CrudMensalidadeTimes({ show }) {
   const { data: timesPorTel } = useQuery(() => {
     const d = soDigitos(telConfirmado);
     if (d.length < 8) return Promise.resolve([]); // evita busca com número curto demais
-    return api.getAll(`time?select=id_time,telefone&telefone=not.is.null&order=id_time.asc`);
+    return api.post(`rpc/times_super_resumo`, {}).then(r => (r||[]).filter(t => t.telefone));
   }, [telConfirmado]);
   // resolve os id_time ligados ao número (união das duas trilhas)
   const idsPorTelefone = useMemo(() => {
@@ -2830,7 +2834,7 @@ function CrudMensalidadeTimes({ show }) {
     if (!caminho) return;
     const w = window.open("", "_blank");
     try {
-      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/comprovantes/${caminho}`, {
+      const res = await fetchComTimeout(`${SUPABASE_URL}/storage/v1/object/sign/comprovantes/${caminho}`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ expiresIn: 300 }),
@@ -2851,7 +2855,7 @@ function CrudMensalidadeTimes({ show }) {
     try {
       // Nome aleatório, sem time/mês previsível; guarda só o caminho.
       const nome = `comp_${window.crypto.randomUUID()}.${tipos[file.type]}`;
-      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/comprovantes/${nome}`, {
+      const res = await fetchComTimeout(`${SUPABASE_URL}/storage/v1/object/comprovantes/${nome}`, {
         method: "POST",
         headers: {
           apikey: SUPABASE_KEY,
@@ -3344,7 +3348,7 @@ function AjudaSuper() {
   async function abrirManual() {
     setBaixando(true); setErroManual("");
     try {
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/manual-super`, {
+      const r = await fetchComTimeout(`${SUPABASE_URL}/functions/v1/manual-super`, {
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}` },
       });
       if (!r.ok) throw new Error("manual indisponível (" + r.status + ")");
@@ -3762,7 +3766,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.85.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.86.2";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
