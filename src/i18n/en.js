@@ -1744,6 +1744,8 @@ export default {
     "avaliar.erro_texto": "Write a comment before sending.",
     "avaliar.erro_tamanho": "The text is over 500 characters.",
     "avaliar.erro_enviar": "Error sending review: ",
+    "avaliar.erro_limite": "You already have recent reviews awaiting moderation. Thanks for the feedback — try again later.",
+    "confirmar.limite_convidados": "This link has already received many guest replies. Talk to the team manager.",
     "avaliar.enviada": "Review sent!",
     "avaliar.obrigado": "Thanks for the feedback! It will go through a quick review before appearing on the home page. 💚",
     "avaliar.titulo": "Rate Nerd do Campo ⭐",

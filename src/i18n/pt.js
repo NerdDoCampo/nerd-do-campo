@@ -1751,6 +1751,8 @@ export default {
     "avaliar.erro_texto": "Escreva um comentário antes de enviar.",
     "avaliar.erro_tamanho": "O texto passou de 500 caracteres.",
     "avaliar.erro_enviar": "Erro ao enviar avaliação: ",
+    "avaliar.erro_limite": "Você já tem avaliações recentes aguardando moderação. Obrigado pelo retorno — tente de novo mais tarde.",
+    "confirmar.limite_convidados": "Este link já recebeu muitas respostas de convidados. Fale com o gestor do time.",
     "avaliar.enviada": "Avaliação enviada!",
     "avaliar.obrigado": "Obrigado pelo retorno! Ela passará por uma análise rápida antes de aparecer na página inicial. 💚",
     "avaliar.titulo": "Avaliar o Nerd do Campo ⭐",

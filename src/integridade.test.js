@@ -198,3 +198,21 @@ describe("banco reproduzivel e entrada livre (v1.84)", () => {
     expect(a).toContain("limparIdentidade(); setDeveTrocarSenha(null); setSession(r)");
   });
 });
+
+describe("autocadastro e abuso com freio (v1.85)", () => {
+  test("tentativa consome limite atomico antes de testar credencial", () => {
+    const e = ler("supabase/functions/criar-time-self/index.ts");
+    expect(e).toContain('rpc("registrar_tentativa_autocadastro"');
+    expect(e.indexOf("registrar_tentativa_autocadastro")).toBeLessThan(e.indexOf("createUser"));
+    expect(e).not.toContain("Este e-mail já tem cadastro");
+    expect(e).toContain("pendEmail");
+  });
+  test("delta v1.85 tem tetos de log, avaliacao e convidado", () => {
+    const sql = ler("docs/banco/v185-autocadastro-freio.sql.txt");
+    expect(sql).toContain("pg_advisory_xact_lock");
+    expect(sql).toContain("trg_freio_log_erro");
+    expect(sql).toContain("trg_freio_avaliacao");
+    expect(sql).toContain("limite_convidados");
+    expect(sql).toContain("with check (is_superadmin())");
+  });
+});
