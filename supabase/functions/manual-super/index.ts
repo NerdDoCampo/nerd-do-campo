@@ -2,7 +2,7 @@
 // Manual do Super Admin NAO fica mais em public/ (era baixavel sem login).
 // So superadmin logado recebe o HTML; o conteudo vem de manual.ts,
 // gerado por docs/manuais/gerar_manuais.py a partir de manual-super.html.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import { MANUAL_SUPER_HTML } from "./manual.ts";
 const CORS = {
   "Access-Control-Allow-Origin": "*",

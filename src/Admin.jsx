@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
-import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, ehDemoLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
+import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, ehDemoLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, timeAdmin, temporadasAdmin, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
 import { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./admin/menu";
 import { resolverPermissoes } from "./regras";
 
@@ -214,7 +214,7 @@ function AdminAppConteudo() {
     _uidAnterior.current = uid;
     let vivo = true;
     setErroVinculo(false); setSemVinculo(false); setTimeInativo(false);
-    api.get(`usuario_time?user_id=eq.${uid}&select=id,user_id,id_time,role,criado_em,telefone,deve_trocar_senha,eh_dono,time(id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico,id_tipo_time,id_cidade_sede,valor_mensalidade,status,nivel_mensalidade,saldo_inicial,raio_busca_km,destaque,id_subtipo,ultima_atividade,modo_gol,cobranca_desde_ano,cobranca_desde_mes,saldo_inicial_data)`)
+    api.get(`usuario_time?user_id=eq.${uid}&select=id,user_id,id_time,role,criado_em,telefone,deve_trocar_senha,eh_dono,time(id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,raio_busca_km,destaque,id_subtipo,modo_gol)`)
       .then(data => {
         if (!vivo) return;
         if (data?.length) {
@@ -262,7 +262,7 @@ function AdminAppConteudo() {
   }, [session, tentativaVinculo]);
 
   const { data: times, reload: reloadTimes, error: _errTimes }      = useQuery(() => 
-    idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico,id_tipo_time,id_cidade_sede,valor_mensalidade,status,nivel_mensalidade,saldo_inicial,raio_busca_km,destaque,id_subtipo,ultima_atividade,modo_gol,cobranca_desde_ano,cobranca_desde_mes,saldo_inicial_data&limit=1`) : Promise.resolve([]),
+    idTime ? timeAdmin(idTime) : Promise.resolve([]),
     [session, idTime]
   );
 
@@ -308,7 +308,7 @@ function AdminAppConteudo() {
     }
   }, [permissoesRaw]);
 
-  const { data: temporadas, reload: reloadTemporadas, error: _errTemporadas } = useQuery(() => idTime ? api.get(`temporada?id_time=eq.${idTime}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,observacoes,publico&order=data_inicio.desc`) : Promise.resolve([]), [session, idTime]);
+  const { data: temporadas, reload: reloadTemporadas, error: _errTemporadas } = useQuery(() => idTime ? temporadasAdmin(idTime) : Promise.resolve([]), [session, idTime]);
   // Dados para onboarding
   const { data: _cidades }    = useQuery(() => api.get(`cidade?select=id_cidade&limit=1`), [session]);
   const { data: _campos, reload: _reloadCampos, error: _errCampos }     = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo&limit=1`) : Promise.resolve([]), [session, idTime]);

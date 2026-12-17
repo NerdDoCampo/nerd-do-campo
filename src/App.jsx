@@ -59,9 +59,17 @@ async function sb(path) {
       if (lote.length < pagina) return todos;
     }
   }
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-  });
+  // v1.86: entrada pública com teto de espera (rede pendurada não
+  // trava a home/deep link para sempre).
+  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+      signal: ctrl?.signal,
+    });
+  } finally { if (timer) clearTimeout(timer); }
   if (!res.ok) throw new Error(await res.text());
   return res.json();
 }
@@ -269,7 +277,7 @@ function SeletorTimes({ onSelect }) {
   const [mostrarDemo, setMostrarDemo] = useState(false); // diretório nasce sem os [DEMO]
   const ehDemo = (tm) => /\[\s*demo\s*\]/i.test(String(tm?.nome||""));
 
-  const { data: allTimes, loading, error: erroTimes, reload: reloadTimes } = useQuery(() => sb(`time?select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol,temporada(id_temporada,nome,data_inicio,data_fim,publico)&publico=eq.true&order=nome.asc`));
+  const { data: allTimes, loading, error: erroTimes, reload: reloadTimes } = useQuery(() => sb(`time?select=id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol,temporada(id_temporada,nome,data_inicio,data_fim,publico)&publico=eq.true&order=nome.asc`));
   // resolve apenas as cidades que os times realmente usam (poucas — evita o limite de 1000 do Brasil inteiro)
   const idsCidadesTimes = useMemo(() => {
     const ids = [...new Set((allTimes||[]).map(t => t.id_cidade_sede).filter(Boolean))];
@@ -1404,7 +1412,7 @@ function TimeApp({ time, onVoltar }) {
   const [toast, setToast] = useState("");
   const mostrarToast = (msg) => { setToast(msg); setTimeout(() => setToast(""), 3500); };
   const { data: temporadas } = useQuery(
-    () => sb(`temporada?id_time=eq.${time.id_time}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,publico&publico=eq.true&order=data_inicio.desc`),
+    () => sb(`temporada?id_time=eq.${time.id_time}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico&publico=eq.true&order=data_inicio.desc`),
     [time.id_time]
   );
   const [temporadaSel, setTemporadaSel] = useState(null);
@@ -1499,7 +1507,7 @@ const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG"
 function BlocoAvaliacoes() {
   const { t } = useIdioma();
   const { data: avals } = useQuery(
-    () => sb(`avaliacao?status=eq.aprovado&select=id,nota,texto,publicar_identidade,nome_exibicao,nome_time,criado_em,time(nome,escudo_url)&order=criado_em.desc`),
+    () => sb(`avaliacao_publica?select=id,nota,texto,publicar_identidade,nome_exibicao,nome_time,escudo_url,criado_em&order=criado_em.desc,id.desc`),
     []
   );
   const [verTodas, setVerTodas] = useState(false);
@@ -1533,7 +1541,7 @@ function BlocoAvaliacoes() {
       </div>
       {/* depoimentos */}
       {mostrar.map(av => {
-        const escudo = av.time?.escudo_url;
+        const escudo = av.escudo_url;
         return (
           <div key={av.id} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", marginBottom:12 }}>
             <div role="img" aria-label={t("avaliar.nota_aria", { n: av.nota })} style={{ fontSize:16, color:C.gold, letterSpacing:1, marginBottom:9 }}>{estrelas(av.nota)}</div>
@@ -1544,7 +1552,7 @@ function BlocoAvaliacoes() {
                 : <div style={{ width:40, height:40, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.dim}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, fontWeight:900, color:C.cream, flexShrink:0 }}>{av.publicar_identidade ? (av.nome_time?.[0]||"?").toUpperCase() : "?"}</div>}
               <div style={{ flex:1 }}>
                 <div style={{ fontSize:14, fontWeight:800, color:C.cream }}>{av.publicar_identidade ? (av.nome_exibicao || t("aval.gestor")) : t("aval.gestor_amador")}</div>
-                <div style={{ fontSize:13, color:C.dim }}>{av.publicar_identidade ? (av.nome_time || av.time?.nome || "") : t("aval.identidade_oculta")}</div>
+                <div style={{ fontSize:13, color:C.dim }}>{av.publicar_identidade ? (av.nome_time || "") : t("aval.identidade_oculta")}</div>
               </div>
               <div style={{ fontSize:12, color:C.dim, whiteSpace:"nowrap" }}>{tempoRelativo(av.criado_em)}</div>
             </div>
@@ -1975,9 +1983,9 @@ function AppConteudo() {
   });
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("time");
-    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&publico=eq.true&status=neq.Inativo&select=id_time,nome,telefone,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,financeiro,vice_financeiro,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol&limit=1`)
+    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&publico=eq.true&status=neq.Inativo&select=id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol&limit=1`)
       .then(r=>{ if(r?.[0]) { setTimeSel(r[0]); setDeepLink(null); } else setDeepLink("nao-encontrado"); })
-      .catch(()=>setDeepLink("nao-encontrado"));
+      .catch(()=>setDeepLink("erro-rede")); // v1.86: rede != não encontrado
     // eslint-disable-next-line
   }, []);
   useEffect(() => {
@@ -2005,9 +2013,9 @@ function AppConteudo() {
 
   return (<>
       <AvisoErroLeitura/>
-      {deepLink === "nao-encontrado" && !timeSel && (
+      {(deepLink === "nao-encontrado" || deepLink === "erro-rede") && !timeSel && (
         <div role="alert" style={{background:"#3a2a12",color:"#F0E8D0",padding:"12px 16px",textAlign:"center",fontSize:14,fontFamily:"inherit"}}>
-          {traduzirSalvo("publico.time_nao_encontrado")}{" "}
+          {traduzirSalvo(deepLink === "erro-rede" ? "shell.erro_vinculo" : "publico.time_nao_encontrado")}{" "}
           <button onClick={() => setDeepLink(null)} style={{background:"none",border:"none",color:"#E8A020",fontWeight:800,cursor:"pointer",fontFamily:"inherit",textDecoration:"underline"}}>OK</button>
         </div>
       )}

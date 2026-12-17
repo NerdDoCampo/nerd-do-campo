@@ -506,10 +506,40 @@ export function planoPaginacao(path, metodo){
   if (limit !== null && (!Number.isFinite(limit) || limit <= PAGINA_POSTGREST)) return null;
   return { total: limit, pagina: PAGINA_POSTGREST };
 }
+// v1.86: paginação sem ordem única duplica/perde linha entre páginas
+// (empate no order, ex. nome/criado_em). Toda página ganha desempate
+// pela PK da tabela/view conhecida; view sem PK usa as chaves dela.
+export const PK_PAGINACAO = {
+  time:"id_time", temporada:"id_temporada", jogador:"id_jogador",
+  partida:"id_partida", encontro:"id_encontro", evento:"id_evento",
+  mensalidade:"id_mensalidade", movimento_caixa:"id_movimento",
+  avaliacao:"id", log_erro:"id", usuario_time:"id", cidade:"id_cidade",
+  adversario:"id_adversario", campo:"id_campo", posicao:"id_posicao",
+  tipo_time:"id_tipo_time", time_interno:"id_time_interno",
+  participacao:"id_participacao", encontro_participacao:"id_encontro_part",
+  evento_vendedor:"id_evento_vendedor", solicitacao_admin:"id",
+  solicitacao_time:"id", mensalidade_time:"id_mensalidade_time",
+  vw_stats_temporada:"id_temporada.asc,id_jogador",
+  vw_premiacao_base:"id_temporada.asc,id_jogador",
+  vw_estatisticas_jogadores:"id_jogador",
+};
+export function ordemUnica(path){
+  let p = String(path || "");
+  const tabela = p.split("?")[0].split("/").pop();
+  const pk = PK_PAGINACAO[tabela];
+  if (!pk) return p;
+  const ordem = (p.match(/[?&]order=([^&]*)/) || [])[1] || "";
+  const colunas = ordem.split(",").map(s => s.split(".")[0]);
+  const faltam = pk.split(",").map(s => s.split(".")[0]).filter(c => !colunas.includes(c));
+  if (!faltam.length) return p;
+  const desempate = faltam.map(c => c + ".asc").join(",");
+  if (ordem) return p.replace(/([?&]order=)([^&]*)/, "$1$2," + desempate);
+  return p + (p.includes("?") ? "&" : "?") + "order=" + desempate;
+}
 export function caminhoPagina(path, offset, pagina){
   // Preserva a query crua (in.(1,2), embeds com parênteses): só troca/
   // acrescenta limit e offset, sem recodificar o resto.
-  let p = String(path || "");
+  let p = ordemUnica(path);
   p = /([?&])limit=\d+/.test(p) ? p.replace(/([?&])limit=\d+/, "$1limit=" + pagina)
     : p + (p.includes("?") ? "&" : "?") + "limit=" + pagina;
   p = /([?&])offset=\d+/.test(p) ? p.replace(/([?&])offset=\d+/, "$1offset=" + offset)

@@ -60,6 +60,11 @@ function _ehRuido(msg, stack) {
 
 export function reportarErro(mensagem, stack, origem) {
   try {
+    // v1.86: demo nao polui o log de erros do Super.
+    try { const tok = sessionStorage.getItem('ndc_token') || '';
+      const payload = tok.split('.')[1];
+      if (payload && JSON.parse(decodeURIComponent(escape(atob(payload.replace(/-/g,'+').replace(/_/g,'/'))))).email === 'vemtestar@nerddocampo.com.br') return;
+    } catch { /* segue */ }
     const msg = _sanitizarTextoLog(mensagem || 'erro desconhecido').slice(0, 500);
     const st = _sanitizarTextoLog(stack || '').slice(0, 4000);
     if (_ehRuido(msg, st)) return; // ignora ruído de extensão de navegador

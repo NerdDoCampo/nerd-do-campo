@@ -524,9 +524,10 @@ describe("tela não mente (v1.77)", () => {
     expect(planoPaginacao("rpc/foo", "POST")).toBeNull();
     expect(planoPaginacao("time?select=id", "PATCH")).toBeNull();
     expect(caminhoPagina("partida?id_temporada=in.(1,2)&order=data.asc", 1000, 1000))
-      .toBe("partida?id_temporada=in.(1,2)&order=data.asc&limit=1000&offset=1000");
+      .toBe("partida?id_temporada=in.(1,2)&order=data.asc,id_partida.asc&limit=1000&offset=1000");
     expect(caminhoPagina("cidade?limit=2000&order=nome.asc", 1000, 1000))
-      .toBe("cidade?limit=1000&order=nome.asc&offset=1000");
+      .toBe("cidade?limit=1000&order=nome.asc,id_cidade.asc&offset=1000");
+    expect(caminhoPagina("avaliacao?select=id", 0, 1000)).toBe("avaliacao?select=id&order=id.asc&limit=1000&offset=0");
   });
 });
 

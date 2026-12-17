@@ -1,0 +1,391 @@
+-- v1.86 leitura por modulo e fechamento (auditoria v1.83 medios 4,5,6)
+-- Idempotente. Rodar no dev, conferir, e em producao so com o sim do dono.
+begin;
+
+-- 4a. Premiação: wrapper lia por acesso ao time; agora exige modulo.
+-- Recria wrappers preservando colunas (base intacta, sem grant direto).
+create or replace view public.vw_premiacao_base as
+ select b.* from public.vw_premiacao_base_base b
+ where public.is_superadmin() or exists (
+   select 1 from public.temporada te
+   where te.id_temporada=b.id_temporada
+     and public.pode_modulo(te.id_time,'premiacao','ver'));
+create or replace view public.vw_premiacao_rodizio as
+ select b.* from public.vw_premiacao_rodizio_base b
+ where public.is_superadmin() or exists (
+   select 1 from public.temporada te
+   where te.id_temporada=b.id_temporada
+     and public.pode_modulo(te.id_time,'premiacao','ver'));
+create or replace view public.vw_premiacao_lavagem as
+ select b.* from public.vw_premiacao_lavagem_base b
+ where public.is_superadmin() or exists (
+   select 1 from public.temporada te
+   where te.id_temporada=b.id_temporada
+     and public.pode_modulo(te.id_time,'premiacao','ver'));
+revoke insert,update,delete on public.vw_premiacao_base,public.vw_premiacao_rodizio,public.vw_premiacao_lavagem from anon,authenticated;
+grant select on public.vw_premiacao_base,public.vw_premiacao_rodizio,public.vw_premiacao_lavagem to authenticated;
+revoke select on public.vw_premiacao_base,public.vw_premiacao_rodizio,public.vw_premiacao_lavagem from anon;
+
+-- 4b. Avaliação pública sem identidade: view mascara quem não publicou;
+-- tabela direta fecha pro anon e colunas de identidade fecham pro
+-- authenticated comum (super lê pela RPC abaixo).
+create or replace view public.avaliacao_publica as
+ select a.id,a.nota,a.texto,a.publicar_identidade,
+   case when a.publicar_identidade then a.nome_exibicao end as nome_exibicao,
+   case when a.publicar_identidade then a.nome_time end as nome_time,
+   case when a.publicar_identidade then t.escudo_url end as escudo_url,
+   a.criado_em
+ from public.avaliacao a left join public."time" t on t.id_time=a.id_time
+ where a.status='aprovado';
+revoke all on public.avaliacao_publica from public,anon,authenticated;
+grant select on public.avaliacao_publica to anon,authenticated,service_role;
+revoke select on public.avaliacao from anon;
+revoke select (user_id,id_time,nome_exibicao,nome_time) on public.avaliacao from authenticated;
+drop policy if exists aval_leitura_publica on public.avaliacao;
+
+create or replace function public.avaliacoes_super()
+returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
+begin
+  if not public.is_superadmin() then raise exception 'sem_permissao'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(x) order by x.criado_em desc) from (
+    select a.*, jsonb_build_object('nome',t.nome,'escudo_url',t.escudo_url) as time
+    from public.avaliacao a left join public."time" t on t.id_time=a.id_time) x),'[]'::jsonb);
+end $$;
+revoke all on function public.avaliacoes_super() from public,anon;
+grant execute on function public.avaliacoes_super() to authenticated,service_role;
+
+-- 4c. Time/temporada: valores financeiros/pessoais saem da tabela base
+-- (que qualquer membro le) para tabelas privadas por modulo. Trigger
+-- intercepta escrita antiga (front/Super/RPC) e move o valor; base fica
+-- nula. Leitura mascarada via RPC time_admin/temporadas_admin.
+create table if not exists public.time_contato_modulo (
+  id_time integer primary key references public."time"(id_time) on delete cascade,
+  telefone text, observacoes text, financeiro text, vice_financeiro text,
+  ultima_atividade timestamptz);
+create table if not exists public.time_financeiro_modulo (
+  id_time integer primary key references public."time"(id_time) on delete cascade,
+  valor_mensalidade numeric, nivel_mensalidade integer, saldo_inicial numeric,
+  saldo_inicial_data date, cobranca_desde_ano integer, cobranca_desde_mes integer);
+create table if not exists public.temporada_dados_modulo (
+  id_temporada integer primary key references public.temporada(id_temporada) on delete cascade,
+  observacoes text, financeiro text, vice_financeiro text);
+alter table public.time_contato_modulo enable row level security;
+alter table public.time_financeiro_modulo enable row level security;
+alter table public.temporada_dados_modulo enable row level security;
+drop policy if exists sel_modulo on public.time_contato_modulo;
+create policy sel_modulo on public.time_contato_modulo for select
+  using (public.is_superadmin() or public.pode_modulo(id_time,'time','ver'));
+drop policy if exists sel_modulo on public.time_financeiro_modulo;
+create policy sel_modulo on public.time_financeiro_modulo for select
+  using (public.is_superadmin() or public.pode_modulo(id_time,'time','ver')
+      or public.pode_modulo(id_time,'caixa','ver')
+      or public.pode_modulo(id_time,'mensalidades','ver'));
+drop policy if exists sel_modulo on public.temporada_dados_modulo;
+create policy sel_modulo on public.temporada_dados_modulo for select
+  using (exists (select 1 from public.temporada te where te.id_temporada=temporada_dados_modulo.id_temporada
+    and (public.is_superadmin() or public.pode_modulo(te.id_time,'time','ver')
+      or public.pode_modulo(te.id_time,'temporadas','ver'))));
+revoke all on public.time_contato_modulo,public.time_financeiro_modulo,public.temporada_dados_modulo from public,anon,authenticated;
+grant select on public.time_contato_modulo,public.time_financeiro_modulo,public.temporada_dados_modulo to authenticated,service_role;
+grant all on public.time_contato_modulo,public.time_financeiro_modulo,public.temporada_dados_modulo to service_role;
+
+insert into public.time_contato_modulo(id_time,telefone,observacoes,financeiro,vice_financeiro,ultima_atividade)
+ select id_time,telefone,observacoes,financeiro,vice_financeiro,ultima_atividade from public."time"
+ on conflict (id_time) do update set
+   telefone=coalesce(excluded.telefone,public.time_contato_modulo.telefone),
+   observacoes=coalesce(excluded.observacoes,public.time_contato_modulo.observacoes),
+   financeiro=coalesce(excluded.financeiro,public.time_contato_modulo.financeiro),
+   vice_financeiro=coalesce(excluded.vice_financeiro,public.time_contato_modulo.vice_financeiro),
+   ultima_atividade=coalesce(excluded.ultima_atividade,public.time_contato_modulo.ultima_atividade);
+insert into public.time_financeiro_modulo(id_time,valor_mensalidade,nivel_mensalidade,saldo_inicial,saldo_inicial_data,cobranca_desde_ano,cobranca_desde_mes)
+ select id_time,valor_mensalidade,nivel_mensalidade,saldo_inicial,saldo_inicial_data,cobranca_desde_ano,cobranca_desde_mes from public."time"
+ on conflict (id_time) do update set
+   valor_mensalidade=coalesce(excluded.valor_mensalidade,public.time_financeiro_modulo.valor_mensalidade),
+   nivel_mensalidade=coalesce(excluded.nivel_mensalidade,public.time_financeiro_modulo.nivel_mensalidade),
+   saldo_inicial=coalesce(excluded.saldo_inicial,public.time_financeiro_modulo.saldo_inicial),
+   saldo_inicial_data=coalesce(excluded.saldo_inicial_data,public.time_financeiro_modulo.saldo_inicial_data),
+   cobranca_desde_ano=coalesce(excluded.cobranca_desde_ano,public.time_financeiro_modulo.cobranca_desde_ano),
+   cobranca_desde_mes=coalesce(excluded.cobranca_desde_mes,public.time_financeiro_modulo.cobranca_desde_mes);
+insert into public.temporada_dados_modulo(id_temporada,observacoes,financeiro,vice_financeiro)
+ select id_temporada,observacoes,financeiro,vice_financeiro from public.temporada
+ on conflict (id_temporada) do update set
+   observacoes=coalesce(excluded.observacoes,public.temporada_dados_modulo.observacoes),
+   financeiro=coalesce(excluded.financeiro,public.temporada_dados_modulo.financeiro),
+   vice_financeiro=coalesce(excluded.vice_financeiro,public.temporada_dados_modulo.vice_financeiro);
+
+create or replace function public.mover_dados_modulo_time()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+begin
+  if new.telefone is not null or new.observacoes is not null or new.financeiro is not null
+     or new.vice_financeiro is not null or new.ultima_atividade is not null then
+    insert into public.time_contato_modulo(id_time,telefone,observacoes,financeiro,vice_financeiro,ultima_atividade)
+    values (new.id_time,new.telefone,new.observacoes,new.financeiro,new.vice_financeiro,new.ultima_atividade)
+    on conflict (id_time) do update set
+      telefone=coalesce(excluded.telefone,public.time_contato_modulo.telefone),
+      observacoes=coalesce(excluded.observacoes,public.time_contato_modulo.observacoes),
+      financeiro=coalesce(excluded.financeiro,public.time_contato_modulo.financeiro),
+      vice_financeiro=coalesce(excluded.vice_financeiro,public.time_contato_modulo.vice_financeiro),
+      ultima_atividade=coalesce(excluded.ultima_atividade,public.time_contato_modulo.ultima_atividade);
+  end if;
+  if new.valor_mensalidade is not null or new.nivel_mensalidade is not null
+     or new.saldo_inicial is not null or new.saldo_inicial_data is not null
+     or new.cobranca_desde_ano is not null or new.cobranca_desde_mes is not null then
+    insert into public.time_financeiro_modulo(id_time,valor_mensalidade,nivel_mensalidade,saldo_inicial,saldo_inicial_data,cobranca_desde_ano,cobranca_desde_mes)
+    values (new.id_time,new.valor_mensalidade,new.nivel_mensalidade,new.saldo_inicial,new.saldo_inicial_data,new.cobranca_desde_ano,new.cobranca_desde_mes)
+    on conflict (id_time) do update set
+      valor_mensalidade=coalesce(excluded.valor_mensalidade,public.time_financeiro_modulo.valor_mensalidade),
+      nivel_mensalidade=coalesce(excluded.nivel_mensalidade,public.time_financeiro_modulo.nivel_mensalidade),
+      saldo_inicial=coalesce(excluded.saldo_inicial,public.time_financeiro_modulo.saldo_inicial),
+      saldo_inicial_data=coalesce(excluded.saldo_inicial_data,public.time_financeiro_modulo.saldo_inicial_data),
+      cobranca_desde_ano=coalesce(excluded.cobranca_desde_ano,public.time_financeiro_modulo.cobranca_desde_ano),
+      cobranca_desde_mes=coalesce(excluded.cobranca_desde_mes,public.time_financeiro_modulo.cobranca_desde_mes);
+  end if;
+  new.telefone:=null; new.observacoes:=null; new.financeiro:=null;
+  new.vice_financeiro:=null; new.ultima_atividade:=null;
+  new.valor_mensalidade:=null; new.nivel_mensalidade:=null;
+  new.saldo_inicial:=null; new.saldo_inicial_data:=null;
+  new.cobranca_desde_ano:=null; new.cobranca_desde_mes:=null;
+  return new;
+end $$;
+drop trigger if exists zz_trg_time_dados_modulo on public."time";
+create trigger zz_trg_time_dados_modulo before insert or update on public."time"
+  for each row execute function public.mover_dados_modulo_time();
+alter table public."time" disable trigger trg_proteger_time_modulo;
+update public."time" set telefone=null,observacoes=null,financeiro=null,
+  vice_financeiro=null,ultima_atividade=null,valor_mensalidade=null,
+  nivel_mensalidade=null,saldo_inicial=null,saldo_inicial_data=null,
+  cobranca_desde_ano=null,cobranca_desde_mes=null;
+alter table public."time" enable trigger trg_proteger_time_modulo;
+
+create or replace function public.mover_dados_modulo_temporada()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+begin
+  if new.observacoes is not null or new.financeiro is not null or new.vice_financeiro is not null then
+    insert into public.temporada_dados_modulo(id_temporada,observacoes,financeiro,vice_financeiro)
+    values (new.id_temporada,new.observacoes,new.financeiro,new.vice_financeiro)
+    on conflict (id_temporada) do update set
+      observacoes=coalesce(excluded.observacoes,public.temporada_dados_modulo.observacoes),
+      financeiro=coalesce(excluded.financeiro,public.temporada_dados_modulo.financeiro),
+      vice_financeiro=coalesce(excluded.vice_financeiro,public.temporada_dados_modulo.vice_financeiro);
+  end if;
+  new.observacoes:=null; new.financeiro:=null; new.vice_financeiro:=null;
+  return new;
+end $$;
+drop trigger if exists trg_temporada_dados_modulo on public.temporada;
+create trigger trg_temporada_dados_modulo before insert or update on public.temporada
+  for each row execute function public.mover_dados_modulo_temporada();
+update public.temporada set observacoes=null,financeiro=null,vice_financeiro=null;
+
+create or replace function public.time_admin(p_id_time integer)
+returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
+declare v jsonb; v_time boolean; v_fin boolean;
+begin
+  if not (public.is_superadmin() or public.tem_acesso_time(p_id_time)) then return null; end if;
+  v_time := public.is_superadmin() or public.pode_modulo(p_id_time,'time','ver');
+  v_fin := public.is_superadmin() or v_time
+        or public.pode_modulo(p_id_time,'caixa','ver')
+        or public.pode_modulo(p_id_time,'mensalidades','ver');
+  select to_jsonb(t) into v from public."time" t where t.id_time=p_id_time;
+  if v is null then return null; end if;
+  if v_time then
+    v := v || coalesce((select to_jsonb(c)-'id_time' from public.time_contato_modulo c where c.id_time=p_id_time),'{}'::jsonb);
+  end if;
+  if v_fin then
+    v := v || coalesce((select to_jsonb(f)-'id_time' from public.time_financeiro_modulo f where f.id_time=p_id_time),'{}'::jsonb);
+  end if;
+  return v;
+end $$;
+revoke all on function public.time_admin(integer) from public,anon;
+grant execute on function public.time_admin(integer) to authenticated,service_role;
+
+create or replace function public.temporadas_admin(p_id_time integer)
+returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
+declare v_time boolean;
+begin
+  if not (public.is_superadmin() or public.tem_acesso_time(p_id_time)) then return '[]'::jsonb; end if;
+  v_time := public.is_superadmin() or public.pode_modulo(p_id_time,'time','ver')
+         or public.pode_modulo(p_id_time,'temporadas','ver');
+  return coalesce((select jsonb_agg(
+      to_jsonb(te) || case when v_time
+        then coalesce((select to_jsonb(d)-'id_temporada' from public.temporada_dados_modulo d
+                       where d.id_temporada=te.id_temporada),'{}'::jsonb)
+        else '{}'::jsonb end order by te.data_inicio desc)
+    from public.temporada te where te.id_time=p_id_time),'[]'::jsonb);
+end $$;
+revoke all on function public.temporadas_admin(integer) from public,anon;
+grant execute on function public.temporadas_admin(integer) to authenticated,service_role;
+
+create or replace function public.times_super_resumo()
+returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
+begin
+  if not public.is_superadmin() then raise exception 'sem_permissao'; end if;
+  return coalesce((select jsonb_agg(
+      jsonb_build_object('id_time',t.id_time)
+      || coalesce((select to_jsonb(c)-'id_time' from public.time_contato_modulo c where c.id_time=t.id_time),'{}'::jsonb)
+      || coalesce((select to_jsonb(f)-'id_time' from public.time_financeiro_modulo f where f.id_time=t.id_time),'{}'::jsonb)
+      order by t.id_time) from public."time" t),'[]'::jsonb);
+end $$;
+revoke all on function public.times_super_resumo() from public,anon;
+grant execute on function public.times_super_resumo() to authenticated,service_role;
+
+-- 4d. Buckets publicos: URL publica segue servindo; listagem via API fecha.
+drop policy if exists "public read escudos" on storage.objects;
+drop policy if exists "public read jogadores" on storage.objects;
+drop policy if exists "public read uniformes" on storage.objects;
+
+-- 5. Residuos demo: atividade nao marca, voto/confirmacao com link
+-- compartilhado nao grava quando a sessao e a demo.
+create or replace function public.marcar_atividade_time(p_id_time integer)
+returns void language plpgsql security definer set search_path to 'public' as $$
+begin
+  if public.eh_conta_demo() then return; end if;
+  if auth.uid() is null or not public.tem_acesso_time(p_id_time) then return; end if;
+  update public."time" set ultima_atividade=now() where id_time=p_id_time;
+end $$;
+
+-- 6. Integridade craque/links/checks/token.
+update public.partida p set id_craque=null
+ where id_craque is not null and not exists (select 1 from public.jogador j where j.id_jogador=p.id_craque);
+update public.encontro e set id_craque=null
+ where id_craque is not null and not exists (select 1 from public.jogador j where j.id_jogador=e.id_craque);
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname='partida_id_craque_fkey') then
+    alter table public.partida add constraint partida_id_craque_fkey
+      foreign key (id_craque) references public.jogador(id_jogador) on delete set null;
+  end if;
+  if not exists (select 1 from pg_constraint where conname='encontro_id_craque_fkey') then
+    alter table public.encontro add constraint encontro_id_craque_fkey
+      foreign key (id_craque) references public.jogador(id_jogador) on delete set null;
+  end if;
+end $$;
+
+create or replace function public.validar_craque_tenant()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+declare v_time integer;
+begin
+  if new.id_craque is null then return new; end if;
+  select te.id_time into v_time from public.temporada te where te.id_temporada=new.id_temporada;
+  if not exists (select 1 from public.jogador j where j.id_jogador=new.id_craque and j.id_time=v_time) then
+    raise exception 'craque_de_outro_time';
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_partida_craque_tenant on public.partida;
+create trigger trg_partida_craque_tenant before insert or update of id_craque,id_temporada
+  on public.partida for each row execute function public.validar_craque_tenant();
+drop trigger if exists trg_encontro_craque_tenant on public.encontro;
+create trigger trg_encontro_craque_tenant before insert or update of id_craque,id_temporada
+  on public.encontro for each row execute function public.validar_craque_tenant();
+
+-- Links/votos nao ficam orfaos quando partida/encontro some.
+create or replace function public.limpar_links_votos_ref()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+declare v_tipo text := tg_argv[0]; v_id integer;
+begin
+  v_id := case when v_tipo='partida' then old.id_partida else old.id_encontro end;
+  delete from public.link_craque where tipo=v_tipo and id_ref=v_id;
+  delete from public.voto_craque where tipo=v_tipo and id_ref=v_id;
+  delete from public.link_confirmacao where tipo=v_tipo and id_ref=v_id;
+  return old;
+end $$;
+drop trigger if exists trg_partida_limpa_links on public.partida;
+create trigger trg_partida_limpa_links before delete on public.partida
+  for each row execute function public.limpar_links_votos_ref('partida');
+drop trigger if exists trg_encontro_limpa_links on public.encontro;
+create trigger trg_encontro_limpa_links before delete on public.encontro
+  for each row execute function public.limpar_links_votos_ref('encontro');
+delete from public.link_craque l where (l.tipo='partida' and not exists(select 1 from public.partida p where p.id_partida=l.id_ref))
+  or (l.tipo='encontro' and not exists(select 1 from public.encontro e where e.id_encontro=l.id_ref));
+delete from public.voto_craque v where (v.tipo='partida' and not exists(select 1 from public.partida p where p.id_partida=v.id_ref))
+  or (v.tipo='encontro' and not exists(select 1 from public.encontro e where e.id_encontro=v.id_ref));
+delete from public.link_confirmacao l where (l.tipo='partida' and not exists(select 1 from public.partida p where p.id_partida=l.id_ref))
+  or (l.tipo='encontro' and not exists(select 1 from public.encontro e where e.id_encontro=l.id_ref));
+
+delete from public.link_craque where length(token)<32 or expira_em<=criado_em or expira_em>criado_em+interval '366 days';
+delete from public.link_confirmacao where length(token)<32 or expira_em<=criado_em or expira_em>criado_em+interval '366 days';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname='ck_participacao_stats') then
+    alter table public.participacao add constraint ck_participacao_stats check (
+      coalesce(gols,0)>=0 and coalesce(assistencias,0)>=0 and coalesce(gols_contra,0)>=0
+      and coalesce(cartao_amarelo,0)>=0 and coalesce(cartao_vermelho,0)>=0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname='ck_encontro_part_stats') then
+    alter table public.encontro_participacao add constraint ck_encontro_part_stats check (
+      coalesce(gols,0)>=0 and coalesce(assistencias,0)>=0 and coalesce(gols_contra,0)>=0
+      and coalesce(cartao_amarelo,0)>=0 and coalesce(cartao_vermelho,0)>=0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname='ck_gol_minuto') then
+    alter table public.gol add constraint ck_gol_minuto check (minuto is null or (minuto>=0 and minuto<=200));
+  end if;
+  if not exists (select 1 from pg_constraint where conname='ck_link_craque_token') then
+    alter table public.link_craque add constraint ck_link_craque_token check (
+      length(token)>=32 and expira_em>criado_em and expira_em<=criado_em+interval '366 days');
+  end if;
+  if not exists (select 1 from pg_constraint where conname='ck_link_conf_token') then
+    alter table public.link_confirmacao add constraint ck_link_conf_token check (
+      length(token)>=32 and expira_em>criado_em and expira_em<=criado_em+interval '366 days');
+  end if;
+end $$;
+
+create or replace function public.barrar_demo_escrita_link()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+begin
+  if public.eh_conta_demo() then raise exception 'demo_somente_leitura'; end if;
+  return new;
+end $$;
+drop trigger if exists trg_voto_craque_demo on public.voto_craque;
+create trigger trg_voto_craque_demo before insert on public.voto_craque
+  for each row execute function public.barrar_demo_escrita_link();
+drop trigger if exists trg_confirmacao_demo on public.confirmacao_presenca;
+create trigger trg_confirmacao_demo before insert or update on public.confirmacao_presenca
+  for each row execute function public.barrar_demo_escrita_link();
+
+-- Vinculo nunca promove a demo a dono/superadmin.
+create or replace function public.proteger_vinculo_demo()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+begin
+  if exists (select 1 from auth.users u where u.id=new.user_id
+             and lower(u.email)='vemtestar@nerddocampo.com.br') then
+    new.eh_dono := false;
+    if new.role='superadmin' then new.role := 'admin'; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_usuario_time_demo on public.usuario_time;
+create trigger trg_usuario_time_demo before insert or update on public.usuario_time
+  for each row execute function public.proteger_vinculo_demo();
+update public.usuario_time ut set eh_dono=false,
+  role=case when role='superadmin' then 'admin' else role end
+ where exists (select 1 from auth.users u where u.id=ut.user_id
+   and lower(u.email)='vemtestar@nerddocampo.com.br')
+   and (eh_dono or role='superadmin');
+
+-- Totais do sistema leem o nivel da tabela privada.
+create or replace function public.totais_mensalidade_sistema(p_mes integer, p_ano integer)
+returns json language plpgsql stable security definer set search_path to 'public' as $$
+declare v json;
+begin
+  if not public.is_superadmin() then raise exception 'Acesso negado. Apenas superadmins.'; end if;
+  with base as (
+    select t.id_time,
+      coalesce((select cs.valor::numeric from public.config_sistema cs
+                where cs.chave='mensalidade_nivel_'||coalesce(f.nivel_mensalidade,1)),0) as valor_nivel,
+      mt.status as status_pag, mt.valor_esperado as valor_esperado_pag, coalesce(mt.valor_pago,0) as valor_pago
+    from public."time" t
+    left join public.time_financeiro_modulo f on f.id_time=t.id_time
+    left join public.mensalidade_time mt on mt.id_time=t.id_time and mt.mes=p_mes and mt.ano=p_ano
+  ), calc as (
+    select coalesce(status_pag,'nao_pago') as status_efetivo,
+           coalesce(valor_esperado_pag,valor_nivel) as esperado, valor_pago from base)
+  select json_build_object(
+    'total_esperado',coalesce(sum(esperado) filter (where status_efetivo<>'isento'),0),
+    'total_recebido',coalesce(sum(valor_pago),0),
+    'total_pendente',coalesce(sum(esperado-valor_pago) filter (where status_efetivo in ('nao_pago','parcial')),0),
+    'qtd_total',count(*),'qtd_pago',count(*) filter (where status_efetivo='pago'),
+    'qtd_parcial',count(*) filter (where status_efetivo='parcial'),
+    'qtd_nao_pago',count(*) filter (where status_efetivo='nao_pago'),
+    'qtd_isento',count(*) filter (where status_efetivo='isento')) into v from calc;
+  return v;
+end $$;
+
+commit;
