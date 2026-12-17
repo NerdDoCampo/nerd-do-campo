@@ -9,7 +9,7 @@ import {
   escudoNovaTemporada, STATUS_SOLICITACAO_ADMIN, podeCancelarSolicitacaoAdmin,
   somaPlacarConferencia, eventoVencido, confirmacaoVencida, cabecalhoImportacaoValido, inteiroPlanilha,
   proximaPartidaInicio, ordenarGolsPublico,
-  resolverPermissoes, rotaPermiteAnalytics,
+  resolverPermissoes, rotaPermiteAnalytics, dominioPermiteAnalytics,
   agregarEstatisticas, montarGolsPublico, expiracaoLinkConfirmacao, expiracaoEfetivaLink, publicoImportado,
   celulaPlanilhaSegura, montarCsv, erroArquivoPlanilha, planoPaginacao, caminhoPagina, precoZeroPartes,
   ehContaDemo, conferenciaGolsPartida, relatorioDivergenciasGols, contaUnicaArtilharia,
@@ -439,14 +439,23 @@ describe("segurança crítica v1.72", () => {
       { modulo: "caixa", pode_ver: true, pode_editar: true },
     ]}).caixa).toEqual({ ver: true, editar: false });
   });
-  test("analytics só em rota pública sem token", () => {
-    expect(rotaPermiteAnalytics("/", "")).toBe(true);
-    expect(rotaPermiteAnalytics("/conheca", "")).toBe(true);
-    expect(rotaPermiteAnalytics("/admin", "")).toBe(false);
-    expect(rotaPermiteAnalytics("/super", "")).toBe(false);
-    expect(rotaPermiteAnalytics("/confirmar", "?t=x")).toBe(false);
-    expect(rotaPermiteAnalytics("/craque", "")).toBe(false);
-    expect(rotaPermiteAnalytics("/", "#access_token=x&type=recovery")).toBe(false);
+  test("analytics só domínio oficial, rota pública, sem token e deslogado", () => {
+    const oficial = "nerddocampo.com.br";
+    expect(dominioPermiteAnalytics(oficial)).toBe(true);
+    expect(dominioPermiteAnalytics("www.nerddocampo.com.br")).toBe(true);
+    expect(dominioPermiteAnalytics("WWW.NERDDOCAMPO.COM.BR.")).toBe(true);
+    for (const host of ["nerd-do-campo-dev.vercel.app", "nerd-do-campo-git-x.vercel.app", "localhost", "127.0.0.1", "evilnerddocampo.com.br", "nerddocampo.com.br.evil.com", "", null]) {
+      expect(dominioPermiteAnalytics(host)).toBe(false);
+      expect(rotaPermiteAnalytics("/conheca", "", host, false)).toBe(false);
+    }
+    expect(rotaPermiteAnalytics("/", "", oficial, false)).toBe(true);
+    expect(rotaPermiteAnalytics("/conheca", "", "www.nerddocampo.com.br", false)).toBe(true);
+    expect(rotaPermiteAnalytics("/conheca", "", oficial, true)).toBe(false);
+    expect(rotaPermiteAnalytics("/admin", "", oficial, false)).toBe(false);
+    expect(rotaPermiteAnalytics("/super", "", oficial, false)).toBe(false);
+    expect(rotaPermiteAnalytics("/confirmar", "?t=x", oficial, false)).toBe(false);
+    expect(rotaPermiteAnalytics("/craque", "", oficial, false)).toBe(false);
+    expect(rotaPermiteAnalytics("/", "#access_token=x&type=recovery", oficial, false)).toBe(false);
   });
 });
 

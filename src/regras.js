@@ -378,9 +378,16 @@ export function resolverPermissoes({ linhas, ehDono, role, isSuperadmin } = {}){
   });
   return mapa;
 }
-// Analytics (script de terceiro) só em rota pública sem token: nunca em
-// /admin, /super, /confirmar, /craque nem link de recuperação de senha.
-export function rotaPermiteAnalytics(pathname, hash){
+// Analytics (script de terceiro) só no domínio oficial, em rota pública
+// sem token e sem sessão logada: nunca em dev/preview/local, /admin,
+// /super, /confirmar, /craque nem link de recuperação de senha. Assim
+// bateria e conferência no ambiente de teste não viram "usuário" (v1.86.2).
+export const DOMINIOS_ANALYTICS = ["nerddocampo.com.br", "www.nerddocampo.com.br"];
+export function dominioPermiteAnalytics(hostname){
+  return DOMINIOS_ANALYTICS.includes(String(hostname || "").trim().toLowerCase().replace(/\.$/, ""));
+}
+export function rotaPermiteAnalytics(pathname, hash, hostname, logado){
+  if (!dominioPermiteAnalytics(hostname) || logado) return false;
   const p = String(pathname || "/");
   const h = String(hash || "");
   if (h.includes("type=recovery") && h.includes("access_token=")) return false;
