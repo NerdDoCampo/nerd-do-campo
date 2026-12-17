@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { fetchComTimeout } from "./regras";
 import { traduzirSalvo } from "./i18n";
 
 const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
@@ -45,7 +46,7 @@ export default function RecuperarSenha() {
     setSalvando(true);
     try {
       // Atualiza a senha do usuário usando o token de recuperação como autenticação.
-      const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/user`, {
         method: "PUT",
         headers: {
           apikey: SUPABASE_KEY,
@@ -63,7 +64,7 @@ export default function RecuperarSenha() {
       }
       // Se era senha provisória, a redefinição também baixa a marca de troca.
       try {
-        await fetch(`${SUPABASE_URL}/rest/v1/rpc/senha_provisoria_trocada`, {
+        await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/senha_provisoria_trocada`, {
           method: "POST",
           headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
           body: "{}",

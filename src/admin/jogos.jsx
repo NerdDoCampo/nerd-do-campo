@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
 import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, conferenciaGolsPartida, relatorioDivergenciasGols, expiracaoLinkConfirmacao, expiracaoEfetivaLink } from "../regras";
-import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, timeAdmin, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
+import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, achatarPrivado, timeAdmin, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 
 export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow, readOnly = false }) {
@@ -1165,7 +1165,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
   }
   const { toast, show, close } = useToast();
 
-  const { data: jogadores }     = useQuery(() => idTime ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${idTime}&select=id_jogador,nome,apelido,camisa,id_posicao,data_inicio,data_fim,id_time,foto_url,forca,posicao(nome)&order=camisa.asc`) : Promise.resolve([]), [idTime]);
+  const { data: jogadores }     = useQuery(() => idTime ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${idTime}&select=id_jogador,nome,apelido,camisa,id_posicao,data_inicio,data_fim,id_time,foto_url,jogador_forca_modulo(forca),posicao(nome)&order=camisa.asc`).then(r => achatarPrivado(r, "jogador_forca_modulo")) : Promise.resolve([]), [idTime]);
   // Meu time: tipo, raio padrão e coordenadas da cidade-sede — declarado ANTES das queries que usam meuTipoTime (evita TDZ no bundle de produção)
   const { data: meuTimeData } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,id_tipo_time,id_subtipo,modo_gol,raio_busca_km,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,cidade:id_cidade_sede(nome,estado,latitude,longitude)&limit=1`) : Promise.resolve([]), [idTime]);
   const meuTime = meuTimeData?.[0];
@@ -2433,11 +2433,18 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
   }, [token, estado, readOnly, tipo, idRef]);
 
   async function garantirToken() {
-    if (token) return token;
-    const existentes = await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=token&limit=1`);
-    if (existentes?.[0]?.token) { setToken(existentes[0].token); return existentes[0].token; }
+    // v1.86.1: link vencido renova a validade (30 dias de hoje) ao
+    // abrir/reabrir/copiar — votação aberta nunca fica com link morto.
+    const expiraNova = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const existentes = await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,token,expira_em&order=id_link.desc&limit=1`);
+    if (existentes?.[0]?.token) {
+      if (!existentes[0].expira_em || new Date(existentes[0].expira_em) < new Date()) {
+        await api.patch(`link_craque?id_link=eq.${existentes[0].id_link}`, { expira_em: expiraNova() });
+      }
+      setToken(existentes[0].token); return existentes[0].token;
+    }
     const novo = gerarTokenSeguro();
-    const expira = dataRef ? new Date(dataParede(dataRef).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const expira = expiraNova();
     await api.post("link_craque", { token: novo, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
     setToken(novo);
     return novo;
@@ -2458,6 +2465,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
 
   async function reabrir() {
     try {
+      await garantirToken();
       const tabela = tipo === "partida" ? "partida" : "encontro";
       const idCol = tipo === "partida" ? "id_partida" : "id_encontro";
       await api.patch(`${tabela}?${idCol}=eq.${idRef}`, { votacao_craque: "aberta", id_craque: null });

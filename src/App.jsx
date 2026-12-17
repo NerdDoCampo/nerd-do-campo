@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
-import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes } from "./regras";
+import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
@@ -1635,7 +1635,7 @@ function ModalSolicitacao({ onClose }) {
       const cidadeTexto = cidadeSel ? `${cidadeSel.nome} - ${cidadeSel.estado}` : null;
       const email = form.email_responsavel.trim().toLowerCase();
       // Autocadastro: a Edge Function valida e cria conta + time + permissões de uma vez.
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/criar-time-self`, {
+      const res = await fetchComTimeout(`${SUPABASE_URL}/functions/v1/criar-time-self`, {
         method:"POST",
         headers:{ apikey:SUPABASE_KEY, Authorization:`Bearer ${SUPABASE_KEY}`, "Content-Type":"application/json" },
         body: JSON.stringify({
@@ -1658,7 +1658,7 @@ function ModalSolicitacao({ onClose }) {
         // Time criado! Faz o login automático e entra no painel.
         setEntrando(true);
         try {
-          const tk = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+          const tk = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
             method:"POST", headers:{ apikey:SUPABASE_KEY, "Content-Type":"application/json" },
             body: JSON.stringify({ email, password: form.senha }),
           }).then(r => r.json());

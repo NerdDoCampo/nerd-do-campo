@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { useModalAcessivel } from "./modalAcessivel";
-import { montarCsv, planoPaginacao, caminhoPagina } from "./regras";
+import { montarCsv, planoPaginacao, caminhoPagina, fetchComTimeout } from "./regras";
 
 // Formatação regional usada nos painéis do Super.
 const localeNerd = () => {
@@ -56,7 +56,7 @@ function senhaProvisoriaForte(senha) {
 const MSG_SENHA_FRACA = "Senha provisória fraca: use o botão Gerar (mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo).";
 
 async function sbAuth(path, body) {
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
+  const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/${path}`, {
     method: "POST",
     headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -118,7 +118,7 @@ async function sb(path, opts = {}, _jaTentou = false) {
       if (lote.length < pagina) return todos;
     }
   }
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+  const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: {
       apikey: SUPABASE_KEY,
       Authorization: `Bearer ${SESSION_TOKEN || SUPABASE_KEY}`,
@@ -1179,7 +1179,7 @@ function FormNovoAdmin({ time, onSalvo, show }) {
     if (!email) { show("E-mail obrigatório.", "error"); return; }
     setSaving(true);
     try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/vincular_admin_time`, {
+      const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/vincular_admin_time`, {
         method: "POST",
         headers: {
           apikey: SUPABASE_KEY,
@@ -1679,7 +1679,7 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
 
       // 1. Criar o usuário no Auth (Edge Function). Best-effort: se o e-mail já existe,
       //    o passo de vínculo resolve pelo e-mail (o usuário já tem senha própria).
-      const efRes = await fetch(`${SUPABASE_URL}/functions/v1/criar-usuario-time`, {
+      const efRes = await fetchComTimeout(`${SUPABASE_URL}/functions/v1/criar-usuario-time`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ email, senha: senhaInicial }),
@@ -1688,7 +1688,7 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
       const usuarioNovo = !!(efData && efData.user_id && !efData.ja_existia);
 
       // 2. Vincular ao time (role admin). O user_id do vínculo é a fonte da verdade.
-      const vincRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
+      const vincRes = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ p_email: email, p_id_time: id_time, p_role: "admin" }),
@@ -1959,7 +1959,7 @@ function CrudSolicitacoes({ show, onMudou }) {
       // 3. Criar o USUÁRIO no Auth com a senha definida (via Edge Function segura).
       //    A Edge Function usa a service_role no servidor — cria o usuário já
       //    confirmado com a senha escolhida e retorna o user_id.
-      const efRes = await fetch(`${SUPABASE_URL}/functions/v1/criar-usuario-time`, {
+      const efRes = await fetchComTimeout(`${SUPABASE_URL}/functions/v1/criar-usuario-time`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ email: modalSol.email_responsavel, senha: senhaInicial }),
@@ -1973,7 +1973,7 @@ function CrudSolicitacoes({ show, onMudou }) {
       const usuarioNovoTime = !efData.ja_existia;
 
       // 3b. Vincular o usuário ao time (role admin) via RPC existente.
-      const vincRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
+      const vincRes = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ p_email: modalSol.email_responsavel, p_id_time: id_time, p_role: "admin" }),
@@ -2834,7 +2834,7 @@ function CrudMensalidadeTimes({ show }) {
     if (!caminho) return;
     const w = window.open("", "_blank");
     try {
-      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/comprovantes/${caminho}`, {
+      const res = await fetchComTimeout(`${SUPABASE_URL}/storage/v1/object/sign/comprovantes/${caminho}`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ expiresIn: 300 }),
@@ -2855,7 +2855,7 @@ function CrudMensalidadeTimes({ show }) {
     try {
       // Nome aleatório, sem time/mês previsível; guarda só o caminho.
       const nome = `comp_${window.crypto.randomUUID()}.${tipos[file.type]}`;
-      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/comprovantes/${nome}`, {
+      const res = await fetchComTimeout(`${SUPABASE_URL}/storage/v1/object/comprovantes/${nome}`, {
         method: "POST",
         headers: {
           apikey: SUPABASE_KEY,
@@ -3348,7 +3348,7 @@ function AjudaSuper() {
   async function abrirManual() {
     setBaixando(true); setErroManual("");
     try {
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/manual-super`, {
+      const r = await fetchComTimeout(`${SUPABASE_URL}/functions/v1/manual-super`, {
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}` },
       });
       if (!r.ok) throw new Error("manual indisponível (" + r.status + ")");
@@ -3766,7 +3766,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.86.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.86.1";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

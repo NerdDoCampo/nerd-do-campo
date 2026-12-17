@@ -248,3 +248,19 @@ describe("leitura por modulo e fechamento (v1.86)", () => {
     expect(ci).toContain("npm audit --audit-level=high");
   });
 });
+
+describe("fechamento fino (v1.86.1)", () => {
+  test("delta fecha modulo por tipo, demo no link e FK diferivel", () => {
+    const sql = ler("docs/banco/v1861-fechamento-fino.sql.txt");
+    expect(sql).toContain("deferrable initially deferred");
+    expect(sql).toContain("pode_modulo(b.id_time,'partidas','ver')");
+    expect(sql).toContain("link_eh_demo");
+    expect(sql).toContain("jogador_forca_modulo");
+    expect(sql).toContain("voto_craque_votado_fkey");
+  });
+  test("timeout publico e renovacao do link craque", () => {
+    expect(ler("src/regras.js")).toContain("export async function fetchComTimeout");
+    expect(ler("src/Craque.jsx")).toContain("fetchComTimeout");
+    expect(ler("src/admin/jogos.jsx")).toContain("link vencido renova a validade");
+  });
+});

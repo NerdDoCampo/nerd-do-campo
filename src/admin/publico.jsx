@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useIdioma } from "../i18n";
 import { agregarEstatisticas, montarGolsPublico } from "../regras";
-import { C, sb, hojeLocalYMD, temporadaPadrao, fmtDataA, fmtHoraA, resultadoA, BadgeA, Card, EstadoVazio, Spinner, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, resultado } from "./compartilhado";
+import { C, sb, achatarPrivado, hojeLocalYMD, temporadaPadrao, fmtDataA, fmtHoraA, resultadoA, BadgeA, Card, EstadoVazio, Spinner, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, resultado } from "./compartilhado";
 
 export function VisaoGeral({ temporada }) {
   const { t } = useIdioma();
@@ -359,7 +359,7 @@ export function Calendario({ temporada }) {
 export function Elenco({ time, temporada }) {
   const { t: tr, t } = useIdioma();
   const { data: jogadores, loading } = useQuery(
-    () => sb(`jogador?id_jogador=gt.0&id_time=eq.${time.id_time}&select=id_jogador,nome,apelido,camisa,id_posicao,data_inicio,data_fim,id_time,foto_url,forca,posicao(nome,ordem)&order=camisa.asc`),
+    () => sb(`jogador?id_jogador=gt.0&id_time=eq.${time.id_time}&select=id_jogador,nome,apelido,camisa,id_posicao,data_inicio,data_fim,id_time,foto_url,jogador_forca_modulo(forca),posicao(nome,ordem)&order=camisa.asc`).then(r => achatarPrivado(r, "jogador_forca_modulo")),
     [time.id_time]
   );
   if (loading) return <Spinner />;

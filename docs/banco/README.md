@@ -180,3 +180,9 @@ Cadeia de deltas passa a cobrir até a v1.85.
 módulo (premiação, avaliação pública mascarada, dados financeiros/pessoais
 em tabelas privadas), buckets sem listagem, resíduos demo e integridade
 craque/links/token. Cadeia de deltas passa a cobrir até a v1.86.
+
+**Atualização v1.86.1 (2026-12-16):** delta
+[`v1861-fechamento-fino.sql.txt`](v1861-fechamento-fino.sql.txt) depois do
+v1.86 — FK diferível das tabelas privadas, estatística por módulo
+partidas, links por tipo, demo fora do link da vitrine, checks/FKs de
+voto e força/contato privados. Cadeia cobre até a v1.86.1.

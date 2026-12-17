@@ -1,4 +1,4 @@
-// NERD DO CAMPO — Edge Function: criar-time-self  (v1.86.0)
+// NERD DO CAMPO — Edge Function: criar-time-self  (v1.86.1)
 // Autocadastro: cria conta + time + vínculo + permissões numa chamada, com
 // validações, kill-switch e rate limit. Publicar no Supabase Dashboard como
 // função "criar-time-self" (Deploy > New Function), igual à criar-usuario-time.

@@ -4,7 +4,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.86.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.86.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -207,7 +207,7 @@ export async function sbAuth(path, body) {
 export async function buscarUsuarioAtual() {
   if (!SESSION_TOKEN) return null;
   try {
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/user`, {
       headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}` },
     });
     if (!res.ok) return null;
@@ -338,6 +338,15 @@ export const api = {
   delete: (path, opts)   => { const r = _escrita(path, { method: "DELETE" }, opts?.permitirZero); _carimbarAtividade(); return r; },
 };
 // v1.86: leitura mascarada por modulo (financeiro/pessoal fora da base).
+// v1.86.1: força/contato em tabela privada por módulo; embed volta
+// vazio sem módulo e achata aqui para a tela não mudar.
+export function achatarPrivado(linhas, chave) {
+  return (linhas || []).map(r => {
+    const priv = Array.isArray(r[chave]) ? r[chave][0] : r[chave];
+    const resto = { ...r }; delete resto[chave];
+    return { ...resto, ...(priv || {}) };
+  });
+}
 export const timeAdmin = (idTime) => api.post("rpc/time_admin", { p_id_time: idTime }).then(r => r ? [r] : []);
 export const temporadasAdmin = (idTime) => api.post("rpc/temporadas_admin", { p_id_time: idTime });
 // v1.76: RPC transacional — uma chamada, tudo-ou-nada no banco.
@@ -1680,7 +1689,7 @@ export function TrocarSenhaProvisoria({ onDone, onSair }) {
     let aceita = senhaAceita;
     try {
       if (!aceita) {
-        const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+        const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/user`, {
           method: "PUT",
           headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
           body: JSON.stringify({ password: nova }),

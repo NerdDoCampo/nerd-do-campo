@@ -3,6 +3,15 @@
 // poder ser testada automaticamente (src/regras.test.js). Nada aqui
 // acessa rede, DOM ou estado: entrada -> saída.
 
+// fetch com teto de espera (v1.86.1): rede pendurada não trava tela
+// pública nem envio para sempre. AbortError = erro de rede.
+export async function fetchComTimeout(url, opts = {}, ms = 15000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
+  finally { clearTimeout(timer); }
+}
+
 // Limite de titulares: só inteiro positivo vale; resto é "sem limite".
 export function limiteTitularesValido(v){ const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; }
 
