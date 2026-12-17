@@ -182,3 +182,19 @@ describe("demo honesta e erro nunca vazio (v1.83)", () => {
     expect(ler(".github/workflows/ci.yml")).toContain("branches: ['**']");
   });
 });
+
+describe("banco reproduzivel e entrada livre (v1.84)", () => {
+  test("delta v1.84 deduplica, cria indice unico e dropa trigger legado", () => {
+    const sql = ler("docs/banco/v184-banco-reproduzivel.sql.txt");
+    expect(sql).toContain("ux_participacao_partida_jogador");
+    expect(sql).toContain("drop trigger if exists trg_partida_jogador_zero");
+    expect(sql).toContain("on conflict (id_partida, id_jogador)");
+  });
+  test("login antes da manutencao e estados de entrada resetam", () => {
+    const a = ler("src/Admin.jsx");
+    expect(a.indexOf("if (!session) return <Login")).toBeLessThan(a.indexOf("if (loadManut)"));
+    expect(a).toContain("setErroVinculo(false);\n    setSemVinculo(false);");
+    expect(a).toContain("setTentativaVinculo(v => v + 1)");
+    expect(a).toContain("limparIdentidade(); setDeveTrocarSenha(null); setSession(r)");
+  });
+});

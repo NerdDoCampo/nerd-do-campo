@@ -1,0 +1,77 @@
+-- v1.84 banco reproduzivel (auditoria v1.83 alto 1)
+-- Catalogo vivo producao 2026-12-16 (somente leitura): dois triggers de
+-- jogador 0 em partida (trg_partida_cria_jogador_zero guardado +
+-- trg_partida_jogador_zero legado sem guarda), SEM indice unico
+-- (id_partida,id_jogador), 15 partidas com jogador 0 duplicado (uma com
+-- gol detalhado na linha duplicada), nenhuma partida sem jogador 0.
+-- Dev ja tinha indice unico e um trigger so. Este delta iguala os dois.
+-- Idempotente.
+begin;
+
+-- 1. Deduplicar participacao (id_partida,id_jogador): mantem a linha com
+--    gol detalhado, depois camisa '0', depois menor id. Soma gols/
+--    assistencias/gols_contra no mantido e reaponta gol.id_participacao.
+do $$
+declare r record; v_keep int;
+begin
+  for r in
+    select id_partida, id_jogador from public.participacao
+    where id_jogador is not null
+    group by 1,2 having count(*) > 1
+  loop
+    select pa.id_participacao into v_keep
+    from public.participacao pa
+    where pa.id_partida = r.id_partida and pa.id_jogador = r.id_jogador
+    order by (exists (select 1 from public.gol g where g.id_participacao = pa.id_participacao)) desc,
+             (pa.camisa = '0') desc, pa.id_participacao
+    limit 1;
+    update public.gol g set id_participacao = v_keep
+    where g.id_participacao in (
+      select id_participacao from public.participacao
+      where id_partida = r.id_partida and id_jogador = r.id_jogador
+        and id_participacao <> v_keep);
+    update public.participacao k set
+      gols = coalesce(k.gols,0) + coalesce((select sum(coalesce(gols,0)) from public.participacao
+        where id_partida=r.id_partida and id_jogador=r.id_jogador and id_participacao<>v_keep),0),
+      assistencias = coalesce(k.assistencias,0) + coalesce((select sum(coalesce(assistencias,0)) from public.participacao
+        where id_partida=r.id_partida and id_jogador=r.id_jogador and id_participacao<>v_keep),0),
+      gols_contra = coalesce(k.gols_contra,0) + coalesce((select sum(coalesce(gols_contra,0)) from public.participacao
+        where id_partida=r.id_partida and id_jogador=r.id_jogador and id_participacao<>v_keep),0),
+      camisa = coalesce(k.camisa, case when r.id_jogador = 0 then '0' end)
+    where k.id_participacao = v_keep;
+    delete from public.participacao
+    where id_partida = r.id_partida and id_jogador = r.id_jogador
+      and id_participacao <> v_keep;
+  end loop;
+end $$;
+
+-- 2. Indice unico que as RPCs ON CONFLICT exigem.
+create unique index if not exists ux_participacao_partida_jogador
+  on public.participacao (id_partida, id_jogador)
+  where id_jogador is not null;
+
+-- 3. Um trigger so, guardado e a prova de corrida.
+create or replace function public.fn_partida_cria_jogador_zero()
+returns trigger language plpgsql security definer set search_path to 'public'
+as $fn$
+begin
+  insert into public.participacao (id_partida, id_jogador, camisa, titular)
+  values (new.id_partida, 0, '0', 'N')
+  on conflict (id_partida, id_jogador) where id_jogador is not null do nothing;
+  return new;
+end $fn$;
+drop trigger if exists trg_partida_jogador_zero on public.partida;
+drop function if exists public.fn_participacao_jogador_zero();
+drop trigger if exists trg_partida_cria_jogador_zero on public.partida;
+create trigger trg_partida_cria_jogador_zero
+  after insert on public.partida
+  for each row execute function public.fn_partida_cria_jogador_zero();
+
+-- 4. Partida antiga sem jogador 0 ganha o seu (producao: nenhuma).
+insert into public.participacao (id_partida, id_jogador, camisa, titular)
+select p.id_partida, 0, '0', 'N' from public.partida p
+where not exists (select 1 from public.participacao pa
+                  where pa.id_partida = p.id_partida and pa.id_jogador = 0)
+on conflict (id_partida, id_jogador) where id_jogador is not null do nothing;
+
+commit;

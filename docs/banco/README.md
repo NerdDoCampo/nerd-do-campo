@@ -157,3 +157,13 @@ O snapshot continua sendo a fotografia da v1.74 — para reproduzir a
 produção atual, snapshot + deltas na ordem acima; regenerar a fotografia
 inteira segue o procedimento "Como regenerar" (não foi refeita na v1.83
 para não trocar um snapshot ensaiado por um não ensaiado).
+
+**Atualização v1.84 (2026-12-16):** catálogo vivo de produção conferido
+somente leitura achou divergência real do snapshot: dois triggers de
+jogador 0 em `partida` (o legado `trg_partida_jogador_zero` sem guarda),
+sem o índice único `ux_participacao_partida_jogador` e 15 partidas com
+jogador 0 duplicado. O delta
+[`v184-banco-reproduzivel.sql.txt`](v184-banco-reproduzivel.sql.txt)
+deduplica sem perder gol (reaponta `gol`, soma contadores), cria o
+índice único, dropa o trigger/função legados e deixa um trigger só,
+guardado com `ON CONFLICT`. Cadeia de deltas passa a cobrir até a v1.84.
