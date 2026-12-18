@@ -292,3 +292,22 @@ describe("porta de entrada (v1.87)", () => {
     expect(ler("src/admin/compartilhado.jsx")).toContain("criarErroBanco(e, res.status, traduzirSalvo)");
   });
 });
+
+describe("bateria dev (v1.87.1)", () => {
+  test("cards de recurso da home abrem por teclado", () => {
+    const app = ler("src/App.jsx");
+    expect(app).toContain('aria-label={`${tit} — ${t("home.hero.ampliar")}`}');
+    expect(app).toContain('e.key === "Enter" || e.key === " "');
+  });
+  test("visao publica: pode_modulo executavel pelo anon (fail-closed)", () => {
+    const sql = ler("docs/banco/v1871-bateria-dev.sql.txt");
+    expect(sql).toContain("grant execute on function public.pode_modulo(integer, text, text) to anon");
+    expect(sql).toContain("grant execute on function public.pode_modulo_temporada(integer, text, text) to anon");
+  });
+  test("demo sem flash de sem acesso enquanto permissoes carregam", () => {
+    const adm = ler("src/Admin.jsx");
+    expect(adm).toContain("permissoesCarregando");
+    expect(adm).toContain("ehDemo || MODULOS_ABERTOS.includes(permDoModulo(menu))");
+    expect(adm).toContain("!menuLiberado && !permissoesCarregando");
+  });
+});

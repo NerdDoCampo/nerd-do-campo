@@ -419,7 +419,11 @@ function SeletorTimes({ onSelect }) {
                   <div style={{ fontSize:14, fontWeight:800, color:C.gold, marginBottom:6 }}>{tit}</div>
                   <div style={{ fontSize:12, color:C.dim, lineHeight:1.5, marginBottom:12, flex:1 }}>{desc}</div>
                   {/* Miniatura clicável: mostra o print quando existir; senão, um placeholder */}
-                  <div onClick={() => setImgAmpliada({ src: img, titulo: tit })}
+                  <div role="button" tabIndex={0} aria-label={`${tit} — ${t("home.hero.ampliar")}`}
+                    onClick={() => setImgAmpliada({ src: img, titulo: tit })}
+                    onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setImgAmpliada({ src: img, titulo: tit }); } }}
+                    onFocus={e => { e.currentTarget.style.outline = `2px solid ${C.gold}`; e.currentTarget.style.outlineOffset = "2px"; }}
+                    onBlur={e => { e.currentTarget.style.outline = "none"; }}
                     style={{ position:"relative", borderRadius:8, overflow:"hidden", cursor:"pointer", border:`1px solid ${C.border}`, aspectRatio:"16/10", background:C.surf2 }}>
                     <img src={img} alt={tit} loading="lazy" decoding="async"
                       onError={e => { e.currentTarget.style.display="none"; e.currentTarget.nextSibling.style.display="flex"; }}

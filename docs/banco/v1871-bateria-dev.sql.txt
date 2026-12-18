@@ -1,0 +1,12 @@
+-- v1.87.1 — bateria dev: visao geral publica com erro
+-- Causa: views/policies publicas (vw_stats_temporada, vw_turma_*,
+-- vw_gols_partida, evento, link_* etc.) chamam pode_modulo(), mas o
+-- anon nao tinha EXECUTE: a leitura publica morria com 42501
+-- "permission denied for function pode_modulo" em vez de filtrar.
+-- Correcao: grant execute ao anon. Seguro/fail-closed: pode_modulo
+-- devolve false quando auth.uid() e null (anon nunca ganha modulo;
+-- quem libera a linha publica continua sendo o ramo temporada/time
+-- publico da view/policy). pode_modulo_temporada idem (false sem
+-- sessao), pra policy de escrita negar por RLS, nao por erro 42501.
+grant execute on function public.pode_modulo(integer, text, text) to anon;
+grant execute on function public.pode_modulo_temporada(integer, text, text) to anon;

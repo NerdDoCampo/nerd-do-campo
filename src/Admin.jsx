@@ -274,7 +274,7 @@ function AdminAppConteudo() {
     [_idTipoTime]
   );
 
-  const { data: permissoesRaw } = useQuery(() =>
+  const { data: permissoesRaw, error: permissoesErro } = useQuery(() =>
     session?.user?.id && idTime
       ? api.get(`usuario_permissao?user_id=eq.${session.user.id}&id_time=eq.${idTime}&select=id,user_id,id_time,modulo,pode_ver,pode_editar,criado_em`)
       : Promise.resolve([]),
@@ -469,7 +469,13 @@ function AdminAppConteudo() {
 
   // v1.87 gate de render: sem permissao carregada ou sem canVer, o
   // modulo nao monta (nem flash); banco continua sendo a trava real.
-  const menuLiberado = !!permissoesRaw && canVer(permDoModulo(menu));
+  // v1.87.1: demo e modulo aberto nao esperam permissoesRaw (canVer ja
+  // e true pra eles) — esperar piscava "Sem acesso" na demo. Enquanto
+  // carrega, tela de carregando, nunca "Sem acesso" (so apos carregar
+  // e negar, ou erro de leitura: fail-closed).
+  const menuLiberado = canVer(permDoModulo(menu))
+    && (!!permissoesRaw || ehDemo || MODULOS_ABERTOS.includes(permDoModulo(menu)));
+  const permissoesCarregando = !permissoesRaw && !permissoesErro && !menuLiberado;
   return (
     <div style={{ minHeight:"100vh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream, display:"flex", flexDirection:"column", overflowX:"clip", maxWidth:"100vw" }}>
       <style>{`
@@ -735,7 +741,10 @@ function AdminAppConteudo() {
               <span style={{ color:C.dim }}>{t("shell.somente_leitura_desc")}</span>
             </div>
           )}
-          {!menuLiberado && (
+          {permissoesCarregando && (
+            <div role="status" style={{ textAlign:"center", padding:"48px 20px", color:C.dim }}>{t("geral.carregando")}</div>
+          )}
+          {!menuLiberado && !permissoesCarregando && (
             <EstadoVazio icone="🔒" titulo={t("fin.sem_acesso_titulo")} texto={t("fin.sem_acesso_texto")}/>
           )}
           {menuLiberado && menu === "inicio" && (
