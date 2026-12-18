@@ -291,7 +291,9 @@ export async function sb(path, opts = {}, _jaTentou = false) {
     Prefer: opts.prefer || "return=representation",
     ...opts.headers,
   };
-  const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/${path}`, { headers, ...opts });
+  let res;
+  try { res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/${path}`, { headers, ...opts }); }
+  catch (e) { throw criarErroBanco(String(e?.message || e), 0, traduzirSalvo); }
   if (res.status === 401 && !_jaTentou && SESSION_TOKEN) {
     const renovou = await renovarToken();
     if (renovou) return sb(path, opts, true);
@@ -1505,7 +1507,7 @@ export function posicoesSelecionaveis(lista) {
 export function posicoesSomenteAtivas(lista) { return posicoesSelecionaveis(lista).filter(pos => !pos.data_fim); }
 // Erro do caixa em português claro, sem código/constraint crus para o gestor.
 export function erroCaixaAmigavel(e, t) {
-  const m = String(e?.message || e || "");
+  const m = String(e?.detalheCru || e?.message || e || "");
   if (/23514|movimento_caixa_origem_check/.test(m)) return t("fin.erro_caixa_sql");
   if (/23503|foreign key/i.test(m)) return t("fin.erro_caixa_tipo");
   if (/row-level security|42501|permission denied/i.test(m)) return t("fin.erro_caixa_permissao");

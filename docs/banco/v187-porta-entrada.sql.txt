@@ -111,4 +111,6 @@ begin
   execute v_nova;
 end $$;
 
+revoke all on table public.solicitacao_admin from anon;
+
 commit;

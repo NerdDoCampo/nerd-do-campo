@@ -303,8 +303,8 @@ function AdminAppConteudo() {
   // Redirecionar para o primeiro menu permitido após carregar permissões
   useEffect(() => {
     if (!permissoesRaw) return;
-    if (!canVer(menu)) {
-      const primeiro = MENU_BASE.find(m => canVer(m.id));
+    if (!canVer(permDoModulo(menu))) {
+      const primeiro = MENU_BASE.find(m => canVer(permDoModulo(m.id)));
       if (primeiro) setMenu(primeiro.id);
     }
   }, [permissoesRaw, menu]);

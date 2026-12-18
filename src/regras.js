@@ -679,7 +679,7 @@ export function chaveErroBanco(bruto, status) {
   if (/42501|sem_permissao|permission denied|row-level security|acesso negado/i.test(tudo) || status === 401 || status === 403) return "erro_banco.permissao";
   if (/23514|23502|22P02|check constraint|invalid input|violates/i.test(tudo) || status === 400 || status === 422) return "erro_banco.dados_invalidos";
   if (/PGRST116/i.test(tudo) || status === 404) return "erro_banco.nao_encontrado";
-  if (status >= 500) return "erro_banco.servidor";
+  if (status >= 500 || status === 0 || /failed to fetch|abort|network/i.test(tudo)) return "erro_banco.servidor";
   return "erro_banco.generico";
 }
 export function criarErroBanco(bruto, status, traduzir) {

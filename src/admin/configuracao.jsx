@@ -125,7 +125,7 @@ export function ConfigTime({ idTime, show, readOnly }) {
   const { data: vigencias, reload: reloadVigencias, error: erroVigencias } = useQuery(() => idTime ? api.get(`mensalidade_vigencia?id_time=eq.${idTime}&select=ano_inicio,mes_inicio,valor,origem&order=ano_inicio.asc,mes_inicio.asc`) : Promise.resolve(null), [idTime]);
   const _hojeCfg = new Date();
   const valorVigenteAtual = vigencias ? valorVigenteMensalidade(vigencias,_hojeCfg.getFullYear(),_hojeCfg.getMonth()+1,times?.[0]?.valor_mensalidade||0) : (times?.[0]?.valor_mensalidade||0);
-  const { data: solicitacoesPend, reload: reloadSolic } = useQuery(() => idTime ? api.get(`solicitacao_admin?id_time=eq.${idTime}&status=eq.pendente&select=id,email,criado_em&order=criado_em.desc`) : Promise.resolve([]), [idTime]);
+  const { data: solicitacoesPend, reload: reloadSolic } = useQuery(() => idTime && !readOnly ? api.get(`solicitacao_admin?id_time=eq.${idTime}&status=eq.pendente&select=id,email,criado_em&order=criado_em.desc`) : Promise.resolve([]), [idTime, readOnly]);
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setDirty(true); if (k === "valor_mensalidade") setMensalidadeTocada(true); };
   // v1.67: o campo da mensalidade mostra o valor VIGENTE de hoje. Antes
   // carregava time.valor_mensalidade (gravado); quando um reajuste futuro
