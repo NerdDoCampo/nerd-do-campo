@@ -189,7 +189,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
       })});
       return r?.id_mensalidade;
     } catch(e) {
-      if (!/PGRST202|salvar_mensalidade_caixa|schema cache|Could not find/i.test(e?.message || "")) throw e;
+      if (!/PGRST202|salvar_mensalidade_caixa|schema cache|Could not find/i.test(e?.detalheCru || e?.message || "")) throw e;
     }
     let idMens = idExistente;
     try {
@@ -197,7 +197,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
         { method:"POST", prefer:"resolution=merge-duplicates,return=representation", body: JSON.stringify(body) }));
       idMens = salvo?.[0]?.id_mensalidade;
     } catch(e) {
-      if (!/on_conflict|unique|constraint/i.test(e?.message || "")) throw e;
+      if (!/on_conflict|unique|constraint/i.test(e?.detalheCru || e?.message || "")) throw e;
       if (idMens) { await api.patch(`mensalidade?id_mensalidade=eq.${idMens}`, body); }
       else { const criado = exigirLinhas(await api.post(`mensalidade`, body)); idMens = criado?.[0]?.id_mensalidade; }
     }

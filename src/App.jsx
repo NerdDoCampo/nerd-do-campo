@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
-import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout } from "./regras";
+import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
@@ -70,7 +70,7 @@ async function sb(path) {
       signal: ctrl?.signal,
     });
   } finally { if (timer) clearTimeout(timer); }
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) throw criarErroBanco(await res.text(), res.status, traduzirSalvo);
   return res.json();
 }
 
@@ -226,7 +226,11 @@ function CardTime({ t: time, onSelect, destaque = false }) {
   const { t } = useIdioma();
   return (
     <div
+      role="button" tabIndex={0} aria-label={time.nome}
       onClick={() => onSelect(time)}
+      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(time); } }}
+      onFocus={e => { e.currentTarget.style.outline = `2px solid ${C.gold}`; e.currentTarget.style.outlineOffset = "2px"; }}
+      onBlur={e => { e.currentTarget.style.outline = "none"; }}
       style={{ background:C.surface, borderRadius:16, padding:"28px 24px", border:`1px solid ${destaque ? C.gold : C.border}`, boxShadow: destaque ? `0 0 0 1px ${C.gold}33` : "none", cursor:"pointer", transition:"all 0.2s", textAlign:"center", position:"relative" }}
       onMouseEnter={e => { e.currentTarget.style.background = C.surf2; e.currentTarget.style.borderColor = C.gold; e.currentTarget.style.transform = "translateY(-2px)"; }}
       onMouseLeave={e => { e.currentTarget.style.background = C.surface; e.currentTarget.style.borderColor = destaque ? C.gold : C.border; e.currentTarget.style.transform = "none"; }}>
@@ -1475,8 +1479,8 @@ function TimeApp({ time, onVoltar }) {
       {toast && <div role="status" aria-live="polite" style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:84, zIndex:200, background:C.surface, border:`1px solid ${C.gold}`, color:C.cream, borderRadius:10, padding:"11px 18px", fontSize:13, fontWeight:700, boxShadow:"0 8px 28px #00000088", maxWidth:"92vw", textAlign:"center" }}>{toast}</div>}
       {/* Menu inferior fixo */}
       <nav aria-label={t("header.menu_principal")} style={{ position:"fixed", bottom:0, left:0, right:0, background:"#091F15", borderTop:`2px solid ${C.gold}`, display:"flex", zIndex:100, boxShadow:"0 -4px 20px #00000066", paddingBottom:"env(safe-area-inset-bottom)" }}>
-        {TABS.map((tab,i) => (
-          <button key={tab.chave} onClick={()=>setTab(i)} aria-current={tab===i ? "page" : undefined} style={{
+        {TABS.map((aba,i) => (
+          <button key={aba.chave} onClick={()=>setTab(i)} aria-current={tab===i ? "page" : undefined} style={{
             flex:1, background:"transparent",
             color: tab===i ? C.gold : C.dim,
             border:"none", padding:"8px 4px 10px",
@@ -1487,8 +1491,8 @@ function TimeApp({ time, onVoltar }) {
             borderTop: tab===i ? `2px solid ${C.gold}` : "2px solid transparent",
             marginTop:-2,
           }}>
-            <span aria-hidden="true" style={{ fontSize:20 }}>{tab.icon}</span>
-            <span>{t(tab.chave)}</span>
+            <span aria-hidden="true" style={{ fontSize:20 }}>{aba.icon}</span>
+            <span>{t(aba.chave)}</span>
           </button>
         ))}
       </nav>

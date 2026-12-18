@@ -278,7 +278,7 @@ export function ConfigTime({ idTime, show, readOnly }) {
             p_id_time:Number(form.id_time), p_ano_inicio:Number(vigenciaForm.ano),
             p_mes_inicio:Number(vigenciaForm.mes), p_valor:Number(form.valor_mensalidade) }) });
         } catch(e) {
-          if (!/PGRST202|salvar_reajuste_mensalidade|schema cache|Could not find/i.test(e?.message || "")) throw e;
+          if (!/PGRST202|salvar_reajuste_mensalidade|schema cache|Could not find/i.test(e?.detalheCru || e?.message || "")) throw e;
           await sb(`mensalidade_vigencia?on_conflict=id_time,ano_inicio,mes_inicio`, { method:"POST",
             prefer:"resolution=merge-duplicates",
             body: JSON.stringify({ id_time:Number(form.id_time), ano_inicio:Number(vigenciaForm.ano), mes_inicio:Number(vigenciaForm.mes), valor:Number(form.valor_mensalidade), origem:"reajuste" }) });

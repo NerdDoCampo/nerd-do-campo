@@ -174,7 +174,8 @@ end $$;
 drop trigger if exists trg_temporada_dados_modulo on public.temporada;
 create trigger trg_temporada_dados_modulo before insert or update on public.temporada
   for each row execute function public.mover_dados_modulo_temporada();
-update public.temporada set observacoes=null,financeiro=null,vice_financeiro=null;
+update public.temporada set observacoes=null,financeiro=null,vice_financeiro=null
+ where observacoes is not null or financeiro is not null or vice_financeiro is not null;
 
 create or replace function public.time_admin(p_id_time integer)
 returns jsonb language plpgsql stable security definer set search_path to 'public' as $$

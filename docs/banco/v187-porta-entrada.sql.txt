@@ -1,0 +1,114 @@
+-- v1.87 porta de entrada (auditoria v1.86.2 altos 1 + medios solicitacao/trigger)
+-- 1) Storage: fecha listagem dos buckets publicos. Em producao os nomes
+--    reais eram escudos_public_read / jogadores_public_read /
+--    "Public read uniformes" (o delta v1.86 derrubou nomes do dev e o
+--    drop if exists falhou em silencio). Aqui derruba por nome conhecido
+--    E por definicao (qual = so bucket_id, ou true).
+--    URL publica direta segue servindo (bucket publico nao usa policy
+--    para download; foto nao vira privada). SELECT escopada ao prefixo
+--    do time que pode editar mantem upsert/delete da troca de imagem.
+-- 2) solicitacao_admin: leitura exige modulo time EDITAR (antes ver:
+--    viewer/demo com ver lia e-mail/telefone da solicitacao).
+-- 3) Trigger nova-solicitacao: remove Authorization Bearer service_role
+--    embutido. PRE-REQUISITO: deploy da Edge notificar-solicitacao com
+--    verify_jwt=false ANTES deste SQL (a funcao ja exige o segredo
+--    x-notificacao-secret, fail-closed; anon key e publica, verify_jwt
+--    nao acrescentava protecao). O header do segredo e preservado.
+-- Idempotente. Dev primeiro + bateria; producao so com sim do dono,
+-- na ordem: Edge verify_jwt=false -> este SQL -> push main -> smoke.
+begin;
+
+-- 1. Storage ------------------------------------------------------------
+drop policy if exists escudos_public_read on storage.objects;
+drop policy if exists jogadores_public_read on storage.objects;
+drop policy if exists "Public read uniformes" on storage.objects;
+drop policy if exists "public read escudos" on storage.objects;
+drop policy if exists "public read jogadores" on storage.objects;
+drop policy if exists "public read uniformes" on storage.objects;
+
+do $$
+declare r record;
+begin
+  for r in
+    select policyname from pg_policies
+     where schemaname = 'storage' and tablename = 'objects'
+       and cmd in ('SELECT','ALL')
+       and regexp_replace(lower(coalesce(qual,'')), '[[:space:]()]', '', 'g') in (
+             'bucket_id=''escudos''::text',
+             'bucket_id=''jogadores''::text',
+             'bucket_id=''uniformes''::text',
+             'true')
+  loop
+    execute format('drop policy if exists %I on storage.objects', r.policyname);
+  end loop;
+end $$;
+
+-- Funcao da v1.73 (identica dev/prod conferida 2026-12-17); recriar
+-- deixa o delta autossuficiente contra drift.
+create or replace function public.storage_pode_escrever(p_bucket text, p_name text)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+declare v_time integer;
+begin
+  if auth.role() <> 'authenticated' or public.senha_provisoria_pendente() then return false; end if;
+  if public.is_superadmin() then return true; end if;
+  if p_name !~ '^[0-9]+/[^/]+$' then return false; end if;
+  v_time := split_part(p_name, '/', 1)::integer;
+  return case p_bucket
+    when 'jogadores' then public.pode_modulo(v_time, 'jogadores', 'editar')
+    when 'uniformes' then public.pode_modulo(v_time, 'temporadas', 'editar')
+    when 'escudos' then public.pode_modulo(v_time, 'temporadas', 'editar')
+                      or public.pode_modulo(v_time, 'time', 'editar')
+    else false end;
+end $$;
+revoke all on function public.storage_pode_escrever(text, text) from public, anon;
+grant execute on function public.storage_pode_escrever(text, text) to authenticated;
+
+-- Leitura escopada + escrita so do proprio time, to authenticated
+-- (antes to public, fechado so pela funcao). comprovantes intocado.
+do $$
+declare b text;
+begin
+  foreach b in array array['escudos','jogadores','uniformes'] loop
+    execute format('drop policy if exists "time select %s" on storage.objects', b);
+    execute format('drop policy if exists "time insert %s" on storage.objects', b);
+    execute format('drop policy if exists "time update %s" on storage.objects', b);
+    execute format('drop policy if exists "time delete %s" on storage.objects', b);
+    execute format('create policy "time select %s" on storage.objects for select to authenticated using (bucket_id = %L and public.storage_pode_escrever(bucket_id, name))', b, b);
+    execute format('create policy "time insert %s" on storage.objects for insert to authenticated with check (bucket_id = %L and public.storage_pode_escrever(bucket_id, name))', b, b);
+    execute format('create policy "time update %s" on storage.objects for update to authenticated using (bucket_id = %L and public.storage_pode_escrever(bucket_id, name)) with check (bucket_id = %L and public.storage_pode_escrever(bucket_id, name))', b, b, b);
+    execute format('create policy "time delete %s" on storage.objects for delete to authenticated using (bucket_id = %L and public.storage_pode_escrever(bucket_id, name))', b, b);
+  end loop;
+end $$;
+
+-- 2. solicitacao_admin: contato so para quem edita o time (ou super) --
+drop policy if exists solic_admin_select on public.solicitacao_admin;
+create policy solic_admin_select on public.solicitacao_admin
+  for select to authenticated
+  using (is_superadmin() or pode_modulo(id_time::integer, 'time', 'editar'));
+
+-- 3. Trigger sem Bearer embutido (preserva URL e x-notificacao-secret) -
+do $$
+declare
+  v_def text;
+  v_nova text;
+begin
+  select pg_get_triggerdef(oid) into v_def
+    from pg_trigger where tgname = 'nova-solicitacao' and not tgisinternal;
+  if v_def is null then
+    raise notice 'trigger nova-solicitacao nao existe; nada a fazer';
+    return;
+  end if;
+  if v_def not like '%Bearer%' then
+    raise notice 'trigger ja sem Bearer; nada a fazer';
+    return;
+  end if;
+  -- remove ,"Authorization":"Bearer <jwt>" (com ou sem espaco apos :)
+  v_nova := regexp_replace(v_def, ',\s*"Authorization"\s*:\s*"Bearer [^"]+"', '', 'g');
+  if v_nova like '%Bearer%' then
+    raise exception 'v1.87: nao consegui remover o Bearer do trigger nova-solicitacao';
+  end if;
+  execute 'drop trigger if exists "nova-solicitacao" on public.solicitacao_time';
+  execute v_nova;
+end $$;
+
+commit;
