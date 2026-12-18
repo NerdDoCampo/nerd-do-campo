@@ -520,7 +520,7 @@ export async function excluirCadastro({tabela,idCol,id,nome,show,reload,onMudou,
       tr("comum.excluir_nao_excluido", { nome }));
     show(tr("comum.excluido_nome", { nome })); reload&&reload(); onMudou&&onMudou();
   } catch(e){
-    const fk = /23503|foreign key|violates/i.test(e.message||"");
+    const fk = /23503|foreign key|violates/i.test(e.detalheCru||e.message||"");
     show(fk ? tr("comum.excluir_com_historico", { nome })
             : tr("comum.excluir_erro", { nome, msg: e.message }), "error");
     reload&&reload();

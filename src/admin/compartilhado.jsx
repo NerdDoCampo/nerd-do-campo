@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } from "../i18n";
-import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina } from "../regras";
+import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina, criarErroBanco } from "../regras";
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.86.2";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.87.1";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -291,14 +291,16 @@ export async function sb(path, opts = {}, _jaTentou = false) {
     Prefer: opts.prefer || "return=representation",
     ...opts.headers,
   };
-  const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/${path}`, { headers, ...opts });
+  let res;
+  try { res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/${path}`, { headers, ...opts }); }
+  catch (e) { throw criarErroBanco(String(e?.message || e), 0, traduzirSalvo); }
   if (res.status === 401 && !_jaTentou && SESSION_TOKEN) {
     const renovou = await renovarToken();
     if (renovou) return sb(path, opts, true);
     encerrarSessao();
     throw new Error(traduzirSalvo("shell.sessao_expirou"));
   }
-  if (!res.ok) { const e = await res.text(); throw new Error(e); }
+  if (!res.ok) { const e = await res.text(); throw criarErroBanco(e, res.status, traduzirSalvo); }
   const txt = await res.text();
   return txt ? JSON.parse(txt) : null;
 }
@@ -398,7 +400,7 @@ export async function sincronizarMovimentoUnico(coluna, idOrigem, body) {
   try {
     await api.post(`movimento_caixa`, body);
   } catch(e) {
-    if (/23505|duplicate key|uniq_mov|unique/i.test(e?.message || "")) {
+    if (/23505|duplicate key|uniq_mov|unique/i.test(e?.detalheCru || e?.message || "")) {
       const deNovo = await api.get(`movimento_caixa?${coluna}=eq.${idOrigem}&select=id_movimento&order=id_movimento.asc`);
       if (deNovo?.[0]?.id_movimento) {
         await api.patch(`movimento_caixa?id_movimento=eq.${deNovo[0].id_movimento}`, body);
@@ -1505,7 +1507,7 @@ export function posicoesSelecionaveis(lista) {
 export function posicoesSomenteAtivas(lista) { return posicoesSelecionaveis(lista).filter(pos => !pos.data_fim); }
 // Erro do caixa em português claro, sem código/constraint crus para o gestor.
 export function erroCaixaAmigavel(e, t) {
-  const m = String(e?.message || e || "");
+  const m = String(e?.detalheCru || e?.message || e || "");
   if (/23514|movimento_caixa_origem_check/.test(m)) return t("fin.erro_caixa_sql");
   if (/23503|foreign key/i.test(m)) return t("fin.erro_caixa_tipo");
   if (/row-level security|42501|permission denied/i.test(m)) return t("fin.erro_caixa_permissao");

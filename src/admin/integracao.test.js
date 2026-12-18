@@ -33,7 +33,7 @@ describe("api.getAll pagina até acabar", () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: false, status: 500, text: async () => "boom",
     });
-    await expect(api.get("time?select=id_time")).rejects.toThrow("boom");
+    await expect(api.get("time?select=id_time")).rejects.toThrow("servidor não respondeu"); // v1.87 erro amigavel, nunca cru
   });
 });
 

@@ -274,7 +274,7 @@ function AdminAppConteudo() {
     [_idTipoTime]
   );
 
-  const { data: permissoesRaw } = useQuery(() =>
+  const { data: permissoesRaw, error: permissoesErro } = useQuery(() =>
     session?.user?.id && idTime
       ? api.get(`usuario_permissao?user_id=eq.${session.user.id}&id_time=eq.${idTime}&select=id,user_id,id_time,modulo,pode_ver,pode_editar,criado_em`)
       : Promise.resolve([]),
@@ -296,17 +296,18 @@ function AdminAppConteudo() {
   // v1.80: demo somente leitura — vê a vitrine inteira, não edita nada
   // (banco também barra via pode_modulo; aqui a tela já nasce honesta).
   const ehDemo = ehDemoLogado();
+  const permDoModulo = (id) => id === "relatorio" ? "caixa" : id;
   function canVer(modulo)  { return ehDemo || MODULOS_ABERTOS.includes(modulo) || perms[modulo]?.ver    === true; }
   function canEdit(modulo) { return !ehDemo && (MODULOS_ABERTOS.includes(modulo) || perms[modulo]?.editar === true); }
 
   // Redirecionar para o primeiro menu permitido após carregar permissões
   useEffect(() => {
     if (!permissoesRaw) return;
-    if (!canVer(menu)) {
-      const primeiro = MENU_BASE.find(m => canVer(m.id));
+    if (!canVer(permDoModulo(menu))) {
+      const primeiro = MENU_BASE.find(m => canVer(permDoModulo(m.id)));
       if (primeiro) setMenu(primeiro.id);
     }
-  }, [permissoesRaw]);
+  }, [permissoesRaw, menu]);
 
   const { data: temporadas, reload: reloadTemporadas, error: _errTemporadas } = useQuery(() => idTime ? temporadasAdmin(idTime) : Promise.resolve([]), [session, idTime]);
   // Dados para onboarding
@@ -435,6 +436,9 @@ function AdminAppConteudo() {
   const ehTurmaFechada = !!_tipoDoTime?.[0]?.eh_turma_fechada;
 
   function navMenu(id) {
+    // v1.87 gate: navegacao interna tambem respeita permissao (menu
+    // filtrado nao basta; onNavegar/onIr passam por aqui).
+    if (permissoesRaw && !canVer(permDoModulo(id))) return;
     if (menuAberto) { try { mainRef.current?.focus({ preventScroll: true }); } catch (e) { /* best-effort */ } }
     setMenu(id); setPartida(null); setNovaPartida(false); setMenuAberto(false);
     try { window.scrollTo({ top: 0 }); } catch (e) { /* sem janela: ignora */ }
@@ -453,8 +457,7 @@ function AdminAppConteudo() {
         return base;
       })()
     : MENU_BASE;
-  // o Relatório Financeiro herda a permissão do Caixa (mesma fonte e sensibilidade de dados)
-  const permDoModulo = (id) => id === "relatorio" ? "caixa" : id;
+  // o Relatório Financeiro herda a permissão do Caixa (permDoModulo acima)
   const MENU = MENU_COM_TURMA.filter(m => canVer(permDoModulo(m.id)));
 
   const secTitle = (label) => (
@@ -464,6 +467,15 @@ function AdminAppConteudo() {
     </h2>
   );
 
+  // v1.87 gate de render: sem permissao carregada ou sem canVer, o
+  // modulo nao monta (nem flash); banco continua sendo a trava real.
+  // v1.87.1: demo e modulo aberto nao esperam permissoesRaw (canVer ja
+  // e true pra eles) — esperar piscava "Sem acesso" na demo. Enquanto
+  // carrega, tela de carregando, nunca "Sem acesso" (so apos carregar
+  // e negar, ou erro de leitura: fail-closed).
+  const menuLiberado = canVer(permDoModulo(menu))
+    && (!!permissoesRaw || ehDemo || MODULOS_ABERTOS.includes(permDoModulo(menu)));
+  const permissoesCarregando = !permissoesRaw && !permissoesErro && !menuLiberado;
   return (
     <div style={{ minHeight:"100vh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream, display:"flex", flexDirection:"column", overflowX:"clip", maxWidth:"100vw" }}>
       <style>{`
@@ -729,7 +741,13 @@ function AdminAppConteudo() {
               <span style={{ color:C.dim }}>{t("shell.somente_leitura_desc")}</span>
             </div>
           )}
-          {menu === "inicio" && (
+          {permissoesCarregando && (
+            <div role="status" style={{ textAlign:"center", padding:"48px 20px", color:C.dim }}>{t("geral.carregando")}</div>
+          )}
+          {!menuLiberado && !permissoesCarregando && (
+            <EstadoVazio icone="🔒" titulo={t("fin.sem_acesso_titulo")} texto={t("fin.sem_acesso_texto")}/>
+          )}
+          {menuLiberado && menu === "inicio" && (
             <PaginaInicio
               key={idTime}
               dados={{ cidades:_cidades, campos:_campos, posicoes:_posicoes, adversarios:_adversarios, jogadores:_jogadores, temporadas, partidas:_partidas, ehTurmaFechada, timesInternos:_timesInternos, encontros:_encontros,
@@ -738,23 +756,23 @@ function AdminAppConteudo() {
                 carregando: ([times, temporadas, _campos, _adversarios, _jogadores, _partidas, _timesInternos, _encontros].some(d => d === null)
                   || (times?.[0]?.id_tipo_time && _tipoDoTime === null))
                   && ![_errTimes,_errTipoDoTime,_errTemporadas,_errCampos,_errAdversarios,_errJogadores,_errPartidas,_errTimesInternos,_errEncontros].some(Boolean) }}
-              onNavegar={setMenu}
+              onNavegar={navMenu}
               idTime={idTime}
               time={time}
               show={show}
               onModoGolDefinido={() => reloadTimes && reloadTimes()}
               readOnly={!canEdit("inicio")}
             />)}
-          {mostrarTour && <TourBoasVindas ehTurmaFechada={ehTurmaFechada} onFechar={fecharTour} onIr={setMenu} />}
-          {menu === "app" && (
-            <VisaoAppPublico time={(times||[])[0]} temporadas={temporadas} onNavegar={setMenu} readOnly={!canEdit("temporadas")}/>
+          {mostrarTour && <TourBoasVindas ehTurmaFechada={ehTurmaFechada} onFechar={fecharTour} onIr={navMenu} />}
+          {menuLiberado && menu === "app" && (
+            <VisaoAppPublico time={(times||[])[0]} temporadas={temporadas} onNavegar={navMenu} readOnly={!canEdit("temporadas")}/>
           )}
           {/* Turma fechada: "Partidas" vira "Encontros" */}
-          {menu === "partidas" && ehTurmaFechada && (<>{secTitle(t("menu.encontros"))}
+          {menuLiberado && menu === "partidas" && ehTurmaFechada && (<>{secTitle(t("menu.encontros"))}
             <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={selecionarTemporada}/>
             <ListaEncontros idTime={idTime} temporada={temporadaSel} show={show} readOnly={!canEdit("partidas")} />
           </>)}
-          {menu === "partidas" && !ehTurmaFechada && !temporadaSel && (
+          {menuLiberado && menu === "partidas" && !ehTurmaFechada && !temporadaSel && (
             <Card style={{ padding:32, textAlign:"center" }}>
               <div style={{ fontSize:40, marginBottom:12 }}>📆</div>
               <div style={{ fontSize:18, fontWeight:800, color:C.cream, marginBottom:8 }}>{t("shell.sem_temporada")}</div>
@@ -766,13 +784,13 @@ function AdminAppConteudo() {
                 : <div style={{ fontSize:12, color:C.dim }}>{t("shell.pedir_admin_temporada")}</div>}
             </Card>
           )}
-          {menu === "partidas" && !ehTurmaFechada && !partida && !novaPartida && temporadaSel && (<>
+          {menuLiberado && menu === "partidas" && !ehTurmaFechada && !partida && !novaPartida && temporadaSel && (<>
             {secTitle(t("menu.partidas"))}
             <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={selecionarTemporada}/>
             <ListaPartidasWrapper temporada={temporadaSel} onSelect={p=>{setPartida(p);}} onNova={()=>setNovaPartida(true)} show={show} readOnly={!canEdit("partidas")} />
           </>)}
 
-          {menu === "partidas" && !ehTurmaFechada && novaPartida && temporadaSel && (<>
+          {menuLiberado && menu === "partidas" && !ehTurmaFechada && novaPartida && temporadaSel && (<>
             <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
               {secTitle(t("tela.nova_partida"))}
               <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setNovaPartida(false)}>{t("comum.voltar")}</Btn>
@@ -782,7 +800,7 @@ function AdminAppConteudo() {
             </Card>
           </>)}
 
-          {menu === "partidas" && !ehTurmaFechada && partida && !novaPartida && (<>
+          {menuLiberado && menu === "partidas" && !ehTurmaFechada && partida && !novaPartida && (<>
             <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
               {secTitle(t("tela.ficha_partida"))}
               <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setPartida(null)}>{t("comum.voltar")}</Btn>
@@ -790,23 +808,23 @@ function AdminAppConteudo() {
             <FichaPartida partida={partida} onVoltar={()=>setPartida(null)} readOnly={!canEdit("partidas")} idTime={idTime} temporada={temporadaSel}/>
           </>)}
 
-          {menu === "jogadores"   && (<>{secTitle(t("menu.jogadores"))}<CrudJogadores idTime={idTime} show={show} readOnly={!canEdit("jogadores")} /></>)}
-          {menu === "adversarios" && (<>{secTitle(t("menu.adversarios"))}<CrudAdversarios idTime={idTime} show={show} readOnly={!canEdit("adversarios")} /></>)}
-          {menu === "campos"      && (<>{secTitle(t("menu.campos"))}<CrudCampos idTime={idTime} show={show} readOnly={!canEdit("campos")} /></>)}
-          {menu === "posicoes"    && (<>{secTitle(t("menu.posicoes"))}<CrudPosicoes idTime={idTime} show={show} readOnly={!canEdit("posicoes")} /></>)}
-          {menu === "times_internos" && (<>{secTitle(t("menu.times_internos"))}<CrudTimesInternos idTime={idTime} show={show} readOnly={!canEdit("times_internos")} /></>)}
-          {menu === "temporadas"  && (<>{secTitle(t("menu.temporadas"))}<CrudTemporadas idTime={idTime} show={show} readOnly={!canEdit("temporadas")} ehTurmaFechada={ehTurmaFechada} onMudou={reloadTemporadas} /></>)}
-          {menu === "premiacao"   && (<PaginaPremiacao idTime={idTime} temporada={temporadaSel} ehTurmaFechada={ehTurmaFechada} show={show} readOnly={!canEdit("premiacao")} />)}
-          {menu === "mensalidades" && (<CrudMensalidades idTime={idTime} show={show} readOnly={!canEdit("mensalidades")}/>)}
-          {menu === "caixa"         && (<CrudCaixa idTime={idTime} show={show} readOnly={!canEdit("caixa")}/>)}
-          {menu === "relatorio"     && (canVer("caixa") ? <RelatorioFinanceiro idTime={idTime} show={show}/> : <EstadoVazio icone="🔒" titulo={t("fin.sem_acesso_titulo")} texto={t("fin.sem_acesso_texto")}/>)}
-          {menu === "eventos"       && (<CrudEventos idTime={idTime} show={show} readOnly={!canEdit("eventos")}/>)}
-          {menu === "tiposmov"      && (<CrudTiposMov idTime={idTime} show={show} readOnly={!canEdit("tiposmov")}/>)}
-          {menu === "dicas"         && (<PaginaDicas ehTurmaFechada={ehTurmaFechada}/>)}
-          {menu === "indique"       && (<PaginaIndique show={show}/>)}
-          {menu === "avaliar"       && (<PaginaAvaliar idTime={idTime} meusTimes={meusTimes} session={session} show={show} onEnviado={() => {}} readOnly={!canEdit("avaliar")}/>)}
-          {menu === "ajuda"         && (<PaginaAjuda/>)}
-          {menu === "time"        && (<>{secTitle(t("tela.config_time"))}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} /></>)}
+          {menuLiberado && menu === "jogadores"   && (<>{secTitle(t("menu.jogadores"))}<CrudJogadores idTime={idTime} show={show} readOnly={!canEdit("jogadores")} /></>)}
+          {menuLiberado && menu === "adversarios" && (<>{secTitle(t("menu.adversarios"))}<CrudAdversarios idTime={idTime} show={show} readOnly={!canEdit("adversarios")} /></>)}
+          {menuLiberado && menu === "campos"      && (<>{secTitle(t("menu.campos"))}<CrudCampos idTime={idTime} show={show} readOnly={!canEdit("campos")} /></>)}
+          {menuLiberado && menu === "posicoes"    && (<>{secTitle(t("menu.posicoes"))}<CrudPosicoes idTime={idTime} show={show} readOnly={!canEdit("posicoes")} /></>)}
+          {menuLiberado && menu === "times_internos" && (<>{secTitle(t("menu.times_internos"))}<CrudTimesInternos idTime={idTime} show={show} readOnly={!canEdit("times_internos")} /></>)}
+          {menuLiberado && menu === "temporadas"  && (<>{secTitle(t("menu.temporadas"))}<CrudTemporadas idTime={idTime} show={show} readOnly={!canEdit("temporadas")} ehTurmaFechada={ehTurmaFechada} onMudou={reloadTemporadas} /></>)}
+          {menuLiberado && menu === "premiacao"   && (<PaginaPremiacao idTime={idTime} temporada={temporadaSel} ehTurmaFechada={ehTurmaFechada} show={show} readOnly={!canEdit("premiacao")} />)}
+          {menuLiberado && menu === "mensalidades" && (<CrudMensalidades idTime={idTime} show={show} readOnly={!canEdit("mensalidades")}/>)}
+          {menuLiberado && menu === "caixa"         && (<CrudCaixa idTime={idTime} show={show} readOnly={!canEdit("caixa")}/>)}
+          {menuLiberado && menu === "relatorio"     && (canVer("caixa") ? <RelatorioFinanceiro idTime={idTime} show={show}/> : <EstadoVazio icone="🔒" titulo={t("fin.sem_acesso_titulo")} texto={t("fin.sem_acesso_texto")}/>)}
+          {menuLiberado && menu === "eventos"       && (<CrudEventos idTime={idTime} show={show} readOnly={!canEdit("eventos")}/>)}
+          {menuLiberado && menu === "tiposmov"      && (<CrudTiposMov idTime={idTime} show={show} readOnly={!canEdit("tiposmov")}/>)}
+          {menuLiberado && menu === "dicas"         && (<PaginaDicas ehTurmaFechada={ehTurmaFechada}/>)}
+          {menuLiberado && menu === "indique"       && (<PaginaIndique show={show}/>)}
+          {menuLiberado && menu === "avaliar"       && (<PaginaAvaliar idTime={idTime} meusTimes={meusTimes} session={session} show={show} onEnviado={() => {}} readOnly={!canEdit("avaliar")}/>)}
+          {menuLiberado && menu === "ajuda"         && (<PaginaAjuda/>)}
+          {menuLiberado && menu === "time"        && (<>{secTitle(t("tela.config_time"))}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} /></>)}
           </>)}
           </Suspense>
         </main>
@@ -830,17 +848,17 @@ function AdminAppConteudo() {
           Respeita permissão (só itens do MENU) e tipo do time (Encontros na turma). */}
       <nav className="barra-inferior" aria-label={t("header.menu_principal")}>
         {MENU.some(m => m.id === "inicio") && (
-          <button className={menu === "inicio" ? "ativo" : ""} aria-current={menu === "inicio" ? "page" : undefined} onClick={() => navMenu("inicio")}>
+          <button className={menuLiberado && menu === "inicio" ? "ativo" : ""} aria-current={menuLiberado && menu === "inicio" ? "page" : undefined} onClick={() => navMenu("inicio")}>
             <span aria-hidden="true" style={{ fontSize:18 }}>🏠</span>{t("menu.inicio")}
           </button>
         )}
         {MENU.some(m => m.id === "partidas") && (
-          <button className={menu === "partidas" ? "ativo" : ""} aria-current={menu === "partidas" ? "page" : undefined} onClick={() => navMenu("partidas")}>
+          <button className={menuLiberado && menu === "partidas" ? "ativo" : ""} aria-current={menuLiberado && menu === "partidas" ? "page" : undefined} onClick={() => navMenu("partidas")}>
             <span aria-hidden="true" style={{ fontSize:18 }}>⚽</span>{ehTurmaFechada ? t("menu.encontros") : t("menu.grupo.jogos")}
           </button>
         )}
         {MENU.some(m => m.id === "mensalidades") && (
-          <button className={["mensalidades","caixa","eventos","tiposmov","relatorio"].includes(menu) ? "ativo" : ""} aria-current={menu === "mensalidades" ? "page" : undefined} onClick={() => navMenu("mensalidades")}>
+          <button className={["mensalidades","caixa","eventos","tiposmov","relatorio"].includes(menu) ? "ativo" : ""} aria-current={menuLiberado && menu === "mensalidades" ? "page" : undefined} onClick={() => navMenu("mensalidades")}>
             <span aria-hidden="true" style={{ fontSize:18 }}>💰</span>{t("menu.grupo.financeiro")}
           </button>
         )}

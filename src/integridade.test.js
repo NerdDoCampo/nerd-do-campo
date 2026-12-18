@@ -264,3 +264,50 @@ describe("fechamento fino (v1.86.1)", () => {
     expect(ler("src/admin/jogos.jsx")).toContain("link vencido renova a validade");
   });
 });
+
+describe("porta de entrada (v1.87)", () => {
+  test("delta storage derruba nomes reais de prod e por definicao", () => {
+    const sql = ler("docs/banco/v187-porta-entrada.sql.txt");
+    expect(sql).toContain("drop policy if exists escudos_public_read");
+    expect(sql).toContain("drop policy if exists jogadores_public_read");
+    expect(sql).toContain('drop policy if exists "Public read uniformes"');
+    expect(sql).toContain("regexp_replace(lower(coalesce(qual,''))");
+    expect(sql).toContain('"time select %s"');
+    expect(sql).toContain("storage_pode_escrever(bucket_id, name)");
+  });
+  test("solicitacao_admin leitura so editar e trigger sem Bearer", () => {
+    const sql = ler("docs/banco/v187-porta-entrada.sql.txt");
+    expect(sql).toContain("pode_modulo(id_time::integer, 'time', 'editar')");
+    expect(sql).toContain("verify_jwt=false");
+    expect(sql).toContain("x-notificacao-secret");
+  });
+  test("aba publica sem shadowing, card teclado, gate e erro central", () => {
+    const app = ler("src/App.jsx");
+    expect(app).toContain("TABS.map((aba,i)");
+    expect(app).toContain('role="button" tabIndex={0}');
+    expect(app).toContain("criarErroBanco");
+    const adm = ler("src/Admin.jsx");
+    expect(adm).toContain("menuLiberado");
+    expect(adm).toContain("onNavegar={navMenu}");
+    expect(ler("src/admin/compartilhado.jsx")).toContain("criarErroBanco(e, res.status, traduzirSalvo)");
+  });
+});
+
+describe("bateria dev (v1.87.1)", () => {
+  test("cards de recurso da home abrem por teclado", () => {
+    const app = ler("src/App.jsx");
+    expect(app).toContain('aria-label={`${tit} — ${t("home.hero.ampliar")}`}');
+    expect(app).toContain('e.key === "Enter" || e.key === " "');
+  });
+  test("visao publica: pode_modulo executavel pelo anon (fail-closed)", () => {
+    const sql = ler("docs/banco/v1871-bateria-dev.sql.txt");
+    expect(sql).toContain("grant execute on function public.pode_modulo(integer, text, text) to anon");
+    expect(sql).toContain("grant execute on function public.pode_modulo_temporada(integer, text, text) to anon");
+  });
+  test("demo sem flash de sem acesso enquanto permissoes carregam", () => {
+    const adm = ler("src/Admin.jsx");
+    expect(adm).toContain("permissoesCarregando");
+    expect(adm).toContain("ehDemo || MODULOS_ABERTOS.includes(permDoModulo(menu))");
+    expect(adm).toContain("!menuLiberado && !permissoesCarregando");
+  });
+});

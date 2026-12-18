@@ -620,7 +620,7 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, rea
       setEnviado(true);
       onEnviado && onEnviado();
     } catch (e) {
-      show(/avaliacao_limite|avaliacao_demo/.test(String(e.message || e)) ? t("avaliar.erro_limite") : t("avaliar.erro_enviar") + (e.message || e), "error");
+      show(/avaliacao_limite|avaliacao_demo/.test(String(e.detalheCru || e.message || e)) ? t("avaliar.erro_limite") : t("avaliar.erro_enviar") + (e.message || e), "error");
     } finally { setEnviando(false); }
   }
 
@@ -1115,7 +1115,7 @@ export function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href={manualDoIdioma(idioma, "1.86.2")} target="_blank" rel="noopener noreferrer"
+        <a href={manualDoIdioma(idioma, "1.87.1")} target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,

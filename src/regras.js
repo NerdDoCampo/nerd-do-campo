@@ -663,3 +663,32 @@ export function contaUnicaArtilharia(partidas, participacoes, golsDetalhados){
   return Object.values(conta).sort((a,b) =>
     b.gols - a.gols || b.assistencias - a.assistencias || a.id_jogador - b.id_jogador);
 }
+
+// ── v1.87 erro amigável central ──
+// O PostgREST devolve JSON em inglês com nome de constraint; isso nunca
+// chega ao gestor. sb() traduz pela categoria e guarda o cru em
+// erro.detalheCru/erro.code só para lógica interna (retry/fallback).
+export function chaveErroBanco(bruto, status) {
+  const txt = String(bruto || "");
+  let code = "";
+  try { code = String(JSON.parse(txt)?.code || ""); } catch (e) { /* texto puro */ }
+  const tudo = `${code} ${txt}`;
+  if (/23505|duplicate key|already exists/i.test(tudo)) return "erro_banco.duplicado";
+  if (/23503|foreign key/i.test(tudo)) return "erro_banco.referencia";
+  if (/avaliacao_limite|avaliacao_demo|demo_somente_leitura|conta demo protegida/i.test(tudo)) return "erro_banco.limite";
+  if (/42501|sem_permissao|permission denied|row-level security|acesso negado/i.test(tudo) || status === 401 || status === 403) return "erro_banco.permissao";
+  if (/23514|23502|22P02|check constraint|invalid input|violates/i.test(tudo) || status === 400 || status === 422) return "erro_banco.dados_invalidos";
+  if (/PGRST116/i.test(tudo) || status === 404) return "erro_banco.nao_encontrado";
+  if (status >= 500 || status === 0 || /failed to fetch|abort|network/i.test(tudo)) return "erro_banco.servidor";
+  return "erro_banco.generico";
+}
+export function criarErroBanco(bruto, status, traduzir) {
+  const txt = String(bruto || "");
+  let code = "";
+  try { code = String(JSON.parse(txt)?.code || ""); } catch (e) { /* texto puro */ }
+  const erro = new Error(traduzir(chaveErroBanco(txt, status)));
+  erro.code = code;
+  erro.status = status;
+  erro.detalheCru = txt;
+  return erro;
+}

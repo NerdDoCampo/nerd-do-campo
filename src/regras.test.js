@@ -12,7 +12,7 @@ import {
   resolverPermissoes, rotaPermiteAnalytics, dominioPermiteAnalytics,
   agregarEstatisticas, montarGolsPublico, expiracaoLinkConfirmacao, expiracaoEfetivaLink, publicoImportado,
   celulaPlanilhaSegura, montarCsv, erroArquivoPlanilha, planoPaginacao, caminhoPagina, precoZeroPartes,
-  ehContaDemo, conferenciaGolsPartida, relatorioDivergenciasGols, contaUnicaArtilharia,
+  ehContaDemo, conferenciaGolsPartida, relatorioDivergenciasGols, contaUnicaArtilharia, chaveErroBanco, criarErroBanco,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -618,5 +618,25 @@ describe("pontos negociados v1.80", () => {
     expect(conta[0]).toEqual({ id_jogador:2, gols:4, assistencias:1, gols_contra:1 });
     expect(conta.find(c=>c.id_jogador===3)).toEqual({ id_jogador:3, gols:0, assistencias:1, gols_contra:1 });
     expect(conta.find(c=>c.id_jogador===0)).toBeUndefined();
+  });
+});
+
+describe("erro amigavel central (v1.87)", () => {
+  test("JSON cru do PostgREST vira categoria, nunca texto cru", () => {
+    const cru = JSON.stringify({ code:"23505", message:'duplicate key value violates unique constraint "jogador_pkey"', details:"Key (id)=(1) already exists." });
+    expect(chaveErroBanco(cru, 409)).toBe("erro_banco.duplicado");
+    const e = criarErroBanco(cru, 409, (k) => k);
+    expect(e.message).toBe("erro_banco.duplicado");
+    expect(e.message).not.toContain("constraint");
+    expect(e.code).toBe("23505");
+    expect(e.detalheCru).toContain("23505");
+  });
+  test("categorias permissao, referencia, dados, limite, servidor, generico", () => {
+    expect(chaveErroBanco('{"code":"42501","message":"permission denied"}', 403)).toBe("erro_banco.permissao");
+    expect(chaveErroBanco('{"code":"23503"}', 409)).toBe("erro_banco.referencia");
+    expect(chaveErroBanco('{"code":"23514"}', 400)).toBe("erro_banco.dados_invalidos");
+    expect(chaveErroBanco('{"message":"avaliacao_limite_mensal"}', 400)).toBe("erro_banco.limite");
+    expect(chaveErroBanco("boom", 503)).toBe("erro_banco.servidor");
+    expect(chaveErroBanco("???", 418)).toBe("erro_banco.generico");
   });
 });
