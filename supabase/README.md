@@ -80,12 +80,11 @@ Functions não moram no banco; numa restauração:
    de teste e abrir a Ajuda (`manual-super`). Apagar os dados de teste
    depois.
 
-## Pendência conhecida
+## Chave do Resend (v1.88)
 
-`notificar-solicitacao/index.ts` ainda carrega um fallback embutido da
-chave do Resend (comentário no topo do arquivo) para o caso de o secret
-`RESEND_API_KEY` não estar cadastrado. O valor não é reproduzido aqui.
-Antes de um redeploy fora de emergência: confirmar o secret cadastrado
-nos dois ambientes, remover o fallback do código e rotacionar a chave
-antiga (ela circulou no bundle). A chave `Supabase SMTP` do Resend
-(e-mails de login/recuperação do Auth) é outra e não deve ser apagada.
+`notificar-solicitacao/index.ts` lê a chave só do secret
+`RESEND_API_KEY`, sem fallback embutido (removido na v1.88; a chave
+antiga circulou no bundle, foi rotacionada e apagada — não reintroduzir
+valor no código, teste de integridade barra). Sem secret, a função
+responde 500 e não envia. A chave `Supabase SMTP` do Resend (e-mails
+de login/recuperação do Auth) é outra e não deve ser apagada.

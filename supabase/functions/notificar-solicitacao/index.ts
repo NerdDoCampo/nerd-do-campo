@@ -6,9 +6,9 @@
 // Publicar por cima da função existente 'notificar-solicitacao'.
 // ============================================================================
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-// Recomendado: mover a chave para um secret (Dashboard > Edge Functions >
-// Secrets, nome RESEND_API_KEY) — o fallback abaixo mantém funcionando até lá.
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? ""; // secret no painel; valor antigo removido na v1.74 - ROTACIONAR
+// v1.88: chave so do secret RESEND_API_KEY, sem fallback embutido
+// (a antiga circulou no bundle e foi rotacionada/apagada).
+const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
 const DESTINO = "nerddocampo10@gmail.com";
 const REMETENTE = "Nerd do Campo <naoresponda@nerddocampo.com.br>";
 const esc = (v)=>String(v ?? "—").replace(/[<>&]/g, (c)=>({
@@ -90,6 +90,7 @@ serve(async (req)=>{
           <p style="color:#7A9ABF;font-size:11px;margin-top:24px;">Nerd do Campo · aviso automático de solicitação</p>
         </div>`;
     }
+    if (!RESEND_API_KEY) return new Response(JSON.stringify({ ok: false, erro: "RESEND_API_KEY ausente" }), { status: 500, headers: { "Content-Type": "application/json" } });
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {

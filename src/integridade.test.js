@@ -331,6 +331,11 @@ describe("fechamento (v1.88)", () => {
     expect(v).toContain('rpc\\("');
     expect(ler(".github/workflows/ci.yml")).toContain("validar-manuais.mjs");
   });
+  test("Edge notificar sem chave Resend embutida, so secret", () => {
+    const f = ler("supabase/functions/notificar-solicitacao/index.ts");
+    expect(f).toContain('Deno.env.get("RESEND_API_KEY")');
+    expect(f).not.toMatch(/re_[A-Za-z0-9]{10,}/);
+  });
   test("trava de regeneracao dos manuais por manifest de hashes", () => {
     const man = JSON.parse(ler("docs/manuais/manifest.json"));
     expect(man.versao).toBe(versao);
