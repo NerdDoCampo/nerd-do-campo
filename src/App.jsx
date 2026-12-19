@@ -1,3 +1,4 @@
+import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
 import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco } from "./regras";
@@ -5,8 +6,6 @@ import { useModalAcessivel } from "./modalAcessivel";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
 // ── Supabase ──────────────────────────────────────────────────
-const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
-const SUPABASE_KEY = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54enRmZnVsbXZvaGR1dnVkYmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODY5ODMsImV4cCI6MjA5NTA2Mjk4M30.CwEmjukApMTJhkbKh1jlp4Q-IYrM26u-5SYx9p20nsg";
 
 // Nome comparável: sem acento/caixa/espaço repetido.
 const nomeNormalizado = (s) => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
@@ -551,12 +550,12 @@ function SeletorTimes({ onSelect }) {
               )}
             </div>
             <div style={{ padding:"12px 16px", display:"grid", gridTemplateColumns:"1fr 1.5fr 1fr", gap:10 }}>
-              <select value={ufRef} onChange={e => { setUfRef(e.target.value); setCidadeRef(""); }}
+              <select value={ufRef} aria-label={t("home.filtro.raio.estado")} onChange={e => { setUfRef(e.target.value); setCidadeRef(""); }}
                 style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px", outline:"none", cursor:"pointer" }}>
                 <option value="">{t("home.filtro.raio.estado")}</option>
                 {UFS_BR.map(uf => <option key={uf} value={uf}>{uf}</option>)}
               </select>
-              <select value={cidadeRef} onChange={e => setCidadeRef(e.target.value)} disabled={!ufRef}
+              <select value={cidadeRef} aria-label={t("home.filtro.raio.cidade")} onChange={e => setCidadeRef(e.target.value)} disabled={!ufRef}
                 style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px", outline:"none", cursor: ufRef ? "pointer" : "not-allowed", opacity: ufRef ? 1 : 0.5 }}>
                 <option value="">{!ufRef ? t("home.filtro.raio.escolha_estado") : (_cidadesUf == null ? t("geral.carregando") : t("home.filtro.raio.cidade"))}</option>
                 {(_cidadesUf||[]).map(c => <option key={c.id_cidade} value={c.id_cidade}>{c.nome}</option>)}
@@ -1363,7 +1362,7 @@ function Gols({ temporada }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", gap:10, alignItems:"center", flexWrap:"wrap" }}>
         <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("publico.filtrar")}</span>
-        <select value={filtroPartida} onChange={e=>setFiltroPartida(e.target.value)} style={{ background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 14px", fontFamily:"inherit", fontSize:13 }}>
+        <select value={filtroPartida} aria-label={t("publico.filtrar")} onChange={e=>setFiltroPartida(e.target.value)} style={{ background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 14px", fontFamily:"inherit", fontSize:13 }}>
           <option value="todos">{t("publico.todos_jogos",{n:golsValidos.reduce((a,g)=>a+(g.qtd||1),0)})}</option>
           {(partidas||[]).map(p => {
             const qtd = golsValidos.filter(g=>g.id_partida===p.id_partida).reduce((a,g)=>a+(g.qtd||1),0);
@@ -1456,7 +1455,7 @@ function TimeApp({ time, onVoltar }) {
         <button onClick={async()=>{ const url=`${window.location.origin}/?time=${time.id_time}`; try{ if(navigator.share){ await navigator.share({title:time.nome,text:t("publico.compartilhar_texto",{nome:time.nome}),url}); mostrarToast(t("publico.compartilhado")); } else { await navigator.clipboard.writeText(url); mostrarToast(t("publico.link_copiado")); } }catch(e){ if(e?.name!=="AbortError") mostrarToast(t("publico.compartilhar_erro")); } }}
           style={{flexShrink:0,background:"none",border:`1px solid ${C.gold}`,borderRadius:8,color:C.gold,fontFamily:"inherit",fontWeight:700,fontSize:11,padding:"6px 10px",cursor:"pointer"}}>{t("publico.compartilhar")}</button>
         {(temporadas||[]).length > 0 && (
-          <select
+          <select aria-label={t("comum.selecionar_temporada")}
             value={temporadaSel?.id_temporada || ""}
             onChange={e => { const tp = (temporadas||[]).find(x => String(x.id_temporada) === e.target.value); if (tp) { setManual({ idTime: time.id_time, idTemporada: tp.id_temporada }); setTemporadaSel(tp); } }}
             style={{ flexShrink:0, maxWidth:170, background:C.gold, color:"#0B3D2E", border:`1px solid ${C.gold}`,
@@ -1812,7 +1811,7 @@ function ModalSolicitacao({ onClose }) {
             {modoJogo === "enfrenta" && (
               <div>
                 <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.modalidade")}</div>
-                <select value={form.id_tipo_time} onChange={e => { set("id_tipo_time", e.target.value); set("id_subtipo", ""); }}
+                <select value={form.id_tipo_time} aria-label={t("cadastro.modalidade")} onChange={e => { set("id_tipo_time", e.target.value); set("id_subtipo", ""); }}
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}>
                   <option value="">{t("cadastro.selecione")}</option>
                   {tiposUnicos.filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
@@ -1824,7 +1823,7 @@ function ModalSolicitacao({ onClose }) {
             {modoJogo === "entre_si" && (
               <div>
                 <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.modalidade_turma")}</div>
-                <select value={form.id_subtipo||""} onChange={e => set("id_subtipo", e.target.value)}
+                <select value={form.id_subtipo||""} aria-label={t("cadastro.modalidade_turma")} onChange={e => set("id_subtipo", e.target.value)}
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}>
                   <option value="">{t("cadastro.selecione_modalidade")}</option>
                   {tiposUnicos.filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}

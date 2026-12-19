@@ -880,6 +880,7 @@ export default {
     "caixa.salvo": "Entry saved!",
     "relfin.titulo": "Financial Report",
     "relfin.time": "Team",
+    "relfin.periodo_aria": "Report period",
     "relfin.todo_historico": "Full history",
     "relfin.por_temporada": "By season",
     "relfin.intervalo_datas": "Date range",

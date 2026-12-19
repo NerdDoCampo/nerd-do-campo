@@ -1,0 +1,312 @@
+-- v1.88 fechamento (frente C: banco) — defesa em profundidade nos grants.
+-- Idempotente. Dev primeiro + bateria; producao so com o sim do dono.
+-- Sem Edge Function nova e sem mudanca de front: pode ir antes/junto do
+-- codigo v1.88. Nada aqui altera policy RLS nem dado de linha.
+--
+-- Base da investigacao (2026-12-19): snapshot de producao v1.74 +
+-- deltas v1.75..v1.87.1 + leitura do front (src/App.jsx, Conheca,
+-- Craque, Confirmar, admin/publico, index.js). A v1.78 ja revogou
+-- insert/update/delete de anon em todas as tabelas/views da epoca e a
+-- v1.87 revogou solicitacao_admin; o que sobrou atras da RLS:
+--   a) insert anon em solicitacao_time (grant da v1.78; a policy da
+--      v1.85 ja barra e quem grava e a Edge com service_role);
+--   b) select anon de tabela inteira em tabelas sensiveis que o front
+--      anonimo nunca le (financeiro, links com token, solicitacoes,
+--      usuarios/permissoes, votos, presencas, log de erro...). Hoje a
+--      RLS devolve vazio para anon, mas grant+policy e uma camada so:
+--      um drift de policy exporia a tabela inteira;
+--   c) usage anon em todas as sequences (so log_erro precisa);
+--   d) execute public/anon em funcoes de trigger (chamada direta nao
+--      tem uso; trigger nao exige EXECUTE de quem dispara) e em
+--      craque_apurar(text), que so o admin autenticado chama
+--      (src/admin/jogos.jsx; o publico usa craque_dados/craque_votar);
+--   e) user_has_access_to_time(integer) legada (so existe no snapshot
+--      de producao; nenhum uso em src/, supabase/ ou deltas; o papel
+--      atual e de tem_acesso_time/pode_modulo);
+--   f) ck_temporada_datas possivelmente NOT VALID em producao (ha
+--      temporada legada com data invertida, ver v1.86.2): valida so
+--      se nao houver linha violando; nao corrige dado no escuro.
+--
+-- O que NAO e revogado (front anonimo precisa):
+--   - leitura publica: select de coluna em time/temporada/jogador/
+--     partida/participacao/gol/encontro/encontro_jogo/
+--     encontro_participacao/adversario/campo/cidade/posicao/
+--     time_interno e select nas views wrapper vw_stats_temporada,
+--     vw_estatisticas_jogadores, vw_gols_partida, vw_craque_ano,
+--     vw_turma_* e avaliacao_publica (home, visao publica, embeds);
+--   - config_sistema (valor) e tipo_time (autocadastro/home);
+--   - insert em log_erro + usage da sequence dele (monitor de erros
+--     de src/index.js grava com a anon key, teto da v1.85 na policy/
+--     trigger);
+--   - execute anon em pode_modulo/pode_modulo_temporada (fail-closed
+--     da v1.87.1: sem sessao devolve false; sem o grant a leitura
+--     publica morre com 42501) e nos helpers de policy
+--     acesso_*/partida_publica/temporada_publica/encontro_publico/
+--     participacao_publica/is_superadmin/eh_conta_demo/
+--     tem_acesso_time;
+--   - RPCs publicas por token: confirmacao_dados,
+--     confirmacao_responder, craque_dados, craque_votar.
+-- Authenticated e service_role nao sao tocados (exceto execute em
+-- funcao de trigger, que nenhum papel precisa para o trigger rodar).
+--
+-- Views security_invoker: NAO aplicado de proposito. As wrappers
+-- vw_* leem as vw_*_base (grant so service_role) como dono e filtram
+-- por pode_modulo/publico no WHERE; com security_invoker o anon e o
+-- autenticado precisariam de select nas _base e nas tabelas-base,
+-- reabrindo exatamente o que este delta fecha. vw_usuarios_time ja e
+-- security_invoker desde o snapshot. Revisitar so com redesenho das
+-- wrappers + bateria propria.
+begin;
+
+-- 1. Escrita anon: nenhuma, exceto insert em log_erro ----------------
+-- Reafirma a v1.78 cobrindo objetos criados depois dela (tentativa_
+-- autocadastro, tabelas *_modulo, avaliacao_publica) e qualquer drift.
+do $$
+declare r record;
+begin
+  for r in
+    select c.relname, c.relkind
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm')
+  loop
+    if r.relkind in ('r', 'p') then
+      execute format(
+        'revoke insert, update, delete, truncate, references, trigger '
+        'on public.%I from anon', r.relname);
+    else
+      execute format(
+        'revoke insert, update, delete on public.%I from anon', r.relname);
+    end if;
+  end loop;
+end $$;
+-- Unico insert anonimo legitimo (monitor de erros). solicitacao_time
+-- sai: autocadastro grava pela Edge criar-time-self (service_role).
+grant insert on public.log_erro to anon;
+
+-- Sequences: anon so precisa da do log_erro (identity do insert).
+do $$
+declare r record;
+begin
+  for r in
+    select c.relname
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind = 'S'
+       and c.relname <> 'log_erro_id_seq'
+  loop
+    execute format('revoke usage, select, update on sequence public.%I from anon',
+                   r.relname);
+  end loop;
+end $$;
+grant usage on sequence public.log_erro_id_seq to anon;
+
+-- 2. Select anon em tabela sensivel: revoga (front anon nao le) ------
+-- Lista explicita e guardada por existencia: objeto ausente num
+-- ambiente e ignorado, nao quebra o delta. Inclui reafirmacoes de
+-- revokes anteriores (solicitacao_admin v1.87, avaliacao v1.86,
+-- *_modulo v1.86/v1.86.1, vw_calendario/vw_premiacao_* v1.78/v1.86)
+-- para o delta valer tambem numa restauracao snapshot+deltas.
+do $$
+declare
+  v_nome text;
+begin
+  foreach v_nome in array array[
+    -- financeiro / caixa / mensalidades
+    'mensalidade', 'mensalidade_time', 'mensalidade_vigencia',
+    'jogador_mensalidade_vigencia', 'movimento_caixa', 'tipo_movimento',
+    'premiacao_config', 'time_financeiro_modulo',
+    -- links com token e respostas (publico entra por RPC, nao tabela)
+    'link_confirmacao', 'link_craque', 'confirmacao_presenca',
+    'voto_craque',
+    -- eventos (so admin autenticado le; visao publica nao usa)
+    'evento', 'evento_vendedor',
+    -- solicitacoes com PII, usuarios e permissoes
+    'solicitacao_time', 'solicitacao_admin', 'usuario_time',
+    'usuario_permissao', 'tentativa_autocadastro',
+    -- logs, avaliacao crua e tabelas privadas por modulo/super
+    'log_erro', 'log_acao', 'avaliacao', 'avaliacao_resumo',
+    'jogador_contato', 'jogador_dados_privados', 'jogador_forca_modulo',
+    'adversario_dados_modulo', 'time_contato_modulo',
+    'temporada_dados_modulo', 'time_observacao_super',
+    'senha_provisoria_controle',
+    -- views legadas/sem filtro publico ou so-autenticadas
+    'vw_calendario', 'vw_premiacao_base', 'vw_premiacao_rodizio',
+    'vw_premiacao_lavagem'
+  ] loop
+    if to_regclass('public.' || quote_ident(v_nome)) is not null then
+      execute format('revoke select on public.%I from anon', v_nome);
+    end if;
+  end loop;
+  -- Views *_base: so a wrapper (dono) le; anon nunca.
+  for v_nome in
+    select c.relname
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind = 'v'
+       and c.relname like 'vw\_%\_base'
+  loop
+    execute format('revoke all on public.%I from anon', v_nome);
+  end loop;
+end $$;
+
+-- Colunas sensiveis que sobraram com select de coluna para anon nas
+-- tabelas-base (valores ja anulados pelos triggers da v1.86 e o dado
+-- real mora nas *_modulo; front publico nao seleciona essas colunas).
+do $$
+declare r record;
+begin
+  for r in
+    select table_name, column_name
+      from information_schema.columns
+     where table_schema = 'public'
+       and (table_name, column_name) in (
+             ('time', 'telefone'), ('time', 'financeiro'),
+             ('time', 'vice_financeiro'), ('temporada', 'financeiro'),
+             ('temporada', 'vice_financeiro'))
+  loop
+    execute format('revoke select (%I) on public.%I from anon',
+                   r.column_name, r.table_name);
+  end loop;
+end $$;
+
+-- 3. Funcoes ----------------------------------------------------------
+-- Trigger nao exige EXECUTE de quem dispara a escrita; chamada direta
+-- a funcao de trigger nao tem uso legitimo em nenhum papel do front.
+do $$
+declare r record;
+begin
+  for r in
+    select p.oid::regprocedure as assinatura
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.prorettype = 'trigger'::regtype
+  loop
+    execute format('revoke execute on function %s from public, anon, authenticated',
+                   r.assinatura);
+  end loop;
+end $$;
+
+-- craque_apurar(text): so o admin autenticado chama (fallback do
+-- craque_apurar_ref). Token sozinho nao deve apurar via anon.
+do $$
+begin
+  if to_regprocedure('public.craque_apurar(text)') is not null then
+    revoke execute on function public.craque_apurar(text) from public, anon;
+    grant execute on function public.craque_apurar(text) to authenticated;
+  end if;
+end $$;
+
+-- Reafirma o que o anon PRECISA (fail-closed / RPC publica), para o
+-- delta tambem corrigir drift no sentido contrario.
+do $$
+declare v_assinatura text;
+begin
+  foreach v_assinatura in array array[
+    'public.pode_modulo(integer, text, text)',
+    'public.pode_modulo_temporada(integer, text, text)',
+    'public.confirmacao_dados(text)',
+    'public.confirmacao_responder(text, integer, text, text, text)',
+    'public.craque_dados(text)',
+    'public.craque_votar(text, integer, text, integer)'
+  ] loop
+    if to_regprocedure(v_assinatura) is not null then
+      execute format('grant execute on function %s to anon', v_assinatura);
+    end if;
+  end loop;
+end $$;
+
+-- 4. Funcao legada user_has_access_to_time: dropa so sem uso ----------
+-- Sem uso em src/, supabase/ e deltas (conferido 2026-12-19). Mesmo
+-- assim o drop e guardado: se policy/view/funcao deste ambiente
+-- referenciar o nome, mantem e avisa em vez de quebrar.
+do $$
+declare
+  v_usos integer;
+begin
+  if to_regprocedure('public.user_has_access_to_time(integer)') is null then
+    raise notice 'v1.88: user_has_access_to_time nao existe; nada a fazer';
+    return;
+  end if;
+  select
+    (select count(*) from pg_policies
+      where coalesce(qual, '') || coalesce(with_check, '')
+            like '%user_has_access_to_time%')
+    + (select count(*) from pg_views
+        where schemaname = 'public'
+          and definition like '%user_has_access_to_time%')
+    + (select count(*) from pg_proc p
+         join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public'
+          and p.proname <> 'user_has_access_to_time'
+          and p.prosrc like '%user_has_access_to_time%')
+    + (select count(*) from pg_depend d
+        where d.refobjid = 'public.user_has_access_to_time(integer)'::regprocedure
+          and d.deptype in ('n', 'a'))
+  into v_usos;
+  if v_usos > 0 then
+    raise notice 'v1.88: user_has_access_to_time mantida (% referencia(s) neste ambiente)', v_usos;
+    return;
+  end if;
+  drop function public.user_has_access_to_time(integer);
+  raise notice 'v1.88: user_has_access_to_time dropada (legada, sem uso)';
+end $$;
+
+-- 5. ck_temporada_datas: valida so se seguro --------------------------
+-- Linha nova ja e barrada mesmo com NOT VALID. Se houver temporada
+-- legada invertida, validar falharia e derrubaria o delta: conta,
+-- avisa (so a contagem, sem dado) e deixa NOT VALID para o dono
+-- corrigir a data certa na tela; rodar este delta de novo depois
+-- valida. Nao troca data_inicio/data_fim no escuro.
+do $$
+declare
+  v_validada boolean;
+  v_violando bigint;
+begin
+  if to_regclass('public.temporada') is null then
+    return;
+  end if;
+  select convalidated into v_validada
+    from pg_constraint
+   where connamespace = 'public'::regnamespace
+     and conname = 'ck_temporada_datas';
+  if v_validada is null then
+    alter table public.temporada
+      add constraint ck_temporada_datas
+      check (data_inicio is null or data_fim is null
+             or data_inicio <= data_fim) not valid;
+    v_validada := false;
+  end if;
+  if v_validada then
+    raise notice 'v1.88: ck_temporada_datas ja validada';
+    return;
+  end if;
+  select count(*) into v_violando
+    from public.temporada
+   where data_inicio is not null and data_fim is not null
+     and data_inicio > data_fim;
+  if v_violando = 0 then
+    alter table public.temporada validate constraint ck_temporada_datas;
+    raise notice 'v1.88: ck_temporada_datas validada';
+  else
+    raise notice 'v1.88: ck_temporada_datas segue NOT VALID (% temporada(s) legada(s) com data invertida; corrigir na tela e rodar de novo)',
+      v_violando;
+  end if;
+end $$;
+
+commit;
+
+-- Conferencia pos-aplicacao (somente leitura, rodar na bateria):
+--   select has_table_privilege('anon', 'public.mensalidade', 'select'),
+--          has_table_privilege('anon', 'public.link_craque', 'select'),
+--          has_table_privilege('anon', 'public.solicitacao_time', 'insert'),
+--          has_table_privilege('anon', 'public.log_erro', 'insert'),
+--          has_table_privilege('anon', 'public.log_erro', 'select'),
+--          has_function_privilege('anon',
+--            'public.pode_modulo(integer,text,text)', 'execute'),
+--          has_function_privilege('anon',
+--            'public.craque_apurar(text)', 'execute');
+--   -- esperado: f, f, f, t, f, t, f
+--   select convalidated from pg_constraint
+--    where conname = 'ck_temporada_datas';

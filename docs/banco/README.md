@@ -186,3 +186,45 @@ craque/links/token. Cadeia de deltas passa a cobrir até a v1.86.
 v1.86 — FK diferível das tabelas privadas, estatística por módulo
 partidas, links por tipo, demo fora do link da vitrine, checks/FKs de
 voto e força/contato privados. Cadeia cobre até a v1.86.1.
+
+**Atualização v1.87 (2026-12-18):** delta
+[`v187-porta-entrada.sql.txt`](v187-porta-entrada.sql.txt) depois do
+v1.86.1 — storage sem listagem nos buckets públicos (derruba policy de
+leitura aberta por nome conhecido e por definição; `select` escopada ao
+prefixo do time que edita), `solicitacao_admin` só para quem edita o
+módulo time (grant anon revogado) e trigger `nova-solicitacao` sem
+`Authorization: Bearer` embutido. **Pré-requisito de ordem:** deploy da
+Edge `notificar-solicitacao` com `verify_jwt=false` **antes** deste SQL
+(a função valida o segredo `x-notificacao-secret`, fail-closed; ver
+`supabase/README.md`). Em produção na v1.87.1, listagem anônima vazia
+nos 3 buckets conferida. Cadeia cobre até a v1.87.
+
+**Atualização v1.87.1 (2026-12-18):** delta
+[`v1871-bateria-dev.sql.txt`](v1871-bateria-dev.sql.txt) depois do v1.87
+— `grant execute` de `pode_modulo`/`pode_modulo_temporada` para `anon`
+(fail-closed: sem sessão devolve `false`; sem o grant a visão pública
+morria com 42501 em vez de filtrar). Não revogar: é parte da leitura
+pública. Cadeia cobre até a v1.87.1.
+
+**Atualização v1.88 (2026-12-19):** delta
+[`v188-fechamento.sql.txt`](v188-fechamento.sql.txt) depois do v1.87.1 —
+defesa em profundidade nos grants do `anon` atrás da RLS: escrita anon
+só `insert` em `log_erro` (sai o `insert` em `solicitacao_time` da
+v1.78, já barrado pela policy da v1.85), `select` anon revogado nas
+tabelas sensíveis que o front anônimo não lê (financeiro, links com
+token, solicitações, usuários/permissões, votos, presenças, logs,
+tabelas `*_modulo`, views `*_base`/`vw_calendario`/`vw_premiacao_*`),
+`usage` de sequence só na do `log_erro`, `execute` revogado em função
+de trigger e em `craque_apurar(text)` (só admin autenticado), drop
+guardado da legada `user_has_access_to_time` (só dropa sem referência
+no ambiente) e `ck_temporada_datas` validada só se não houver temporada
+legada invertida (senão segue `NOT VALID` com aviso, sem corrigir dado
+no escuro). Leitura pública, `pode_modulo` anon fail-closed e RPCs
+públicas por token (`confirmacao_*`, `craque_dados`/`craque_votar`)
+preservados e reafirmados. Views wrapper `vw_*` seguem sem
+`security_invoker` de propósito: leem as `vw_*_base` (só `service_role`)
+como dono e filtram por módulo/público; ligar `security_invoker`
+exigiria abrir as `_base`/tabelas-base. Cadeia de deltas versionados:
+snapshot v1.74 → v1.75 → v1.76 → v1.78 → v1.80 → v1.81 → v1.81.1 →
+v1.82 → v1.84 → v1.85 → v1.86 → v1.86.1 → v1.87 → v1.87.1 → **v1.88**
+(v1.73/v1.73.1 anteriores ao snapshot; v1.77/v1.79/v1.83 sem delta de banco).

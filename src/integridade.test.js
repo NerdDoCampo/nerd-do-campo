@@ -311,3 +311,30 @@ describe("bateria dev (v1.87.1)", () => {
     expect(adm).toContain("!menuLiberado && !permissoesCarregando");
   });
 });
+
+describe("fechamento (v1.88)", () => {
+  test("fallback de banco fail-closed: nenhum ref de producao no front", () => {
+    const arquivos = ["src/App.jsx","src/Conheca.jsx","src/Confirmar.jsx","src/Craque.jsx",
+      "src/RecuperarSenha.jsx","src/Super.jsx","src/admin/compartilhado.jsx","src/index.js"];
+    for (const a of arquivos) {
+      expect(ler(a)).not.toContain("nxztffulmvohduvudbhg");
+      expect(ler(a)).toContain("supabaseConfig");
+    }
+    const cfg = ler("src/supabaseConfig.js");
+    expect(cfg).toContain('process.env.REACT_APP_SUPABASE_URL || ""');
+    expect(cfg).toContain("SUPABASE_CONFIGURADO");
+  });
+  test("contrato CI exige definicao real e cobre embed/rpc helper", () => {
+    const v = ler("scripts/validar-contrato.mjs");
+    expect(v).toContain("create table");
+    expect(v).toContain("!inner");
+    expect(v).toContain('rpc\\("');
+    expect(ler(".github/workflows/ci.yml")).toContain("validar-manuais.mjs");
+  });
+  test("trava de regeneracao dos manuais por manifest de hashes", () => {
+    const man = JSON.parse(ler("docs/manuais/manifest.json"));
+    expect(man.versao).toBe(versao);
+    expect(Object.keys(man.arquivos)).toHaveLength(8);
+    expect(ler("docs/manuais/gerar_manuais.py")).toContain("manifest.json");
+  });
+});

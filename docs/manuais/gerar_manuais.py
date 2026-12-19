@@ -287,3 +287,16 @@ open('supabase/functions/manual-super/manual.ts', 'w', encoding='utf-8').write(
     '// Gerado por docs/manuais/gerar_manuais.py — nao editar a mao.\n'
     'export const MANUAL_SUPER_HTML = ' + _json.dumps(_html_super) + ';\n')
 print('supabase/functions/manual-super/manual.ts', len(_html_super), 'chars')
+
+# v1.88: manifest de hashes (trava de regeneracao no CI)
+import hashlib as _hashlib
+_arqs = ['docs/manuais/manual-usuario.html', 'docs/manuais/manual-usuario-en.html',
+         'docs/manuais/manual-usuario-es.html', 'docs/manuais/manual-super.html',
+         'public/manual.pdf', 'public/manual-en.pdf', 'public/manual-es.pdf',
+         'supabase/functions/manual-super/manual.ts']
+_versao = _json.load(open('package.json', encoding='utf-8'))['version']
+open('docs/manuais/manifest.json', 'w', encoding='utf-8').write(_json.dumps(
+    {'versao': _versao,
+     'arquivos': {a: _hashlib.sha256(open(a, 'rb').read()).hexdigest() for a in _arqs}},
+    indent=2) + '\n')
+print('docs/manuais/manifest.json', _versao)
