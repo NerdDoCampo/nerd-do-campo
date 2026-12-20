@@ -880,6 +880,7 @@ export default {
     "caixa.salvo": "¡Registro guardado!",
     "relfin.titulo": "Informe Financiero",
     "relfin.time": "Equipo",
+    "relfin.periodo_aria": "Período del informe",
     "relfin.todo_historico": "Todo el historial",
     "relfin.por_temporada": "Por temporada",
     "relfin.intervalo_datas": "Rango de fechas",

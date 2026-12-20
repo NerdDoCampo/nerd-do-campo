@@ -1,0 +1,13 @@
+{
+  "versao": "1.88.0",
+  "arquivos": {
+    "docs/manuais/manual-usuario.html": "78f4d64fc472cb3c1e051b8c91947e17830d7b7d6cf99fd0ee1952b2e1a1e681",
+    "docs/manuais/manual-usuario-en.html": "06172abd24406017af2b5b210221c183bab04da02f345adbc5651387dffcbc47",
+    "docs/manuais/manual-usuario-es.html": "da054120a1e3739341eac21f83864256dc562b28c21a55e38cb01f7c9aab8348",
+    "docs/manuais/manual-super.html": "cf1550f44c13387bd23dc7dd58da68e8d85c364bc5b8bf9e4c9f33ac401ae180",
+    "public/manual.pdf": "41d4bf269ec72b1236288febf443bb9b8dbcfb7646e016d3a50335c34042d85b",
+    "public/manual-en.pdf": "faef5f8d0509ab1671cb05e9b00a124753d94454fc71067ce31331cf68cca181",
+    "public/manual-es.pdf": "72373414fad4289f3dcab872c5deb0e81b82191b000da432f6e50645fd068164",
+    "supabase/functions/manual-super/manual.ts": "739ddd21875a70832ac2828c61581dceb95ac7cb3dbc2aa92e930f43403dbf3f"
+  }
+}

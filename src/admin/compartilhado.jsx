@@ -1,10 +1,11 @@
+import { SUPABASE_URL, SUPABASE_KEY as ANON } from "../supabaseConfig";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } from "../i18n";
 import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina, criarErroBanco } from "../regras";
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.87.1";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.88.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -143,8 +144,7 @@ export function distanciaKm(lat1, lon1, lat2, lon2) {
 }
 
 // ── Supabase ──────────────────────────────────────────────────
-export const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
-export const ANON = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54enRmZnVsbXZvaGR1dnVkYmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODY5ODMsImV4cCI6MjA5NTA2Mjk4M30.CwEmjukApMTJhkbKh1jlp4Q-IYrM26u-5SYx9p20nsg";
+export { SUPABASE_URL, ANON };
 
 let SESSION_TOKEN = sessionStorage.getItem("ndc_token") || null;
 let REFRESH_TOKEN = sessionStorage.getItem("ndc_refresh") || null;
@@ -1621,7 +1621,11 @@ export function VitrineCaptacao() {
               <div style={{ fontSize:26, marginBottom:8 }}>{ic}</div>
               <div style={{ fontSize:14, fontWeight:800, color:C.gold, marginBottom:6 }}>{tit}</div>
               <div style={{ fontSize:12, color:C.dim, lineHeight:1.5, marginBottom:12, flex:1 }}>{desc}</div>
-              <div onClick={() => setImgAmpliada({ src: img, titulo: tit })}
+              <div role="button" tabIndex={0} aria-label={`${tit} — ${t("home.hero.ampliar")}`}
+                onClick={() => setImgAmpliada({ src: img, titulo: tit })}
+                onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setImgAmpliada({ src: img, titulo: tit }); } }}
+                onFocus={e => { e.currentTarget.style.outline = `2px solid ${C.gold}`; e.currentTarget.style.outlineOffset = "2px"; }}
+                onBlur={e => { e.currentTarget.style.outline = "none"; }}
                 style={{ position:"relative", borderRadius:8, overflow:"hidden", cursor:"pointer", border:`1px solid ${C.border}`, aspectRatio:"16/10", background:C.surf2 }}>
                 <img src={img} alt={tit} loading="lazy" decoding="async"
                   onError={e => { e.currentTarget.style.display="none"; e.currentTarget.nextSibling.style.display="flex"; }}

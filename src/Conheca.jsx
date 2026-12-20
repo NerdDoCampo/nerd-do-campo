@@ -1,3 +1,4 @@
+import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 
 import { useState, useEffect } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeSalvo, manualDoIdioma } from "./i18n";
@@ -5,8 +6,6 @@ import { precoZeroPartes, fetchComTimeout } from "./regras";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
 // ── Supabase (leitura pública: avaliações aprovadas) ──
-const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
-const SUPABASE_KEY = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54enRmZnVsbXZvaGR1dnVkYmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODY5ODMsImV4cCI6MjA5NTA2Mjk4M30.CwEmjukApMTJhkbKh1jlp4Q-IYrM26u-5SYx9p20nsg";
 async function sb(path) {
   const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
@@ -419,7 +418,7 @@ function ConhecaConteudo() {
 
         {/* Manual do usuário — disponível para quem quer se aprofundar antes */}
         <div style={{ textAlign:"center", marginBottom:40 }}>
-          <a href={manualDoIdioma(idioma, "1.87.1")} target="_blank" rel="noopener noreferrer"
+          <a href={manualDoIdioma(idioma, "1.88.0")} target="_blank" rel="noopener noreferrer"
             style={{ display:"inline-flex", alignItems:"center", gap:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 24px", color:C.cream, textDecoration:"none", fontSize:14, fontWeight:700 }}>
             <span style={{ fontSize:24 }}>📖</span>
             <span style={{ textAlign:"left" }}>

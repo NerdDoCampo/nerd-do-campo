@@ -580,7 +580,7 @@ export function Gols({ temporada }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", gap:10, alignItems:"center", flexWrap:"wrap" }}>
         <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("publico.filtrar")}</span>
-        <select value={filtroPartida} onChange={e=>setFiltroPartida(e.target.value)} style={{ background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 14px", fontFamily:"inherit", fontSize:13 }}>
+        <select value={filtroPartida} aria-label={t("publico.filtrar")} onChange={e=>setFiltroPartida(e.target.value)} style={{ background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 14px", fontFamily:"inherit", fontSize:13 }}>
           <option value="todos">{t("publico.todos_jogos",{n:golsValidos.reduce((a,g)=>a+(g.qtd||1),0)})}</option>
           {(partidas||[]).map(p => {
             const qtd = golsValidos.filter(g=>g.id_partida===p.id_partida).reduce((a,g)=>a+(g.qtd||1),0);

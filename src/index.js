@@ -1,3 +1,4 @@
+import { SUPABASE_URL as ERR_URL, SUPABASE_KEY as ERR_KEY, SUPABASE_CONFIGURADO } from './supabaseConfig';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { sanitizarTextoLog as _sanitizarTextoLog, urlSegura, rotaPermiteAnalytics } from './regras';
@@ -28,8 +29,6 @@ const isCraque = ehLinkCraque();
 // ── Monitor de erros ─────────────────────────────────────────────
 // Captura erros não tratados de TODOS os apps e grava em log_erro no
 // Supabase (fire-and-forget). O Super mostra tudo na aba 🐞 Erros.
-const ERR_URL = process.env.REACT_APP_SUPABASE_URL || 'https://nxztffulmvohduvudbhg.supabase.co';
-const ERR_KEY = process.env.REACT_APP_SUPABASE_ANON || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54enRmZnVsbXZvaGR1dnVkYmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODY5ODMsImV4cCI6MjA5NTA2Mjk4M30.CwEmjukApMTJhkbKh1jlp4Q-IYrM26u-5SYx9p20nsg';
 const ERR_APP = isCraque ? 'craque' : isConfirmacao ? 'confirmar' : isRecuperacao ? 'recuperar' : isSuper ? 'super' : isAdmin ? 'admin' : isConheca ? 'conheca' : 'publico';
 
 const _errVistos = new Set(); // dedup por sessão
@@ -73,6 +72,7 @@ export function reportarErro(mensagem, stack, origem) {
     _errVistos.add(hash); _errCota--;
     let idTime = null;
     try { idTime = Number(sessionStorage.getItem('ndc_id_time')) || null; } catch { /* best-effort */ }
+    if (!SUPABASE_CONFIGURADO) return;
     fetch(`${ERR_URL}/rest/v1/log_erro`, {
       method: 'POST',
       headers: { apikey: ERR_KEY, Authorization: `Bearer ${ERR_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },

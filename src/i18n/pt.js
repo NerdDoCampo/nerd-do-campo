@@ -887,6 +887,7 @@ export default {
     "caixa.salvo": "Lançamento salvo!",
     "relfin.titulo": "Relatório Financeiro",
     "relfin.time": "Time",
+    "relfin.periodo_aria": "Período do relatório",
     "relfin.todo_historico": "Todo o histórico",
     "relfin.por_temporada": "Por temporada",
     "relfin.intervalo_datas": "Intervalo de datas",

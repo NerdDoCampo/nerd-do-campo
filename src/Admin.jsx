@@ -608,7 +608,7 @@ function AdminAppConteudo() {
           {isSuperadmin && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
               <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>👑 Super</span>
-              <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
+              <select className="header-time-select" aria-label={t("header.selecione_time")} value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
                 style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
                 <option value="">{t("header.selecione_time")}</option>
                 {(todosTimesSuper||[]).map(tm=>{
@@ -622,7 +622,7 @@ function AdminAppConteudo() {
           {!isSuperadmin && meusTimes.length > 1 && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
               <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>{t("header.meus_times")}</span>
-              <select className="header-time-select" value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
+              <select className="header-time-select" aria-label={t("header.selecione_time")} value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
                 style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
                 <option value="">{t("header.selecione_time")}</option>
                 {meusTimes.map(ut=><option key={ut.id_time} value={ut.id_time}>{ut.time?.nome || t("shell.time_n", { n: ut.id_time })}</option>)}
@@ -733,7 +733,7 @@ function AdminAppConteudo() {
             </div>
           )}
           {/* Badge somente leitura */}
-          {menu !== "inicio" && menu !== "app" && menu !== "dicas" && menu !== "ajuda" && menu !== "indique" && !canEdit(menu) && (
+          {menu !== "inicio" && menu !== "app" && menu !== "dicas" && menu !== "ajuda" && menu !== "indique" && !canEdit(permDoModulo(menu)) && (
             <div style={{ background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:8,
               padding:"8px 16px", marginBottom:16, display:"flex", alignItems:"center", gap:8, fontSize:12 }}>
               <span style={{ fontSize:16 }}>👁️</span>

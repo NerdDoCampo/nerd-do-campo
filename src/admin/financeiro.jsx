@@ -384,7 +384,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
         <div style={{ display:"flex", gap:12, flexWrap:"wrap", alignItems:"flex-end" }}>
           <div style={{ minWidth:130 }}>
             <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.receita_despesa")}</div>
-            <select value={filtroNatureza} onChange={e=>{ setFiltroNatureza(e.target.value); setFiltroTipo("todos"); }}
+            <select value={filtroNatureza} aria-label={tr("caixa.receita_despesa")} onChange={e=>{ setFiltroNatureza(e.target.value); setFiltroTipo("todos"); }}
               style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}>
               <option value="todas">{tr("caixa.ambos")}</option>
               <option value="receita">{tr("caixa.so_receitas")}</option>
@@ -393,7 +393,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
           </div>
           <div style={{ minWidth:170 }}>
             <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.tipo_movimento")}</div>
-            <select value={filtroTipo} onChange={e=>setFiltroTipo(e.target.value)}
+            <select value={filtroTipo} aria-label={tr("caixa.tipo_movimento")} onChange={e=>setFiltroTipo(e.target.value)}
               style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}>
               <option value="todos">{tr("caixa.todos_tipos")}</option>
               {tiposDisponiveis.map(([id,desc])=><option key={id} value={id}>{nomeTipoMovExibicao(tr, desc)}</option>)}
@@ -401,7 +401,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
           </div>
           <div style={{ minWidth:160 }}>
             <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.temporada_eventos")}</div>
-            <select value={filtroTemporada} onChange={e=>setFiltroTemporada(e.target.value)}
+            <select value={filtroTemporada} aria-label={tr("caixa.temporada_eventos")} onChange={e=>setFiltroTemporada(e.target.value)}
               style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}>
               <option value="todas">{tr("comum.todas")}</option>
               {(temporadas||[]).map(temp=><option key={temp.id_temporada} value={temp.id_temporada}>{temp.nome}</option>)}
@@ -663,14 +663,14 @@ export function RelatorioFinanceiro({ idTime, show }) {
       {/* filtro de período */}
       <Card style={{ padding:16, marginBottom:16 }}>
         <div className="no-print" style={{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"center" }}>
-          <select value={modoPeriodo} onChange={e=>setModoPeriodo(e.target.value)}
+          <select value={modoPeriodo} aria-label={tr("relfin.periodo_aria")} onChange={e=>setModoPeriodo(e.target.value)}
             style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"9px 12px", cursor:"pointer" }}>
             <option value="tudo">{tr("relfin.todo_historico")}</option>
             <option value="temporada">{tr("relfin.por_temporada")}</option>
             <option value="intervalo">{tr("relfin.intervalo_datas")}</option>
           </select>
           {modoPeriodo === "temporada" && (
-            <select value={tempSel} onChange={e=>setTempSel(e.target.value)}
+            <select value={tempSel} aria-label={tr("relfin.selecione_temporada")} onChange={e=>setTempSel(e.target.value)}
               style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"9px 12px", cursor:"pointer" }}>
               <option value="">{tr("relfin.selecione_temporada")}</option>
               {(temporadas||[]).map(temp => <option key={temp.id_temporada} value={temp.id_temporada}>{temp.nome}</option>)}

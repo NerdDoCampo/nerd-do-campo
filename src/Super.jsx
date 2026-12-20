@@ -1,3 +1,4 @@
+import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { useModalAcessivel } from "./modalAcessivel";
 import { montarCsv, planoPaginacao, caminhoPagina, fetchComTimeout } from "./regras";
@@ -13,8 +14,6 @@ const localeNerd = () => {
 };
 
 // ── Supabase ──────────────────────────────────────────────────
-const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || "https://nxztffulmvohduvudbhg.supabase.co";
-const SUPABASE_KEY = process.env.REACT_APP_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54enRmZnVsbXZvaGR1dnVkYmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODY5ODMsImV4cCI6MjA5NTA2Mjk4M30.CwEmjukApMTJhkbKh1jlp4Q-IYrM26u-5SYx9p20nsg";
 
 let SESSION_TOKEN = sessionStorage.getItem("ndc_super_token") || null;
 let REFRESH_TOKEN = sessionStorage.getItem("ndc_super_refresh") || null;
@@ -816,17 +815,17 @@ function DashboardSuper() {
               placeholder="🔍 Filtrar por nome do time"
               style={{ flex:"1 1 240px", minWidth:200, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 14px" }}
             />
-            <select value={filtroUf} onChange={e=>{setFiltroUf(e.target.value); setLimiteTimes(LOTE_TIMES);}}
+            <select value={filtroUf} aria-label="Filtrar por estado" onChange={e=>{setFiltroUf(e.target.value); setLimiteTimes(LOTE_TIMES);}}
               style={{ background:C.surf2, border:`1px solid ${filtroUf?C.gold:C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", cursor:"pointer" }}>
               <option value="">Estado (todos)</option>
               {UFS_BR.map(uf => <option key={uf} value={uf}>{uf}</option>)}
             </select>
-            <select value={filtroNivel} onChange={e=>{setFiltroNivel(e.target.value); setLimiteTimes(LOTE_TIMES);}}
+            <select value={filtroNivel} aria-label="Filtrar por nível" onChange={e=>{setFiltroNivel(e.target.value); setLimiteTimes(LOTE_TIMES);}}
               style={{ background:C.surf2, border:`1px solid ${filtroNivel?C.gold:C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", cursor:"pointer" }}>
               <option value="">Nível (todos)</option>
               {[1,2,3,4,5,6,7,8,9,10].map(n => <option key={n} value={n}>Nível {n}</option>)}
             </select>
-            <select value={filtroStatusTime} onChange={e=>{setFiltroStatusTime(e.target.value); setLimiteTimes(LOTE_TIMES);}}
+            <select value={filtroStatusTime} aria-label="Filtrar por status" onChange={e=>{setFiltroStatusTime(e.target.value); setLimiteTimes(LOTE_TIMES);}}
               style={{ background:C.surf2, border:`1px solid ${filtroStatusTime?C.gold:C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", cursor:"pointer" }}>
               <option value="">Status (todos)</option>
               <option value="Ativo">Ativos</option>
@@ -3037,7 +3036,7 @@ function CrudMensalidadeTimes({ show }) {
               placeholder="🔍 Filtrar por nome do time"
               style={{ flex:"1 1 280px", minWidth:200, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 14px" }}
             />
-            <select value={filtroAdmin} onChange={e => { setFiltroAdmin(e.target.value); setSelecionados(new Set()); }}
+            <select value={filtroAdmin} aria-label="Filtrar por admin" onChange={e => { setFiltroAdmin(e.target.value); setSelecionados(new Set()); }}
               style={{ background:C.surf2, border:`1px solid ${filtroAdmin?C.gold:C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", cursor:"pointer", maxWidth:280 }}>
               <option value="">👤 Todos os admins</option>
               {adminsDistintos.map(em => <option key={em} value={em}>{em}</option>)}
@@ -3724,7 +3723,7 @@ function CrudTipoTime({ show }) {
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <div>
                 <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>Status</div>
-                <select value={form.status||"Ativo"} onChange={e => set("status", e.target.value)}
+                <select value={form.status||"Ativo"} aria-label="Status" onChange={e => set("status", e.target.value)}
                   style={{ width:"100%", background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 12px", fontFamily:"inherit", fontSize:13 }}>
                   <option>Ativo</option>
                   <option>Inativo</option>
@@ -3732,7 +3731,7 @@ function CrudTipoTime({ show }) {
               </div>
               <div>
                 <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>Permite Acréscimos</div>
-                <select value={form.permite_acrescimos||"S"} onChange={e => set("permite_acrescimos", e.target.value)}
+                <select value={form.permite_acrescimos||"S"} aria-label="Permite acréscimos" onChange={e => set("permite_acrescimos", e.target.value)}
                   style={{ width:"100%", background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 12px", fontFamily:"inherit", fontSize:13 }}>
                   <option value="S">Sim</option>
                   <option value="N">Não</option>
@@ -3766,7 +3765,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.87.1";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.88.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
