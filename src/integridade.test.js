@@ -313,7 +313,7 @@ describe("bateria dev (v1.87.1)", () => {
 });
 
 describe("fechamento (v1.88)", () => {
-  test("fallback de banco fail-closed: nenhum ref de producao no front", () => {
+  test("fallback de banco so no dominio oficial, fail-closed fora dele", () => {
     const arquivos = ["src/App.jsx","src/Conheca.jsx","src/Confirmar.jsx","src/Craque.jsx",
       "src/RecuperarSenha.jsx","src/Super.jsx","src/admin/compartilhado.jsx","src/index.js"];
     for (const a of arquivos) {
@@ -321,7 +321,9 @@ describe("fechamento (v1.88)", () => {
       expect(ler(a)).toContain("supabaseConfig");
     }
     const cfg = ler("src/supabaseConfig.js");
-    expect(cfg).toContain('process.env.REACT_APP_SUPABASE_URL || ""');
+    expect(cfg).toContain("HOST_OFICIAL");
+    expect(cfg).toContain('"nerddocampo.com.br"');
+    expect(cfg).toContain("process.env.REACT_APP_SUPABASE_URL || FALLBACK_URL");
     expect(cfg).toContain("SUPABASE_CONFIGURADO");
   });
   test("contrato CI exige definicao real e cobre embed/rpc helper", () => {
