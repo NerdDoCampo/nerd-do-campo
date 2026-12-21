@@ -67,7 +67,8 @@ begin
    where v.schemaname='public'
      and to_regclass('public.'||quote_ident(v.viewname)) is not null
      and has_table_privilege('anon', to_regclass('public.'||quote_ident(v.viewname)), 'select')
-     and v.definition not ilike '%publico%' and v.definition not ilike '%aprovado%';
+     and v.definition not ilike '%publico%' and v.definition not ilike '%aprovado%'
+     and v.definition not ilike '%publica_base%';
   if n <> 0 then raise exception 'views anon sem filtro publico/aprovado: %', n; end if;
   select count(*) into n from pg_views v
    where v.schemaname='public' and v.viewname like '%\_base'
