@@ -1,0 +1,24 @@
+-- v1.99 medios baratos: faxina de fotos legadas (R1)
+-- proteger_time_modulo barrava ate service_role (auth.uid() null sem
+-- pode_modulo), impedindo a faxina de atualizar escudo_url do time.
+-- service_role ja ignora RLS; anon/authenticated seguem barrados.
+begin;
+
+create or replace function public.proteger_time_modulo()
+ returns trigger
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+begin
+  if auth.role() = 'service_role' or public.is_superadmin()
+     or public.pode_modulo(old.id_time,'time','editar') then return new; end if;
+  if public.pode_modulo(old.id_time,'mensalidades','editar')
+     and (to_jsonb(new) - 'cobranca_desde_ano' - 'cobranca_desde_mes')
+       = (to_jsonb(old) - 'cobranca_desde_ano' - 'cobranca_desde_mes') then
+    return new;
+  end if;
+  raise exception 'Sem permissao para alterar o time (modulo time).';
+end $function$;
+
+commit;

@@ -897,6 +897,8 @@ export default {
     "relfin.saldo_fechamento": "Saldo de cierre",
     "relfin.futuro_aviso": "ℹ️ Este período incluye lanzamiento(s) futuro(s): previsto neto de {valor}. El cierre de arriba es proyección; el saldo actual (hasta hoy) es {atual}.",
     "relfin.mes_a_mes": "📅 Movimiento mes a mes",
+    "relfin.grafico_mes": "Mes",
+    "comum.sem_conexao": "Sin conexión: se muestra lo que ya cargó. Revisá tu internet.",
     "relfin.sem_lancamentos": "Sin registros en el período.",
     "relfin.receita_tooltip": "Ingreso: {valor}",
     "relfin.despesa_tooltip": "Gasto: {valor}",

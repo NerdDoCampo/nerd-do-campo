@@ -281,3 +281,14 @@ existência fechado). M5 sessões com prazo é recurso Pro
 (`402 entitlement_required` na API do dev) e M6 backup segue sem PITR no
 plano gratuito — limites documentados no manual do Super. Cadeia de
 deltas versionados: snapshot v1.74 → … → v1.90 → **v1.98**.
+
+**Atualização v1.99 (2026-12-21):** delta
+[`v199-medios.sql.txt`](v199-medios.sql.txt) depois do v1.98 —
+`proteger_time_modulo` libera `service_role` (a faxina de fotos
+legadas precisa atualizar `escudo_url` do time; anon/authenticated
+seguem barrados). Faxina única dos objetos legados enumeráveis:
+`scripts/faxina_fotos_legadas.py` (dry-run padrão; `--aplicar` move
+pela API do Storage com sufixo de 128 bits e atualiza as URLs —
+renomear a linha em `storage.objects` via SQL quebra o download,
+provado no dev). Ordem em produção: delta v1.99 → faxina → código.
+Cadeia: snapshot v1.74 → … → v1.90 → v1.98 → **v1.99**.

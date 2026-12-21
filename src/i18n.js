@@ -27,7 +27,7 @@ export function idiomaSalvo() {
 }
 export function localeSalvo() { return localeAtual(idiomaSalvo()); }
 // Manual do usuário por idioma (v1.70): EN/ES têm PDF próprio.
-export function manualDoIdioma(codigo, versao = process.env.REACT_APP_VERSION || "1.98.0") {
+export function manualDoIdioma(codigo, versao = process.env.REACT_APP_VERSION || "1.99.0") {
   const arquivo = codigo === "en" ? "manual-en.pdf" : codigo === "es" ? "manual-es.pdf" : "manual.pdf";
   return `/${arquivo}?v=${versao}`;
 }
@@ -154,7 +154,7 @@ export function SeletorIdioma({ C, tamanho = 15 }) {
           aria-pressed={idioma === i.codigo}
           style={{
             display: "inline-flex", alignItems: "center", justifyContent: "center",
-            minWidth: tamanho + 12, minHeight: tamanho + 8,
+            minWidth: 44, minHeight: 44,
             background: idioma === i.codigo ? `${C.gold}22` : "transparent",
             border: `1px solid ${idioma === i.codigo ? C.gold : "transparent"}`, borderRadius: 7,
             padding: "4px 6px", cursor: "pointer", opacity: idioma === i.codigo ? 1 : 0.82,

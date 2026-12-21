@@ -897,6 +897,8 @@ export default {
     "relfin.saldo_fechamento": "Closing balance",
     "relfin.futuro_aviso": "ℹ️ This period includes future entry(ies): net forecast of {valor}. The closing above is a projection; the current balance (through today) is {atual}.",
     "relfin.mes_a_mes": "📅 Month-by-month activity",
+    "relfin.grafico_mes": "Month",
+    "comum.sem_conexao": "You are offline — showing what already loaded. Check your connection.",
     "relfin.sem_lancamentos": "No entries in this period.",
     "relfin.receita_tooltip": "Income: {valor}",
     "relfin.despesa_tooltip": "Expense: {valor}",

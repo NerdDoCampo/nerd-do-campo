@@ -113,6 +113,13 @@
          programa nao ganha anel. */
       :focus-visible { outline: 2px solid #E8A020 !important; outline-offset: 2px !important; border-radius: 8px; }
       [role="dialog"]:focus-visible { outline: none !important; }
+      /* v1.99 (M2): switch mantem a trilha visual; a regra mobile de
+         min-height:44px deformava a capsula. Toque expande via ::after. */
+      button[role="switch"] { position: relative; }
+      @media (max-width: 768px) {
+        button[role="switch"] { min-height: 0 !important; }
+        button[role="switch"]::after { content: ""; position: absolute; inset: -12px -6px; }
+      }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
           animation-duration: 0.01ms !important;

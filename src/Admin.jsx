@@ -55,6 +55,7 @@ function AdminAppConteudo() {
     setPartida(null);
     setNovaPartida(false);
     setMenu("inicio");
+    try { const u = new URL(window.location.href); u.searchParams.delete("modulo"); window.history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) { /* best-effort */ }
     setMenuAberto(false);
     setDeveTrocarSenha(false);
     setTimeInativo(false);
@@ -90,7 +91,15 @@ function AdminAppConteudo() {
   const [semVinculo, setSemVinculo] = useState(false);
   const [deveTrocarSenha, setDeveTrocarSenha] = useState(null); // null = ainda conferindo o vínculo
   const [isSuperadmin, setIsSuperadmin] = useState(false);
-  const [menu, setMenu] = useState("inicio");
+  // v1.99 (M4): modulo na URL (?modulo=) — voltar/refresh/deep-link
+  // nao perdem o lugar. Id invalido cai no inicio (fail-safe).
+  const [menu, setMenu] = useState(() => {
+    try {
+      const m = new URLSearchParams(window.location.search).get("modulo");
+      const validos = [...MENU_BASE.map(x => x.id), "times_internos"];
+      return validos.includes(m) ? m : "inicio";
+    } catch (e) { return "inicio"; }
+  });
   const [menuAberto, setMenuAberto] = useState(false); // gaveta do menu no mobile
   // v1.69 gaveta acessível: fechada no mobile sai da tabulação e do
   // leitor de tela (inert + visibility + aria-hidden); Escape fecha e o
@@ -168,6 +177,18 @@ function AdminAppConteudo() {
 
   const [partida, setPartida]   = useState(null);
   const [novaPartida, setNovaPartida] = useState(false);
+  useEffect(() => {
+    const onPop = () => {
+      try {
+        const m = new URLSearchParams(window.location.search).get("modulo");
+        const validos = [...MENU_BASE.map(x => x.id), "times_internos"];
+        setMenu(validos.includes(m) ? m : "inicio");
+        setPartida(null); setNovaPartida(false); setMenuAberto(false);
+      } catch (e) { /* sem URL: mantem */ }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const { toast, show, close }  = useToast();
   useEffect(() => { // v1.89 aviso global (ex.: planilha nao carregou) vira toast, sem alert()
     const handler = (e) => show(String(e.detail || ""), "error");
@@ -446,6 +467,11 @@ function AdminAppConteudo() {
     if (permissoesRaw && !canVer(permDoModulo(id))) return;
     if (menuAberto) { try { mainRef.current?.focus({ preventScroll: true }); } catch (e) { /* best-effort */ } }
     setMenu(id); setPartida(null); setNovaPartida(false); setMenuAberto(false);
+    try {
+      const u = new URL(window.location.href);
+      if (id === "inicio") u.searchParams.delete("modulo"); else u.searchParams.set("modulo", id);
+      window.history.pushState(null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* URL indisponivel: navegacao interna segue */ }
     try { window.scrollTo({ top: 0 }); } catch (e) { /* sem janela: ignora */ }
   }
   // Menu base + item de Times Internos (só para turma fechada). Aditivo: times tradicionais não veem.

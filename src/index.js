@@ -2,7 +2,7 @@ import { SUPABASE_URL as ERR_URL, SUPABASE_KEY as ERR_KEY, SUPABASE_CONFIGURADO 
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { sanitizarTextoLog as _sanitizarTextoLog, urlSegura, rotaPermiteAnalytics, classificarRota } from './regras';
-import { traduzirSalvo } from './i18n';
+import { traduzirSalvo, IdiomaProvider, useIdioma } from './i18n';
 // v1.52 performance: cada rota baixa só o seu pacote (React.lazy).
 // Antes era um bundle único: link de confirmação baixava Admin+Super.
 const App = React.lazy(() => import(/* webpackChunkName: "app" */ './App'));
@@ -148,6 +148,27 @@ function Pagina404() {
     </main>
   );
 }
+
+// v1.99 (M6): aviso de offline em qualquer rota (antes: silencio e
+// erro cru nas telas). Some sozinho quando a conexao volta.
+function AvisoOffline() {
+  const { t } = useIdioma();
+  const [offline, setOffline] = React.useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
+  React.useEffect(() => {
+    const off = () => setOffline(true);
+    const on = () => setOffline(false);
+    window.addEventListener('offline', off);
+    window.addEventListener('online', on);
+    return () => { window.removeEventListener('offline', off); window.removeEventListener('online', on); };
+  }, []);
+  if (!offline) return null;
+  return (
+    <div role="alert" style={{ position: 'fixed', left: 12, right: 12, bottom: 12, zIndex: 10001, background: '#E8A020', color: '#0B3D2E', borderRadius: 10, padding: '12px 16px', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontWeight: 700, fontSize: 14, textAlign: 'center', boxShadow: '0 8px 24px rgba(0,0,0,0.35)' }}>
+      📴 {t('comum.sem_conexao')}
+    </div>
+  );
+}
+
 // v1.89 skip-link: primeiro Tab pula menu/cabecalho direto pro conteudo.
 function SkipLink() {
   return (
@@ -168,7 +189,7 @@ root.render(
   <React.StrictMode>
     <ErroFatal>
       <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#A8C3B2', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontSize: 15, letterSpacing: '0.06em' }}><img src="/logo.webp" alt="" width="72" height="72" style={{ borderRadius: '50%', animation: 'pulse 1.2s ease-in-out infinite' }} />{_textoFatal().carregando}</div>}>
-        <SkipLink />{is404 ? <Pagina404 /> : isCraque ? <Craque /> : isConfirmacao ? <Confirmar /> : isRecuperacao ? <RecuperarSenha /> : isSuper ? <SuperApp /> : isAdmin ? <AdminApp /> : isConheca ? <Conheca /> : <App />}
+        <SkipLink /><IdiomaProvider><AvisoOffline /></IdiomaProvider>{is404 ? <Pagina404 /> : isCraque ? <Craque /> : isConfirmacao ? <Confirmar /> : isRecuperacao ? <RecuperarSenha /> : isSuper ? <SuperApp /> : isAdmin ? <AdminApp /> : isConheca ? <Conheca /> : <App />}
       </React.Suspense>
     </ErroFatal>
   </React.StrictMode>
