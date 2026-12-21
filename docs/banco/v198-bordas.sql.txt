@@ -1,0 +1,483 @@
+-- v1.98.0 bordas do banco (auditoria v1.95: M2, M3, M4, B2, B3, B4).
+-- Idempotente: pode rodar de novo sem quebrar nem duplicar.
+-- Ordem: depois de v190-fechamento. Sem mudanca de dado existente.
+-- Fora do SQL: M5 sessoes com prazo NAO e configuravel no plano gratuito
+--   (API dev 2026-12-21: 402 entitlement_required auth.user_sessions,
+--   recurso Pro, igual ao HIBP). Se um dia for Pro:
+--   sessions_timebox=7776000 (90 dias), sessions_inactivity_timeout=2592000.
+--   M6 backup/PITR: plano gratuito sem PITR e sem backup listado na API;
+--   limite documentado no manual do Super (exportacao periodica propria).
+-- Fora por decisao do dono: MFA, rotacao da chave antiga, HIBP, autocadastro.
+
+-- ============ M2: estatistica publica so de temporada publica ============
+-- Base publica: mesmo agregado da base, mas partida/encontro so entra se a
+-- temporada e publica e o time e publico e nao interno. Anon le esta;
+-- quem pode ver o modulo partidas (e o super) segue lendo o agregado total.
+create or replace view public.vw_estatisticas_jogadores_publica_base as
+select j.id_jogador, j.camisa, coalesce(j.apelido, j.nome) as jogador,
+       j.nome as nome_completo, pos.nome as posicao, j.id_time,
+       coalesce(part.total_partidas, 0) as total_partidas,
+       coalesce(part.partidas_titular, 0) as partidas_titular,
+       coalesce(part.partidas_reserva, 0) as partidas_reserva,
+       coalesce(part.partidas_capitao, 0) as partidas_capitao,
+       coalesce(part.cartoes_amarelos, 0) as cartoes_amarelos,
+       coalesce(part.cartoes_vermelhos, 0) as cartoes_vermelhos,
+       coalesce(det.gols_det, 0) + coalesce(part.gols_simples, 0) as gols_marcados,
+       coalesce(det.gols_penalti, 0) as gols_penalti,
+       coalesce(det.gols_contra_det, 0) + coalesce(part.gols_contra_sim, 0) as gols_contra,
+       coalesce(det.gols_1tempo, 0) as gols_1tempo,
+       coalesce(det.gols_2tempo, 0) as gols_2tempo,
+       coalesce(adet.assist_det, 0) + coalesce(part.assist_simples, 0) as assistencias,
+       det.minuto_medio_gol
+  from jogador j
+  join "time" t on t.id_time = j.id_time and t.publico = true and t.interno = false
+  left join posicao pos on pos.id_posicao = j.id_posicao
+  left join (
+    select pa.id_jogador,
+           count(distinct pa.id_partida) as total_partidas,
+           count(distinct case when pa.titular = 'S' then pa.id_partida end) as partidas_titular,
+           count(distinct case when pa.titular = 'N' then pa.id_partida end) as partidas_reserva,
+           count(distinct case when pa.capitao = 'S' then pa.id_partida end) as partidas_capitao,
+           coalesce(sum(pa.cartao_amarelo), 0) as cartoes_amarelos,
+           coalesce(sum(pa.cartao_vermelho), 0) as cartoes_vermelhos,
+           coalesce(sum(case when p.gols_marcados is not null and not detp.tem_det
+                             then pa.gols else 0 end), 0) as gols_simples,
+           coalesce(sum(case when p.gols_marcados is not null and not detp.tem_det
+                             then pa.assistencias else 0 end), 0) as assist_simples,
+           coalesce(sum(case when p.gols_marcados is not null and not detp.tem_det
+                             then pa.gols_contra else 0 end), 0) as gols_contra_sim
+      from participacao pa
+      join partida p on p.id_partida = pa.id_partida
+      join temporada te on te.id_temporada = p.id_temporada and te.publico = true
+      join lateral (select exists (select 1 from gol g
+                                     join participacao px
+                                       on px.id_participacao = g.id_participacao
+                                    where px.id_partida = pa.id_partida) as tem_det) detp on true
+     where coalesce(p.cancelada, 'N') <> 'S'
+     group by pa.id_jogador
+  ) part on part.id_jogador = j.id_jogador
+  left join (
+    select pa.id_jogador,
+           count(*) filter (where g.gol_contra = 'N' or g.gol_contra is null) as gols_det,
+           count(*) filter (where g.penalti = 'S'
+                              and (g.gol_contra = 'N' or g.gol_contra is null)) as gols_penalti,
+           count(*) filter (where g.gol_contra = 'S') as gols_contra_det,
+           count(*) filter (where g.periodo = 1
+                              and (g.gol_contra = 'N' or g.gol_contra is null)) as gols_1tempo,
+           count(*) filter (where g.periodo = 2
+                              and (g.gol_contra = 'N' or g.gol_contra is null)) as gols_2tempo,
+           round(avg(case when g.gol_contra = 'N' or g.gol_contra is null
+                          then g.minuto end), 1) as minuto_medio_gol
+      from participacao pa
+      join gol g on g.id_participacao = pa.id_participacao
+      join partida p on p.id_partida = pa.id_partida
+      join temporada te on te.id_temporada = p.id_temporada and te.publico = true
+     where coalesce(p.cancelada, 'N') <> 'S' and p.gols_marcados is not null
+     group by pa.id_jogador
+  ) det on det.id_jogador = j.id_jogador
+  left join (
+    select g.id_assistente as id_jogador, count(*) as assist_det
+      from gol g
+      join participacao pa on pa.id_participacao = g.id_participacao
+      join partida p on p.id_partida = pa.id_partida
+      join temporada te on te.id_temporada = p.id_temporada and te.publico = true
+     where g.id_assistente is not null
+       and coalesce(p.cancelada, 'N') <> 'S' and p.gols_marcados is not null
+     group by g.id_assistente
+  ) adet on adet.id_jogador = j.id_jogador
+ where j.id_jogador > 0;
+revoke all on public.vw_estatisticas_jogadores_publica_base from public, anon, authenticated;
+grant select on public.vw_estatisticas_jogadores_publica_base to service_role;
+
+create or replace view public.vw_estatisticas_jogadores as
+  select id_jogador, camisa, jogador, nome_completo, posicao, id_time,
+         total_partidas, partidas_titular, partidas_reserva, partidas_capitao,
+         cartoes_amarelos, cartoes_vermelhos, gols_marcados, gols_penalti,
+         gols_contra, gols_1tempo, gols_2tempo, assistencias, minuto_medio_gol
+    from public.vw_estatisticas_jogadores_base b
+   where public.is_superadmin() or public.pode_modulo(id_time, 'partidas', 'ver')
+  union all
+  select id_jogador, camisa, jogador, nome_completo, posicao, id_time,
+         total_partidas, partidas_titular, partidas_reserva, partidas_capitao,
+         cartoes_amarelos, cartoes_vermelhos, gols_marcados, gols_penalti,
+         gols_contra, gols_1tempo, gols_2tempo, assistencias, minuto_medio_gol
+    from public.vw_estatisticas_jogadores_publica_base b
+   where auth.role() = 'anon';
+-- Grants da wrapper sao os de antes (create or replace preserva); reafirma:
+grant select on public.vw_estatisticas_jogadores to anon, authenticated, service_role;
+
+-- Defesa em profundidade: wrappers anon ganham interno=false (o CHECK
+-- ck_time_interno_nao_publico ja impede interno publico; isto fecha a
+-- leitura mesmo se o CHECK cair um dia).
+do $$
+declare v record; nova text;
+begin
+  for v in
+    select viewname, definition from pg_views
+     where schemaname = 'public'
+       and viewname in ('vw_craque_ano','vw_gols_partida','vw_stats_temporada',
+                        'vw_turma_aproveitamento','vw_turma_goleadas',
+                        'vw_turma_jogador','vw_turma_lavagens')
+       and definition not ilike '%interno%'
+  loop
+    nova := replace(v.definition, '(t.publico = true)',
+                    '(t.publico = true AND t.interno = false)');
+    if nova <> v.definition then
+      execute 'create or replace view public.' || quote_ident(v.viewname)
+              || ' as ' || rtrim(nova, E'; \n');
+    end if;
+  end loop;
+end $$;
+
+-- ============ M3: cota generosa por time (sistema gratuito) ============
+-- Tetos muito acima do uso real (dev: max 31 jogadores, 89 partidas/time):
+-- so barra script enchendo o plano. Super e sessao sem usuario (service/
+-- migracao) nao sao barrados. Erro com codigo proprio p/ a tela traduzir.
+create or replace function public.cota_time_excedida()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+declare v_id_time integer; v_limite integer; v_atual bigint;
+begin
+  if auth.uid() is null or public.is_superadmin() then return new; end if;
+  v_limite := (tg_argv[0])::integer;
+  if tg_table_name in ('partida','encontro') then
+    select id_time into v_id_time from public.temporada where id_temporada = new.id_temporada;
+  else
+    v_id_time := new.id_time;
+  end if;
+  if v_id_time is null then return new; end if;
+  perform pg_advisory_xact_lock(hashtext('cota:' || tg_table_name || ':' || v_id_time));
+  execute format('select count(*) from public.%I where %s', tg_table_name,
+    case when tg_table_name in ('partida','encontro')
+         then 'id_temporada in (select id_temporada from public.temporada where id_time = $1)'
+         when tg_table_name = 'jogador' then 'id_time = $1 and id_jogador > 0'
+         else 'id_time = $1' end)
+    into v_atual using v_id_time;
+  if v_atual >= v_limite then
+    raise exception 'cota_time_excedida:%:%', tg_table_name, v_limite
+      using errcode = '54000';
+  end if;
+  return new;
+end $$;
+revoke all on function public.cota_time_excedida() from public, anon, authenticated;
+
+do $$
+declare r record;
+begin
+  for r in select * from (values
+    ('jogador', 1000), ('temporada', 100), ('adversario', 1000),
+    ('campo', 500), ('evento', 1000), ('partida', 5000), ('encontro', 5000),
+    ('link_confirmacao', 1000), ('link_craque', 1000), ('usuario_time', 100)
+  ) as t(tabela, limite) loop
+    execute format('drop trigger if exists zz_trg_cota_time on public.%I', r.tabela);
+    execute format('create trigger zz_trg_cota_time before insert on public.%I '
+                   || 'for each row execute function public.cota_time_excedida(%L)',
+                   r.tabela, r.limite::text);
+  end loop;
+end $$;
+
+-- Storage: no maximo 1000 objetos por bucket e prefixo de time (2 MB por
+-- arquivo ja existia). Policy restritiva soma com as permissivas atuais.
+drop policy if exists cota_storage_insert on storage.objects;
+create policy cota_storage_insert on storage.objects
+  as restrictive for insert to authenticated
+  with check (
+    (select count(*) from storage.objects o
+      where o.bucket_id = objects.bucket_id
+        and split_part(o.name, '/', 1) = split_part(objects.name, '/', 1)) < 1000
+  );
+
+-- ============ M4: apagar campo movido para tabela de modulo ============
+-- O trigger mover_* nao distingue "nao mexeu" de "apagou" (a base e sempre
+-- null). RPC explicita: a tela chama quando o gestor limpa o campo.
+-- Whitelist fechada; permissao de editar o modulo dono do campo.
+create or replace function public.limpar_campo_modulo(
+  p_entidade text, p_id integer, p_campo text)
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare v_id_time integer; v_modulo text;
+begin
+  if auth.uid() is null then raise exception 'sem_permissao' using errcode = '42501'; end if;
+  if p_entidade = 'time' and p_campo in ('telefone','observacoes','financeiro','vice_financeiro') then
+    v_id_time := p_id; v_modulo := 'time';
+    if not (public.is_superadmin() or public.pode_modulo(v_id_time, v_modulo, 'editar')) then
+      raise exception 'sem_permissao' using errcode = '42501';
+    end if;
+    execute format('update public.time_contato_modulo set %I = null where id_time = $1', p_campo)
+      using p_id;
+  elsif p_entidade = 'temporada' and p_campo in ('observacoes','financeiro','vice_financeiro') then
+    select id_time into v_id_time from public.temporada where id_temporada = p_id;
+    if v_id_time is null or not (public.is_superadmin()
+        or public.pode_modulo(v_id_time, 'temporadas', 'editar')
+        or public.pode_modulo(v_id_time, 'time', 'editar')) then
+      raise exception 'sem_permissao' using errcode = '42501';
+    end if;
+    execute format('update public.temporada_dados_modulo set %I = null where id_temporada = $1', p_campo)
+      using p_id;
+  elsif p_entidade = 'adversario' and p_campo in ('contato','observacoes') then
+    select id_time into v_id_time from public.adversario where id_adversario = p_id;
+    if v_id_time is null or not (public.is_superadmin()
+        or public.pode_modulo(v_id_time, 'adversarios', 'editar')) then
+      raise exception 'sem_permissao' using errcode = '42501';
+    end if;
+    execute format('update public.adversario_dados_modulo set %I = null where id_adversario = $1', p_campo)
+      using p_id;
+  elsif p_entidade = 'jogador' and p_campo = 'forca' then
+    select id_time into v_id_time from public.jogador where id_jogador = p_id;
+    if v_id_time is null or not (public.is_superadmin()
+        or public.pode_modulo(v_id_time, 'jogadores', 'editar')) then
+      raise exception 'sem_permissao' using errcode = '42501';
+    end if;
+    update public.jogador_forca_modulo set forca = null where id_jogador = p_id;
+  else
+    raise exception 'campo_invalido' using errcode = '22023';
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.limpar_campo_modulo(text, integer, text) from public, anon;
+grant execute on function public.limpar_campo_modulo(text, integer, text)
+  to authenticated, service_role;
+
+-- ============ B2: latentes de integridade/autorizacao fina ============
+-- criar_admin_time: mesma whitelist do vincular + erro generico (sem detalhe cru do banco).
+create or replace function public.criar_admin_time(
+  p_email text, p_id_time integer, p_role text default 'admin'::text)
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare v_user_id uuid; v_existe_id integer;
+begin
+  if not public.is_superadmin() then
+    raise exception 'Acesso negado. Apenas superadmins podem criar admins.';
+  end if;
+  if p_role not in ('admin','viewer') then
+    return jsonb_build_object('success', false, 'error', 'Papel invalido.');
+  end if;
+  if lower(trim(coalesce(p_email,''))) = 'vemtestar@nerddocampo.com.br' then
+    return jsonb_build_object('success', false,
+      'error', 'E-mail reservado para a demonstracao.');
+  end if;
+  select id into v_user_id from auth.users
+   where lower(trim(email)) = lower(trim(p_email)) limit 1;
+  if v_user_id is null then
+    return jsonb_build_object('success', false,
+      'error', 'O e-mail ' || p_email || ' ainda nao existe no Supabase Auth.');
+  end if;
+  select id into v_existe_id from public.usuario_time
+   where user_id = v_user_id and id_time = p_id_time limit 1;
+  if v_existe_id is not null then
+    return jsonb_build_object('success', true, 'user_id', v_user_id,
+      'id_time', p_id_time, 'ja_existia', true);
+  end if;
+  insert into public.usuario_time (user_id, id_time, role, eh_dono)
+  values (v_user_id, p_id_time, p_role, false);
+  return jsonb_build_object('success', true, 'user_id', v_user_id,
+    'id_time', p_id_time, 'ja_existia', false);
+exception when others then
+  return jsonb_build_object('success', false, 'error', 'Nao foi possivel criar o admin.');
+end $$;
+
+-- vincular_admin_time: nao rebaixa dono do time para viewer.
+create or replace function public.vincular_admin_time(
+  p_email text, p_id_time integer, p_role text default 'admin'::text)
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare v_user_id uuid;
+begin
+  if not public.is_superadmin() then raise exception 'Acesso negado. Apenas superadmins.'; end if;
+  if p_role not in ('admin','viewer') then
+    return jsonb_build_object('success', false, 'error', 'Papel invalido.');
+  end if;
+  if lower(trim(coalesce(p_email,''))) = 'vemtestar@nerddocampo.com.br' then
+    return jsonb_build_object('success', false, 'error', 'E-mail reservado para a demonstracao.');
+  end if;
+  select id into v_user_id from auth.users where lower(trim(email)) = lower(trim(p_email)) limit 1;
+  if v_user_id is null then
+    return jsonb_build_object('success', false,
+      'error', 'Usuario nao encontrado. Crie o usuario no Supabase Auth primeiro.');
+  end if;
+  if p_role = 'viewer' and exists (
+       select 1 from usuario_time
+        where user_id = v_user_id and id_time = p_id_time and eh_dono) then
+    return jsonb_build_object('success', false,
+      'error', 'Dono do time nao pode virar viewer.');
+  end if;
+  if exists (select 1 from usuario_time where user_id = v_user_id and id_time = p_id_time) then
+    update usuario_time set role = p_role where user_id = v_user_id and id_time = p_id_time;
+  else
+    insert into usuario_time (user_id, id_time, role, eh_dono) values (v_user_id, p_id_time, p_role, false);
+  end if;
+  return jsonb_build_object('success', true, 'user_id', v_user_id, 'id_time', p_id_time);
+end $$;
+
+-- senha_provisoria_trocada: sem linha de controle, nao libera a flag
+-- (falha fechado). Quem nao deve trocar nao tem flag; quem deve, tem controle.
+create or replace function public.senha_provisoria_trocada()
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare v_afetados integer; v_hash_marcado text; v_hash_atual text; v_pendentes integer;
+begin
+  if auth.uid() is null then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  select count(*) into v_pendentes from public.usuario_time
+   where user_id = auth.uid() and deve_trocar_senha = true;
+  if v_pendentes = 0 then
+    return json_build_object('ok', true, 'afetados', 0);
+  end if;
+  select c.hash_marcado into v_hash_marcado
+    from public.senha_provisoria_controle c where c.user_id = auth.uid();
+  if v_hash_marcado is null then
+    raise exception 'senha_nao_trocada' using errcode = '42501';
+  end if;
+  select md5(coalesce(u.encrypted_password,'')) into v_hash_atual
+    from auth.users u where u.id = auth.uid();
+  if v_hash_atual is not distinct from v_hash_marcado then
+    raise exception 'senha_nao_trocada' using errcode = '42501';
+  end if;
+  update public.usuario_time
+     set deve_trocar_senha = false
+   where user_id = auth.uid() and deve_trocar_senha = true;
+  get diagnostics v_afetados = row_count;
+  delete from public.senha_provisoria_controle where user_id = auth.uid();
+  return json_build_object('ok', true, 'afetados', v_afetados);
+end $$;
+
+-- Checks NOT VALID (valem p/ escrita nova, nao quebram legado):
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'ck_usuario_permissao_modulo') then
+    alter table public.usuario_permissao add constraint ck_usuario_permissao_modulo
+      check (modulo in ('inicio','app','time','temporadas','jogadores','posicoes',
+                        'adversarios','campos','partidas','premiacao','mensalidades',
+                        'caixa','eventos','times_internos','tiposmov')) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'ck_jogador_forca_faixa') then
+    alter table public.jogador add constraint ck_jogador_forca_faixa
+      check (forca is null or forca between 1 and 4) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'ck_avaliacao_textos') then
+    alter table public.avaliacao add constraint ck_avaliacao_textos
+      check (char_length(coalesce(nome_exibicao,'')) <= 80
+         and char_length(coalesce(nome_time,'')) <= 120
+         and char_length(coalesce(texto,'')) <= 2000) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'ck_solicitacao_admin_tamanho') then
+    alter table public.solicitacao_admin add constraint ck_solicitacao_admin_tamanho
+      check (pg_column_size(coalesce(permissoes,'{}'::jsonb)) <= 10000
+         and char_length(coalesce(email,'')) <= 254
+         and char_length(coalesce(telefone,'')) <= 20
+         and char_length(coalesce(observacoes_admin,'')) <= 2000) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'ck_evento_observacoes') then
+    alter table public.evento add constraint ck_evento_observacoes
+      check (char_length(coalesce(observacoes,'')) <= 5000) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'ck_encontro_observacao') then
+    alter table public.encontro add constraint ck_encontro_observacao
+      check (char_length(coalesce(observacao,'')) <= 5000) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'ck_partida_observacoes') then
+    alter table public.partida add constraint ck_partida_observacoes
+      check (char_length(coalesce(observacoes,'')) <= 5000) not valid;
+  end if;
+end $$;
+-- ck_temporada_datas: valida se nao houver temporada invertida (sem corrigir dado).
+do $$
+begin
+  if exists (select 1 from pg_constraint
+              where conname = 'ck_temporada_datas' and not convalidated)
+     and not exists (select 1 from public.temporada
+                      where data_fim is not null and data_inicio is not null
+                        and data_fim < data_inicio) then
+    alter table public.temporada validate constraint ck_temporada_datas;
+  end if;
+end $$;
+
+-- ============ B3: trilha com redacao maior + retencao ============
+create or replace function public.log_redigir(p_dados jsonb)
+returns jsonb language sql immutable set search_path to 'public', 'pg_temp' as $$
+  select case when p_dados is null then null else
+    p_dados - 'telefone' - 'email' - 'data_nascimento' - 'token'
+            - 'senha' - 'hash_marcado' - 'ip' - 'observacoes_admin'
+            - 'contato' - 'observacoes' - 'email_responsavel'
+            - 'nome_responsavel' - 'observacao'
+  end
+$$;
+-- Retencao: sem pg_cron no plano; funcao p/ super/service rodar (manual ou
+-- agendador externo). 180 dias de log_acao, 90 de log_erro.
+create or replace function public.limpar_logs_antigos()
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare v_acao integer; v_erro integer;
+begin
+  if auth.uid() is not null and not public.is_superadmin() then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  delete from public.log_acao where data_hora < now() - interval '180 days';
+  get diagnostics v_acao = row_count;
+  delete from public.log_erro where criado_em < now() - interval '90 days';
+  get diagnostics v_erro = row_count;
+  return jsonb_build_object('log_acao_apagados', v_acao, 'log_erro_apagados', v_erro);
+end $$;
+revoke all on function public.limpar_logs_antigos() from public, anon;
+grant execute on function public.limpar_logs_antigos() to authenticated, service_role;
+
+-- ============ B4: oraculo de existencia nas RPCs de resumo ============
+-- Id inexistente responde igual a sem permissao; o time vem da partida/
+-- encontro/evento (nao do link), entao item legitimo sem link segue vazio.
+create or replace function public.craque_apurar_ref(p_tipo text, p_id_ref integer)
+returns json language plpgsql stable security definer set search_path to 'public' as $$
+declare v_id_time integer; v_res json;
+begin
+  if p_tipo = 'partida' then
+    select te.id_time into v_id_time from partida p
+      join temporada te on te.id_temporada = p.id_temporada
+     where p.id_partida = p_id_ref;
+  elsif p_tipo = 'encontro' then
+    select te.id_time into v_id_time from encontro e
+      join temporada te on te.id_temporada = e.id_temporada
+     where e.id_encontro = p_id_ref;
+  end if;
+  if v_id_time is null or not pode_modulo(v_id_time, 'partidas', 'ver') then
+    return json_build_object('erro', 'sem_permissao');
+  end if;
+  select coalesce(json_agg(x order by x.votos desc), '[]') into v_res from (
+    select j.id_jogador, j.nome, j.apelido, j.camisa, j.foto_url, count(v.id) as votos
+    from voto_craque v join jogador j on j.id_jogador = v.id_jogador_votado
+    where v.tipo = p_tipo and v.id_ref = p_id_ref
+    group by j.id_jogador, j.nome, j.apelido, j.camisa, j.foto_url
+  ) x;
+  return json_build_object('resultado', v_res);
+end $$;
+
+create or replace function public.link_confirmacao_resumo(p_tipo text, p_id_ref integer)
+returns json language plpgsql stable security definer set search_path to 'public' as $$
+declare v_id_time integer; v_links json; v_respostas json;
+begin
+  if p_tipo = 'partida' then
+    select te.id_time into v_id_time from partida p
+      join temporada te on te.id_temporada = p.id_temporada
+     where p.id_partida = p_id_ref;
+  elsif p_tipo = 'encontro' then
+    select te.id_time into v_id_time from encontro e
+      join temporada te on te.id_temporada = e.id_temporada
+     where e.id_encontro = p_id_ref;
+  elsif p_tipo = 'evento' then
+    select id_time into v_id_time from evento where id_evento = p_id_ref;
+  end if;
+  if v_id_time is null
+     or not (case when p_tipo = 'evento' then pode_modulo(v_id_time,'eventos','ver')
+                  else pode_modulo(v_id_time,'partidas','ver') end) then
+    return json_build_object('erro', 'sem_permissao');
+  end if;
+  select coalesce(json_agg(json_build_object(
+           'id_link', id_link, 'expira_em', expira_em, 'criado_em', criado_em)
+           order by id_link desc), '[]')
+    into v_links
+    from link_confirmacao where tipo = p_tipo and id_ref = p_id_ref;
+  select coalesce(json_agg(json_build_object(
+           'id_confirmacao', cp.id_confirmacao, 'id_link', cp.id_link,
+           'id_jogador', cp.id_jogador, 'nome_convidado', cp.nome_convidado,
+           'status', cp.status, 'observacao', cp.observacao,
+           'respondido_em', cp.respondido_em)
+           order by cp.id_confirmacao), '[]')
+    into v_respostas
+    from confirmacao_presenca cp
+    join link_confirmacao lc on lc.id_link = cp.id_link
+   where lc.tipo = p_tipo and lc.id_ref = p_id_ref;
+  return json_build_object('links', v_links, 'respostas', v_respostas);
+end $$;

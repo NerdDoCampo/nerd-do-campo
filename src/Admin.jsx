@@ -357,12 +357,12 @@ function AdminAppConteudo() {
   }, [temporadas, temporadaManual, idTime]);
 
   if (!session) return <Login onLogin={(r) => { limparIdentidade(); setDeveTrocarSenha(null); setSession(r); }} aviso={sessaoExpirou ? t("shell.sessao_expirou") : ""} />;
-  if (loadManut) return <main id="conteudo" style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</main>;
+  if (loadManut) return <main id="conteudo" style={{minHeight:"100dvh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</main>;
 
   // Erro lendo a config de manutenção nunca libera em silêncio.
   if (erroManut && !isSuperadmin) {
     return (
-      <div id="conteudo" style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+      <div id="conteudo" style={{ minHeight:"100dvh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
         <div style={{ textAlign:"center", maxWidth:420 }}>
           <div role="alert" style={{ fontSize:15, color:C.cream, lineHeight:1.7, marginBottom:20 }}>{t("shell.erro_vinculo")}</div>
           <button onClick={() => window.location.reload()} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase", marginRight:12 }}>{t("shell.tentar_de_novo")}</button>
@@ -375,7 +375,7 @@ function AdminAppConteudo() {
   // Sistema em manutenção — bloqueia tudo, exceto superadmin já logado
   if (emManutencao && !isSuperadmin) {
     return (
-      <div id="conteudo" style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+      <div id="conteudo" style={{ minHeight:"100dvh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
         <div style={{ textAlign:"center", maxWidth:420 }}>
           <div style={{ fontSize:64, marginBottom:20 }}>🔧</div>
           <div style={{ fontSize:26, fontWeight:800, color:C.cream, marginBottom:14, textTransform:"uppercase", letterSpacing:"0.06em" }}>
@@ -394,7 +394,7 @@ function AdminAppConteudo() {
 
 
   if (erroVinculo || semVinculo) return (
-    <div id="conteudo" style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+    <div id="conteudo" style={{ minHeight:"100dvh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
       <div style={{ textAlign:"center", maxWidth:420 }}>
         <div role="alert" style={{ fontSize:15, color:C.cream, lineHeight:1.7, marginBottom:20 }}>{t(erroVinculo ? "shell.erro_vinculo" : "shell.sem_vinculo")}</div>
         {erroVinculo && <button onClick={() => { setErroVinculo(false); setDeveTrocarSenha(null); setTentativaVinculo(v => v + 1); }} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase", marginRight:12 }}>{t("shell.tentar_de_novo")}</button>}
@@ -403,7 +403,7 @@ function AdminAppConteudo() {
     </div>
   );
 
-  if (deveTrocarSenha === null) return <div id="conteudo" style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</div>;
+  if (deveTrocarSenha === null) return <div id="conteudo" style={{minHeight:"100dvh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</div>;
 
   if (deveTrocarSenha) return (
     <TrocarSenhaProvisoria
@@ -415,7 +415,7 @@ function AdminAppConteudo() {
   // Bloqueio de time inativo
   if (timeInativo) {
     return (
-      <div id="conteudo" style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+      <div id="conteudo" style={{ minHeight:"100dvh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
         <div style={{ background:C.surface, borderRadius:16, padding:40, maxWidth:420, textAlign:"center", border:`1px solid ${C.border}` }}>
           <div style={{ fontSize:56, marginBottom:16 }}>🔒</div>
           <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:12, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("shell.acesso_suspenso")}</div>
@@ -482,7 +482,7 @@ function AdminAppConteudo() {
     && (!!permissoesRaw || ehDemo || MODULOS_ABERTOS.includes(permDoModulo(menu)));
   const permissoesCarregando = !permissoesRaw && !permissoesErro && !menuLiberado;
   return (
-    <div style={{ minHeight:"100vh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream, display:"flex", flexDirection:"column", overflowX:"clip", maxWidth:"100vw" }}>
+    <div style={{ minHeight:"100dvh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream, display:"flex", flexDirection:"column", overflowX:"clip", maxWidth:"100vw" }}>
       <style>{`
         /* Nada rola a página inteira de lado. 'clip' (não 'hidden') impede a rolagem lateral
            SEM criar container de rolagem — assim o header 'sticky' continua fixo no topo. */
@@ -656,7 +656,7 @@ function AdminAppConteudo() {
         {menuAberto && <div className="menu-backdrop" onClick={fecharMenu} aria-hidden="true"
           style={{ position:"fixed", inset:0, background:"#000000aa", zIndex:150 }}/>}
         {/* Sidebar / gaveta */}
-        <nav id="menu-lateral" ref={sidebarRef} aria-label={t("header.menu_principal")} aria-hidden={ehMobile && !menuAberto ? true : undefined} className={`admin-sidebar${menuAberto ? " aberta" : ""}`} style={{ width:210, background:"#091F15", borderRight:`1px solid ${C.border}`, padding:"16px 0", flexShrink:0, position:"sticky", top:64, height:"calc(100vh - 64px)", overflowY:"auto" }}>
+        <nav id="menu-lateral" ref={sidebarRef} aria-label={t("header.menu_principal")} aria-hidden={ehMobile && !menuAberto ? true : undefined} className={`admin-sidebar${menuAberto ? " aberta" : ""}`} style={{ width:210, background:"#091F15", borderRight:`1px solid ${C.border}`, padding:"16px 0", flexShrink:0, position:"sticky", top:64, height:"calc(100dvh - 64px)", overflowY:"auto" }}>
           {/* Cabeçalho da gaveta (só aparece no mobile) */}
           <div className="menu-gaveta-head" style={{ display:"none", alignItems:"center", justifyContent:"space-between", padding:"4px 16px 12px", borderBottom:`1px solid ${C.border}`, marginBottom:8 }}>
             <span style={{ fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em" }}>{t("header.menu")}</span>
@@ -668,7 +668,7 @@ function AdminAppConteudo() {
               display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 20px",
               background: menu===m.id ? C.gold+"22" : "transparent",
               borderLeft: menu===m.id ? `3px solid ${C.gold}` : "3px solid transparent",
-              border:"none", borderRight:"none", color: menu===m.id ? C.gold : C.cream,
+              borderTop:"none", borderRight:"none", borderBottom:"none", color: menu===m.id ? C.gold : C.cream,
               fontFamily:"inherit", fontWeight:700, fontSize:12, textTransform:"uppercase",
               letterSpacing:"0.06em", cursor:"pointer", textAlign:"left", transition:"all 0.15s",
             }}>
@@ -687,7 +687,7 @@ function AdminAppConteudo() {
                     display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 20px",
                     background: menu===m.id ? C.gold+"22" : "transparent",
                     borderLeft: menu===m.id ? `3px solid ${C.gold}` : "3px solid transparent",
-                    border:"none", borderRight:"none", color: menu===m.id ? C.gold : C.dim,
+                    borderTop:"none", borderRight:"none", borderBottom:"none", color: menu===m.id ? C.gold : C.dim,
                     fontFamily:"inherit", fontWeight:700, fontSize:12, textTransform:"uppercase",
                     letterSpacing:"0.06em", cursor:"pointer", textAlign:"left", transition:"all 0.15s",
                   }}>

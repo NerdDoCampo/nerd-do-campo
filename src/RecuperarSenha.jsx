@@ -85,7 +85,7 @@ export default function RecuperarSenha() {
   };
 
   return (
-    <main id="conteudo" style={{ minHeight: "100vh", background: C.bg, color: C.cream, fontFamily: "system-ui, sans-serif", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+    <main id="conteudo" style={{ minHeight: "100dvh", background: C.bg, color: C.cream, fontFamily: "system-ui, sans-serif", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
       <div style={{ width: "100%", maxWidth: 400, background: C.surface, borderRadius: 16, padding: 32, border: `1px solid ${C.border}` }}>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
           <div style={{ fontSize: 40, marginBottom: 8 }}>🔑</div>

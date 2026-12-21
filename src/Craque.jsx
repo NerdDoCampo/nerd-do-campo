@@ -78,7 +78,7 @@ function CraqueInner() {
     finally { setEnviando(false); }
   }
 
-  const wrap = { minHeight: "100vh", background: C.bg, color: C.cream, fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 16px" };
+  const wrap = { minHeight: "100dvh", background: C.bg, color: C.cream, fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 16px" };
   const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: 24, width: "100%", maxWidth: 460 };
 
   if (loading) return <main id="conteudo" style={wrap}><div style={{ marginTop: 80, color: C.dim }} role="status" aria-live="polite">{t("comum.carregando")}</div></main>;
@@ -148,7 +148,7 @@ function CraqueInner() {
                 const escolhido = votado === j.id_jogador;
                 const bloqueado = euId && souEu; // não vota em si mesmo
                 return (
-                  <button key={j.id_jogador} disabled={bloqueado}
+                  <button key={j.id_jogador} disabled={bloqueado} aria-pressed={escolhido || souEu}
                     onClick={() => { if (!euId) { setEuId(j.id_jogador); setErro(""); } else if (!souEu) { setVotado(j.id_jogador); setErro(""); } }}
                     style={{
                       display: "flex", alignItems: "center", gap: 11, padding: "11px 12px", borderRadius: 10,
@@ -166,7 +166,7 @@ function CraqueInner() {
               })}
             </div>
 
-            {erro && <div style={{ color: C.loss, fontSize: 13, marginTop: 12, textAlign: "center" }}>{erro}</div>}
+            {erro && <div role="alert" style={{ color: C.loss, fontSize: 13, marginTop: 12, textAlign: "center" }}>{erro}</div>}
 
             <button onClick={votar} disabled={enviando || !euId || !votado}
               style={{

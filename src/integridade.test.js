@@ -25,8 +25,10 @@ describe("versão consistente (bump completo)", () => {
   });
 
   test("links dos manuais apontam pra versão atual", () => {
-    expect(ler("src/admin/acompanhar.jsx")).toContain(`manualDoIdioma(idioma, "${versao}")`);
-    expect(ler("src/Conheca.jsx")).toContain(`manualDoIdioma(idioma, "${versao}")`);
+    // v1.98 (B11): versao do manual vem do APP_VERSION, sem hardcoded na tela
+    expect(ler("src/admin/acompanhar.jsx")).toContain("manualDoIdioma(idioma)");
+    expect(ler("src/Conheca.jsx")).toContain("manualDoIdioma(idioma)");
+    expect(ler("src/i18n.js")).toContain(`|| "${versao}"`);
     expect(ler("src/Super.jsx")).toContain("functions/v1/manual-super");
     expect(ler("src/Super.jsx")).not.toContain("manual-super.pdf");
     expect(fs.existsSync(path.join(process.cwd(), "public/manual-super.pdf"))).toBe(false);

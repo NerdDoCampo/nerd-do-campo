@@ -357,13 +357,13 @@ function SeletorTimes({ onSelect }) {
   const timesNormais  = useMemo(() => (times||[]).filter(t => !t.destaque), [times]);
 
   if (loading) return (
-    <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+    <div style={{ minHeight:"100dvh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
       <Spinner />
     </div>
   );
 
   return (
-    <div style={{ minHeight:"100vh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream }}>
+    <div style={{ minHeight:"100dvh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream }}>
       <header style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 24px", display:"flex", alignItems:"center", gap:16, height:68, boxShadow:"0 4px 20px #00000066" }}>
         <Logo size={42}/>
         <div>
@@ -659,6 +659,8 @@ function SeletorTimes({ onSelect }) {
             <span style={{ fontSize:14 }}>{t("home.hero.img_em_breve")}</span>
           </div>
           <div style={{ color:C.dim, fontSize:12, marginTop:14 }}>{t("home.lightbox.fechar")}</div>
+          <button type="button" aria-label={t("comum.fechar")} onClick={() => setImgAmpliada(null)}
+            style={{ marginTop:12, minWidth:44, minHeight:44, borderRadius:8, border:`1px solid ${C.gold}`, background:"none", color:C.gold, fontFamily:"inherit", fontWeight:800, cursor:"pointer" }}>✕</button>
         </div>
       )}
     </div>
@@ -1447,7 +1449,7 @@ function TimeApp({ time, onVoltar }) {
   ] : [<Spinner key="s"/>];
 
   return (
-    <div style={{ minHeight:"100vh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream, paddingBottom:70 }}>
+    <div style={{ minHeight:"100dvh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream, paddingBottom:70 }}>
 
       {/* Header compacto */}
       <header style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 12px", display:"flex", alignItems:"center", gap:10, height:56, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 24px #00000066" }}>
@@ -2021,9 +2023,9 @@ function AppConteudo() {
     sb(`config_sistema?chave=eq.sistema_manutencao&select=valor&limit=1`)
   );
 
-  if (loadManut || deepLink === "carregando") return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>{traduzirSalvo("shell.carregando")}</div>;
+  if (loadManut || deepLink === "carregando") return <div style={{minHeight:"100dvh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>{traduzirSalvo("shell.carregando")}</div>;
   if (erroManut) return (
-    <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",flexDirection:"column",gap:16,alignItems:"center",justifyContent:"center",fontFamily:"inherit",padding:24,textAlign:"center"}}>
+    <div style={{minHeight:"100dvh",background:C.bg,color:C.cream,display:"flex",flexDirection:"column",gap:16,alignItems:"center",justifyContent:"center",fontFamily:"inherit",padding:24,textAlign:"center"}}>
       <div role="alert">{traduzirSalvo("shell.erro_vinculo")}</div>
       <button onClick={() => window.location.reload()} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>{traduzirSalvo("shell.tentar_de_novo")}</button>
     </div>
@@ -2079,7 +2081,7 @@ function AppConteudo() {
 function TelaManutencao() {
   const { t } = useIdioma();
   return (
-    <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+    <div style={{ minHeight:"100dvh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
       <div style={{ textAlign:"center", maxWidth:420 }}>
         <div style={{ fontSize:64, marginBottom:20 }}>🔧</div>
         <div style={{ fontSize:26, fontWeight:800, color:C.cream, marginBottom:14, textTransform:"uppercase", letterSpacing:"0.06em" }}>

@@ -92,7 +92,7 @@ function ConfirmarInner() {
     finally { setEnviando(false); }
   }
 
-  const wrap = { minHeight:"100vh", background:C.bg, color:C.cream, fontFamily:"-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif", padding:"24px 16px" };
+  const wrap = { minHeight:"100dvh", background:C.bg, color:C.cream, fontFamily:"-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif", padding:"24px 16px" };
   const card = { maxWidth:560, margin:"0 auto", background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:"22px 20px" };
 
   if (loading) return <main id="conteudo" style={wrap}><div style={card} role="status" aria-live="polite">{t("comum.carregando")}</div></main>;
