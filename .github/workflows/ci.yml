@@ -51,7 +51,7 @@ jobs:
           PYEOF
       - uses: denoland/setup-deno@v2.0.2
         with:
-          deno-version: v2.1.4
+          deno-version: v2.9.9
       - name: Edge Functions (lint + tipos + recusas)
         run: |
           deno lint supabase/functions
