@@ -122,7 +122,7 @@ async function irParaAba(container, re) {
 
 describe("Super: login e dashboard com escrita (v1.93)", () => {
   const fetchOriginal = global.fetch;
-  beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
+  beforeEach(() => { window.history.replaceState(null, "", "/"); /* v1.101 URL limpa por teste */ sessionStorage.clear(); localStorage.clear(); });
   afterEach(() => { global.fetch = fetchOriginal; });
 
   test("senha errada: erro claro e continua no login", async () => {
@@ -168,7 +168,7 @@ describe("Super: login e dashboard com escrita (v1.93)", () => {
     await clicar(botao(container, /Destaque/));
     expect(escritas().filter(c => c.metodo === "PATCH")[1].corpo).toEqual({ destaque: true });
     // observação interna: clicar, digitar, sair do campo grava upsert
-    const celula = [...container.querySelectorAll("div")].find(d => d.textContent === "✏️ adicionar");
+    const celula = [...container.querySelectorAll("button")].find(d => d.textContent === "✏️ adicionar");
     await clicar(celula);
     const area = container.querySelector("textarea");
     digitar(area, "Time parceiro, cuidar bem");
@@ -213,7 +213,7 @@ describe("Super: login e dashboard com escrita (v1.93)", () => {
 
 describe("Super: abas gravando (v1.93)", () => {
   const fetchOriginal = global.fetch;
-  beforeEach(() => { mockFetch(); });
+  beforeEach(() => { window.history.replaceState(null, "", "/"); /* v1.101 URL limpa por teste */ mockFetch(); });
   afterEach(() => { global.fetch = fetchOriginal; });
 
   test("visão geral mostra arrecadação e saúde da base", async () => {

@@ -78,7 +78,7 @@ const show = () => {};
 
 describe("smoke v1.91 modulos do painel", () => {
   const fetchOriginal = global.fetch;
-  beforeEach(() => { mockFetch(); sessionStorage.clear(); localStorage.clear(); });
+  beforeEach(() => { window.history.replaceState(null, "", "/"); /* v1.101 URL limpa por teste */ mockFetch(); sessionStorage.clear(); localStorage.clear(); });
   afterEach(() => { global.fetch = fetchOriginal; });
 
   test("cadastros: jogadores, adversarios, campos, temporadas, posicoes, times internos", async () => {

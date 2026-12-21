@@ -71,8 +71,44 @@
     ],
     "rewrites": [
         {
-            "destination": "/",
-            "source": "/(.*)"
+            "source": "/admin",
+            "destination": "/"
+        },
+        {
+            "source": "/admin/:path*",
+            "destination": "/"
+        },
+        {
+            "source": "/super",
+            "destination": "/"
+        },
+        {
+            "source": "/super/:path*",
+            "destination": "/"
+        },
+        {
+            "source": "/conheca",
+            "destination": "/"
+        },
+        {
+            "source": "/conheca/:path*",
+            "destination": "/"
+        },
+        {
+            "source": "/confirmar",
+            "destination": "/"
+        },
+        {
+            "source": "/confirmar/:path*",
+            "destination": "/"
+        },
+        {
+            "source": "/craque",
+            "destination": "/"
+        },
+        {
+            "source": "/craque/:path*",
+            "destination": "/"
         }
     ]
 }

@@ -5,7 +5,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.100.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.101.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1228,7 +1228,7 @@ export function Toast({ msg, type, onClose }) {
       <span>{type === "error" ? "❌" : "✅"} {msg}</span>
       {onClose && (
         <button onClick={onClose} aria-label={t("comum.fechar_aviso")}
-          style={{ background: "none", border: "none", color: C.dim, fontSize: 16, cursor: "pointer", padding: 4, lineHeight: 1, flexShrink: 0 }}>
+          style={{ background: "none", border: "none", color: C.dim, fontSize: 16, cursor: "pointer", padding: 4, lineHeight: 1, flexShrink: 0, minWidth: 44, minHeight: 44 }}>
           ✕
         </button>
       )}

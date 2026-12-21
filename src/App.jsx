@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react"
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
 import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
+import { urlComParams, aplicarHistorico, ABAS_PUBLICAS, abaPublicaValida } from "./navegacao";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
 // ── Supabase ──────────────────────────────────────────────────
@@ -1413,16 +1414,32 @@ function Gols({ temporada }) {
 
 // ── APP PRINCIPAL ─────────────────────────────────────────────
 const TABS = [
-  { chave:"publico.tab_visao", icon:"📊" },
-  { chave:"publico.tab_calendario",  icon:"📅" },
-  { chave:"publico.tab_elenco",      icon:"👕" },
-  { chave:"publico.tab_estatisticas",icon:"📈" },
-  { chave:"publico.tab_gols",        icon:"⚽" },
+  { id:"visao", chave:"publico.tab_visao", icon:"📊" },
+  { id:"calendario", chave:"publico.tab_calendario",  icon:"📅" },
+  { id:"elenco", chave:"publico.tab_elenco",      icon:"👕" },
+  { id:"estatisticas", chave:"publico.tab_estatisticas",icon:"📈" },
+  { id:"gols", chave:"publico.tab_gols",        icon:"⚽" },
 ];
 
 function TimeApp({ time, onVoltar }) {
   const { t } = useIdioma();
-  const [tab, setTab] = useState(0);
+  // v1.101 (T-2): aba na URL (?aba=calendario) compartilhavel e com
+  // (replace: Voltar segue indo ao diretorio).
+  const [tab, setTab] = useState(() => {
+    try { return abaPublicaValida(new URLSearchParams(window.location.search).get("aba")); } catch (e) { return 0; }
+  });
+  function irAba(i) {
+    if (i === tab) return;
+    setTab(i);
+    try { aplicarHistorico("replace", urlComParams(window.location.href, { aba: i === 0 ? null : ABAS_PUBLICAS[i] })); } catch (e) { /* best-effort */ }
+  }
+  useEffect(() => {
+    const onPop = () => {
+      try { setTab(abaPublicaValida(new URLSearchParams(window.location.search).get("aba"))); } catch (e) { /* mantem */ }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const [toast, setToast] = useState("");
   const mostrarToast = (msg) => { setToast(msg); setTimeout(() => setToast(""), 3500); };
   const { data: temporadas } = useQuery(
@@ -1459,7 +1476,7 @@ function TimeApp({ time, onVoltar }) {
         <div style={{ flex:1, minWidth:0 }}>
           <h1 style={{ fontSize:13, fontWeight:800, textTransform:"uppercase", color:C.cream, lineHeight:1.1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", margin:0 }}>{time.nome}</h1>
         </div>
-        <button onClick={async()=>{ const url=`${window.location.origin}/?time=${time.id_time}`; try{ if(navigator.share){ await navigator.share({title:time.nome,text:t("publico.compartilhar_texto",{nome:time.nome}),url}); mostrarToast(t("publico.compartilhado")); } else { await navigator.clipboard.writeText(url); mostrarToast(t("publico.link_copiado")); } }catch(e){ if(e?.name!=="AbortError") mostrarToast(t("publico.compartilhar_erro")); } }}
+        <button onClick={async()=>{ const url=`${window.location.origin}/?time=${time.id_time}${tab>0?`&aba=${ABAS_PUBLICAS[tab]}`:""}`; try{ if(navigator.share){ await navigator.share({title:time.nome,text:t("publico.compartilhar_texto",{nome:time.nome}),url}); mostrarToast(t("publico.compartilhado")); } else { await navigator.clipboard.writeText(url); mostrarToast(t("publico.link_copiado")); } }catch(e){ if(e?.name!=="AbortError") mostrarToast(t("publico.compartilhar_erro")); } }}
           style={{flexShrink:0,background:"none",border:`1px solid ${C.gold}`,borderRadius:8,color:C.gold,fontFamily:"inherit",fontWeight:700,fontSize:11,padding:"6px 10px",cursor:"pointer"}}>{t("publico.compartilhar")}</button>
         {(temporadas||[]).length > 0 && (
           <select aria-label={t("comum.selecionar_temporada")}
@@ -1490,7 +1507,7 @@ function TimeApp({ time, onVoltar }) {
       {/* Menu inferior fixo */}
       <nav aria-label={t("header.menu_principal")} style={{ position:"fixed", bottom:0, left:0, right:0, background:"#091F15", borderTop:`2px solid ${C.gold}`, display:"flex", zIndex:100, boxShadow:"0 -4px 20px #00000066", paddingBottom:"env(safe-area-inset-bottom)" }}>
         {TABS.map((aba,i) => (
-          <button key={aba.chave} onClick={()=>setTab(i)} aria-current={tab===i ? "page" : undefined} style={{
+          <button key={aba.chave} onClick={()=>irAba(i)} aria-current={tab===i ? "page" : undefined} style={{
             flex:1, background:"transparent",
             color: tab===i ? C.gold : C.dim,
             border:"none", padding:"8px 4px 10px",
@@ -2002,11 +2019,38 @@ function AppConteudo() {
   const [deepLink, setDeepLink] = useState(() => {
     try { return new URLSearchParams(window.location.search).get("time") ? "carregando" : null; } catch(e) { return null; }
   });
+  // v1.101 (T-2): selecionar time empilha no historico (Voltar volta
+  // ao diretorio, nao sai do site); cache p/ Avancar reabrir sem rede.
+  const timesCacheRef = useRef({});
+  const empurrouTimeRef = useRef(false);
+  function buscarTimePublico(id) {
+    sb(`time?id_time=eq.${encodeURIComponent(id)}&publico=eq.true&interno=eq.false&status=neq.Inativo&select=id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,interno,destaque,id_subtipo,raio_busca_km,modo_gol&limit=1`)
+      .then(r=>{ if(r?.[0]) { timesCacheRef.current[r[0].id_time] = r[0]; setTimeSel(r[0]); setDeepLink(null); } else { setTimeSel(null); setDeepLink("nao-encontrado"); } })
+      .catch(()=>setDeepLink("erro-rede")); // v1.86: rede != não encontrado
+  }
+  function selecionarTime(tm) {
+    if (tm?.id_time) timesCacheRef.current[tm.id_time] = tm;
+    setTimeSel(tm); setDeepLink(null);
+    try { empurrouTimeRef.current = aplicarHistorico("push", urlComParams(window.location.href, { time: tm?.id_time, aba: null, cadastro: null })); } catch (e) { empurrouTimeRef.current = false; }
+  }
+  function voltarDiretorio() {
+    if (empurrouTimeRef.current) { empurrouTimeRef.current = false; window.history.back(); return; }
+    setTimeSel(null);
+    try { aplicarHistorico("replace", urlComParams(window.location.href, { time: null, aba: null })); } catch (e) { /* best-effort */ }
+  }
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("time");
-    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&publico=eq.true&interno=eq.false&status=neq.Inativo&select=id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,interno,destaque,id_subtipo,raio_busca_km,modo_gol&limit=1`)
-      .then(r=>{ if(r?.[0]) { setTimeSel(r[0]); setDeepLink(null); } else setDeepLink("nao-encontrado"); })
-      .catch(()=>setDeepLink("erro-rede")); // v1.86: rede != não encontrado
+    if (id && !timeSel) buscarTimePublico(id);
+    const onPop = () => {
+      empurrouTimeRef.current = false;
+      const pid = new URLSearchParams(window.location.search).get("time");
+      if (!pid) { setTimeSel(null); setDeepLink(null); return; }
+      const emCache = timesCacheRef.current[pid];
+      if (emCache) { setTimeSel(emCache); setDeepLink(null); }
+      else { setDeepLink("carregando"); buscarTimePublico(pid); }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
     // eslint-disable-next-line
   }, []);
   useEffect(() => {
@@ -2016,8 +2060,12 @@ function AppConteudo() {
     // na home sem abrir o cadastro.
     const querCadastro = !timeSel && new URLSearchParams(window.location.search).get("cadastro") === "1";
     const idDeep = !timeSel && deepLink ? new URLSearchParams(window.location.search).get("time") : null;
-    const url = timeSel ? `${window.location.pathname}?time=${timeSel.id_time}` : idDeep ? `${window.location.pathname}?time=${encodeURIComponent(idDeep)}` : querCadastro ? `${window.location.pathname}?cadastro=1` : window.location.pathname;
-    window.history.replaceState(null,"",url);
+    // v1.101: replace so normaliza (preserva ?aba=); quem empilha e
+    // selecionarTime/irAba. URL identica nao escreve (dedup).
+    if (timeSel) aplicarHistorico("replace", urlComParams(window.location.href, { time: timeSel.id_time, cadastro: null }));
+    else if (idDeep) aplicarHistorico("replace", urlComParams(window.location.href, { time: idDeep }));
+    else if (querCadastro) aplicarHistorico("replace", urlComParams(window.location.href, { cadastro: 1, time: null, aba: null }));
+    else aplicarHistorico("replace", urlComParams(window.location.href, { time: null, aba: null }));
   }, [timeSel, deepLink]);
   const { data: manut, loading: loadManut, error: erroManut } = useQuery(() =>
     sb(`config_sistema?chave=eq.sistema_manutencao&select=valor&limit=1`)
@@ -2073,7 +2121,7 @@ function AppConteudo() {
           .form-grid-2, .form-grid-3, .form-grid-auto{grid-template-columns:1fr !important;}
         }
       `}</style>
-      {timeSel ? <TimeApp time={timeSel} onVoltar={() => setTimeSel(null)} /> : <SeletorTimes onSelect={setTimeSel} />}
+      {timeSel ? <TimeApp key={timeSel.id_time} time={timeSel} onVoltar={voltarDiretorio} /> : <SeletorTimes onSelect={selecionarTime} />}
     </>);
 }
 

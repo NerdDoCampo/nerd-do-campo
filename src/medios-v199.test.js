@@ -27,7 +27,8 @@ describe("M1/M2 alvo de toque idioma e switches", () => {
 describe("M3 grafico mes a mes acessivel", () => {
   test("valores em tabela sr-only com caption e escopos", () => {
     const fin = ler("src/admin/financeiro.jsx");
-    expect(fin).toContain('className="sr-only"');
+    // v1.101: tabela do grafico recolhivel (sr-only fechada) em GraficoMensal
+    expect(fin).toContain('"sr-only grafico-valores"');
     expect(fin).toContain('<caption>{tr("relfin.mes_a_mes")}</caption>');
     expect(fin).toContain('scope="row"');
   });
@@ -37,9 +38,11 @@ describe("M4 Admin com modulo na URL", () => {
   test("init de ?modulo= validado, pushState e popstate", () => {
     const adm = ler("src/Admin.jsx");
     expect(adm).toContain('get("modulo")');
-    expect(adm).toContain("window.history.pushState");
+    // v1.101: push centralizado em navegacao.js (irPara/aplicarHistorico)
+    expect(adm).toContain("irPara");
+    expect(ler("src/navegacao.js")).toContain("pushState");
     expect(adm).toContain('addEventListener("popstate"');
-    expect(adm).toContain("validos.includes(m) ? m : \"inicio\"");
+    expect(adm).toContain("validos.includes(m)"); // v1.101: + fallback partida/nova
   });
 });
 
@@ -62,7 +65,8 @@ describe("M6 offline", () => {
   });
   test("aviso de sem conexao em qualquer rota, i18n nos 3", () => {
     expect(ler("src/index.js")).toContain("AvisoOffline");
-    expect(ler("src/index.js")).toContain("comum.sem_conexao");
+    // v1.101: componente mora em offline.jsx
+    expect(ler("src/offline.jsx")).toContain("comum.sem_conexao");
     for (const dic of [PT, EN, ES]) {
       expect(dic["comum.sem_conexao"]).toBeTruthy();
       expect(dic["relfin.grafico_mes"]).toBeTruthy();

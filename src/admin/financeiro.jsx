@@ -511,6 +511,57 @@ export function CrudCaixa({ idTime, show, readOnly }) {
 // MÓDULO FINANCEIRO — Eventos (arrecadações)
 // ══════════════════════════════════════════════════════════════
 // ── Relatório Financeiro do time (para o admin) ──
+
+// v1.101 (T-3): grafico mes a mes com valor no toque/clique/foco
+// (antes so title/hover, invisivel no celular) + tabela visivel
+// recolhivel "ver valores" com os mesmos dados da sr-only da v1.99.
+// Fechada, a tabela segue sr-only (leitor de tela); aberta ou na
+// impressao, aparece de verdade.
+export function GraficoMensal({ porMes, maxMes, fm, fmtMesAno, tr }) {
+  const [sel, setSel] = useState(null);
+  const [verValores, setVerValores] = useState(false);
+  const selecionado = (porMes || []).find(([ma]) => ma === sel);
+  return (<>
+    <style>{`@media print{.grafico-valores{position:static !important;width:auto !important;height:auto !important;overflow:visible !important;clip:auto !important;white-space:normal !important;}}`}</style>
+    <div style={{ display:"flex", alignItems:"flex-end", gap:12, height:180, overflowX:"auto", paddingBottom:8 }}>
+      {porMes.map(([ma,v]) => (
+        <button key={ma} type="button"
+          aria-label={`${fmtMesAno(ma)}: ${tr("relfin.receita_tooltip", { valor: fm(v.rec) })}, ${tr("relfin.despesa_tooltip", { valor: fm(v.desp) })}`}
+          aria-pressed={sel === ma}
+          onClick={() => setSel(ma)} onFocus={() => setSel(ma)}
+          style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:4, minWidth:48, minHeight:44, background: sel === ma ? C.surf2 : "none", border:`1px solid ${sel === ma ? C.gold : "transparent"}`, borderRadius:8, cursor:"pointer", fontFamily:"inherit", padding:"4px 2px" }}>
+          <span style={{ display:"flex", alignItems:"flex-end", gap:3, height:140 }}>
+            <span title={tr("relfin.receita_tooltip", { valor: fm(v.rec) })} style={{ width:14, height:`${Math.max(2,(v.rec/maxMes)*140)}px`, background:C.win, borderRadius:"3px 3px 0 0" }}/>
+            <span title={tr("relfin.despesa_tooltip", { valor: fm(v.desp) })} style={{ width:14, height:`${Math.max(2,(v.desp/maxMes)*140)}px`, background:C.loss, borderRadius:"3px 3px 0 0" }}/>
+          </span>
+          <span style={{ fontSize:11, color:C.dim }} className="txt-dim">{fmtMesAno(ma)}</span>
+        </button>
+      ))}
+    </div>
+    {selecionado && (
+      <div role="status" style={{ fontSize:13, color:C.cream, marginTop:6 }} className="txt-claro">
+        <strong>{fmtMesAno(selecionado[0])}</strong>{" · "}
+        <span style={{ color:C.win, fontWeight:700 }}>{tr("relfin.receita_tooltip", { valor: fm(selecionado[1].rec) })}</span>{" · "}
+        <span style={{ color:C.loss, fontWeight:700 }}>{tr("relfin.despesa_tooltip", { valor: fm(selecionado[1].desp) })}</span>
+      </div>
+    )}
+    <button type="button" className="no-print" aria-expanded={verValores} onClick={() => setVerValores(v => !v)}
+      style={{ marginTop:10, background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontWeight:700, fontSize:12, padding:"8px 14px", minHeight:44, cursor:"pointer" }}>
+      {tr(verValores ? "relfin.ocultar_valores" : "relfin.ver_valores")}
+    </button>
+    <table className={verValores ? "grafico-valores" : "sr-only grafico-valores"}
+      style={verValores
+        ? { width:"100%", borderCollapse:"collapse", fontSize:13, marginTop:12, color:C.cream }
+        : { position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>
+      <caption>{tr("relfin.mes_a_mes")}</caption>
+      <thead><tr><th scope="col" style={{ textAlign:"left", padding:"6px 8px" }}>{tr("relfin.grafico_mes")}</th><th scope="col" style={{ textAlign:"right", padding:"6px 8px" }}>{tr("comum.receitas")}</th><th scope="col" style={{ textAlign:"right", padding:"6px 8px" }}>{tr("comum.despesas")}</th></tr></thead>
+      <tbody>{porMes.map(([ma,v]) => (
+        <tr key={ma}><th scope="row" style={{ textAlign:"left", padding:"6px 8px" }}>{fmtMesAno(ma)}</th><td style={{ textAlign:"right", padding:"6px 8px" }}>{fm(v.rec)}</td><td style={{ textAlign:"right", padding:"6px 8px" }}>{fm(v.desp)}</td></tr>
+      ))}</tbody>
+    </table>
+  </>);
+}
+
 export function RelatorioFinanceiro({ idTime, show }) {
   const { t: tr, idioma } = useIdioma();
   const fm = (v) => fmtMoeda(v, idioma);
@@ -651,7 +702,7 @@ export function RelatorioFinanceiro({ idTime, show }) {
       {/* cabeçalho + ações */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", flexWrap:"wrap", gap:12, marginBottom:18 }}>
         <div>
-          <div style={{ fontSize:20, fontWeight:800, color:C.cream }} className="txt-claro">{tr("relfin.titulo")}</div>
+          <h2 style={{ fontSize:20, fontWeight:800, color:C.cream, margin:0 }} className="txt-claro">{tr("relfin.titulo")}</h2>
           <div style={{ fontSize:13, color:C.dim }} className="txt-dim">{nomeTime} · {labelPeriodo}</div>
         </div>
         <div style={{ display:"flex", gap:8 }} className="no-print">
@@ -718,27 +769,7 @@ export function RelatorioFinanceiro({ idTime, show }) {
       <Card style={{ padding:20, marginBottom:16 }} className="card-rel">
         <div style={{ fontSize:14, fontWeight:700, color:C.cream, marginBottom:16 }} className="txt-claro">{tr("relfin.mes_a_mes")}</div>
         {porMes.length === 0 ? <div style={{ color:C.dim, fontSize:13 }}>{tr("relfin.sem_lancamentos")}</div> : (
-          <div style={{ display:"flex", alignItems:"flex-end", gap:12, height:180, overflowX:"auto", paddingBottom:8 }}>
-            {porMes.map(([ma,v]) => (
-              <div key={ma} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:4, minWidth:48 }}>
-                <div style={{ display:"flex", alignItems:"flex-end", gap:3, height:140 }}>
-                  <div title={tr("relfin.receita_tooltip", { valor: fm(v.rec) })} style={{ width:14, height:`${Math.max(2,(v.rec/maxMes)*140)}px`, background:C.win, borderRadius:"3px 3px 0 0" }}/>
-                  <div title={tr("relfin.despesa_tooltip", { valor: fm(v.desp) })} style={{ width:14, height:`${Math.max(2,(v.desp/maxMes)*140)}px`, background:C.loss, borderRadius:"3px 3px 0 0" }}/>
-                </div>
-                <div style={{ fontSize:11, color:C.dim }} className="txt-dim">{fmtMesAno(ma)}</div>
-              </div>
-            ))}
-          </div>
-        )}
-        {/* v1.99 (M3): valores do grafico em tabela p/ leitor de tela/teclado/toque */}
-        {porMes.length > 0 && (
-          <table className="sr-only" style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>
-            <caption>{tr("relfin.mes_a_mes")}</caption>
-            <thead><tr><th scope="col">{tr("relfin.grafico_mes")}</th><th scope="col">{tr("comum.receitas")}</th><th scope="col">{tr("comum.despesas")}</th></tr></thead>
-            <tbody>{porMes.map(([ma,v]) => (
-              <tr key={ma}><th scope="row">{fmtMesAno(ma)}</th><td>{fm(v.rec)}</td><td>{fm(v.desp)}</td></tr>
-            ))}</tbody>
-          </table>
+          <GraficoMensal porMes={porMes} maxMes={maxMes} fm={fm} fmtMesAno={fmtMesAno} tr={tr} />
         )}
         <div style={{ display:"flex", gap:16, marginTop:10, fontSize:11, color:C.dim }} className="txt-dim">
           <span><span style={{ display:"inline-block", width:10, height:10, background:C.win, borderRadius:2, marginRight:5 }}/>{tr("comum.receitas")}</span>
