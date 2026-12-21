@@ -5,18 +5,37 @@
 // A SERVICE ROLE já vem no ambiente (SUPABASE_SERVICE_ROLE_KEY) — nada a configurar.
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
-};
-const json = (obj, status = 200)=>new Response(JSON.stringify(obj), {
-    status,
-    headers: {
-      ...CORS,
-      "Content-Type": "application/json"
-    }
-  });
+// v1.89 CORS restrito: so dominio oficial + dev. Origem estranha nao recebe
+// Access-Control-Allow-Origin (navegador bloqueia a leitura da resposta).
+const ORIGENS_OK = new Set([
+  "https://nerddocampo.com.br",
+  "https://www.nerddocampo.com.br",
+  "https://nerd-do-campo-dev.vercel.app",
+]);
+export function corsHeaders(req: Request): Record<string, string> {
+  const origem = req.headers.get("Origin") || "";
+  const h: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+    "Vary": "Origin",
+  };
+  if (ORIGENS_OK.has(origem)) h["Access-Control-Allow-Origin"] = origem;
+  return h;
+}
+const json = (req: Request, obj: unknown, status = 200) => new Response(JSON.stringify(obj), {
+  status,
+  headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+});
+export function validarEntradasAutocadastro(e: { nome_time: string; email: string; senha: string; telefone: string; hp: string; t0: number }, agora = Date.now()): { status: number; error: string } | null {
+  if (e.hp !== "") return { status: 400, error: "envio inválido" };
+  if (e.t0 && agora - e.t0 < 4000) return { status: 400, error: "envio muito rápido — tente novamente" };
+  if (e.nome_time.length < 3 || e.nome_time.length > 60) return { status: 400, error: "nome do time deve ter entre 3 e 60 caracteres" };
+  if (e.email === "vemtestar@nerddocampo.com.br") return { status: 403, error: "e-mail reservado para a demonstração" };
+  if (!/^\S+@\S+\.\S+$/.test(e.email) || e.email.length > 120) return { status: 400, error: "e-mail inválido" };
+  if (e.senha.length < 8 || e.senha.length > 72) return { status: 400, error: "a senha deve ter pelo menos 8 caracteres" };
+  if (e.telefone.length < 10 || e.telefone.length > 13) return { status: 400, error: "telefone inválido — informe DDD + número" };
+  return null;
+}
 const MODULOS = [
   "inicio",
   "app",
@@ -32,19 +51,17 @@ const MODULOS = [
   "eventos",
   "tiposmov"
 ];
-Deno.serve(async (req)=>{
-  if (req.method === "OPTIONS") return new Response("ok", {
-    headers: CORS
-  });
-  if (req.method !== "POST") return json({
+export async function handler(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
+  if (req.method !== "POST") return json(req, {
     success: false,
     error: "método inválido"
   }, 405);
-  let body;
+  let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch  {
-    return json({
+    return json(req, {
       success: false,
       error: "corpo inválido"
     }, 400);
@@ -64,35 +81,9 @@ Deno.serve(async (req)=>{
   const t0 = Number(body.t0) || 0; // timestamp do carregamento do form
   const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "desconhecido";
   // ── Validações de servidor (nunca confiar no front) ──────────────────────
-  if (hp !== "") return json({
-    success: false,
-    error: "envio inválido"
-  }, 400); // bot
-  if (t0 && Date.now() - t0 < 4000) return json({
-    success: false,
-    error: "envio muito rápido — tente novamente"
-  }, 400); // bot
-  if (nome_time.length < 3 || nome_time.length > 60) return json({
-    success: false,
-    error: "nome do time deve ter entre 3 e 60 caracteres"
-  }, 400);
-  if (email === "vemtestar@nerddocampo.com.br") return json({
-    success: false,
-    error: "e-mail reservado para a demonstração"
-  }, 403);
-  if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 120) return json({
-    success: false,
-    error: "e-mail inválido"
-  }, 400);
-  if (senha.length < 6 || senha.length > 72) return json({
-    success: false,
-    error: "a senha deve ter pelo menos 6 caracteres"
-  }, 400);
-  if (telefone.length < 10 || telefone.length > 13) return json({
-    success: false,
-    error: "telefone inválido — informe DDD + número"
-  }, 400);
-  const admin = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), {
+  const erroValidacao = validarEntradasAutocadastro({ nome_time, email, senha, telefone, hp, t0 });
+  if (erroValidacao) return json(req, { success: false, error: erroValidacao.error }, erroValidacao.status);
+  const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
     auth: {
       persistSession: false
     }
@@ -115,7 +106,7 @@ Deno.serve(async (req)=>{
   // v1.85: fallback com teto — dedupe por e-mail/24h, 3 pendentes/dia por IP,
   // 20 pendentes/dia no total. Acima do teto não grava nem dispara e-mail do
   // trigger, mas a resposta é a mesma (genérica, sem confirmar nada).
-  const cairNoFallback = async (motivo)=>{
+  const cairNoFallback = async (motivo: string)=>{
     const umDiaAtrasFb = new Date(Date.now() - 86400_000).toISOString();
     const { count: pendEmail } = await admin.from("solicitacao_time")
       .select("id", { count: "exact", head: true })
@@ -133,13 +124,13 @@ Deno.serve(async (req)=>{
         status: "pendente"
       });
     }
-    return json({
+    return json(req, {
       success: true,
       fallback: true,
       motivo
     });
   };
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
   const authUrl = Deno.env.get("SUPABASE_URL") + "/auth/v1/token?grant_type=password";
   try {
     // ── Kill-switch ─────────────────────────────────────────────────────────
@@ -156,20 +147,20 @@ Deno.serve(async (req)=>{
     const { data: tentativa, error: errTentativa } = await admin
       .rpc("registrar_tentativa_autocadastro", { p_email: email, p_ip: ip });
     if (errTentativa) {
-      return json({
+      return json(req, {
         success: false,
         error: "não foi possível concluir agora — tente novamente em alguns minutos"
       }, 503);
     }
     if (!tentativa?.permitido) {
-      return json({
+      return json(req, {
         success: false,
         error: "muitas tentativas — aguarde um pouco e tente novamente"
       }, 429);
     }
     // ── Criar a conta — ou VINCULAR, se o e-mail já existir e a senha bater ──
     // (caso multi-time: um admin logado criando o 2º time com o mesmo e-mail)
-    let user_id;
+    let user_id: string;
     let usuarioNovo = true;
     const { data: novoUser, error: errUser } = await admin.auth.admin.createUser({
       email,
@@ -181,7 +172,7 @@ Deno.serve(async (req)=>{
     } else {
       const msg = String(errUser?.message || "");
       if (!/already|registered|exists/i.test(msg)) {
-        return json({
+        return json(req, {
           success: false,
           error: "não foi possível concluir agora — tente novamente em alguns minutos"
         }, 500);
@@ -199,7 +190,7 @@ Deno.serve(async (req)=>{
         })
       }).then((r)=>r.json()).catch(()=>({}));
       if (!login?.user?.id) {
-        return json({
+        return json(req, {
           success: false,
           error: "Não foi possível concluir com esses dados. Confira o e-mail e a senha: se você já usa o Nerd do Campo, a senha precisa ser a mesma da sua conta — ou recupere a senha em nerddocampo.com.br/admin."
         }, 409);
@@ -208,21 +199,21 @@ Deno.serve(async (req)=>{
       usuarioNovo = false; // dono confirmado: o time novo será vinculado à conta existente
     }
     // Daqui pra baixo, qualquer falha limpa SÓ o que esta chamada criou
-    let idTimeCriado = null;
-    const desfazer = async (etapa, detalhe)=>{
+    let idTimeCriado: number | null = null;
+    const desfazer = async (etapa: string, detalhe: string)=>{
       try {
         if (idTimeCriado) await admin.from("time").delete().eq("id_time", idTimeCriado);
       } catch { /* best-effort */ }
       try {
         if (usuarioNovo) await admin.auth.admin.deleteUser(user_id);
       } catch { /* best-effort */ }
-      return json({
+      return json(req, {
         success: false,
         error: `falha ao criar o time (${etapa}): ${detalhe}`
       }, 500);
     };
     // ── Parâmetros do tipo + raio padrão (paridade com a aprovação manual) ──
-    let paramsTipo = {};
+    let paramsTipo: Record<string, unknown> = {};
     const idTipoParams = id_subtipo || id_tipo;
     if (idTipoParams) {
       const { data: tt } = await admin.from("tipo_time").select("numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos").eq("id_tipo_time", idTipoParams).limit(1);
@@ -294,14 +285,15 @@ Deno.serve(async (req)=>{
         } catch { /* aviso nunca derruba o cadastro */ }
       }
     }
-    return json({
+    return json(req, {
       success: true,
       id_time
     });
-  } catch (e) {
-    return json({
+  } catch (e) { const _e = e as Error;
+    return json(req, {
       success: false,
-      error: "erro inesperado: " + String(e?.message || e)
+      error: "erro inesperado: " + String(_e?.message || e)
     }, 500);
   }
-});
+}
+if (import.meta.main) Deno.serve((req) => handler(req));

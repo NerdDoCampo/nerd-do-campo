@@ -296,7 +296,9 @@ describe("porta de entrada (v1.87)", () => {
 describe("bateria dev (v1.87.1)", () => {
   test("cards de recurso da home abrem por teclado", () => {
     const app = ler("src/App.jsx");
-    expect(app).toContain('aria-label={`${tit} — ${t("home.hero.ampliar")}`}');
+    // v1.89: so card COM imagem e botao (sem captura = placeholder honesto);
+    // comportamento provado em entradas.test.js/telas-acessiveis.test.js
+    expect(app).toContain('role={img ? "button" : undefined}');
     expect(app).toContain('e.key === "Enter" || e.key === " "');
   });
   test("visao publica: pode_modulo executavel pelo anon (fail-closed)", () => {
@@ -313,7 +315,7 @@ describe("bateria dev (v1.87.1)", () => {
 });
 
 describe("fechamento (v1.88)", () => {
-  test("fallback de banco so no dominio oficial, fail-closed fora dele", () => {
+  test("sem fallback de banco embutido, fail-closed total (v1.89)", () => {
     const arquivos = ["src/App.jsx","src/Conheca.jsx","src/Confirmar.jsx","src/Craque.jsx",
       "src/RecuperarSenha.jsx","src/Super.jsx","src/admin/compartilhado.jsx","src/index.js"];
     for (const a of arquivos) {
@@ -321,9 +323,10 @@ describe("fechamento (v1.88)", () => {
       expect(ler(a)).toContain("supabaseConfig");
     }
     const cfg = ler("src/supabaseConfig.js");
-    expect(cfg).toContain("HOST_OFICIAL");
-    expect(cfg).toContain('"nerddocampo.com.br"');
-    expect(cfg).toContain("process.env.REACT_APP_SUPABASE_URL || FALLBACK_URL");
+    expect(cfg).not.toContain("FALLBACK");
+    expect(cfg).not.toContain("nxztffulmvohduvudbhg");
+    expect(cfg).not.toMatch(/eyJ[A-Za-z0-9_-]{20,}/);
+    expect(cfg).toContain("process.env.REACT_APP_SUPABASE_URL");
     expect(cfg).toContain("SUPABASE_CONFIGURADO");
   });
   test("contrato CI exige definicao real e cobre embed/rpc helper", () => {

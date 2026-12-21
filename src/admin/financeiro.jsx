@@ -50,7 +50,7 @@ export function CrudTiposMov({ idTime, show, readOnly }) {
           {lista.map((item,i) => (
             <tr key={item.id_tipo_movimento} style={{ background:i%2===0?C.surface:C.bg, opacity: item.status==="Inativo"?0.5:1 }}>
               <td style={{ padding:"10px 16px", fontWeight:600, color:C.cream }}>
-                {nomeTipoMovExibicao(tr, item.descricao)} {item.status==="Inativo" && <span style={{ fontSize:10, color:C.dim }}>{tr("tiposmov.inativo_tag")}</span>}
+                {nomeTipoMovExibicao(tr, item.descricao)} {item.status==="Inativo" && <span style={{ fontSize:11, color:C.dim }}>{tr("tiposmov.inativo_tag")}</span>}
               </td>
               <td style={{ padding:"10px 16px", textAlign:"right", display:"flex", gap:6, justifyContent:"flex-end" }}>
                 {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }} onClick={()=>abrirEditar(item)}>{tr("comum.editar")}</Btn>}
@@ -376,14 +376,14 @@ export function CrudCaixa({ idTime, show, readOnly }) {
           <span style={{ marginLeft:"auto", color:C.dim, fontSize:11, textTransform:"none", fontWeight:400 }}>{tr("caixa.toque_abrir_fechar")}</span>
         </summary>
         <div style={{ marginBottom:12, marginTop:12 }}>
-          <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.buscar_obs")}</div>
+          <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.buscar_obs")}</div>
           <input type="text" value={buscaObs} onChange={e=>setBuscaObs(e.target.value)}
             placeholder={tr("caixa.buscar_obs_ph")} aria-label={tr("caixa.buscar_obs")}
             style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"9px 12px" }}/>
         </div>
         <div style={{ display:"flex", gap:12, flexWrap:"wrap", alignItems:"flex-end" }}>
           <div style={{ minWidth:130 }}>
-            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.receita_despesa")}</div>
+            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.receita_despesa")}</div>
             <select value={filtroNatureza} aria-label={tr("caixa.receita_despesa")} onChange={e=>{ setFiltroNatureza(e.target.value); setFiltroTipo("todos"); }}
               style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}>
               <option value="todas">{tr("caixa.ambos")}</option>
@@ -392,7 +392,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
             </select>
           </div>
           <div style={{ minWidth:170 }}>
-            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.tipo_movimento")}</div>
+            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.tipo_movimento")}</div>
             <select value={filtroTipo} aria-label={tr("caixa.tipo_movimento")} onChange={e=>setFiltroTipo(e.target.value)}
               style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}>
               <option value="todos">{tr("caixa.todos_tipos")}</option>
@@ -400,7 +400,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
             </select>
           </div>
           <div style={{ minWidth:160 }}>
-            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.temporada_eventos")}</div>
+            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.temporada_eventos")}</div>
             <select value={filtroTemporada} aria-label={tr("caixa.temporada_eventos")} onChange={e=>setFiltroTemporada(e.target.value)}
               style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}>
               <option value="todas">{tr("comum.todas")}</option>
@@ -408,12 +408,12 @@ export function CrudCaixa({ idTime, show, readOnly }) {
             </select>
           </div>
           <div>
-            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.de")}</div>
+            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.de")}</div>
             <input type="date" lang={localeAtual(idioma)} title={tr("comum.mostrar_seletor_datas")} aria-label={`${tr("caixa.de")} (${tr("comum.data_dia_mes_ano")})`} value={dataDe} onChange={e=>setDataDe(e.target.value)}
               style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}/>
           </div>
           <div>
-            <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.ate")}</div>
+            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.ate")}</div>
             <input type="date" lang={localeAtual(idioma)} title={tr("comum.mostrar_seletor_datas")} aria-label={`${tr("caixa.ate")} (${tr("comum.data_dia_mes_ano")})`} value={dataAte} onChange={e=>setDataAte(e.target.value)}
               style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}/>
           </div>
@@ -452,7 +452,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
             <tbody>
               {extrato.map((m,i) => (
                 <tr key={m.id_movimento} style={{ background:i%2===0?C.surface:C.bg }}>
-                  <td data-label={tr("comum.data")} style={{ padding:"10px 14px", color:C.dim, fontSize:12, whiteSpace:"nowrap" }}>{new Date(m.data_movimento+"T12:00:00").toLocaleDateString(localeAtual(idioma))}{String(m.data_movimento).slice(0,10) > hoje && <span style={{ marginLeft:6, fontSize:10, fontWeight:700, color:C.gold, border:`1px solid ${C.gold}66`, borderRadius:5, padding:"1px 5px", textTransform:"uppercase" }}>{tr("caixa.previsto_tag")}</span>}</td>
+                  <td data-label={tr("comum.data")} style={{ padding:"10px 14px", color:C.dim, fontSize:12, whiteSpace:"nowrap" }}>{new Date(m.data_movimento+"T12:00:00").toLocaleDateString(localeAtual(idioma))}{String(m.data_movimento).slice(0,10) > hoje && <span style={{ marginLeft:6, fontSize:11, fontWeight:700, color:C.gold, border:`1px solid ${C.gold}66`, borderRadius:5, padding:"1px 5px", textTransform:"uppercase" }}>{tr("caixa.previsto_tag")}</span>}</td>
                   <td className="td-titulo" style={{ padding:"10px 14px", color:C.cream, fontWeight:700 }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao) || "—"}</td>
                   <td data-label={tr("comum.origem")} style={{ padding:"10px 14px", color:C.dim, fontSize:12 }}>{origemLabel(m)}</td>
                   <td data-label={tr("comum.valor")} style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.natureza==="receita"?C.win:C.loss }}>
@@ -462,8 +462,8 @@ export function CrudCaixa({ idTime, show, readOnly }) {
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, maxWidth:160 }}>{m.observacao || "—"}</td>
                   <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, whiteSpace:"nowrap" }}>{m.registrado_por || "—"}</td>
                   <td className="td-acoes" style={{ padding:"10px 14px", whiteSpace:"nowrap" }}>{!readOnly && m.origem==="manual" && (<>
-                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setErroManual("");setModalManual("editar");}}>{tr("comum.editar")}</Btn>{" "}
-                    <Btn variant="secondary" style={{fontSize:10,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(tr("caixa.excluir_manual_confirma"), { perigoso:true, textoOk:tr("comum.excluir") })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), tr("caixa.nao_excluido")); show(tr("caixa.excluido")); reload(); }catch(e){ show(erroCaixaAmigavel(e, tr),"error"); } }}>{tr("comum.excluir")}</Btn>
+                    <Btn variant="secondary" style={{fontSize:11,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setErroManual("");setModalManual("editar");}}>{tr("comum.editar")}</Btn>{" "}
+                    <Btn variant="secondary" style={{fontSize:11,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(tr("caixa.excluir_manual_confirma"), { perigoso:true, textoOk:tr("comum.excluir") })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), tr("caixa.nao_excluido")); show(tr("caixa.excluido")); reload(); }catch(e){ show(erroCaixaAmigavel(e, tr),"error"); } }}>{tr("comum.excluir")}</Btn>
                   </>)}</td>
                 </tr>
               ))}
@@ -725,7 +725,7 @@ export function RelatorioFinanceiro({ idTime, show }) {
                   <div title={tr("relfin.receita_tooltip", { valor: fm(v.rec) })} style={{ width:14, height:`${Math.max(2,(v.rec/maxMes)*140)}px`, background:C.win, borderRadius:"3px 3px 0 0" }}/>
                   <div title={tr("relfin.despesa_tooltip", { valor: fm(v.desp) })} style={{ width:14, height:`${Math.max(2,(v.desp/maxMes)*140)}px`, background:C.loss, borderRadius:"3px 3px 0 0" }}/>
                 </div>
-                <div style={{ fontSize:10, color:C.dim }} className="txt-dim">{fmtMesAno(ma)}</div>
+                <div style={{ fontSize:11, color:C.dim }} className="txt-dim">{fmtMesAno(ma)}</div>
               </div>
             ))}
           </div>

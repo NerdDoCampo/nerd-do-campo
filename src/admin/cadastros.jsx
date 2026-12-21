@@ -48,7 +48,7 @@ export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{nomeExib}</span>
-                    {posTxt && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{posTxt}</span>}
+                    {posTxt && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{posTxt}</span>}
                     <span title={nomeForcaJ || undefined} style={{ color:C.gold, letterSpacing:"1px", fontSize:12 }}>{NIVEIS_FORCA[j.forca||2]?.estrelas || "⭐⭐"}</span>
                   </div>
                 </div>
@@ -63,14 +63,14 @@ export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar
               <div style={{ marginTop:12, paddingTop:12, borderTop:`1px solid ${C.border}`, display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(150px, 1fr))", gap:"8px 14px" }}>
                 {campos.map(([label, valor]) => (
                   <div key={label} style={{ minWidth:0 }}>
-                    <span style={{ fontSize:9, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{label}</span>
+                    <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{label}</span>
                     <span style={{ fontSize:13, color:C.cream, display:"block", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={String(valor)}>{valor}</span>
                   </div>
                 ))}
               </div>
               {/* Observações em largura cheia */}
               <div style={{ marginTop:8 }}>
-                <span style={{ fontSize:9, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{t("comum.observacoes")}</span>
+                <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{t("comum.observacoes")}</span>
                 <span style={{ fontSize:13, color: j.observacoes ? C.cream : C.dim, display:"block" }}>{j.observacoes || "—"}</span>
               </div>
             </Card>
@@ -646,8 +646,8 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{a.nome}</span>
-                    {a.cidade && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{a.cidade.nome}/{a.cidade.estado}</span>}
-                    {inativo && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativo")}</span>}
+                    {a.cidade && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{a.cidade.nome}/{a.cidade.estado}</span>}
+                    {inativo && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativo")}</span>}
                   </div>
                   {(a.campo?.nome || a.contato) && (
                     <div style={{ display:"flex", gap:14, flexWrap:"wrap", marginTop:4, fontSize:12, color:C.dim }}>
@@ -817,8 +817,8 @@ export function CrudCampos({ idTime, show, readOnly }) {
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{c.nome}</span>
-                    {c.cidade && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{c.cidade.nome}/{c.cidade.estado}</span>}
-                    {inativo && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativo")}</span>}
+                    {c.cidade && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{c.cidade.nome}/{c.cidade.estado}</span>}
+                    {inativo && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativo")}</span>}
                   </div>
                   {c.endereco && <div style={{ fontSize:12, color:C.dim, marginTop:4 }}>{c.endereco}</div>}
                   {c.link_local && <a href={c.link_local} target="_blank" rel="noopener noreferrer" style={{ fontSize:12, color:C.gold, marginTop:4, display:"inline-block", textDecoration:"none" }}>🔗 {t("comum.abrir_mapa")}</a>}
@@ -977,8 +977,8 @@ export function CrudTimesInternos({ idTime, show, readOnly }) {
                   <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{ti.nome}</span>
                     {inativo
-                      ? <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{tr("timesint.encerrado")}</span>
-                      : <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.win+"22", color:C.win, border:`1px solid ${C.win}` }}>{tr("comum.ativo")}</span>}
+                      ? <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{tr("timesint.encerrado")}</span>
+                      : <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.win+"22", color:C.win, border:`1px solid ${C.win}` }}>{tr("comum.ativo")}</span>}
                   </div>
                   <div style={{ fontSize:12, color:C.dim, marginTop:4 }}>
                     {inativo
@@ -1106,8 +1106,8 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
                       <div style={{ flex:1, minWidth:0 }}>
                         <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                           <span style={{ fontWeight:700, fontSize:15, color:C.cream }}>{nomePosicaoExibicao(t, p.nome)}</span>
-                          {mapaPosicoes[p.id_posicao_pai] && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{nomePosicaoExibicao(t, mapaPosicoes[p.id_posicao_pai])}</span>}
-                          {inativo && <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativa")}</span>}
+                          {mapaPosicoes[p.id_posicao_pai] && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{nomePosicaoExibicao(t, mapaPosicoes[p.id_posicao_pai])}</span>}
+                          {inativo && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativa")}</span>}
                         </div>
                         {p.descricao && <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{descricaoPosicaoExibicao(t, p.descricao)}</div>}
                       </div>
@@ -1309,7 +1309,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                       <span style={{ fontWeight:800, fontSize:17, color:C.gold }}>{t.nome}</span>
-                      {atual && <span style={{ fontSize:10, background:C.gold+"22", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>{tr("temporada.atual")}</span>}
+                      {atual && <span style={{ fontSize:11, background:C.gold+"22", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>{tr("temporada.atual")}</span>}
                       <span title={t.publico !== false ? tr("temporada.publica") : tr("temporada.privada")} style={{ fontSize:13 }}>{t.publico !== false ? "🌐" : "🔒"}</span>
                     </div>
                     <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>{fmt(t.data_inicio)} &nbsp;—&nbsp; {fmt(t.data_fim)}</div>
@@ -1326,7 +1326,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                         {uniformes.map((u,ui) => (
                           <div key={ui} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:4 }}>
                             <img src={u.url} alt={u.label} style={{ width:46, height:46, objectFit:"contain", background:C.surf2, borderRadius:8, border:`1px solid ${C.border}`, padding:3 }}/>
-                            <span style={{ fontSize:9, color:C.dim }}>{u.curto}</span>
+                            <span style={{ fontSize:11, color:C.dim }}>{u.curto}</span>
                           </div>
                         ))}
                       </div>
@@ -1335,7 +1335,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                       <div style={{ flex:1, minWidth:180, display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(130px, 1fr))", gap:"6px 14px" }}>
                         {comissao.map(([label,val]) => (
                           <div key={label} style={{ minWidth:0 }}>
-                            <span style={{ fontSize:9, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{label}</span>
+                            <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{label}</span>
                             <span style={{ fontSize:13, color:C.cream, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", display:"block" }} title={val}>{val}</span>
                           </div>
                         ))}
@@ -1379,7 +1379,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
                 <ImageUpload readOnly={readOnly} bucket="escudos" onUpload={url => set("escudo_url", url)} style={{ fontSize:11 }}/>
                 {form.escudo_url && !readOnly && <button onClick={() => set("escudo_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>}
-                <div style={{ fontSize:10, color:C.dim }}>{tr("temporada.escudo_opcional")}</div>
+                <div style={{ fontSize:11, color:C.dim }}>{tr("temporada.escudo_opcional")}</div>
               </div>
             </div>
 

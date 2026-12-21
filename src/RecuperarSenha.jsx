@@ -1,6 +1,6 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useState, useEffect } from "react";
-import { fetchComTimeout } from "./regras";
+import { fetchComTimeout, chaveErroAuth, senhaAceitavel } from "./regras";
 import { traduzirSalvo } from "./i18n";
 
 
@@ -38,7 +38,7 @@ export default function RecuperarSenha() {
 
   async function salvar() {
     setErro(null);
-    if (!senha || senha.length < 6) { setErro(traduzirSalvo("recuperar.senha_curta")); return; }
+    if (!senhaAceitavel(senha)) { setErro(traduzirSalvo("recuperar.senha_curta")); return; }
     if (senha !== confirma) { setErro(traduzirSalvo("recuperar.nao_coincidem")); return; }
     if (!token) { setErro(traduzirSalvo("recuperar.token_ausente")); return; }
 
@@ -55,11 +55,8 @@ export default function RecuperarSenha() {
         body: JSON.stringify({ password: senha }),
       });
       if (!res.ok) {
-        const txt = await res.text();
-        let msg = traduzirSalvo("recuperar.erro_redefinir");
-        try { const j = JSON.parse(txt); msg = j.msg || j.error_description || j.message || msg; } catch { /* best-effort: falha aqui não deve travar o fluxo */ }
-        if (res.status === 401 || res.status === 403) msg = traduzirSalvo("recuperar.link_expirou");
-        throw new Error(msg);
+        const txt = await res.text(); // cru so p/ classificar, nunca exibido
+        throw new Error(traduzirSalvo(chaveErroAuth(txt, res.status)));
       }
       // Se era senha provisória, a redefinição também baixa a marca de troca.
       try {

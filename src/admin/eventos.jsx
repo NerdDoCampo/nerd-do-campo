@@ -230,19 +230,19 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, marginBottom:8 }}>
                 <div>
-                  <div style={{ fontSize:10, color:C.dim, marginBottom:2 }}>{tr("eventos.vendidos")}</div>
+                  <div style={{ fontSize:11, color:C.dim, marginBottom:2 }}>{tr("eventos.vendidos")}</div>
                   <input key={`vend-${v.id_evento_vendedor}-${v.vendidos}-${v.status}`} type="number" min="0" step="1" disabled={travado} defaultValue={v.vendidos||0}
                     onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.vendidos||0)) atualizarCampo(v,"vendidos",n); }}
                     style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
                 </div>
                 <div>
-                  <div style={{ fontSize:10, color:C.dim, marginBottom:2 }}>{tr("eventos.meta_un")}</div>
+                  <div style={{ fontSize:11, color:C.dim, marginBottom:2 }}>{tr("eventos.meta_un")}</div>
                   <input key={`meta-${v.id_evento_vendedor}-${v.meta_unidades}-${v.status}`} type="number" min="0" step="1" disabled={travado} defaultValue={v.meta_unidades||0}
                     onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.meta_unidades||0)) atualizarCampo(v,"meta_unidades",n); }}
                     style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
                 </div>
                 <div>
-                  <div style={{ fontSize:10, color:C.dim, marginBottom:2 }}>{tr("eventos.complemento_rs")}</div>
+                  <div style={{ fontSize:11, color:C.dim, marginBottom:2 }}>{tr("eventos.complemento_rs")}</div>
                   <input key={`comp-${v.id_evento_vendedor}-${v.complemento}-${v.status}`} type="number" min="0" step="0.01" disabled={travado} defaultValue={v.complemento||0}
                     onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.complemento||0)) atualizarCampo(v,"complemento",n); }}
                     style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
@@ -419,7 +419,7 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
                 {ordenadas.map((l,i) => (
                   <tr key={l.v.id_evento_vendedor} style={{ background: i%2===0?C.surface:C.bg }} className="clr">
                     <td data-label={tr("eventos.vendedor")} className="clr td-titulo" style={{ padding:"8px 10px", color:C.cream, fontWeight:600 }}>
-                      {l.nome}{l.v.nome_convidado && <span style={{ fontSize:10, color:C.gold, marginLeft:5 }}>{tr("eventos.convidado_tag")}</span>}
+                      {l.nome}{l.v.nome_convidado && <span style={{ fontSize:11, color:C.gold, marginLeft:5 }}>{tr("eventos.convidado_tag")}</span>}
                     </td>
                     <td data-label={tr("eventos.vendidos")} className="clr" style={{ padding:"8px 10px", textAlign:"right", color:C.cream }}>{l.v.vendidos||0}</td>
                     <td data-label={tr("eventos.venda")} className="clr" style={{ padding:"8px 10px", textAlign:"right", color:C.dim }}>{fm(l.venda)}</td>
@@ -743,7 +743,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
             <Card key={ev.id_evento} style={{ padding:14, display:"flex", gap:13, opacity: encerrado ? 0.72 : 1 }}>
               {/* Tile de data */}
               <div style={{ width:52, flexShrink:0, borderRadius:10, overflow:"hidden", border:`1px solid ${C.border}`, textAlign:"center", alignSelf:"flex-start" }}>
-                <div style={{ background:C.gold, color:"#0B3D2E", fontSize:10, fontWeight:800, textTransform:"uppercase", padding:"2px 0", letterSpacing:"0.05em" }}>{d ? nomeMes(idioma, d.getMonth()+1, "short") : "—"}</div>
+                <div style={{ background:C.gold, color:"#0B3D2E", fontSize:11, fontWeight:800, textTransform:"uppercase", padding:"2px 0", letterSpacing:"0.05em" }}>{d ? nomeMes(idioma, d.getMonth()+1, "short") : "—"}</div>
                 <div style={{ background:C.surf2, color:C.cream, fontSize:22, fontWeight:800, padding:"5px 0 6px" }}>{d ? String(d.getDate()).padStart(2,"0") : "—"}</div>
               </div>
 
@@ -751,7 +751,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
                 {/* Nome + badge */}
                 <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                   <span style={{ fontSize:16, fontWeight:800, color:C.cream }}>{ev.nome}</span>
-                  <span style={{ fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:5, background:badge.bg, color:badge.cor, border:`1px solid ${badge.bd}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{badge.txt}</span>
+                  <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:badge.bg, color:badge.cor, border:`1px solid ${badge.bd}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{badge.txt}</span>
                 </div>
                 <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>
                   {ev.temporada?.nome || tr("comum.sem_temporada")}

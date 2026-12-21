@@ -92,7 +92,7 @@ function ConfirmarInner() {
   const card = { maxWidth:560, margin:"0 auto", background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:"22px 20px" };
 
   if (loading) return <div style={wrap}><div style={card} role="status" aria-live="polite">{t("comum.carregando")}</div></div>;
-  if (erro && !dados) return <div style={wrap}><div style={{ ...card, textAlign:"center" }}><div style={{ fontSize:34, marginBottom:10 }}>🔗</div><div style={{ color:C.loss, fontWeight:700 }}>{erro}</div></div></div>;
+  if (erro && !dados) return <div style={wrap}><div style={{ ...card, textAlign:"center" }}><div style={{ fontSize:34, marginBottom:10 }}>🔗</div><div role="alert" style={{ color:C.loss, fontWeight:700 }}>{erro}</div><p style={{ color:C.dim, fontSize:14, lineHeight:1.6 }}>{t("link.orientacao")}</p><div style={{ display:"flex", gap:10, justifyContent:"center", flexWrap:"wrap" }}><a href="/conheca" style={{ background:C.gold, color:"#0B3D2E", borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.conhecer")}</a><a href="/" style={{ border:`1px solid ${C.gold}`, color:C.gold, borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.ir_inicio")}</a></div></div></div>;
 
   const expirado = dados?.expirado || confirmacaoVencida(dados?.info?.quando);
   const jogadores = (dados?.jogadores || []).filter(j => !j.data_fim); // inativo fora da confirmação

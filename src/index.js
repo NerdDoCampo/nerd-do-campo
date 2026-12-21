@@ -1,7 +1,8 @@
 import { SUPABASE_URL as ERR_URL, SUPABASE_KEY as ERR_KEY, SUPABASE_CONFIGURADO } from './supabaseConfig';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { sanitizarTextoLog as _sanitizarTextoLog, urlSegura, rotaPermiteAnalytics } from './regras';
+import { sanitizarTextoLog as _sanitizarTextoLog, urlSegura, rotaPermiteAnalytics, classificarRota } from './regras';
+import { traduzirSalvo } from './i18n';
 // v1.52 performance: cada rota baixa só o seu pacote (React.lazy).
 // Antes era um bundle único: link de confirmação baixava Admin+Super.
 const App = React.lazy(() => import(/* webpackChunkName: "app" */ './App'));
@@ -15,16 +16,15 @@ const Conheca = React.lazy(() => import(/* webpackChunkName: "conheca" */ './Con
 // Detecção de rota inline (mesma regra dos ehLink* de cada tela) para não
 // importar os módulos só para decidir qual carregar.
 const ehLinkRecuperacao = () => { const h = window.location.hash || ''; return h.includes('type=recovery') && h.includes('access_token='); };
-const ehLinkConfirmacao = () => window.location.pathname.startsWith('/confirmar');
-const ehLinkCraque = () => window.location.pathname.startsWith('/craque');
-
 const path = window.location.pathname;
-const isAdmin = path.startsWith('/admin');
-const isSuper = path.startsWith('/super');
-const isConheca = path.startsWith('/conheca');
+const rota = classificarRota(path);
+const isAdmin = rota === 'admin';
+const isSuper = rota === 'super';
+const isConheca = rota === 'conheca';
 const isRecuperacao = ehLinkRecuperacao();
-const isConfirmacao = ehLinkConfirmacao();
-const isCraque = ehLinkCraque();
+const isConfirmacao = rota === 'confirmar';
+const isCraque = rota === 'craque';
+const is404 = rota === '404' && !ehLinkRecuperacao();
 
 // ── Monitor de erros ─────────────────────────────────────────────
 // Captura erros não tratados de TODOS os apps e grava em log_erro no
@@ -135,12 +135,35 @@ class ErroFatal extends React.Component {
   }
 }
 
+function Pagina404() {
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#F0E8D0', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", padding: 24, textAlign: 'center' }}>
+      <div style={{ fontSize: 54, marginBottom: 14 }}>🧭</div>
+      <h1 style={{ fontSize: 26, fontWeight: 800, margin: '0 0 10px' }}>{traduzirSalvo('rota404.titulo')}</h1>
+      <p style={{ fontSize: 15, color: '#A8C3B2', maxWidth: 440, lineHeight: 1.6, margin: '0 0 24px' }}>{traduzirSalvo('rota404.texto')}</p>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <a href="/" style={{ background: '#E8A020', color: '#0B3D2E', borderRadius: 10, fontWeight: 800, fontSize: 15, padding: '13px 28px', textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{traduzirSalvo('link.ir_inicio')}</a>
+        <a href="/conheca" style={{ background: 'none', border: '1px solid #E8A020', color: '#E8A020', borderRadius: 10, fontWeight: 800, fontSize: 15, padding: '13px 28px', textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{traduzirSalvo('link.conhecer')}</a>
+      </div>
+    </div>
+  );
+}
+// v1.89 skip-link: primeiro Tab pula menu/cabecalho direto pro conteudo.
+function SkipLink() {
+  return (
+    <a href="#conteudo" className="ndc-skip-link"
+      onClick={(e) => { const alvo = document.getElementById('conteudo'); if (alvo) { e.preventDefault(); alvo.setAttribute('tabIndex', '-1'); alvo.focus(); } }}>
+      {traduzirSalvo('comum.pular_conteudo')}
+    </a>
+  );
+}
+
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
     <ErroFatal>
       <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#8FAF9A', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontSize: 15, letterSpacing: '0.06em' }}><img src="/logo.webp" alt="" width="72" height="72" style={{ borderRadius: '50%', animation: 'pulse 1.2s ease-in-out infinite' }} />{_textoFatal().carregando}</div>}>
-        {isCraque ? <Craque /> : isConfirmacao ? <Confirmar /> : isRecuperacao ? <RecuperarSenha /> : isSuper ? <SuperApp /> : isAdmin ? <AdminApp /> : isConheca ? <Conheca /> : <App />}
+        <SkipLink />{is404 ? <Pagina404 /> : isCraque ? <Craque /> : isConfirmacao ? <Confirmar /> : isRecuperacao ? <RecuperarSenha /> : isSuper ? <SuperApp /> : isAdmin ? <AdminApp /> : isConheca ? <Conheca /> : <App />}
       </React.Suspense>
     </ErroFatal>
   </React.StrictMode>

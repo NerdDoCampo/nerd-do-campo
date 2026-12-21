@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
-import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco } from "./regras";
+import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
@@ -89,7 +89,7 @@ function BlocoDemo({ titulo, texto, rodape }) {
       <a href="/admin" style={{ display:"block", background:C.gold, color:"#0B3D2E", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, textAlign:"center", textDecoration:"none" }}>
         {t("publico.demo_abrir")}
       </a>
-      {rodape && <div style={{ fontSize:10.5, color:C.dim, marginTop:8, fontStyle:"italic", lineHeight:1.4 }}>{rodape}</div>}
+      {rodape && <div style={{ fontSize:11, color:C.dim, marginTop:8, fontStyle:"italic", lineHeight:1.4 }}>{rodape}</div>}
     </div>
   );
 }
@@ -280,7 +280,7 @@ function SeletorTimes({ onSelect }) {
   const [mostrarDemo, setMostrarDemo] = useState(false); // diretório nasce sem os [DEMO]
   const ehDemo = (tm) => /\[\s*demo\s*\]/i.test(String(tm?.nome||""));
 
-  const { data: allTimes, loading, error: erroTimes, reload: reloadTimes } = useQuery(() => sb(`time?select=id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol,temporada(id_temporada,nome,data_inicio,data_fim,publico)&publico=eq.true&order=nome.asc`));
+  const { data: allTimes, loading, error: erroTimes, reload: reloadTimes } = useQuery(() => sb(`time?select=id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,interno,destaque,id_subtipo,raio_busca_km,modo_gol,temporada(id_temporada,nome,data_inicio,data_fim,publico)&publico=eq.true&status=neq.Inativo&interno=eq.false&order=nome.asc`));
   // resolve apenas as cidades que os times realmente usam (poucas — evita o limite de 1000 do Brasil inteiro)
   const idsCidadesTimes = useMemo(() => {
     const ids = [...new Set((allTimes||[]).map(t => t.id_cidade_sede).filter(Boolean))];
@@ -326,7 +326,7 @@ function SeletorTimes({ onSelect }) {
     const raioNum = raioRef ? Number(raioRef) : null;
     const filtroRaioAtivo = cidadeRefObj && raioNum > 0 && cidadeRefObj.latitude != null && cidadeRefObj.longitude != null;
     return allTimes.filter(t => {
-      if (!mostrarDemo && ehDemo(t)) return false;
+      if (!timeVisivelDiretorio(t, mostrarDemo)) return false;
       if (buscaNome.trim() && !nomeNormalizado(t.nome).includes(nomeNormalizado(buscaNome))) return false;
       const tempsPublicas = (t.temporada||[]).filter(temp => temp.publico === true);
       if (!tempsPublicas.length) return false;
@@ -375,7 +375,7 @@ function SeletorTimes({ onSelect }) {
         </div>
       </header>
 
-      <main style={{ maxWidth:900, margin:"0 auto", padding:"48px 24px 60px" }}>
+      <main id="conteudo" style={{ maxWidth:900, margin:"0 auto", padding:"48px 24px 60px" }}>
         <div style={{ textAlign:"center", marginBottom:48 }}>
           {/* Logo em destaque */}
           <div style={{ display:"inline-block", position:"relative", marginBottom:24 }}>
@@ -407,10 +407,10 @@ function SeletorTimes({ onSelect }) {
             </div>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(125px, 1fr))", gap:14, marginBottom:30, maxWidth:760, marginLeft:"auto", marginRight:"auto" }}>
               {[
-                ["📅", t("home.hero.item1_tit"), t("home.hero.item1_desc"), "/recurso-estatisticas.webp"],
+                ["📅", t("home.hero.item1_tit"), t("home.hero.item1_desc"), null],
                 ["📋", t("home.hero.item2_tit"), t("home.hero.item2_desc"), "/recurso-presenca.webp"],
                 ["💰", t("home.hero.item3_tit"), t("home.hero.item3_desc"), "/recurso-financeiro.webp"],
-                ["🎟️", t("home.hero.item4_tit"), t("home.hero.item4_desc"), "/recurso-whatsapp.webp"],
+                ["🎟️", t("home.hero.item4_tit"), t("home.hero.item4_desc"), null],
                 ["🔒", t("home.hero.item5_tit"), t("home.hero.item5_desc"), "/recurso-privacidade.webp"],
               ].map(([ic, tit, desc, img]) => (
                 <div key={tit} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, padding:"18px 16px", textAlign:"left", display:"flex", flexDirection:"column", height:"100%" }}>
@@ -418,20 +418,20 @@ function SeletorTimes({ onSelect }) {
                   <div style={{ fontSize:14, fontWeight:800, color:C.gold, marginBottom:6 }}>{tit}</div>
                   <div style={{ fontSize:12, color:C.dim, lineHeight:1.5, marginBottom:12, flex:1 }}>{desc}</div>
                   {/* Miniatura clicável: mostra o print quando existir; senão, um placeholder */}
-                  <div role="button" tabIndex={0} aria-label={`${tit} — ${t("home.hero.ampliar")}`}
-                    onClick={() => setImgAmpliada({ src: img, titulo: tit })}
-                    onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setImgAmpliada({ src: img, titulo: tit }); } }}
+                  <div role={img ? "button" : undefined} tabIndex={img ? 0 : undefined} aria-label={img ? `${tit} — ${t("home.hero.ampliar")}` : undefined}
+                    onClick={() => { if (img) setImgAmpliada({ src: img, titulo: tit }); }}
+                    onKeyDown={e => { if (img && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setImgAmpliada({ src: img, titulo: tit }); } }}
                     onFocus={e => { e.currentTarget.style.outline = `2px solid ${C.gold}`; e.currentTarget.style.outlineOffset = "2px"; }}
                     onBlur={e => { e.currentTarget.style.outline = "none"; }}
                     style={{ position:"relative", borderRadius:8, overflow:"hidden", cursor:"pointer", border:`1px solid ${C.border}`, aspectRatio:"16/10", background:C.surf2 }}>
-                    <img src={img} alt={tit} loading="lazy" decoding="async"
+                    {img ? <img src={img} alt={tit} loading="lazy" decoding="async"
                       onError={e => { e.currentTarget.style.display="none"; e.currentTarget.nextSibling.style.display="flex"; }}
-                      style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/>
-                    <div style={{ display:"none", width:"100%", height:"100%", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:4, color:C.dim, fontSize:11, textAlign:"center", padding:8 }}>
+                      style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/> : null}
+                    <div style={{ display: img ? "none" : "flex", width:"100%", height:"100%", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:4, color:C.dim, fontSize:11, textAlign:"center", padding:8 }}>
                       <span style={{ fontSize:22, opacity:0.6 }}>{ic}</span>
                       <span>{t("home.hero.img_em_breve")}</span>
                     </div>
-                    <div style={{ position:"absolute", bottom:6, right:6, background:"#000000aa", color:C.cream, fontSize:10, padding:"2px 7px", borderRadius:6 }}>{t("home.hero.ampliar")}</div>
+                    <div style={{ position:"absolute", bottom:6, right:6, background:"#000000aa", color:C.cream, fontSize:11, padding:"2px 7px", borderRadius:6 }}>{t("home.hero.ampliar")}</div>
                   </div>
                 </div>
               ))}
@@ -499,7 +499,7 @@ function SeletorTimes({ onSelect }) {
                   <div style={{ fontSize:12, fontWeight:700, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em" }}>
                     {t("home.filtro.data.titulo")}
                   </div>
-                  <div style={{ fontSize:10, color:C.dim, marginTop:1 }}>
+                  <div style={{ fontSize:11, color:C.dim, marginTop:1 }}>
                     {dataRef
                       ? `${t("home.filtro.data.desc_ativo")} ${new Date(dataRef+'T12:00:00').toLocaleDateString(localeNerd())}`
                       : t("home.filtro.data.desc_vazio")}
@@ -535,7 +535,7 @@ function SeletorTimes({ onSelect }) {
                   <div style={{ fontSize:12, fontWeight:700, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em" }}>
                     {t("home.filtro.raio.titulo")}
                   </div>
-                  <div style={{ fontSize:10, color:C.dim, marginTop:1 }}>
+                  <div style={{ fontSize:11, color:C.dim, marginTop:1 }}>
                     {(cidadeRef && raioRef)
                       ? `${t("home.filtro.raio.desc_ativo")} ${raioRef} ${t("home.filtro.raio.desc_ativo_fim")}`
                       : t("home.filtro.raio.desc_vazio")}
@@ -693,7 +693,7 @@ function VisaoGeralTurma({ temporada }) {
   const RankTable = ({ cols, rows }) => (
     <Card style={{ padding:0, overflow:"hidden" }}>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
-        <thead><tr style={{ background:C.surf2 }}>{cols.map((c,i) => <th key={i} style={{ padding:"8px 10px", textAlign: i===0?"center":"left", fontSize:10, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{c}</th>)}</tr></thead>
+        <thead><tr style={{ background:C.surf2 }}>{cols.map((c,i) => <th key={i} style={{ padding:"8px 10px", textAlign: i===0?"center":"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{c}</th>)}</tr></thead>
         <tbody>{rows}</tbody>
       </table></div>
     </Card>
@@ -731,7 +731,7 @@ function VisaoGeralTurma({ temporada }) {
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
           <thead><tr style={{ background:C.surf2 }}>
-            {[t("publico.time"),"J","V","E","D",t("publico.gols"),t("publico.aprov_curto")].map((h,i) => <th key={i} style={{ padding:"8px 10px", textAlign:i===0?"left":"center", fontSize:10, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
+            {[t("publico.time"),"J","V","E","D",t("publico.gols"),t("publico.aprov_curto")].map((h,i) => <th key={i} style={{ padding:"8px 10px", textAlign:i===0?"left":"center", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
           </tr></thead>
           <tbody>
             {(aprov||[]).map(tm => (
@@ -855,8 +855,7 @@ function VisaoGeral({ temporada }) {
   const gs = jogadas.reduce((a,p) => a + (p.gols_sofridos||0), 0);
   const pts = v*3+e;
   const pct = jogadas.length > 0 ? Math.round((pts/(jogadas.length*3))*100) : 0;
-  const ultima  = [...jogadas].reverse()[0];
-  const proxima = (partidas||[]).find(p => p.cancelada !== "S" && p.gols_marcados === null);
+  const { ultima, proxima } = ultimaEProximaPartida(partidas, hojeLocalYMD());
   const maxGols   = topGols?.[0]?.gols_marcados || 1;
   const maxAssist = topAssist?.[0]?.assistencias || 1;
 
@@ -911,7 +910,7 @@ function VisaoGeral({ temporada }) {
                   <div key={u.label} style={{ textAlign:"center" }}>
                     <img src={u.url} alt={u.label}
                       style={{ width:110, height:110, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}`, display:"block", marginBottom:6 }}/>
-                    <div style={{ fontSize:10, color:C.dim }}>{u.label}</div>
+                    <div style={{ fontSize:11, color:C.dim }}>{u.label}</div>
                   </div>
                 ))}
               </div>
@@ -939,12 +938,12 @@ function VisaoGeral({ temporada }) {
           <SecTitle accent>{t("publico.ultimo_jogo")}</SecTitle>
           {ultima ? (<>
             <div style={{ fontSize:13, color:C.dim, marginBottom:4 }}>{fmtData(ultima.data)} · {ultima.em_casa==="S"?t("jogos.em_casa").replace("🏠 ",""):t("jogos.fora").replace("✈️ ","")}</div>
-            <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{ultima.adversario?.nome || t("publico.a_definir")}</div>
+            <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{ultima.adversario?.nome || t("publico.adversario_nao_informado")}</div>
             <div style={{ display:"flex", alignItems:"center", gap:12 }}>
               <span style={{ fontSize:32, fontWeight:800, color:C.gold }}>{ultima.gols_marcados} × {ultima.gols_sofridos}</span>
               <Badge {...resultado(ultima)}/>
             </div>
-            <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>🏟️ {ultima.campo?.nome}</div>
+            {ultima.campo?.nome && <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>🏟️ {ultima.campo.nome}</div>}
           </>) : <div style={{color:C.dim}}>{t("publico.nenhum_jogo")}</div>}
         </Card>
         <Card>
@@ -952,7 +951,7 @@ function VisaoGeral({ temporada }) {
           {proxima ? (<>
             <div style={{ fontSize:13, color:C.dim, marginBottom:4 }}>{fmtData(proxima.data)} · {fmtHora(proxima.data)} · {proxima.em_casa==="S"?t("jogos.em_casa").replace("🏠 ",""):t("jogos.fora").replace("✈️ ","")}</div>
             <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{proxima.adversario?.nome||t("publico.a_definir")}</div>
-            <div style={{ fontSize:12, color:C.dim }}>🏟️ {proxima.campo?.nome}</div>
+            {proxima.campo?.nome && <div style={{ fontSize:12, color:C.dim }}>🏟️ {proxima.campo.nome}</div>}
             <div style={{ marginTop:12, padding:"8px 14px", background:C.gold+"22", border:`1px solid ${C.gold}55`, borderRadius:8, display:"inline-block" }}>
               <span style={{ color:C.gold, fontWeight:700, fontSize:13 }}>⏰ {t("jogos.res_aguardando")}</span>
             </div>
@@ -1069,7 +1068,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                   }
                   <div style={{ minWidth:0 }}>
                     <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                    <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoExibicao(t, p.posicao?.nome)}</div>
+                    <div style={{ fontSize:11, color:C.dim }}>{nomePosicaoExibicao(t, p.posicao?.nome)}</div>
                   </div>
                   {p.capitao==="S" && <span title={t("publico.capitao")} style={{ fontSize:14, marginLeft:"auto" }}>©</span>}
                 </div>
@@ -1087,7 +1086,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
                     <div style={{ width:28, height:28, borderRadius:"50%", background:C.border, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:C.dim, fontSize:11, flexShrink:0 }}>{p.camisa}</div>
                     <div style={{ minWidth:0 }}>
                       <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                      <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoExibicao(t, p.posicao?.nome)}</div>
+                      <div style={{ fontSize:11, color:C.dim }}>{nomePosicaoExibicao(t, p.posicao?.nome)}</div>
                     </div>
                   </div>
                 ))}
@@ -1196,13 +1195,13 @@ function Elenco({ time, temporada }) {
           <div style={{ display:"flex", gap:24, flexWrap:"wrap" }}>
             {temporada.tecnico && (
               <div>
-                <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:2 }}>{t("publico.tecnico")}</div>
+                <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:2 }}>{t("publico.tecnico")}</div>
                 <div style={{ fontWeight:700, color:C.cream }}>{temporada.tecnico}</div>
               </div>
             )}
             {temporada.presidente && (
               <div>
-                <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:2 }}>{t("publico.presidente")}</div>
+                <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:2 }}>{t("publico.presidente")}</div>
                 <div style={{ fontWeight:700, color:C.cream }}>{temporada.presidente}</div>
               </div>
             )}
@@ -1469,7 +1468,7 @@ function TimeApp({ time, onVoltar }) {
       </header>
 
       {/* Conteúdo */}
-      <main style={{ maxWidth:1200, margin:"0 auto", padding:"12px 10px 20px" }}>
+      <main id="conteudo" style={{ maxWidth:1200, margin:"0 auto", padding:"12px 10px 20px" }}>
         {screens[tab]}
         {/* Assinatura */}
         <div style={{ textAlign:"center", padding:"24px 12px 8px", marginTop:16, borderTop:`1px solid ${C.border}` }}>
@@ -1487,7 +1486,7 @@ function TimeApp({ time, onVoltar }) {
             flex:1, background:"transparent",
             color: tab===i ? C.gold : C.dim,
             border:"none", padding:"8px 4px 10px",
-            fontFamily:"inherit", fontWeight:700, fontSize:9,
+            fontFamily:"inherit", fontWeight:700, fontSize:11,
             cursor:"pointer", textTransform:"uppercase",
             letterSpacing:"0.04em", display:"flex",
             flexDirection:"column", alignItems:"center", gap:3,
@@ -1622,7 +1621,7 @@ function ModalSolicitacao({ onClose }) {
     if (!form.email_responsavel.trim())  return t("cadastro.erro.email_obrig");
     if (!/\S+@\S+\.\S+/.test(form.email_responsavel)) return t("cadastro.erro.email_invalido");
     if (form.telefone && form.telefone.replace(/\D/g, "").length < 10) return t("cadastro.erro.telefone");
-    if ((form.senha||"").length < 6) return t("cadastro.erro.senha");
+    if (!senhaAceitavel(form.senha)) return t("cadastro.erro.senha");
     {
       if (!modoJogo) return t("cadastro.erro.modo_jogo");
       if (!form.id_tipo_time) return t("cadastro.erro.modalidade");
@@ -1687,7 +1686,7 @@ function ModalSolicitacao({ onClose }) {
         // Fluxo antigo assumiu (limite/kill-switch): solicitação registrada como pendente.
         setEnviado(true);
       } else {
-        throw new Error(data.error || t("cadastro.erro.generico"));
+        throw new Error(t(chaveErroAuth(data.error, res.status))); // v1.89 erro da Edge nunca cru na tela
       }
     } catch(e) { setErro(e.message); }
     finally { setSaving(false); }
@@ -1908,7 +1907,7 @@ function ModalSolicitacao({ onClose }) {
               <input type="email" value={form.email_responsavel} onChange={e => set("email_responsavel", e.target.value)}
                 placeholder={t("comum.email_ph")} autoComplete="email" inputMode="email"
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
-              <div style={{ fontSize:10, color:C.dim, marginTop:4 }}>{t("cadastro.email_acesso")}</div>
+              <div style={{ fontSize:11, color:C.dim, marginTop:4 }}>{t("cadastro.email_acesso")}</div>
             </div>
 
             <div>
@@ -1917,7 +1916,7 @@ function ModalSolicitacao({ onClose }) {
                 inputMode="numeric" maxLength={13}
                 placeholder={t("cadastro.telefone_ph")} autoComplete="tel"
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
-              <div style={{ fontSize:10, color:C.dim, marginTop:4 }}>{t("cadastro.telefone_justificativa")}</div>
+              <div style={{ fontSize:11, color:C.dim, marginTop:4 }}>{t("cadastro.telefone_justificativa")}</div>
             </div>
 
             <div>
@@ -1990,7 +1989,7 @@ function AppConteudo() {
   });
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("time");
-    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&publico=eq.true&status=neq.Inativo&select=id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,destaque,id_subtipo,raio_busca_km,modo_gol&limit=1`)
+    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&publico=eq.true&status=neq.Inativo&select=id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,interno,destaque,id_subtipo,raio_busca_km,modo_gol&limit=1`)
       .then(r=>{ if(r?.[0]) { setTimeSel(r[0]); setDeepLink(null); } else setDeepLink("nao-encontrado"); })
       .catch(()=>setDeepLink("erro-rede")); // v1.86: rede != não encontrado
     // eslint-disable-next-line
@@ -2044,7 +2043,7 @@ function AppConteudo() {
           .tabela-cards td{display:flex !important; align-items:center; justify-content:space-between;
             gap:12px; padding:6px 0 !important; border:none !important; text-align:right;
             white-space:normal !important; max-width:none !important; overflow-wrap:anywhere;}
-          .tabela-cards td::before{content:attr(data-label); font-size:10px; color:${C.dim};
+          .tabela-cards td::before{content:attr(data-label); font-size:11px; color:${C.dim};
             text-transform:uppercase; letter-spacing:0.06em; font-weight:700; text-align:left; flex-shrink:0;}
           .tabela-cards td:not([data-label])::before, .tabela-cards td[data-label=""]::before{content:none;}
           .tabela-cards td.td-titulo{font-size:16px; justify-content:flex-start;}

@@ -77,7 +77,7 @@ function CraqueInner() {
   const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: 24, width: "100%", maxWidth: 460 };
 
   if (loading) return <div style={wrap}><div style={{ marginTop: 80, color: C.dim }}>{t("comum.carregando")}</div></div>;
-  if (erro && !dados) return <div style={wrap}><div style={{ ...card, textAlign: "center", marginTop: 60 }}><div style={{ fontSize: 44, marginBottom: 12 }}>🔒</div><div style={{ fontSize: 16 }}>{erro}</div></div></div>;
+  if (erro && !dados) return <div style={wrap}><div style={{ ...card, textAlign: "center", marginTop: 60 }}><div style={{ fontSize: 44, marginBottom: 12 }}>🔒</div><div role="alert" style={{ fontSize: 16, fontWeight:700 }}>{erro}</div><p style={{ color:C.dim, fontSize:14, lineHeight:1.6 }}>{t("link.orientacao")}</p><div style={{ display:"flex", gap:10, justifyContent:"center", flexWrap:"wrap" }}><a href="/conheca" style={{ background:C.gold, color:"#0B3D2E", borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.conhecer")}</a><a href="/" style={{ border:`1px solid ${C.gold}`, color:C.gold, borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.ir_inicio")}</a></div></div></div>;
 
   const jogo = dados?.jogo || {};
   const elegiveis = dados?.elegiveis || [];
