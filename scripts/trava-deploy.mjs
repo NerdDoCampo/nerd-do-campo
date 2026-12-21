@@ -70,7 +70,10 @@ export function alertaPular(log, motivo) {
   log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
 }
 
-export async function main(env = process.env, buscar = buscarCheckRuns, log = console.log) {
+export async function main(env = process.env, buscar = buscarCheckRuns, log = console.log,
+                           opts = {}) {
+  const esperaMaxMs = opts.esperaMaxMs ?? ESPERA_MAX_MS;
+  const pollMs = opts.pollMs ?? POLL_MS;
   if (!env.VERCEL_ENV) { log("trava-deploy: sem VERCEL_ENV, constroi"); return 1; }
   if (env.VERCEL_ENV !== "production") { log("trava-deploy: preview, pula"); return 0; }
   if (env.TRAVA_DEPLOY === "off") { log("trava-deploy: desligada por TRAVA_DEPLOY=off"); return 1; }
@@ -87,15 +90,18 @@ export async function main(env = process.env, buscar = buscarCheckRuns, log = co
       if (acao === "build") return 1;
       if (acao === "pular") { alertaPular(log, motivo); return 0; }
     } catch (e) {
+      // v1.100: erro de API (rate limit 403 e o caso real, visto em
+      // 2026-12-21) NAO pula apos N tentativas — retenta com backoff
+      // ate a espera maxima, p/ a janela do rate limit virar e o CI
+      // terminar. So o timeout pula (fail-closed, com ALERTA).
       errosSeguidos++;
-      log(`trava-deploy: erro consultando GitHub (${e.message}), tentativa ${errosSeguidos}`);
-      if (errosSeguidos >= 5) { alertaPular(log, "API do GitHub inacessivel apos 5 tentativas (fail-closed; rate limit?)"); return 0; }
+      log(`trava-deploy: erro consultando GitHub (${e.message}), tentativa ${errosSeguidos}; retentando`);
     }
-    if (Date.now() - inicio >= ESPERA_MAX_MS) {
-      alertaPular(log, `timeout de ${ESPERA_MAX_MS / 60000}min esperando CI (fail-closed)`);
+    if (Date.now() - inicio >= esperaMaxMs) {
+      alertaPular(log, `timeout de ${Math.round(esperaMaxMs / 60000)}min esperando CI/API (fail-closed; rate limit sem token?)`);
       return 0;
     }
-    await dormir(POLL_MS);
+    await dormir(errosSeguidos ? Math.min(pollMs * 2 ** errosSeguidos, 5 * 60 * 1000) : pollMs);
   }
 }
 

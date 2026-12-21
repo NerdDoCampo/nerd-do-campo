@@ -68,3 +68,23 @@ test("v1.100: token opcional vira Authorization; sem token nao exige", async () 
   await buscarCheckRuns("abc", "", fetchFake);
   assert.equal(headers.Authorization, undefined);
 });
+
+test("v1.100: erro de API retenta ate o timeout, nao pula na 5a", async () => {
+  let chamadas = 0;
+  const linhas = [];
+  const r = await main(
+    { VERCEL_ENV: "production", VERCEL_GIT_COMMIT_SHA: "abc" },
+    async () => { chamadas++; throw new Error("GitHub API 403"); },
+    (s) => linhas.push(s),
+    { esperaMaxMs: 3000, pollMs: 5 });
+  assert.equal(r, 0);
+  assert.ok(chamadas > 5, `chamadas=${chamadas}`);
+  assert.ok(linhas.some((l) => l.includes("ALERTA DEPLOY PULADO")));
+  // erro transitorio depois verde: constroi
+  let n = 0;
+  const r2 = await main(
+    { VERCEL_ENV: "production", VERCEL_GIT_COMMIT_SHA: "abc" },
+    async () => { if (++n < 3) throw new Error("GitHub API 403"); return verde; },
+    () => {}, { esperaMaxMs: 5000, pollMs: 5 });
+  assert.equal(r2, 1);
+});
