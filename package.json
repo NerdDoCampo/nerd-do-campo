@@ -32,5 +32,8 @@
         "lines": 15
       }
     }
+  },
+  "overrides": {
+    "websocket-driver": "0.8.3"
   }
 }

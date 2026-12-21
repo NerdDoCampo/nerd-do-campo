@@ -65,12 +65,14 @@ begin
   -- wrappers: view com select anon precisa filtrar publico/aprovado
   select count(*) into n from pg_views v
    where v.schemaname='public'
-     and has_table_privilege('anon', ('public.'||quote_ident(v.viewname))::regclass, 'select')
+     and to_regclass('public.'||quote_ident(v.viewname)) is not null
+     and has_table_privilege('anon', to_regclass('public.'||quote_ident(v.viewname)), 'select')
      and v.definition not ilike '%publico%' and v.definition not ilike '%aprovado%';
   if n <> 0 then raise exception 'views anon sem filtro publico/aprovado: %', n; end if;
   select count(*) into n from pg_views v
    where v.schemaname='public' and v.viewname like '%\_base'
-     and has_table_privilege('anon', ('public.'||quote_ident(v.viewname))::regclass, 'select');
+     and to_regclass('public.'||quote_ident(v.viewname)) is not null
+     and has_table_privilege('anon', to_regclass('public.'||quote_ident(v.viewname)), 'select');
   if n <> 0 then raise exception 'views _base legiveis por anon: %', n; end if;
   raise notice 'asserts ensaio ok';
 end $$;
