@@ -113,6 +113,11 @@
         {
             "source": "/craque/:path*",
             "destination": "/"
+        },
+        {
+            "source": "/(.*)",
+            "destination": "/index.html",
+            "statusCode": 404
         }
     ]
 }
