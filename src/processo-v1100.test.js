@@ -108,10 +108,10 @@ describe("M1/M3/M4 cruzamento: processo", () => {
     expect(dep).toContain("dependency-name: react-dom");
     expect(dep).toContain("version-update:semver-major");
   });
-  test("CI confere CACHE_NAME x versao (B7) e engines node 20 (B2)", () => {
+  test("CI confere CACHE_NAME x versao (B7) e engines node 24 (B2; 20 descontinuado na Vercel)", () => {
     expect(ler(".github/workflows/ci.yml")).toContain("CACHE_NAME do service worker");
     const pkg = JSON.parse(ler("package.json"));
-    expect(pkg.engines.node).toBe("20.x");
+    expect(pkg.engines.node).toBe("24.x");
     expect(ler("public/sw.js")).toContain(`nerd-do-campo-${pkg.version}`);
   });
   test("conferir-banco-vivo e backup criptografado existem e sao somente-leitura na producao", () => {

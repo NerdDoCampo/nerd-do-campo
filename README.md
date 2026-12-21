@@ -7,7 +7,7 @@ Produção: https://nerddocampo.com.br · Dev: https://nerd-do-campo-dev.vercel.
 ## Stack
 
 React 18 (Create React App) + Supabase (Postgres, Auth, Storage,
-Edge Functions), hospedagem na Vercel. Node 20.x (`engines` no
+Edge Functions), hospedagem na Vercel. Node 24.x (`engines` no
 `package.json`).
 
 ## Como rodar
