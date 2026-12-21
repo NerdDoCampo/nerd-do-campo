@@ -736,14 +736,28 @@ export function timeVisivelDiretorio(time, mostrarDemo) {
 export function chaveErroAuth(bruto, status) {
   const txt = String(bruto || "");
   if (status === 401 || status === 403 || /invalid.*(token|jwt)|expired|expirad/i.test(txt)) return "erro_auth.link_expirado";
-  if (/password.*(short|least|length|characters)|senha.*(curta|caracteres)|weak/i.test(txt)) return "erro_auth.senha_fraca";
+  if (/password.*(short|least|length|characters|letter|number|digit|required)|senha.*(curta|caracteres|letra|numero|número)|weak/i.test(txt)) return "erro_auth.senha_fraca";
   if (/rate limit|too many|muitas tentativas/i.test(txt) || status === 429) return "erro_auth.muitas_tentativas";
   if (/already|registered|exists|ja.*cadastrad/i.test(txt) || status === 409) return "erro_auth.dados_conferir";
   if (status >= 500 || status === 0 || /failed to fetch|abort|network/i.test(txt)) return "erro_auth.servidor";
   return "erro_auth.generico";
 }
 export const SENHA_MINIMA = 8;
+// v1.90 complexidade minima: 8+ com letra E numero (Auth
+// password_required_characters letras:numeros + Edge alinhadas).
+// Senha antiga so-letras/so-numeros segue valida no login; a regra
+// vale na criacao/troca/reset.
 export function senhaAceitavel(senha) {
   const s = String(senha || "");
-  return s.length >= SENHA_MINIMA && s.length <= 72;
+  return s.length >= SENHA_MINIMA && s.length <= 72 && /[A-Za-z]/.test(s) && /\d/.test(s);
+}
+
+// ── v1.90 "procurando adversario" so no futuro sem placar ──
+// Jogo jogado (com placar) ou passado sem adversario nao esta
+// procurando ninguem: exibe "adversario nao informado" (M-4).
+export function procurandoAdversario(partida, hojeYMD) {
+  if (!partida || partida.cancelada === "S") return false;
+  if (partida.id_adversario || partida.adversario?.nome) return false;
+  if (partida.gols_marcados !== null && partida.gols_marcados !== undefined) return false;
+  return String(partida.data || "").slice(0, 10) >= String(hojeYMD || "");
 }

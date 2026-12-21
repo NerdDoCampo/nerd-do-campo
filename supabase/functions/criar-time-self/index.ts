@@ -32,7 +32,7 @@ export function validarEntradasAutocadastro(e: { nome_time: string; email: strin
   if (e.nome_time.length < 3 || e.nome_time.length > 60) return { status: 400, error: "nome do time deve ter entre 3 e 60 caracteres" };
   if (e.email === "vemtestar@nerddocampo.com.br") return { status: 403, error: "e-mail reservado para a demonstração" };
   if (!/^\S+@\S+\.\S+$/.test(e.email) || e.email.length > 120) return { status: 400, error: "e-mail inválido" };
-  if (e.senha.length < 8 || e.senha.length > 72) return { status: 400, error: "a senha deve ter pelo menos 8 caracteres" };
+  if (e.senha.length < 8 || e.senha.length > 72 || !/[A-Za-z]/.test(e.senha) || !/\d/.test(e.senha)) return { status: 400, error: "a senha deve ter pelo menos 8 caracteres, com letra e número" };
   if (e.telefone.length < 10 || e.telefone.length > 13) return { status: 400, error: "telefone inválido — informe DDD + número" };
   return null;
 }
@@ -51,6 +51,16 @@ const MODULOS = [
   "eventos",
   "tiposmov"
 ];
+// v1.90 IP do freio: a posicao [0] do x-forwarded-for pode vir do
+// cliente (header forjado). A plataforma (Cloudflare/Supabase) grava
+// cf-connecting-ip e ACRESCENTA o IP real ao fim do x-forwarded-for;
+// por isso: cf-connecting-ip primeiro, senao o ULTIMO item da lista.
+export function ipCliente(req: Request): string {
+  const cf = (req.headers.get("cf-connecting-ip") || "").trim();
+  if (cf) return cf;
+  const partes = (req.headers.get("x-forwarded-for") || "").split(",").map((p) => p.trim()).filter(Boolean);
+  return partes[partes.length - 1] || "desconhecido";
+}
 export async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
   if (req.method !== "POST") return json(req, {
@@ -79,7 +89,7 @@ export async function handler(req: Request): Promise<Response> {
   const fundacao = body.data_fundacao ? String(body.data_fundacao).slice(0, 10) : null;
   const hp = String(body.hp ?? ""); // honeypot: humano não preenche
   const t0 = Number(body.t0) || 0; // timestamp do carregamento do form
-  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "desconhecido";
+  const ip = ipCliente(req);
   // ── Validações de servidor (nunca confiar no front) ──────────────────────
   const erroValidacao = validarEntradasAutocadastro({ nome_time, email, senha, telefone, hp, t0 });
   if (erroValidacao) return json(req, { success: false, error: erroValidacao.error }, erroValidacao.status);

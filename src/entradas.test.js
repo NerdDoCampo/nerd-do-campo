@@ -95,6 +95,17 @@ describe("entradas renderizam (v1.89)", () => {
     desmontar();
   });
 
+  test("confirmar com falha de rede oferece tentar de novo, sem culpar o link (v1.90)", async () => {
+    window.history.replaceState(null, "", "/confirmar?t=abc");
+    global.fetch = jest.fn(async () => { throw new Error("Failed to fetch"); });
+    const { container, desmontar } = await montar(<Confirmar />);
+    expect(container.textContent).toContain("falha de conexão");
+    expect(container.textContent).not.toContain("Peça um novo link");
+    const retry = [...container.querySelectorAll("button")].find(b => /Tentar de novo/.test(b.textContent));
+    expect(retry).toBeTruthy();
+    desmontar();
+  });
+
   test("craque sem token orienta e oferece saida", async () => {
     window.history.replaceState(null, "", "/craque");
     const { container, desmontar } = await montar(<Craque />);

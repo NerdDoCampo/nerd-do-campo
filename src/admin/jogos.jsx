@@ -2523,7 +2523,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
     const grad = ctx.createRadialGradient(W/2, 360, 60, W/2, 360, 820);
     grad.addColorStop(0, "#0a4030"); grad.addColorStop(1, "#00332a");
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-    const GOLD = "#E8A020", CREAM = "#F0E8D0", DIM = "#A8C3B2", SURF = "#174D36";
+    const GOLD = "#E8A020", CREAM = "#F0E8D0", DIM = "#A8C3B2", SURF = "#14422E";
     ctx.textAlign = "center";
 
     // cabeçalho

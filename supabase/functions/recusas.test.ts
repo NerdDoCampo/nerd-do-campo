@@ -3,7 +3,7 @@
 // CORS so para origem oficial/dev.
 import { handler as notificar, segredoConfere } from "./notificar-solicitacao/index.ts";
 import { handler as manualSuper, corsHeaders } from "./manual-super/index.ts";
-import { validarEntradasAutocadastro } from "./criar-time-self/index.ts";
+import { validarEntradasAutocadastro, ipCliente } from "./criar-time-self/index.ts";
 import { handler as criarUsuario } from "./criar-usuario-time/index.ts";
 
 function assert(cond: boolean, msg: string) {
@@ -54,9 +54,11 @@ Deno.test("criar-usuario-time sem token recusa antes de qualquer banco (401)", a
 });
 
 Deno.test("autocadastro: senha 7 recusa, 8 aceita, demo e honeypot recusam", () => {
-  const base = { nome_time: "Time Teste", email: "a@b.com", senha: "12345678", telefone: "51999998888", hp: "", t0: 0 };
+  const base = { nome_time: "Time Teste", email: "a@b.com", senha: "abcd1234", telefone: "51999998888", hp: "", t0: 0 };
   assert(validarEntradasAutocadastro(base) === null, "valido passa");
-  assert(validarEntradasAutocadastro({ ...base, senha: "1234567" })?.status === 400, "senha 7 recusa");
+  assert(validarEntradasAutocadastro({ ...base, senha: "abcd123" })?.status === 400, "senha 7 recusa");
+  assert(validarEntradasAutocadastro({ ...base, senha: "12345678" })?.status === 400, "senha so numeros recusa (v1.90)");
+  assert(validarEntradasAutocadastro({ ...base, senha: "abcdefgh" })?.status === 400, "senha so letras recusa (v1.90)");
   assert(validarEntradasAutocadastro({ ...base, email: "vemtestar@nerddocampo.com.br" })?.status === 403, "demo recusa");
   assert(validarEntradasAutocadastro({ ...base, hp: "bot" })?.status === 400, "honeypot recusa");
   assert(validarEntradasAutocadastro({ ...base, t0: 1000 }, 2000)?.status === 400, "rapido demais recusa");
@@ -69,4 +71,12 @@ Deno.test("CORS: origem oficial/dev ecoa, origem estranha nao recebe ACAO", () =
   assert(dev["Access-Control-Allow-Origin"] === "https://nerd-do-campo-dev.vercel.app", "dev ecoa");
   const estranha = corsHeaders(req("http://x/", { headers: { Origin: "https://site-malicioso.example" } }));
   assert(!("Access-Control-Allow-Origin" in estranha), "estranha sem ACAO");
+});
+
+Deno.test("ipCliente: cf-connecting-ip vence; x-forwarded-for usa o ultimo (v1.90)", () => {
+  const comCf = req("http://x/", { headers: { "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "1.1.1.1, 198.51.100.2" } });
+  assert(ipCliente(comCf) === "203.0.113.9", "cf vence");
+  const forjado = req("http://x/", { headers: { "x-forwarded-for": "1.1.1.1, 198.51.100.2" } });
+  assert(ipCliente(forjado) === "198.51.100.2", "ultimo da lista, nao o forjado");
+  assert(ipCliente(req("http://x/")) === "desconhecido", "sem header");
 });

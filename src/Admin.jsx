@@ -357,12 +357,12 @@ function AdminAppConteudo() {
   }, [temporadas, temporadaManual, idTime]);
 
   if (!session) return <Login onLogin={(r) => { limparIdentidade(); setDeveTrocarSenha(null); setSession(r); }} aviso={sessaoExpirou ? t("shell.sessao_expirou") : ""} />;
-  if (loadManut) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</div>;
+  if (loadManut) return <main id="conteudo" style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</main>;
 
   // Erro lendo a config de manutenção nunca libera em silêncio.
   if (erroManut && !isSuperadmin) {
     return (
-      <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+      <div id="conteudo" style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
         <div style={{ textAlign:"center", maxWidth:420 }}>
           <div role="alert" style={{ fontSize:15, color:C.cream, lineHeight:1.7, marginBottom:20 }}>{t("shell.erro_vinculo")}</div>
           <button onClick={() => window.location.reload()} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase", marginRight:12 }}>{t("shell.tentar_de_novo")}</button>
@@ -375,7 +375,7 @@ function AdminAppConteudo() {
   // Sistema em manutenção — bloqueia tudo, exceto superadmin já logado
   if (emManutencao && !isSuperadmin) {
     return (
-      <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+      <div id="conteudo" style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
         <div style={{ textAlign:"center", maxWidth:420 }}>
           <div style={{ fontSize:64, marginBottom:20 }}>🔧</div>
           <div style={{ fontSize:26, fontWeight:800, color:C.cream, marginBottom:14, textTransform:"uppercase", letterSpacing:"0.06em" }}>
@@ -394,7 +394,7 @@ function AdminAppConteudo() {
 
 
   if (erroVinculo || semVinculo) return (
-    <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+    <div id="conteudo" style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
       <div style={{ textAlign:"center", maxWidth:420 }}>
         <div role="alert" style={{ fontSize:15, color:C.cream, lineHeight:1.7, marginBottom:20 }}>{t(erroVinculo ? "shell.erro_vinculo" : "shell.sem_vinculo")}</div>
         {erroVinculo && <button onClick={() => { setErroVinculo(false); setDeveTrocarSenha(null); setTentativaVinculo(v => v + 1); }} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px 32px", fontFamily:"inherit", fontWeight:800, fontSize:14, cursor:"pointer", textTransform:"uppercase", marginRight:12 }}>{t("shell.tentar_de_novo")}</button>}
@@ -403,7 +403,7 @@ function AdminAppConteudo() {
     </div>
   );
 
-  if (deveTrocarSenha === null) return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</div>;
+  if (deveTrocarSenha === null) return <div id="conteudo" style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</div>;
 
   if (deveTrocarSenha) return (
     <TrocarSenhaProvisoria
@@ -415,7 +415,7 @@ function AdminAppConteudo() {
   // Bloqueio de time inativo
   if (timeInativo) {
     return (
-      <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+      <div id="conteudo" style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
         <div style={{ background:C.surface, borderRadius:16, padding:40, maxWidth:420, textAlign:"center", border:`1px solid ${C.border}` }}>
           <div style={{ fontSize:56, marginBottom:16 }}>🔒</div>
           <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:12, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("shell.acesso_suspenso")}</div>

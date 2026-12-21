@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useIdioma } from "../i18n";
-import { agregarEstatisticas, montarGolsPublico, ultimaEProximaPartida } from "../regras";
+import { agregarEstatisticas, montarGolsPublico, ultimaEProximaPartida, procurandoAdversario } from "../regras";
 import { C, sb, achatarPrivado, hojeLocalYMD, temporadaPadrao, fmtDataA, fmtHoraA, resultadoA, BadgeA, Card, EstadoVazio, Spinner, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, resultado } from "./compartilhado";
 
 export function VisaoGeral({ temporada }) {
@@ -184,12 +184,12 @@ export function FichaPartidaPublica({ partida, onVoltar }) {
         <div style={{ fontSize:12, color:C.dim, marginBottom:4 }}>
           {fmtDataA(partida.data)} · {fmtHoraA(partida.data)} · {partida.em_casa==="S"?t("jogos.em_casa"):t("jogos.fora")}
         </div>
-        <div style={{ fontSize:24, fontWeight:800, textTransform:"uppercase", marginBottom:12 }}>{partida.adversario?.nome || t("jogos.procurando_adversario")}</div>
+        <div style={{ fontSize:24, fontWeight:800, textTransform:"uppercase", marginBottom:12 }}>{partida.adversario?.nome || (procurandoAdversario(partida, hojeLocalYMD()) ? t("jogos.procurando_adversario") : t("publico.adversario_nao_informado"))}</div>
         <div style={{ display:"flex", alignItems:"center", gap:16, marginBottom:8 }}>
           <span style={{ fontSize:42, fontWeight:800, color:C.gold }}>{partida.gols_marcados} × {partida.gols_sofridos}</span>
           <BadgeA {...res}/>
         </div>
-        <div style={{ fontSize:12, color:C.dim }}>🏟️ {partida.campo?.nome}</div>
+        {partida.campo?.nome && <div style={{ fontSize:12, color:C.dim }}>🏟️ {partida.campo.nome}</div>}
         {partida.observacoes && <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>📝 {partida.observacoes}</div>}
       </Card>
 
@@ -322,17 +322,22 @@ export function Calendario({ temporada }) {
             <tbody>
               {lista.map((p,i) => {
                 const res = resultadoA(p);
-                const procurando = !p.id_adversario && p.cancelada !== "S";
+                const procurando = procurandoAdversario(p, hojeLocalYMD());
+                const jogado = p.gols_marcados !== null && p.cancelada !== "S";
+                const nomeAdv = procurando ? t("jogos.procurando_adversario") : (p.adversario?.nome || t("publico.adversario_nao_informado"));
                 const bgBase = procurando ? "rgba(232,160,32,0.12)" : (i%2===0?C.surface:C.bg);
                 return (
                   <tr key={p.id_partida}
-                    onClick={() => { if (p.gols_marcados !== null && p.cancelada !== "S") setPartidaSel(p); }}
-                    style={{ background:bgBase, cursor: p.gols_marcados !== null && p.cancelada !== "S" ? "pointer" : "default", borderLeft: procurando ? `3px solid ${C.gold}` : "3px solid transparent" }}
+                    onClick={() => { if (jogado) setPartidaSel(p); }}
+                    tabIndex={jogado ? 0 : undefined} role={jogado ? "button" : undefined}
+                    aria-label={jogado ? t("publico.abrir_ficha", { nome: nomeAdv }) : undefined}
+                    onKeyDown={e => { if (jogado && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setPartidaSel(p); } }}
+                    style={{ background:bgBase, cursor: jogado ? "pointer" : "default", borderLeft: procurando ? `3px solid ${C.gold}` : "3px solid transparent" }}
                     onMouseEnter={e=>{ e.currentTarget.style.background=C.surf2; }}
                     onMouseLeave={e=>e.currentTarget.style.background=bgBase}>
                     <td data-label={t("publico.data")} style={{ padding:"12px 14px", fontWeight:600, whiteSpace:"nowrap" }}>{fmtDataA(p.data)}</td>
                     <td data-label={t("publico.hora")} style={{ padding:"12px 14px", color:C.dim }}>{fmtHoraA(p.data)}</td>
-                    <td className="td-titulo" style={{ padding:"12px 14px", fontWeight:700, color: procurando ? C.gold : C.cream }}>{procurando ? t("jogos.procurando_adversario") : (p.adversario?.nome||t("publico.a_definir"))}</td>
+                    <td className="td-titulo" style={{ padding:"12px 14px", fontWeight:700, color: procurando ? C.gold : C.cream }}>{nomeAdv}</td>
                     <td data-label={t("publico.local")} style={{ padding:"12px 14px" }}>
                       <span style={{ padding:"2px 8px", borderRadius:4, fontSize:12, fontWeight:700, background:p.em_casa==="S"?C.gold+"22":C.surf2, color:p.em_casa==="S"?C.gold:C.dim }}>
                         {p.em_casa==="S"?t("jogos.casa_curto"):t("jogos.fora")}
@@ -583,7 +588,7 @@ export function Gols({ temporada }) {
           <option value="todos">{t("publico.todos_jogos",{n:golsValidos.reduce((a,g)=>a+(g.qtd||1),0)})}</option>
           {(partidas||[]).map(p => {
             const qtd = golsValidos.filter(g=>g.id_partida===p.id_partida).reduce((a,g)=>a+(g.qtd||1),0);
-            return <option key={p.id_partida} value={p.id_partida}>{fmtDataA(p.data)} — {p.adversario?.nome || t("publico.a_definir")} ({t(qtd!==1?"publico.gol_plur":"publico.gol_sing",{n:qtd})})</option>;
+            return <option key={p.id_partida} value={p.id_partida}>{fmtDataA(p.data)} — {p.adversario?.nome || t("publico.adversario_nao_informado")} ({t(qtd!==1?"publico.gol_plur":"publico.gol_sing",{n:qtd})})</option>;
           })}
         </select>
       </div>

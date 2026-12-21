@@ -35,7 +35,7 @@ function BlocoDemo({ titulo, texto, rodape }) {
 }
 
 const C = {
-  bg: "#0B3D2E", surface: "#103D2A", surf2: "#174D36",
+  bg: "#0B3D2E", surface: "#103D2A", surf2: "#14422E",
   border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0",
   dim: "#A8C3B2", win: "#81C784", loss: "#FF9E94", draw: "#E8A020",
 };
@@ -196,11 +196,20 @@ const FAQ_POR_IDIOMA = {
 function BlocoDepoimentos() {
   const { t } = useIdioma();
   const [lista, setLista] = useState(null);
+  const [erroAval, setErroAval] = useState(false);
   const [verTodas, setVerTodas] = useState(false);
-  useEffect(() => {
+  const carregarAval = () => {
+    setErroAval(false);
     sb(`avaliacao_publica?select=id,nota,texto,publicar_identidade,nome_exibicao,nome_time,escudo_url,criado_em&order=criado_em.desc,id.desc`)
-      .then(setLista).catch(() => setLista([]));
-  }, []);
+      .then(setLista).catch(() => { setLista([]); setErroAval(true); });
+  };
+  useEffect(carregarAval, []);
+  if (erroAval && (!lista || lista.length < 3)) return (
+    <div role="alert" style={{ marginBottom:40, textAlign:"center", color:C.dim, fontSize:13 }}>
+      {t("aval.erro_carregar")}{" "}
+      <button onClick={carregarAval} style={{ background:"none", border:"none", color:C.gold, fontFamily:"inherit", fontWeight:800, cursor:"pointer", textDecoration:"underline" }}>{t("shell.tentar_de_novo")}</button>
+    </div>
+  );
   if (!lista || lista.length < 3) return null;
 
   const media = (lista.reduce((s, a) => s + a.nota, 0) / lista.length).toFixed(1);
@@ -418,7 +427,7 @@ function ConhecaConteudo() {
 
         {/* Manual do usuário — disponível para quem quer se aprofundar antes */}
         <div style={{ textAlign:"center", marginBottom:40 }}>
-          <a href={manualDoIdioma(idioma, "1.89.0")} target="_blank" rel="noopener noreferrer"
+          <a href={manualDoIdioma(idioma, "1.90.0")} target="_blank" rel="noopener noreferrer"
             style={{ display:"inline-flex", alignItems:"center", gap:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 24px", color:C.cream, textDecoration:"none", fontSize:14, fontWeight:700 }}>
             <span style={{ fontSize:24 }}>📖</span>
             <span style={{ textAlign:"left" }}>

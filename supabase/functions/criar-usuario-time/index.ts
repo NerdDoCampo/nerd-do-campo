@@ -97,10 +97,10 @@ export async function handler(req: Request): Promise<Response> {
     if (email === "vemtestar@nerddocampo.com.br") {
       return json(req, { success: false, error: "E-mail reservado para a demonstração." }, 403);
     }
-    if (senha.length < 8 || senha.length > 72) {
+    if (senha.length < 8 || senha.length > 72 || !/[A-Za-z]/.test(senha) || !/\d/.test(senha)) {
       return json(req, {
         success: false,
-        error: "A senha precisa ter ao menos 8 caracteres."
+        error: "A senha precisa ter ao menos 8 caracteres, com letra e número."
       }, 400);
     }
     // 3) Verificar se o usuário já existe (idempotente).

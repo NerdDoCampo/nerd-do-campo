@@ -70,7 +70,9 @@ export default function RecuperarSenha() {
       // Limpa o hash da URL (remove o token)
       window.history.replaceState(null, "", window.location.pathname);
     } catch (e) {
-      setErro(e.message);
+      // v1.90: rede/timeout nunca cru; erro do servidor ja veio traduzido.
+      setErro(/failed to fetch|abort|network|timeout/i.test(e.message || "")
+        ? traduzirSalvo(chaveErroAuth(e.message, 0)) : e.message);
     } finally {
       setSalvando(false);
     }
@@ -83,7 +85,7 @@ export default function RecuperarSenha() {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: C.bg, color: C.cream, fontFamily: "system-ui, sans-serif", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+    <main id="conteudo" style={{ minHeight: "100vh", background: C.bg, color: C.cream, fontFamily: "system-ui, sans-serif", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
       <div style={{ width: "100%", maxWidth: 400, background: C.surface, borderRadius: 16, padding: 32, border: `1px solid ${C.border}` }}>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
           <div style={{ fontSize: 40, marginBottom: 8 }}>🔑</div>
@@ -128,6 +130,6 @@ export default function RecuperarSenha() {
           </form>
         )}
       </div>
-    </div>
+    </main>
   );
 }

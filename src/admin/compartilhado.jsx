@@ -5,7 +5,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.89.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.90.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -15,7 +15,7 @@ export const DEMO_EMAIL = "vemtestar@nerddocampo.com.br";
 export const DEMO_SENHA = "teste2026";
 
 export const C = {
-  bg:      "#0B3D2E", surface: "#103D2A", surf2: "#174D36",
+  bg:      "#0B3D2E", surface: "#103D2A", surf2: "#14422E",
   border:  "#1F5C3E", gold: "#E8A020",    cream: "#F0E8D0",
   // v1.69 contraste AA (≥4,5:1) também sobre surf2, o fundo mais claro:
   // dim 5,2:1 · win 4,9:1 · loss 4,9:1 · gold 5,5:1 (bg/surface).
@@ -81,7 +81,7 @@ export function carregarLogo() {
 // Desenha a logo redonda com borda dourada e sombra no centro (cx,cy), raio r.
 // Se a logo não carregou, faz fallback: círculo + emoji (o visual antigo).
 export function desenharLogoCard(ctx, logo, cx, cy, r, emojiFallback) {
-  const GOLD = "#E8A020", SURF = "#174D36", CREAM = "#F0E8D0";
+  const GOLD = "#E8A020", SURF = "#14422E", CREAM = "#F0E8D0";
   ctx.save();
   // sombra
   ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
@@ -473,11 +473,11 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
         {value ? (
           <img src={value} alt="preview" style={{ width:64, height:64, borderRadius:8, objectFit:"cover", border:"2px solid #1F5C3E" }}/>
         ) : (
-          <div style={{ width:64, height:64, borderRadius:8, background:"#174D36", border:"2px dashed #1F5C3E", display:"flex", alignItems:"center", justifyContent:"center", fontSize:24 }}>📷</div>
+          <div style={{ width:64, height:64, borderRadius:8, background:"#14422E", border:"2px dashed #1F5C3E", display:"flex", alignItems:"center", justifyContent:"center", fontSize:24 }}>📷</div>
         )}
         {!readOnly && <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
           <button onClick={() => inputRef.current?.click()} disabled={uploading}
-            style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:uploading?"not-allowed":"pointer", textTransform:"uppercase" }}>
+            style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:uploading?"not-allowed":"pointer", textTransform:"uppercase" }}>
             {uploading ? t("comum.enviando") : value ? t("comum.trocar_imagem") : t("comum.escolher_imagem")}
           </button>
           {value && (
@@ -873,10 +873,10 @@ export function BotoesImportExport({ onExportar, onImportar, loadingImport, read
   };
   return (
     <div style={{ display:"flex", gap:8 }}>
-      <button onClick={exportarUmaVez} disabled={exportando || loadingImport} aria-busy={exportando || undefined} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:(exportando||loadingImport)?"not-allowed":"pointer", textTransform:"uppercase" }}>
+      <button onClick={exportarUmaVez} disabled={exportando || loadingImport} aria-busy={exportando || undefined} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:(exportando||loadingImport)?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📥 {t("comum.exportar")} / {t("comum.modelo")}
       </button>
-      {!readOnly && <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
+      {!readOnly && <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📤 {loadingImport?t("comum.validando"):t("comum.importar")}
       </button>}
       {!readOnly && <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={e => { if(e.target.files[0]) onImportar(e.target.files[0]); e.target.value=""; }} style={{ display:"none" }}/>}
@@ -936,7 +936,7 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando, rea
               </div>
               {resultado._parcial && validos > 0 && (
                 <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
-                  <button onClick={fechar} disabled={ocupado} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
+                  <button onClick={fechar} disabled={ocupado} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
                   <button onClick={confirmarUmaVez} disabled={ocupado} aria-busy={ocupado || undefined} style={{ background:"#E8A020", border:"none", borderRadius:8, padding:"9px 18px", color:"#0B3D2E", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>
                     {ocupado?t("comum.importando"):t("link.tentar_novo")}
                   </button>
@@ -944,7 +944,7 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando, rea
               )}
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
                 {erros.map((e,i) => (
-                  <div key={i} style={{ background:"#174D36", borderRadius:6, padding:"8px 12px", fontSize:13 }}>
+                  <div key={i} style={{ background:"#14422E", borderRadius:6, padding:"8px 12px", fontSize:13 }}>
                     <span style={{ color:"#E8A020", fontWeight:700 }}>{t("comum.linha_n", { n: e.linha })}</span>{" "}
                     <span style={{ color:"#F0E8D0" }}>{e.mensagem}</span>
                   </div>
@@ -958,7 +958,7 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando, rea
                 <div style={{ fontSize:12, color:"#A8C3B2" }}>{resumo ? t("comum.resumo_upd_new", resumo) : mensagem}</div>
               </div>
               <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
-                <button onClick={fechar} disabled={ocupado} style={{ background:"#174D36", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
+                <button onClick={fechar} disabled={ocupado} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
                 <button onClick={confirmarUmaVez} disabled={ocupado} aria-busy={ocupado || undefined} style={{ background:"#E8A020", border:"none", borderRadius:8, padding:"9px 18px", color:"#0B3D2E", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>
                   {ocupado?t("comum.importando"):t("comum.confirmar")}
                 </button>
@@ -1531,12 +1531,18 @@ export function Badge({ label, cor }) {
 // Só aparece com 3+ aprovadas. Reutiliza o padrão de exibição.
 export function BlocoAvaliacoesLogin() {
   const { t, idioma } = useIdioma();
-  const { data: avals } = useQuery(
+  const { data: avals, error: erroAvals, reload: reloadAvals } = useQuery(
     () => api.get(`avaliacao_publica?select=id,nota,texto,publicar_identidade,nome_exibicao,nome_time,escudo_url,criado_em&order=criado_em.desc,id.desc`),
     []
   );
   const [verTodas, setVerTodas] = useState(false);
   const lista = avals || [];
+  if (erroAvals && lista.length < 3) return (
+    <div role="alert" style={{ width:"100%", maxWidth:760, margin:"26px auto 0", textAlign:"center", color:C.dim, fontSize:13 }}>
+      {t("aval.erro_carregar")}{" "}
+      <button onClick={() => reloadAvals && reloadAvals()} style={{ background:"none", border:"none", color:C.gold, fontFamily:"inherit", fontWeight:800, cursor:"pointer", textDecoration:"underline" }}>{t("shell.tentar_de_novo")}</button>
+    </div>
+  );
   if (lista.length < 3) return null;
 
   const mediaNum = lista.reduce((s, a) => s + a.nota, 0) / lista.length;
@@ -1626,7 +1632,7 @@ export function VitrineCaptacao() {
                 onKeyDown={e => { if (img && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setImgAmpliada({ src: img, titulo: tit }); } }}
                 onFocus={e => { e.currentTarget.style.outline = `2px solid ${C.gold}`; e.currentTarget.style.outlineOffset = "2px"; }}
                 onBlur={e => { e.currentTarget.style.outline = "none"; }}
-                style={{ position:"relative", borderRadius:8, overflow:"hidden", cursor:"pointer", border:`1px solid ${C.border}`, aspectRatio:"16/10", background:C.surf2 }}>
+                style={{ position:"relative", borderRadius:8, overflow:"hidden", cursor: img ? "pointer" : "default", border:`1px solid ${C.border}`, aspectRatio:"16/10", background:C.surf2 }}>
                 {img ? <img src={img} alt={tit} loading="lazy" decoding="async"
                   onError={e => { e.currentTarget.style.display="none"; e.currentTarget.nextSibling.style.display="flex"; }}
                   style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/> : null}
@@ -1634,7 +1640,7 @@ export function VitrineCaptacao() {
                   <span style={{ fontSize:22, opacity:0.6 }}>{ic}</span>
                   <span>{t("home.hero.img_em_breve")}</span>
                 </div>
-                <div style={{ position:"absolute", bottom:6, right:6, background:"#000000aa", color:C.cream, fontSize:11, padding:"2px 7px", borderRadius:6 }}>{t("home.hero.ampliar")}</div>
+                {img && <div style={{ position:"absolute", bottom:6, right:6, background:"#000000aa", color:C.cream, fontSize:11, padding:"2px 7px", borderRadius:6 }}>{t("home.hero.ampliar")}</div>}
               </div>
             </div>
           ))}
@@ -1711,7 +1717,7 @@ export function TrocarSenhaProvisoria({ onDone, onSair }) {
   }
 
   return (
-    <div style={{ minHeight:"100vh", background:C.bg, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-start", padding:16, paddingTop:48, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+    <main id="conteudo" style={{ minHeight:"100vh", background:C.bg, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-start", padding:16, paddingTop:48, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
       <style>{`@media(max-width:768px){button{min-height:44px;} input{min-height:44px;box-sizing:border-box;}}`}</style>
       <div style={{ width:"100%", maxWidth:380, display:"flex", justifyContent:"flex-end", marginBottom:10 }}>
         <SeletorIdioma C={C}/>
@@ -1735,7 +1741,7 @@ export function TrocarSenhaProvisoria({ onDone, onSair }) {
           </button>
         </div>
       </Card>
-    </div>
+    </main>
   );
 }
 
@@ -1792,7 +1798,7 @@ export function Login({ onLogin, aviso }) {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: C.bg, display: "flex", flexDirection:"column", alignItems: "center", justifyContent: "flex-start", padding: 16, paddingTop:48, fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif" }}>
+    <main id="conteudo" style={{ minHeight: "100vh", background: C.bg, display: "flex", flexDirection:"column", alignItems: "center", justifyContent: "flex-start", padding: 16, paddingTop:48, fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif" }}>
       <style>{`html,body{overflow-x:clip;max-width:100vw;} @media(max-width:768px){button{min-height:44px;} input,select,textarea{min-height:44px;max-width:100%;box-sizing:border-box;}}`}</style>
       <style>{`:focus-visible{outline:2px solid ${C.gold} !important;outline-offset:2px;border-radius:8px;}`}</style>
       <div style={{ width:"100%", maxWidth:380, display:"flex", justifyContent:"flex-end", marginBottom:10 }}>
@@ -1884,7 +1890,7 @@ export function Login({ onLogin, aviso }) {
           </div>
         </Modal>
       )}
-    </div>
+    </main>
   );
 }
 
