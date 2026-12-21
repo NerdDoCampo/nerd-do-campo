@@ -1,4 +1,8 @@
 {
+    "framework": null,
+    "buildCommand": "npm run build",
+    "outputDirectory": "build",
+    "installCommand": "npm install",
     "ignoreCommand": "node scripts/trava-deploy.mjs",
     "git": {
         "deploymentEnabled": {
