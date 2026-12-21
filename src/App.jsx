@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
-import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel } from "./regras";
+import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
@@ -95,7 +95,7 @@ function BlocoDemo({ titulo, texto, rodape }) {
 }
 
 const C = {
-  bg: "#0B3D2E", surface: "#103D2A", surf2: "#174D36",
+  bg: "#0B3D2E", surface: "#103D2A", surf2: "#14422E",
   border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0",
   dim: "#A8C3B2", win: "#81C784", loss: "#FF9E94", draw: "#E8A020",
 };
@@ -423,7 +423,7 @@ function SeletorTimes({ onSelect }) {
                     onKeyDown={e => { if (img && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setImgAmpliada({ src: img, titulo: tit }); } }}
                     onFocus={e => { e.currentTarget.style.outline = `2px solid ${C.gold}`; e.currentTarget.style.outlineOffset = "2px"; }}
                     onBlur={e => { e.currentTarget.style.outline = "none"; }}
-                    style={{ position:"relative", borderRadius:8, overflow:"hidden", cursor:"pointer", border:`1px solid ${C.border}`, aspectRatio:"16/10", background:C.surf2 }}>
+                    style={{ position:"relative", borderRadius:8, overflow:"hidden", cursor: img ? "pointer" : "default", border:`1px solid ${C.border}`, aspectRatio:"16/10", background:C.surf2 }}>
                     {img ? <img src={img} alt={tit} loading="lazy" decoding="async"
                       onError={e => { e.currentTarget.style.display="none"; e.currentTarget.nextSibling.style.display="flex"; }}
                       style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/> : null}
@@ -431,7 +431,7 @@ function SeletorTimes({ onSelect }) {
                       <span style={{ fontSize:22, opacity:0.6 }}>{ic}</span>
                       <span>{t("home.hero.img_em_breve")}</span>
                     </div>
-                    <div style={{ position:"absolute", bottom:6, right:6, background:"#000000aa", color:C.cream, fontSize:11, padding:"2px 7px", borderRadius:6 }}>{t("home.hero.ampliar")}</div>
+                    {img && <div style={{ position:"absolute", bottom:6, right:6, background:"#000000aa", color:C.cream, fontSize:11, padding:"2px 7px", borderRadius:6 }}>{t("home.hero.ampliar")}</div>}
                   </div>
                 </div>
               ))}
@@ -515,7 +515,7 @@ function SeletorTimes({ onSelect }) {
             </div>
             {/* Input de data */}
             <div style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:12 }}>
-              <input type="date" value={dataRef} onChange={e => setDataRef(e.target.value)}
+              <input type="date" value={dataRef} aria-label={t("home.filtro.data.titulo")} onChange={e => setDataRef(e.target.value)}
                 style={{ flex:1, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:16, fontWeight:700, padding:"10px 14px", outline:"none", cursor:"pointer", WebkitAppearance:"none" }}/>
               {!dataRef && (
                 <span style={{ fontSize:11, color:C.dim, fontStyle:"italic", flexShrink:0 }}>{t("home.filtro.data.deixe_branco")}</span>
@@ -560,7 +560,7 @@ function SeletorTimes({ onSelect }) {
                 <option value="">{!ufRef ? t("home.filtro.raio.escolha_estado") : (_cidadesUf == null ? t("geral.carregando") : t("home.filtro.raio.cidade"))}</option>
                 {(_cidadesUf||[]).map(c => <option key={c.id_cidade} value={c.id_cidade}>{c.nome}</option>)}
               </select>
-              <input type="number" min="1" step="1" value={raioRef} onChange={e => setRaioRef(e.target.value)} placeholder={t("home.filtro.raio.raio_km")}
+              <input type="number" min="1" step="1" value={raioRef} aria-label={t("home.filtro.raio.raio_km")} onChange={e => setRaioRef(e.target.value)} placeholder={t("home.filtro.raio.raio_km")}
                 style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:14, fontWeight:700, padding:"10px", outline:"none", WebkitAppearance:"none" }}/>
             </div>
             {cidadeRef && raioRef && (() => {
@@ -995,12 +995,12 @@ function FichaPartidaPublica({ partida, onVoltar }) {
         <div style={{ fontSize:12, color:C.dim, marginBottom:4 }}>
           {fmtData(partida.data)} · {fmtHora(partida.data)} · {partida.em_casa==="S"?t("jogos.em_casa"):t("jogos.fora")}
         </div>
-        <div style={{ fontSize:24, fontWeight:800, textTransform:"uppercase", marginBottom:12 }}>{partida.adversario?.nome || t("jogos.procurando_adversario")}</div>
+        <div style={{ fontSize:24, fontWeight:800, textTransform:"uppercase", marginBottom:12 }}>{partida.adversario?.nome || (procurandoAdversario(partida, hojeLocalYMD()) ? t("jogos.procurando_adversario") : t("publico.adversario_nao_informado"))}</div>
         <div style={{ display:"flex", alignItems:"center", gap:16, marginBottom:8 }}>
           <span style={{ fontSize:42, fontWeight:800, color:C.gold }}>{partida.gols_marcados} × {partida.gols_sofridos}</span>
           <Badge {...res}/>
         </div>
-        <div style={{ fontSize:12, color:C.dim }}>🏟️ {partida.campo?.nome}</div>
+        {partida.campo?.nome && <div style={{ fontSize:12, color:C.dim }}>🏟️ {partida.campo.nome}</div>}
       </Card>
 
       {/* Gols */}
@@ -1133,17 +1133,22 @@ function Calendario({ temporada }) {
             <tbody>
               {lista.map((p,i) => {
                 const res = resultado(p);
-                const procurando = !p.id_adversario && p.cancelada !== "S";
+                const procurando = procurandoAdversario(p, hojeLocalYMD());
+                const jogado = p.gols_marcados !== null && p.cancelada !== "S";
+                const nomeAdv = procurando ? t("jogos.procurando_adversario") : (p.adversario?.nome || t("publico.adversario_nao_informado"));
                 const bgBase = procurando ? "rgba(232,160,32,0.12)" : (i%2===0?C.surface:C.bg);
                 return (
                   <tr key={p.id_partida}
-                    onClick={() => { if (p.gols_marcados !== null && p.cancelada !== "S") setPartidaSel(p); }}
-                    style={{ background:bgBase, cursor: p.gols_marcados !== null && p.cancelada !== "S" ? "pointer" : "default", borderLeft: procurando ? `3px solid ${C.gold}` : "3px solid transparent" }}
+                    onClick={() => { if (jogado) setPartidaSel(p); }}
+                    tabIndex={jogado ? 0 : undefined} role={jogado ? "button" : undefined}
+                    aria-label={jogado ? t("publico.abrir_ficha", { nome: nomeAdv }) : undefined}
+                    onKeyDown={e => { if (jogado && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setPartidaSel(p); } }}
+                    style={{ background:bgBase, cursor: jogado ? "pointer" : "default", borderLeft: procurando ? `3px solid ${C.gold}` : "3px solid transparent" }}
                     onMouseEnter={e=>{ e.currentTarget.style.background=C.surf2; }}
                     onMouseLeave={e=>e.currentTarget.style.background=bgBase}>
                     <td data-label={t("publico.data")} style={{ padding:"12px 14px", fontWeight:600, whiteSpace:"nowrap" }}>{fmtData(p.data)}</td>
                     <td data-label={t("publico.hora")} style={{ padding:"12px 14px", color:C.dim }}>{fmtHora(p.data)}</td>
-                    <td className="td-titulo" style={{ padding:"12px 14px", fontWeight:700, color: procurando ? C.gold : C.cream }}>{procurando ? t("jogos.procurando_adversario") : (p.adversario?.nome||t("publico.a_definir"))}</td>
+                    <td className="td-titulo" style={{ padding:"12px 14px", fontWeight:700, color: procurando ? C.gold : C.cream }}>{nomeAdv}</td>
                     <td data-label={t("publico.local")} style={{ padding:"12px 14px" }}>
                       <span style={{ padding:"2px 8px", borderRadius:4, fontSize:12, fontWeight:700, background:p.em_casa==="S"?C.gold+"22":C.surf2, color:p.em_casa==="S"?C.gold:C.dim }}>
                         {p.em_casa==="S"?t("jogos.casa_curto"):t("jogos.fora")}
@@ -1365,7 +1370,7 @@ function Gols({ temporada }) {
           <option value="todos">{t("publico.todos_jogos",{n:golsValidos.reduce((a,g)=>a+(g.qtd||1),0)})}</option>
           {(partidas||[]).map(p => {
             const qtd = golsValidos.filter(g=>g.id_partida===p.id_partida).reduce((a,g)=>a+(g.qtd||1),0);
-            return <option key={p.id_partida} value={p.id_partida}>{fmtData(p.data)} — {p.adversario?.nome || t("publico.a_definir")} ({t(qtd!==1?"publico.gol_plur":"publico.gol_sing",{n:qtd})})</option>;
+            return <option key={p.id_partida} value={p.id_partida}>{fmtData(p.data)} — {p.adversario?.nome || t("publico.adversario_nao_informado")} ({t(qtd!==1?"publico.gol_plur":"publico.gol_sing",{n:qtd})})</option>;
           })}
         </select>
       </div>
@@ -1512,13 +1517,20 @@ const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG"
 // Só aparece com 3+ aprovadas. Escudo em tempo real via join com time.
 function BlocoAvaliacoes() {
   const { t } = useIdioma();
-  const { data: avals } = useQuery(
+  const { data: avals, error: erroAvals, reload: reloadAvals } = useQuery(
     () => sb(`avaliacao_publica?select=id,nota,texto,publicar_identidade,nome_exibicao,nome_time,escudo_url,criado_em&order=criado_em.desc,id.desc`),
     []
   );
   const [verTodas, setVerTodas] = useState(false);
 
   const lista = avals || [];
+  // v1.90: erro de leitura nao some em silencio (bloco ausente mentia).
+  if (erroAvals && lista.length < 3) return (
+    <div role="alert" style={{ maxWidth:760, margin:"0 auto 40px", textAlign:"center", color:C.dim, fontSize:13 }}>
+      {t("aval.erro_carregar")}{" "}
+      <button onClick={() => reloadAvals && reloadAvals()} style={{ background:"none", border:"none", color:C.gold, fontFamily:"inherit", fontWeight:800, cursor:"pointer", textDecoration:"underline" }}>{t("shell.tentar_de_novo")}</button>
+    </div>
+  );
   if (lista.length < 3) return null; // esconde até ter 3 aprovadas
 
   const media = (lista.reduce((s, a) => s + a.nota, 0) / lista.length).toFixed(1);
@@ -1688,7 +1700,7 @@ function ModalSolicitacao({ onClose }) {
       } else {
         throw new Error(t(chaveErroAuth(data.error, res.status))); // v1.89 erro da Edge nunca cru na tela
       }
-    } catch(e) { setErro(e.message); }
+    } catch(e) { setErro(/failed to fetch|abort|network|timeout/i.test(e.message || "") ? t(chaveErroAuth(e.message, 0)) : e.message); }
     finally { setSaving(false); }
   }
 
@@ -1763,8 +1775,8 @@ function ModalSolicitacao({ onClose }) {
             <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", fontWeight:700, letterSpacing:"0.08em", borderLeft:`3px solid ${C.gold}`, paddingLeft:8 }}>{t("cadastro.passo1.titulo")}</div>
 
             <div>
-              <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.nome_time")}</div>
-              <input value={form.nome_time} onChange={e => set("nome_time", e.target.value)}
+              <label htmlFor="cad-nome-time" style={{ display:"block", fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.nome_time")}</label>
+              <input id="cad-nome-time" value={form.nome_time} onChange={e => set("nome_time", e.target.value)}
                 placeholder={t("cadastro.nome_time_ph")}
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
             </div>
@@ -1871,7 +1883,7 @@ function ModalSolicitacao({ onClose }) {
             </div>
 
 
-            {erro && <div style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:12, color:C.loss }}>{erro}</div>}
+            {erro && <div role="alert" style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:12, color:C.loss }}>{erro}</div>}
             <button onClick={() => {
                 if(!form.nome_time.trim()){setErro(t("cadastro.erro.nome_time"));return;}
                 if(!modoJogo){setErro(t("cadastro.erro.modo_jogo"));return;}
@@ -1896,23 +1908,23 @@ function ModalSolicitacao({ onClose }) {
             <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", fontWeight:700, letterSpacing:"0.08em", borderLeft:`3px solid ${C.gold}`, paddingLeft:8 }}>{t("cadastro.passo2.titulo")}</div>
 
             <div>
-              <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.nome_resp")}</div>
-              <input value={form.nome_responsavel} onChange={e => set("nome_responsavel", e.target.value)}
+              <label htmlFor="cad-nome-resp" style={{ display:"block", fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.nome_resp")}</label>
+              <input id="cad-nome-resp" value={form.nome_responsavel} onChange={e => set("nome_responsavel", e.target.value)}
                 placeholder={t("cadastro.nome_resp_ph")} autoComplete="name"
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
             </div>
 
             <div>
-              <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.email")}</div>
-              <input type="email" value={form.email_responsavel} onChange={e => set("email_responsavel", e.target.value)}
+              <label htmlFor="cad-email" style={{ display:"block", fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.email")}</label>
+              <input id="cad-email" type="email" value={form.email_responsavel} onChange={e => set("email_responsavel", e.target.value)}
                 placeholder={t("comum.email_ph")} autoComplete="email" inputMode="email"
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
               <div style={{ fontSize:11, color:C.dim, marginTop:4 }}>{t("cadastro.email_acesso")}</div>
             </div>
 
             <div>
-              <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.telefone_opcional")}</div>
-              <input value={form.telefone} onChange={e => set("telefone", e.target.value.replace(/\D/g, ""))}
+              <label htmlFor="cad-telefone" style={{ display:"block", fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.telefone_opcional")}</label>
+              <input id="cad-telefone" value={form.telefone} onChange={e => set("telefone", e.target.value.replace(/\D/g, ""))}
                 inputMode="numeric" maxLength={13}
                 placeholder={t("cadastro.telefone_ph")} autoComplete="tel"
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
@@ -1920,9 +1932,9 @@ function ModalSolicitacao({ onClose }) {
             </div>
 
             <div>
-              <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.senha_titulo")} <span style={{ color:C.gold }}>{t("cadastro.senha_aviso")}</span></div>
+              <label htmlFor="cad-senha" style={{ display:"block", fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.senha_titulo")} <span style={{ color:C.gold }}>{t("cadastro.senha_aviso")}</span></label>
               <div style={{ position:"relative" }}>
-                <input type={mostrarSenha ? "text" : "password"} value={form.senha} onChange={e => set("senha", e.target.value)}
+                <input id="cad-senha" type={mostrarSenha ? "text" : "password"} value={form.senha} onChange={e => set("senha", e.target.value)}
                   placeholder={t("cadastro.senha_ph")} autoComplete="new-password"
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 40px 10px 12px", boxSizing:"border-box", outline:"none" }}/>
                 <button type="button" onClick={() => setMostrarSenha(v => !v)}
@@ -1949,7 +1961,7 @@ function ModalSolicitacao({ onClose }) {
               </div>
             </div>
 
-            {erro && <div style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:12, color:C.loss }}>{erro}</div>}
+            {erro && <div role="alert" style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:12, color:C.loss }}>{erro}</div>}
 
             <div style={{ display:"flex", gap:10 }}>
               <button onClick={() => { setErro(""); setStep(1); }}
@@ -1989,7 +2001,7 @@ function AppConteudo() {
   });
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("time");
-    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&publico=eq.true&status=neq.Inativo&select=id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,interno,destaque,id_subtipo,raio_busca_km,modo_gol&limit=1`)
+    if (id && !timeSel) sb(`time?id_time=eq.${encodeURIComponent(id)}&publico=eq.true&interno=eq.false&status=neq.Inativo&select=id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,interno,destaque,id_subtipo,raio_busca_km,modo_gol&limit=1`)
       .then(r=>{ if(r?.[0]) { setTimeSel(r[0]); setDeepLink(null); } else setDeepLink("nao-encontrado"); })
       .catch(()=>setDeepLink("erro-rede")); // v1.86: rede != não encontrado
     // eslint-disable-next-line

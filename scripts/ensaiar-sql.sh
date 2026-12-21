@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# v1.89 ensaio de restauracao: snapshot producao v1.74 + seed + deltas na
+# v1.89/v1.90 ensaio de restauracao: snapshot producao v1.74 + seed + deltas na
 # ordem, num Postgres efemero (CI) com stubs do Supabase. Falha = cadeia
 # quebrada. Uso: PSQL="psql -h ... -U ... -d ..." bash scripts/ensaiar-sql.sh
 set -euo pipefail
@@ -28,13 +28,51 @@ for d in v175-integridade v176-transacoes v178-performance v180-negociados \
          v181-seguranca v1811-p0-vitrine v182-numero-nao-mente \
          v184-banco-reproduzivel v185-autocadastro-freio v186-leitura-modulo \
          v1861-fechamento-fino v187-porta-entrada v1871-bateria-dev \
-         v188-fechamento v189-fechamento; do
+         v188-fechamento v189-fechamento v190-fechamento; do
   rodar "docs/banco/$d.sql.txt"
 done
 # Idempotencia do delta novo: reaplicar nao pode quebrar.
-rodar docs/banco/v189-fechamento.sql.txt
-$PSQL -v ON_ERROR_STOP=1 -q -t -c \
-  "select 'tabelas_public=' || count(*) from pg_tables where schemaname='public';"
-$PSQL -v ON_ERROR_STOP=1 -q -t -c \
-  "select 'coluna_interno=' || count(*) from information_schema.columns where table_schema='public' and table_name='time' and column_name='interno';"
+rodar docs/banco/v190-fechamento.sql.txt
+# v1.90 asserts que FALHAM (antes era so impressao): contagens, RLS,
+# policy/funcao com interno, e filtro das views wrapper anon
+# (toda view legivel por anon filtra publico/aprovado; _base sem anon).
+$PSQL -v ON_ERROR_STOP=1 -q <<'SQL'
+do $$
+declare n int;
+begin
+  select count(*) into n from pg_tables where schemaname='public';
+  if n < 46 then raise exception 'tabelas_public=% (esperado >=46)', n; end if;
+  select count(*) into n from pg_tables where schemaname='public' and rowsecurity=false;
+  if n <> 0 then raise exception 'tabelas sem RLS: %', n; end if;
+  select count(*) into n from pg_policies where schemaname='public';
+  if n < 120 then raise exception 'policies=% (esperado >=120)', n; end if;
+  select count(*) into n from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace
+   where ns.nspname='public';
+  if n < 50 then raise exception 'funcoes=% (esperado >=50)', n; end if;
+  select count(*) into n from information_schema.columns
+   where table_schema='public' and table_name='time' and column_name='interno';
+  if n <> 1 then raise exception 'coluna_interno=% (esperado 1)', n; end if;
+  if not exists (select 1 from pg_constraint where conname='ck_time_interno_nao_publico') then
+    raise exception 'constraint ck_time_interno_nao_publico ausente';
+  end if;
+  if not exists (select 1 from pg_policies where schemaname='public'
+                  and policyname='sel_time_pub' and qual ilike '%interno%') then
+    raise exception 'sel_time_pub sem filtro interno';
+  end if;
+  if pg_get_functiondef('public.temporada_publica(integer)'::regprocedure) not ilike '%interno%' then
+    raise exception 'temporada_publica sem filtro interno';
+  end if;
+  -- wrappers: view com select anon precisa filtrar publico/aprovado
+  select count(*) into n from pg_views v
+   where v.schemaname='public'
+     and has_table_privilege('anon', ('public.'||quote_ident(v.viewname))::regclass, 'select')
+     and v.definition not ilike '%publico%' and v.definition not ilike '%aprovado%';
+  if n <> 0 then raise exception 'views anon sem filtro publico/aprovado: %', n; end if;
+  select count(*) into n from pg_views v
+   where v.schemaname='public' and v.viewname like '%\_base'
+     and has_table_privilege('anon', ('public.'||quote_ident(v.viewname))::regclass, 'select');
+  if n <> 0 then raise exception 'views _base legiveis por anon: %', n; end if;
+  raise notice 'asserts ensaio ok';
+end $$;
+SQL
 echo "ENSAIO_SQL_OK"

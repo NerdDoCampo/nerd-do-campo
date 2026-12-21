@@ -1,7 +1,7 @@
 // v1.88 trava de regeneracao dos manuais: manifest com sha256 das
 // fontes HTML e das saidas (PDFs + manual.ts do Super). Editar HTML
 // sem rodar gerar_manuais.py, ou PDF velho de outra versao, quebra aqui.
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 const ARQUIVOS = [
   "docs/manuais/manual-usuario.html", "docs/manuais/manual-usuario-en.html",
@@ -11,12 +11,12 @@ const ARQUIVOS = [
 ];
 const hash = (p) => createHash("sha256").update(readFileSync(p)).digest("hex");
 const versao = JSON.parse(readFileSync("package.json", "utf8")).version;
+// v1.90: sem --atualizar. O manifest so e (re)gerado por
+// docs/manuais/gerar_manuais.py junto com os PDFs/manual.ts; validar
+// nunca abencoa saida velha.
 if (process.argv.includes("--atualizar")) {
-  const arquivos = Object.fromEntries(ARQUIVOS.map((p) => [p, hash(p)]));
-  writeFileSync("docs/manuais/manifest.json",
-    JSON.stringify({ versao, arquivos }, null, 2) + "\n");
-  console.log(`Manifest dos manuais atualizado para v${versao}.`);
-  process.exit(0);
+  console.error("Use python3 docs/manuais/gerar_manuais.py (gera PDFs + manifest juntos).");
+  process.exit(1);
 }
 const erros = [];
 if (!existsSync("docs/manuais/manifest.json")) erros.push("docs/manuais/manifest.json ausente");

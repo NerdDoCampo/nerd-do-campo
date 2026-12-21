@@ -7,7 +7,7 @@ const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
 
 const C = {
-  bg: "#0B3D2E", surface: "#103D2A", surf2: "#174D36",
+  bg: "#0B3D2E", surface: "#103D2A", surf2: "#14422E",
   border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0",
   dim: "#A8C3B2", win: "#81C784", loss: "#FF9E94",
 };
@@ -36,6 +36,7 @@ function CraqueInner() {
   const [dados, setDados] = useState(null);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState("");
+  const [erroRede, setErroRede] = useState(false); // v1.90 rede != link morto
   const [euId, setEuId] = useState(null);     // quem sou eu (identificação)
   const [votado, setVotado] = useState(null); // em quem estou votando
   const [enviando, setEnviando] = useState(false);
@@ -45,12 +46,13 @@ function CraqueInner() {
   const jaVotouLocal = () => { try { return localStorage.getItem("ndc_craque_" + token) === "1"; } catch { return false; } };
 
   async function carregar() {
+    setLoading(true); setErro(""); setErroRede(false);
     try {
       if (!token) { setErro(t("confirmar.link_invalido")); setLoading(false); return; }
       const r = await rpc("craque_dados", { p_token: token });
       if (r?.erro) setErro(r.erro === "link_expirado" ? t("craque.votacao_expirou") : t("confirmar.link_invalido_expirado"));
       else setDados(r);
-    } catch { setErro(t("confirmar.erro_carregar")); }
+    } catch { setErroRede(true); setErro(t("confirmar.erro_carregar")); }
     finally { setLoading(false); }
   }
   useEffect(() => { carregar(); /* eslint-disable-next-line */ }, []);
@@ -76,8 +78,8 @@ function CraqueInner() {
   const wrap = { minHeight: "100vh", background: C.bg, color: C.cream, fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 16px" };
   const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: 24, width: "100%", maxWidth: 460 };
 
-  if (loading) return <div style={wrap}><div style={{ marginTop: 80, color: C.dim }}>{t("comum.carregando")}</div></div>;
-  if (erro && !dados) return <div style={wrap}><div style={{ ...card, textAlign: "center", marginTop: 60 }}><div style={{ fontSize: 44, marginBottom: 12 }}>🔒</div><div role="alert" style={{ fontSize: 16, fontWeight:700 }}>{erro}</div><p style={{ color:C.dim, fontSize:14, lineHeight:1.6 }}>{t("link.orientacao")}</p><div style={{ display:"flex", gap:10, justifyContent:"center", flexWrap:"wrap" }}><a href="/conheca" style={{ background:C.gold, color:"#0B3D2E", borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.conhecer")}</a><a href="/" style={{ border:`1px solid ${C.gold}`, color:C.gold, borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.ir_inicio")}</a></div></div></div>;
+  if (loading) return <main id="conteudo" style={wrap}><div style={{ marginTop: 80, color: C.dim }} role="status" aria-live="polite">{t("comum.carregando")}</div></main>;
+  if (erro && !dados) return <main id="conteudo" style={wrap}><div style={{ ...card, textAlign: "center", marginTop: 60 }}><div style={{ fontSize: 44, marginBottom: 12 }}>{erroRede ? "📡" : "🔒"}</div><div role="alert" style={{ fontSize: 16, fontWeight:700 }}>{erro}</div><p style={{ color:C.dim, fontSize:14, lineHeight:1.6 }}>{erroRede ? t("link.erro_rede_orientacao") : t("link.orientacao")}</p><div style={{ display:"flex", gap:10, justifyContent:"center", flexWrap:"wrap" }}>{erroRede && <button onClick={carregar} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:8, padding:"11px 20px", fontWeight:800, fontFamily:"inherit", cursor:"pointer" }}>{t("shell.tentar_de_novo")}</button>}<a href="/conheca" style={{ background:erroRede ? "none" : C.gold, color:erroRede ? C.gold : "#0B3D2E", border:erroRede ? `1px solid ${C.gold}` : "none", borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.conhecer")}</a><a href="/" style={{ border:`1px solid ${C.gold}`, color:C.gold, borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.ir_inicio")}</a></div></div></main>;
 
   const jogo = dados?.jogo || {};
   const elegiveis = dados?.elegiveis || [];
@@ -89,7 +91,7 @@ function CraqueInner() {
   if (encerrada) {
     const craque = elegiveis.find(j => j.id_jogador === dados.id_craque);
     return (
-      <div style={wrap}>
+      <main id="conteudo" style={wrap}>
         <div style={{ ...card, textAlign: "center", marginTop: 30 }}>
           <h1 style={{ fontSize: 13, color: C.gold, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", margin: 0 }}>{jogo.tipo === "encontro" ? t("craque.do_encontro") : t("craque.da_partida")}</h1>
           <div style={{ fontSize: 54, margin: "10px 0" }}>🏆</div>
@@ -105,21 +107,21 @@ function CraqueInner() {
           <div style={{ fontSize: 12, color: C.dim, marginTop: 14, borderTop: `1px solid ${C.border}`, paddingTop: 14 }}>{jogo.titulo} {dataFmt && `· ${dataFmt}`}</div>
           <div style={{ fontSize: 12, color: C.gold, marginTop: 8, fontWeight: 700 }}>{t("craque.encerrada")}</div>
         </div>
-      </div>
+      </main>
     );
   }
 
   // votou com sucesso
   if (okMsg) return (
-    <div style={wrap}><div style={{ ...card, textAlign: "center", marginTop: 60 }}>
+    <main id="conteudo" style={wrap}><div style={{ ...card, textAlign: "center", marginTop: 60 }}>
       <div style={{ fontSize: 48, marginBottom: 12 }}>🏆</div>
       <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 8 }}>{okMsg}</div>
       <div style={{ fontSize: 13, color: C.dim }}>{t("craque.resultado_depois")}</div>
-    </div></div>
+    </div></main>
   );
 
   return (
-    <div style={wrap}>
+    <main id="conteudo" style={wrap}>
       <div style={{ marginBottom: 10 }}><SeletorIdioma C={C} /></div>
       <h1 style={{ fontSize: 22, fontWeight: 900, color: C.gold, margin: "0 0 4px" }}>🏆 {jogo.tipo === "encontro" ? t("craque.do_encontro") : t("craque.da_partida")}</h1>
       <div style={{ fontSize: 13, color: C.dim, marginBottom: 20 }}>{jogo.titulo} {dataFmt && `· ${dataFmt}`}</div>
@@ -176,6 +178,6 @@ function CraqueInner() {
           </>
         )}
       </div>
-    </div>
+    </main>
   );
 }

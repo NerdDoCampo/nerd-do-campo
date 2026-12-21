@@ -1,6 +1,6 @@
 {
   "name": "nerd-do-campo",
-  "version": "1.89.0",
+  "version": "1.90.0",
   "private": true,
   "dependencies": {
     "react": "^18.2.0",
@@ -22,5 +22,15 @@
     "development": [
       "last 1 chrome version"
     ]
+  },
+  "jest": {
+    "coverageThreshold": {
+      "global": {
+        "statements": 14,
+        "branches": 12,
+        "functions": 13,
+        "lines": 15
+      }
+    }
   }
 }

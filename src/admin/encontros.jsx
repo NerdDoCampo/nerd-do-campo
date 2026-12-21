@@ -275,7 +275,7 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
     const canvas = document.createElement("canvas");
       canvas.width = W; canvas.height = H;
       const ctx = canvas.getContext("2d");
-      const BG="#0B3D2E", SURF="#174D36", GOLD="#E8A020", CREAM="#F0E8D0", DIM="#A8C3B2", BORDER="#1F5C3E";
+      const BG="#0B3D2E", SURF="#14422E", GOLD="#E8A020", CREAM="#F0E8D0", DIM="#A8C3B2", BORDER="#1F5C3E";
       const grad = ctx.createLinearGradient(0,0,0,H);
       grad.addColorStop(0,"#0B3D2E"); grad.addColorStop(1,"#15402C");
       ctx.fillStyle = grad; ctx.fillRect(0,0,W,H);

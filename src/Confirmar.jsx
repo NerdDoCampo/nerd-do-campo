@@ -7,7 +7,7 @@ import { confirmacaoVencida } from "./regras";
 
 
 const C = {
-  bg: "#0B3D2E", surface: "#103D2A", surf2: "#174D36",
+  bg: "#0B3D2E", surface: "#103D2A", surf2: "#14422E",
   border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0",
   dim: "#A8C3B2", win: "#81C784", loss: "#FF9E94",
 };
@@ -40,6 +40,7 @@ function ConfirmarInner() {
   const [dados, setDados] = useState(null);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState("");
+  const [erroRede, setErroRede] = useState(false); // v1.90 rede != link morto
   const [escolhido, setEscolhido] = useState(null); // {id_jogador} ou {convidado:true}
   const [nomeConvidado, setNomeConvidado] = useState("");
   const [status, setStatus] = useState("");
@@ -50,13 +51,13 @@ function ConfirmarInner() {
   const token = new URLSearchParams(window.location.search).get("t") || "";
 
   async function carregar() {
-    setLoading(true); setErro("");
+    setLoading(true); setErro(""); setErroRede(false);
     try {
       if (!token) { setErro(t("confirmar.link_invalido")); setLoading(false); return; }
       const r = await rpc("confirmacao_dados", { p_token: token });
       if (r?.erro) { setErro(r.erro === "link_expirado" ? t("confirmar.link_expirou") : t("confirmar.link_invalido_expirado")); }
       else setDados(r);
-    } catch (e) { setErro(t("confirmar.erro_carregar")); }
+    } catch (e) { setErroRede(true); setErro(t("confirmar.erro_carregar")); }
     finally { setLoading(false); }
   }
   useEffect(() => { carregar(); /* eslint-disable-next-line */ }, []);
@@ -91,8 +92,8 @@ function ConfirmarInner() {
   const wrap = { minHeight:"100vh", background:C.bg, color:C.cream, fontFamily:"-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif", padding:"24px 16px" };
   const card = { maxWidth:560, margin:"0 auto", background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:"22px 20px" };
 
-  if (loading) return <div style={wrap}><div style={card} role="status" aria-live="polite">{t("comum.carregando")}</div></div>;
-  if (erro && !dados) return <div style={wrap}><div style={{ ...card, textAlign:"center" }}><div style={{ fontSize:34, marginBottom:10 }}>🔗</div><div role="alert" style={{ color:C.loss, fontWeight:700 }}>{erro}</div><p style={{ color:C.dim, fontSize:14, lineHeight:1.6 }}>{t("link.orientacao")}</p><div style={{ display:"flex", gap:10, justifyContent:"center", flexWrap:"wrap" }}><a href="/conheca" style={{ background:C.gold, color:"#0B3D2E", borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.conhecer")}</a><a href="/" style={{ border:`1px solid ${C.gold}`, color:C.gold, borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.ir_inicio")}</a></div></div></div>;
+  if (loading) return <main id="conteudo" style={wrap}><div style={card} role="status" aria-live="polite">{t("comum.carregando")}</div></main>;
+  if (erro && !dados) return <main id="conteudo" style={wrap}><div style={{ ...card, textAlign:"center" }}><div style={{ fontSize:34, marginBottom:10 }}>{erroRede ? "📡" : "🔗"}</div><div role="alert" style={{ color:C.loss, fontWeight:700 }}>{erro}</div><p style={{ color:C.dim, fontSize:14, lineHeight:1.6 }}>{erroRede ? t("link.erro_rede_orientacao") : t("link.orientacao")}</p><div style={{ display:"flex", gap:10, justifyContent:"center", flexWrap:"wrap" }}>{erroRede && <button onClick={carregar} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:8, padding:"11px 20px", fontWeight:800, fontFamily:"inherit", cursor:"pointer" }}>{t("shell.tentar_de_novo")}</button>}<a href="/conheca" style={{ background:erroRede ? "none" : C.gold, color:erroRede ? C.gold : "#0B3D2E", border:erroRede ? `1px solid ${C.gold}` : "none", borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.conhecer")}</a><a href="/" style={{ border:`1px solid ${C.gold}`, color:C.gold, borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.ir_inicio")}</a></div></div></main>;
 
   const expirado = dados?.expirado || confirmacaoVencida(dados?.info?.quando);
   const jogadores = (dados?.jogadores || []).filter(j => !j.data_fim); // inativo fora da confirmação
@@ -131,7 +132,7 @@ function ConfirmarInner() {
   })();
 
   return (
-    <div style={wrap}>
+    <main id="conteudo" style={wrap}>
       <div style={card}>
         <div style={{ textAlign:"center", marginBottom:18 }}>
           <img src="/logo.webp" alt="" aria-hidden="true" style={{ width:88, height:88, borderRadius:"50%", objectFit:"cover", border:`3px solid ${C.gold}`, boxShadow:"0 6px 24px rgba(0,0,0,0.45)", background:C.surface }} onError={e => { e.target.style.display="none"; }} />
@@ -225,6 +226,6 @@ function ConfirmarInner() {
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

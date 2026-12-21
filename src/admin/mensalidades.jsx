@@ -495,7 +495,9 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                 const pend     = futuro ? null : mens.reduce((s,p)=>s+(p.saldoTotal?.deve||0), 0);
                 const ehAtual  = m===hoje.getMonth()+1 && anoSel===hoje.getFullYear();
                 return (
-                  <tr key={m} style={{ background: ehAtual ? C.gold+"11" : idx%2===0?C.surface:C.bg,
+                  <tr key={m} tabIndex={0} role="button" aria-label={tr("mensal.abrir_mes", { mes, ano: anoSel })}
+                    onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMesSel(m); setAbaRel("mensal"); } }}
+                    style={{ background: ehAtual ? C.gold+"11" : idx%2===0?C.surface:C.bg,
                     cursor:"pointer" }} onClick={() => { setMesSel(m); setAbaRel("mensal"); }}>
                     <td className="td-titulo" style={{ padding:"11px 14px", fontWeight: ehAtual ? 800 : 400, color: ehAtual ? C.gold : C.cream }}>
                       {mes} {ehAtual && tr("mensal.atual")}

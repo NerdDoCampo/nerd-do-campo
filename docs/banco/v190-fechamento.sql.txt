@@ -1,0 +1,89 @@
+-- v1.90 fechamento (idempotente; dev antes de producao)
+-- Interno nao e publico para anon: antes `interno` so escondia do
+-- diretorio da home; time interno com publico=true era visivel via
+-- REST e por deep link ?time=. [DEMO] e interno=false (conferido
+-- dev+producao 2026-12-20): visao publica da demo segue intacta.
+-- Gestor/super seguem vendo o proprio time (tem_acesso_time /
+-- pode_modulo / is_superadmin nao mudam).
+
+-- 1) Invariante: interno nunca publico (fecha tambem as views
+--    wrapper, cujo ramo anon filtra t.publico=true).
+update public.time set publico = false where interno = true and publico = true;
+do $$
+begin
+  if not exists (select 1 from pg_constraint
+                  where conname = 'ck_time_interno_nao_publico'
+                    and conrelid = 'public.time'::regclass) then
+    alter table public.time
+      add constraint ck_time_interno_nao_publico
+      check (interno = false or publico = false);
+  end if;
+end $$;
+comment on column public.time.interno is
+  'Time interno/de teste: fora do diretorio e da visao publica anon (v1.89/v1.90). Interno nunca e publico (ck_time_interno_nao_publico).';
+
+-- 2) Policies publicas: ramo anon ganha interno = false.
+drop policy if exists sel_time_pub on public.time;
+create policy sel_time_pub on public.time for select to public
+  using (is_superadmin() or tem_acesso_time(id_time)
+         or ((auth.role() = 'anon'::text) and publico = true and interno = false));
+
+drop policy if exists sel_adversario_pub on public.adversario;
+create policy sel_adversario_pub on public.adversario for select to public
+  using (is_superadmin() or tem_acesso_time(id_time)
+         or ((auth.role() = 'anon'::text) and exists (
+               select 1 from public.time t
+                where t.id_time = adversario.id_time
+                  and t.publico = true and t.interno = false)));
+
+drop policy if exists sel_campo_pub on public.campo;
+create policy sel_campo_pub on public.campo for select to public
+  using (is_superadmin() or tem_acesso_time(id_time)
+         or ((auth.role() = 'anon'::text) and exists (
+               select 1 from public.time t
+                where t.id_time = campo.id_time
+                  and t.publico = true and t.interno = false)));
+
+drop policy if exists sel_jogador_pub on public.jogador;
+create policy sel_jogador_pub on public.jogador for select to public
+  using (is_superadmin() or tem_acesso_time(id_time) or id_jogador = 0
+         or ((auth.role() = 'anon'::text) and exists (
+               select 1 from public.time t
+                where t.id_time = jogador.id_time
+                  and t.publico = true and t.interno = false)));
+
+drop policy if exists sel_temporada_pub on public.temporada;
+create policy sel_temporada_pub on public.temporada for select to public
+  using (is_superadmin() or tem_acesso_time(id_time)
+         or ((auth.role() = 'anon'::text) and publico = true and exists (
+               select 1 from public.time t
+                where t.id_time = temporada.id_time
+                  and t.publico = true and t.interno = false)));
+
+drop policy if exists sel_time_interno_pub on public.time_interno;
+create policy sel_time_interno_pub on public.time_interno for select to public
+  using (is_superadmin() or tem_acesso_time(id_time)
+         or ((auth.role() = 'anon'::text) and exists (
+               select 1 from public.time t
+                where t.id_time = time_interno.id_time
+                  and t.publico = true and t.interno = false)));
+
+-- 3) Funcoes do ramo anon (partida/encontro/gol/participacao passam
+--    por temporada_publica/participacao_publica).
+create or replace function public.temporada_publica(p_id integer)
+ returns boolean language sql stable security definer
+ set search_path to 'public'
+as $function$
+  select exists (select 1 from temporada te join time t on t.id_time=te.id_time
+                 where te.id_temporada=p_id and te.publico=true
+                   and t.publico=true and t.interno=false)
+$function$;
+create or replace function public.participacao_publica(p_id integer)
+ returns boolean language sql stable security definer
+ set search_path to 'public'
+as $function$
+  select exists (select 1 from participacao pa join partida p on p.id_partida=pa.id_partida
+                 join temporada te on te.id_temporada=p.id_temporada join time t on t.id_time=te.id_time
+                 where pa.id_participacao=p_id and te.publico=true
+                   and t.publico=true and t.interno=false)
+$function$;

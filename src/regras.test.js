@@ -13,7 +13,7 @@ import {
   agregarEstatisticas, montarGolsPublico, expiracaoLinkConfirmacao, expiracaoEfetivaLink, publicoImportado,
   celulaPlanilhaSegura, montarCsv, erroArquivoPlanilha, planoPaginacao, caminhoPagina, precoZeroPartes,
   ehContaDemo, conferenciaGolsPartida, relatorioDivergenciasGols, contaUnicaArtilharia, chaveErroBanco, criarErroBanco,
-  classificarRota, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel,
+  classificarRota, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -681,7 +681,19 @@ describe("v1.89 rotas, jogos, diretorio e erro amigavel", () => {
     expect(chaveErroAuth("Password should be at least 8 characters", 422)).toBe("erro_auth.senha_fraca");
     expect(chaveErroAuth("rate limit exceeded", 429)).toBe("erro_auth.muitas_tentativas");
     expect(chaveErroAuth("boom", 500)).toBe("erro_auth.servidor");
-    expect(senhaAceitavel("1234567")).toBe(false);
-    expect(senhaAceitavel("12345678")).toBe(true);
+    expect(senhaAceitavel("abcd123")).toBe(false);
+    expect(senhaAceitavel("12345678")).toBe(false); // v1.90 so numeros nao passa
+    expect(senhaAceitavel("abcdefgh")).toBe(false); // so letras nao passa
+    expect(senhaAceitavel("abcd1234")).toBe(true);
+  });
+  test("procurando adversario so futuro sem placar (v1.90)", () => {
+    const hoje = "2026-12-20";
+    expect(procurandoAdversario({ data: "2026-12-27", gols_marcados: null }, hoje)).toBe(true);
+    expect(procurandoAdversario({ data: "2026-12-20", gols_marcados: null }, hoje)).toBe(true);
+    expect(procurandoAdversario({ data: "2026-12-13", gols_marcados: 2 }, hoje)).toBe(false); // jogado
+    expect(procurandoAdversario({ data: "2026-12-13", gols_marcados: null }, hoje)).toBe(false); // passado
+    expect(procurandoAdversario({ data: "2026-12-27", gols_marcados: null, cancelada: "S" }, hoje)).toBe(false);
+    expect(procurandoAdversario({ data: "2026-12-27", gols_marcados: null, id_adversario: 9 }, hoje)).toBe(false);
+    expect(procurandoAdversario(null, hoje)).toBe(false);
   });
 });

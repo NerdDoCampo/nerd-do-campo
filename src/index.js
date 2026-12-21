@@ -121,7 +121,7 @@ class ErroFatal extends React.Component {
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#F0E8D0', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", padding: 24, textAlign: 'center' }}>
           <div style={{ fontSize: 54, marginBottom: 14 }}>😵‍💫</div>
           <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 10 }}>{_textoFatal().titulo}</div>
-          <div style={{ fontSize: 14, color: '#8FAF9A', maxWidth: 430, lineHeight: 1.6, marginBottom: 24 }}>
+          <div style={{ fontSize: 14, color: '#A8C3B2', maxWidth: 430, lineHeight: 1.6, marginBottom: 24 }}>
             {_textoFatal().texto}
           </div>
           <button onClick={() => window.location.reload()}
@@ -137,7 +137,7 @@ class ErroFatal extends React.Component {
 
 function Pagina404() {
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#F0E8D0', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", padding: 24, textAlign: 'center' }}>
+    <main id="conteudo" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#F0E8D0', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", padding: 24, textAlign: 'center' }}>
       <div style={{ fontSize: 54, marginBottom: 14 }}>🧭</div>
       <h1 style={{ fontSize: 26, fontWeight: 800, margin: '0 0 10px' }}>{traduzirSalvo('rota404.titulo')}</h1>
       <p style={{ fontSize: 15, color: '#A8C3B2', maxWidth: 440, lineHeight: 1.6, margin: '0 0 24px' }}>{traduzirSalvo('rota404.texto')}</p>
@@ -145,24 +145,29 @@ function Pagina404() {
         <a href="/" style={{ background: '#E8A020', color: '#0B3D2E', borderRadius: 10, fontWeight: 800, fontSize: 15, padding: '13px 28px', textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{traduzirSalvo('link.ir_inicio')}</a>
         <a href="/conheca" style={{ background: 'none', border: '1px solid #E8A020', color: '#E8A020', borderRadius: 10, fontWeight: 800, fontSize: 15, padding: '13px 28px', textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{traduzirSalvo('link.conhecer')}</a>
       </div>
-    </div>
+    </main>
   );
 }
 // v1.89 skip-link: primeiro Tab pula menu/cabecalho direto pro conteudo.
 function SkipLink() {
   return (
     <a href="#conteudo" className="ndc-skip-link"
-      onClick={(e) => { const alvo = document.getElementById('conteudo'); if (alvo) { e.preventDefault(); alvo.setAttribute('tabIndex', '-1'); alvo.focus(); } }}>
+      onClick={(e) => { const alvo = document.getElementById('conteudo') || document.querySelector('main, h1'); if (alvo) { e.preventDefault(); alvo.setAttribute('tabIndex', '-1'); alvo.focus(); } }}>
       {traduzirSalvo('comum.pular_conteudo')}
     </a>
   );
 }
 
+// v1.90 titulo por rota (App publico sobrescreve com o nome do time).
+try {
+  const _titulos = { admin: 'titulo_rota.admin', super: 'titulo_rota.super', conheca: 'titulo_rota.conheca', confirmar: 'titulo_rota.confirmar', craque: 'titulo_rota.craque', '404': 'titulo_rota.404' };
+  document.title = traduzirSalvo(isRecuperacao ? 'titulo_rota.recuperar' : (_titulos[rota] || 'publico.titulo_site'));
+} catch (e) { /* titulo padrao do HTML */ }
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
     <ErroFatal>
-      <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#8FAF9A', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontSize: 15, letterSpacing: '0.06em' }}><img src="/logo.webp" alt="" width="72" height="72" style={{ borderRadius: '50%', animation: 'pulse 1.2s ease-in-out infinite' }} />{_textoFatal().carregando}</div>}>
+      <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#A8C3B2', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontSize: 15, letterSpacing: '0.06em' }}><img src="/logo.webp" alt="" width="72" height="72" style={{ borderRadius: '50%', animation: 'pulse 1.2s ease-in-out infinite' }} />{_textoFatal().carregando}</div>}>
         <SkipLink />{is404 ? <Pagina404 /> : isCraque ? <Craque /> : isConfirmacao ? <Confirmar /> : isRecuperacao ? <RecuperarSenha /> : isSuper ? <SuperApp /> : isAdmin ? <AdminApp /> : isConheca ? <Conheca /> : <App />}
       </React.Suspense>
     </ErroFatal>

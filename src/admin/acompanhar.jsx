@@ -330,7 +330,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
 
       {/* ── Card herói: o próximo compromisso do time ── */}
       {(!ehTurmaFechada ? proximaPartida : proximoEncontro) ? (
-        <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#174D36)", border:`1px solid ${C.gold}55` }}>
+        <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#14422E)", border:`1px solid ${C.gold}55` }}>
           <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>
             {ehTurmaFechada ? t("inicio.proximo_encontro") : t("inicio.proxima_partida")}
           </div>
@@ -356,7 +356,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
           </div>
         </Card>
       ) : (
-        <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#174D36)" }}>
+        <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#14422E)" }}>
           <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>{t("inicio.agenda")}</div>
           <div style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:12 }}>{ehTurmaFechada ? t("inicio.nenhum_encontro") : t("inicio.nenhuma_partida")}</div>
           <Btn onClick={() => onNavegar("partidas")}>{readOnly ? t(ehTurmaFechada ? "inicio.abrir_encontro" : "inicio.abrir_partida") : <>+ {ehTurmaFechada ? t("inicio.registrar_encontro") : t("inicio.marcar_partida")}</>}</Btn>
@@ -448,7 +448,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
       )}
 
       {/* Header de boas-vindas */}
-      <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#174D36)" }}>
+      <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#14422E)" }}>
         <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>
           {t("inicio.bemvindo")}
         </div>
@@ -1115,7 +1115,7 @@ export function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href={manualDoIdioma(idioma, "1.89.0")} target="_blank" rel="noopener noreferrer"
+        <a href={manualDoIdioma(idioma, "1.90.0")} target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,

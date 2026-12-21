@@ -228,3 +228,29 @@ exigiria abrir as `_base`/tabelas-base. Cadeia de deltas versionados:
 snapshot v1.74 → v1.75 → v1.76 → v1.78 → v1.80 → v1.81 → v1.81.1 →
 v1.82 → v1.84 → v1.85 → v1.86 → v1.86.1 → v1.87 → v1.87.1 → **v1.88**
 (v1.73/v1.73.1 anteriores ao snapshot; v1.77/v1.79/v1.83 sem delta de banco).
+
+**Atualização v1.89 (2026-12-20):** delta
+[`v189-fechamento.sql.txt`](v189-fechamento.sql.txt) depois do v1.88 —
+coluna `time.interno` (time de teste fora do diretório público; [DEMO]
+segue `interno=false` no toggle), `search_path` fixo nas funções que
+faltavam e exceção de sessão `postgres` direta no trigger
+`proteger_time_modulo` (migração). Auth: senha mínima 8 e signup direto
+fechado (autocadastro só pela Edge `criar-time-self`). Ensaio de
+restauração executado no CI (`scripts/ensaiar-sql.sh`).
+
+**Atualização v1.90 (2026-12-20):** delta
+[`v190-fechamento.sql.txt`](v190-fechamento.sql.txt) depois do v1.89 —
+interno não é público para `anon`: policies públicas e
+`temporada_publica`/`participacao_publica` ganham `interno = false` no
+ramo anon, `publico=false` nos internos e constraint
+`ck_time_interno_nao_publico` (fecha também as views wrapper, cujo ramo
+anon filtra `t.publico=true`). [DEMO] é `interno=false` (conferido
+dev+produção), visão pública da demo intacta; gestor/super seguem
+vendo o próprio time. Auth: complexidade mínima de senha
+(`password_required_characters` letras:números, alinhado front+Edge;
+vale na criação/troca/reset, senha antiga segue logando). HIBP segue
+recurso Pro; segredo do trigger no Vault e rotação da `service_role`
+antiga seguem decisão/escopo do dono. Ensaio SQL com asserts que falham
+(contagens/RLS/policies) e filtro das views wrapper anon.
+Cadeia de deltas versionados: snapshot v1.74 → … → v1.88 → v1.89 →
+**v1.90**.

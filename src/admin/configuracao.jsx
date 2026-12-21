@@ -475,12 +475,12 @@ export function ConfigTime({ idTime, show, readOnly }) {
               <b>{t("config.nao_desfeita")}</b>
             </div>
             <div>
-              <div style={{ fontSize:13, color:C.dim, marginBottom:6 }}>{t("config.digite_antes")}<b style={{color:C.gold}}>TROCAR</b>{t("config.digite_depois")}</div>
+              <div style={{ fontSize:13, color:C.dim, marginBottom:6 }}>{t("config.digite_antes")}<b style={{color:C.gold}}>{t("config.palavra_troca")}</b>{t("config.digite_depois")}</div>
               <Input disabled={readOnly} value={textoConfirma} onChange={e => setTextoConfirma(e.target.value)} placeholder={t("config.digite_placeholder")}/>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
               <Btn variant="secondary" onClick={() => { setConfirmaTroca(null); setTextoConfirma(""); }}>{t("comum.cancelar")}</Btn>
-              <Btn variant="danger" disabled={textoConfirma.trim().toUpperCase() !== "TROCAR" || saving}
+              <Btn variant="danger" disabled={![t("config.palavra_troca"), "TROCAR"].includes(textoConfirma.trim().toUpperCase()) || saving}
                 onClick={() => salvarDefinitivo(true)}>
                 {saving ? t("comum.salvando") : t("config.confirmar_troca")}
               </Btn>
