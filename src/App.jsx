@@ -68,7 +68,8 @@ async function sb(path) {
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
       signal: ctrl?.signal,
     });
-  } finally { if (timer) clearTimeout(timer); }
+  } catch (e) { throw criarErroBanco(String(e?.message || e), 0, traduzirSalvo); } // v1.92 rede nunca cru (igual sb do admin)
+  finally { if (timer) clearTimeout(timer); }
   if (!res.ok) throw criarErroBanco(await res.text(), res.status, traduzirSalvo);
   return res.json();
 }

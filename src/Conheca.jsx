@@ -1,16 +1,19 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 
 import { useState, useEffect } from "react";
-import { IdiomaProvider, useIdioma, SeletorIdioma, localeSalvo, manualDoIdioma } from "./i18n";
-import { precoZeroPartes, fetchComTimeout } from "./regras";
+import { IdiomaProvider, useIdioma, SeletorIdioma, localeSalvo, manualDoIdioma, traduzirSalvo } from "./i18n";
+import { precoZeroPartes, fetchComTimeout, criarErroBanco } from "./regras";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
 // ── Supabase (leitura pública: avaliações aprovadas) ──
 async function sb(path) {
-  const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/${path}`, {
-    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-  });
-  if (!res.ok) throw new Error(await res.text());
+  let res;
+  try {
+    res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/${path}`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+    });
+  } catch (e) { throw criarErroBanco(String(e?.message || e), 0, traduzirSalvo); } // v1.92 rede nunca cru
+  if (!res.ok) throw criarErroBanco(await res.text(), res.status, traduzirSalvo);
   return res.json();
 }
 
@@ -427,7 +430,7 @@ function ConhecaConteudo() {
 
         {/* Manual do usuário — disponível para quem quer se aprofundar antes */}
         <div style={{ textAlign:"center", marginBottom:40 }}>
-          <a href={manualDoIdioma(idioma, "1.91.0")} target="_blank" rel="noopener noreferrer"
+          <a href={manualDoIdioma(idioma, "1.92.0")} target="_blank" rel="noopener noreferrer"
             style={{ display:"inline-flex", alignItems:"center", gap:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 24px", color:C.cream, textDecoration:"none", fontSize:14, fontWeight:700 }}>
             <span style={{ fontSize:24 }}>📖</span>
             <span style={{ textAlign:"left" }}>
