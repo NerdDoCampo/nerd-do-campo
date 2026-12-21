@@ -1904,7 +1904,7 @@ function CrudSolicitacoes({ show, onMudou }) {
       [modulo]: {
         ...prev[modulo],
         [campo]: !prev[modulo][campo],
-        ...(campo === 'pode_ver' && prev[modulo].ver ? { editar: false } : {}),
+        ...(campo === 'ver' && prev[modulo].ver ? { editar: false } : {}),
       }
     }));
   }
@@ -2202,7 +2202,7 @@ nerddocampo.com.br/admin`;
                       <tr key={m.id} style={{ background:i%2===0?C.surface:C.bg }}>
                         <td style={{ padding:"8px 12px", color:C.cream, fontWeight:600 }}>{m.label}</td>
                         <td style={{ padding:"8px 12px", textAlign:"center" }}>
-                          <button type="button" role="switch" aria-checked={p.ver} aria-label={`${m.label}: ver`} onClick={() => togglePerm(m.id, 'pode_ver')}
+                          <button type="button" role="switch" aria-checked={p.ver} aria-label={`${m.label}: ver`} onClick={() => togglePerm(m.id, 'ver')}
                             style={{ width:32, height:18, borderRadius:9, border:"none", cursor:"pointer",
                               background:p.ver?C.win:C.dim, position:"relative" }}>
                             <span style={{ position:"absolute", top:1, left:p.ver?14:2,
@@ -2210,7 +2210,7 @@ nerddocampo.com.br/admin`;
                           </button>
                         </td>
                         <td style={{ padding:"8px 12px", textAlign:"center" }}>
-                          <button type="button" role="switch" aria-checked={!!(p.editar && p.ver)} aria-label={`${m.label}: editar`} aria-disabled={!p.ver} onClick={() => p.ver && togglePerm(m.id, 'pode_editar')}
+                          <button type="button" role="switch" aria-checked={!!(p.editar && p.ver)} aria-label={`${m.label}: editar`} aria-disabled={!p.ver} onClick={() => p.ver && togglePerm(m.id, 'editar')}
                             style={{ width:32, height:18, borderRadius:9, border:"none",
                               cursor:p.ver?"pointer":"not-allowed",
                               background:p.editar&&p.ver?C.gold:C.dim,
@@ -3418,7 +3418,7 @@ function AjudaSuper() {
 function GestaoCidades({ show }) {
   const { confirmar, dialogo } = useConfirm();
   const [uf, setUf] = useState("RS");
-  const { data: cidades, loading, reload } = useQuery(() => uf ? api.get(`cidade?estado=eq.${uf}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [uf]);
+  const { data: cidades, loading, reload } = useQuery(() => uf ? api.get(`cidade?estado=eq.${uf}&select=id_cidade,nome,estado,latitude,longitude&order=nome.asc`) : Promise.resolve([]), [uf]);
   const [busca, setBusca] = useState("");
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
@@ -3774,7 +3774,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.94.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.95.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

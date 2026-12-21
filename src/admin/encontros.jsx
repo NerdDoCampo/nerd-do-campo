@@ -475,7 +475,7 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
               <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:8 }}>
                 <Btn variant="secondary" onClick={executarSorteio} style={{ flex:1, fontSize:13 }}>{tr("encontro.sortear_de_novo")}</Btn>
               </div>
-              <Btn onClick={prepararCard} style={{ width:"100%", marginBottom:8, background:"#25D366", color:"#0B3D2E" }}>{tr("encontro.enviar_whatsapp")}</Btn>
+              <Btn onClick={() => prepararCard()} style={{ width:"100%", marginBottom:8, background:"#25D366", color:"#0B3D2E" }}>{tr("encontro.enviar_whatsapp")}</Btn>
               <Btn variant="secondary" onClick={() => salvar()} disabled={salvando} style={{ width:"100%" }}>{salvando?tr("comum.salvando"):tr("encontro.confirmar_salvar_times")}</Btn>
               <div style={{ fontSize:11, color:C.dim, marginTop:10, textAlign:"center", lineHeight:1.5 }}>{tr("encontro.sorteio_nota")}<br/>{tr("encontro.sorteio_nota2")}</div>
             </div>
