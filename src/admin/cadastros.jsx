@@ -1157,6 +1157,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
   const [saving, setSaving] = useState(false);
   const [loadingImport, setLoadingImport] = useState(null);
   const [resultadoImport, setResultadoImport] = useState(null);
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   async function confirmarImportTemporadas() {
     setSaving(true);
