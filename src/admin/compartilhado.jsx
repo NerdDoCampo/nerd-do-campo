@@ -5,7 +5,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.98.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.99.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -458,6 +458,26 @@ export async function uploadImagem(bucket, file, nomeArquivo) {
   return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${path}?t=${Date.now()}`;
 }
 
+// v1.99 (R1): apaga o objeto antigo ao trocar/remover imagem — antes
+// ficava orfao acessivel pela URL para sempre. So apaga caminho do
+// proprio time ativo (prefixo); legado na raiz e da faxina unica.
+// Best-effort: falha aqui nao desfaz a troca ja salva na tela.
+export async function apagarObjetoImagem(bucket, url) {
+  try {
+    if (!url || !_idTimeAtivo || ehDemoLogado()) return false;
+    const marca = `/storage/v1/object/public/${bucket}/`;
+    const i = String(url).indexOf(marca);
+    if (i < 0) return false;
+    const path = decodeURIComponent(String(url).slice(i + marca.length).split("?")[0]);
+    if (!path.startsWith(`${_idTimeAtivo}/`)) return false;
+    const res = await fetchComTimeout(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
+      method: "DELETE",
+      headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}` },
+    });
+    return res.ok;
+  } catch (e) { return false; }
+}
+
 // ── Componente de upload de imagem ────────────────────────────
 export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readOnly = false }) {
   const { t } = useIdioma();
@@ -477,8 +497,10 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
     }
     setUploading(true);
     try {
+      const antiga = value;
       const url = await uploadImagem(bucket, file, nomeArquivo);
       onUpload(url);
+      if (antiga && antiga !== url) apagarObjetoImagem(bucket, antiga);
     } catch(e) { setErro(t("comum.imagem_erro", { msg: ehErroRede(e) ? t(chaveErroAuth(e.message, 0)) : e.message })); } // v1.92 rede (Safari "Load failed") nunca cru
     finally { setUploading(false); }
   }
@@ -499,7 +521,7 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
             {uploading ? t("comum.enviando") : value ? t("comum.trocar_imagem") : t("comum.escolher_imagem")}
           </button>
           {value && (
-            <button onClick={() => onUpload("")}
+            <button onClick={() => { const antiga = value; onUpload(""); apagarObjetoImagem(bucket, antiga); }}
               style={{ background:"none", border:"none", color:"#FF9E94", fontSize:12, cursor:"pointer", fontFamily:"inherit", textAlign:"left" }}>
               ✕ {t("comum.remover")}
             </button>

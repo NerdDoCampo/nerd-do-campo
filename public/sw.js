@@ -1,6 +1,6 @@
 // Cache versionado: muda a cada release, forçando atualização.
-const CACHE_NAME = 'nerd-do-campo-1.98.0';
-const STATIC_ASSETS = ['/manifest.json'];
+const CACHE_NAME = 'nerd-do-campo-1.99.0';
+const STATIC_ASSETS = ['/manifest.json', '/index.html', '/logo.webp'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_ASSETS)));
@@ -28,12 +28,29 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // HTML e JS/CSS (navegação e assets do app) — SEMPRE rede primeiro, sem cair em cache velho.
-  // Isso garante que um novo deploy apareça imediatamente.
+  // HTML e JS/CSS — rede primeiro (deploy novo aparece na hora);
+  // v1.99 (M6): resposta boa entra no cache p/ recarregar offline
+  // abrir o shell em vez da tela de erro do navegador.
   if (event.request.mode === 'navigate' || url.pathname.endsWith('.html') ||
       url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
+      fetch(event.request)
+        .then(response => {
+          if (response && response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const hit = await caches.match(event.request);
+          if (hit) return hit;
+          if (event.request.mode === 'navigate') {
+            const shell = await caches.match('/index.html');
+            if (shell) return shell;
+          }
+          throw new Error('offline');
+        })
     );
     return;
   }

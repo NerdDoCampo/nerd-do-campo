@@ -730,6 +730,16 @@ export function RelatorioFinanceiro({ idTime, show }) {
             ))}
           </div>
         )}
+        {/* v1.99 (M3): valores do grafico em tabela p/ leitor de tela/teclado/toque */}
+        {porMes.length > 0 && (
+          <table className="sr-only" style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>
+            <caption>{tr("relfin.mes_a_mes")}</caption>
+            <thead><tr><th scope="col">{tr("relfin.grafico_mes")}</th><th scope="col">{tr("comum.receitas")}</th><th scope="col">{tr("comum.despesas")}</th></tr></thead>
+            <tbody>{porMes.map(([ma,v]) => (
+              <tr key={ma}><th scope="row">{fmtMesAno(ma)}</th><td>{fm(v.rec)}</td><td>{fm(v.desp)}</td></tr>
+            ))}</tbody>
+          </table>
+        )}
         <div style={{ display:"flex", gap:16, marginTop:10, fontSize:11, color:C.dim }} className="txt-dim">
           <span><span style={{ display:"inline-block", width:10, height:10, background:C.win, borderRadius:2, marginRight:5 }}/>{tr("comum.receitas")}</span>
           <span><span style={{ display:"inline-block", width:10, height:10, background:C.loss, borderRadius:2, marginRight:5 }}/>{tr("comum.despesas")}</span>
