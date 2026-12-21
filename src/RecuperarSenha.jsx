@@ -1,6 +1,6 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useState, useEffect } from "react";
-import { fetchComTimeout, chaveErroAuth, senhaAceitavel } from "./regras";
+import { fetchComTimeout, chaveErroAuth, senhaAceitavel, ehErroRede } from "./regras";
 import { traduzirSalvo } from "./i18n";
 
 
@@ -71,7 +71,7 @@ export default function RecuperarSenha() {
       window.history.replaceState(null, "", window.location.pathname);
     } catch (e) {
       // v1.90: rede/timeout nunca cru; erro do servidor ja veio traduzido.
-      setErro(/failed to fetch|abort|network|timeout/i.test(e.message || "")
+      setErro(ehErroRede(e)
         ? traduzirSalvo(chaveErroAuth(e.message, 0)) : e.message);
     } finally {
       setSalvando(false);

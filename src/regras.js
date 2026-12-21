@@ -664,6 +664,15 @@ export function contaUnicaArtilharia(partidas, participacoes, golsDetalhados){
     b.gols - a.gols || b.assistencias - a.assistencias || a.id_jogador - b.id_jogador);
 }
 
+// ── v1.91 erro de rede reconhecido em qualquer navegador ──
+// Safari/iOS diz "Load failed" e "The network connection was lost";
+// Chrome diz "Failed to fetch"; Firefox, "NetworkError...". Sem isso o
+// texto cru em ingles vazava na tela (autocadastro/Super no Safari).
+export function ehErroRede(bruto) {
+  const txt = String(bruto?.message || bruto || "");
+  return /failed to fetch|load failed|network connection (was )?lost|networkerror|network request failed|internet connection appears to be offline|err_(network|internet_disconnected|connection)|fetch failed|abort|timeout|timed out/i.test(txt);
+}
+
 // ── v1.87 erro amigável central ──
 // O PostgREST devolve JSON em inglês com nome de constraint; isso nunca
 // chega ao gestor. sb() traduz pela categoria e guarda o cru em
@@ -679,7 +688,7 @@ export function chaveErroBanco(bruto, status) {
   if (/42501|sem_permissao|permission denied|row-level security|acesso negado/i.test(tudo) || status === 401 || status === 403) return "erro_banco.permissao";
   if (/23514|23502|22P02|check constraint|invalid input|violates/i.test(tudo) || status === 400 || status === 422) return "erro_banco.dados_invalidos";
   if (/PGRST116/i.test(tudo) || status === 404) return "erro_banco.nao_encontrado";
-  if (status >= 500 || status === 0 || /failed to fetch|abort|network/i.test(tudo)) return "erro_banco.servidor";
+  if (status >= 500 || status === 0 || ehErroRede(tudo)) return "erro_banco.servidor";
   return "erro_banco.generico";
 }
 export function criarErroBanco(bruto, status, traduzir) {
@@ -688,6 +697,38 @@ export function criarErroBanco(bruto, status, traduzir) {
   try { code = String(JSON.parse(txt)?.code || ""); } catch (e) { /* texto puro */ }
   const erro = new Error(traduzir(chaveErroBanco(txt, status)));
   erro.code = code;
+  erro.status = status;
+  erro.detalheCru = txt;
+  return erro;
+}
+
+// ── v1.91 Super: erro amigavel em PT preservando o detalhe ──
+// O Super e so do dono (fora do i18n): a tela mostra a categoria em
+// portugues + o detalhe tecnico (message/error do servidor ou o texto
+// cru da rede, ex. "Load failed"), sem JSON cru inteiro na cara dele.
+const MSG_ERRO_SUPER = {
+  "erro_banco.duplicado": "Esse registro já existe. Confira se não foi cadastrado antes.",
+  "erro_banco.referencia": "Não deu pra concluir: esse registro está ligado a outros dados.",
+  "erro_banco.permissao": "Sem permissão para fazer isso (sessão ou regra do banco).",
+  "erro_banco.dados_invalidos": "Algum dado informado não é válido. Confira e tente de novo.",
+  "erro_banco.nao_encontrado": "Registro não encontrado. Atualize a página e tente de novo.",
+  "erro_banco.limite": "Limite atingido por agora. Tente de novo mais tarde.",
+  "erro_banco.servidor": "O servidor não respondeu como esperado. Tente de novo em instantes.",
+  "erro_banco.generico": "Não deu pra concluir agora. Tente de novo.",
+};
+export function criarErroSuper(bruto, status) {
+  const txt = String(bruto?.message || bruto || "");
+  let detalhe = txt;
+  try {
+    const j = JSON.parse(txt);
+    detalhe = String(j?.message || j?.error_description || j?.error || j?.msg || txt);
+    if (j?.code) detalhe += ` (código ${j.code})`;
+  } catch (e) { /* texto puro */ }
+  const base = ehErroRede(txt)
+    ? "Sem conexão com o servidor. Confira sua internet e tente de novo."
+    : (MSG_ERRO_SUPER[chaveErroBanco(txt, status)] || MSG_ERRO_SUPER["erro_banco.generico"]);
+  const det = detalhe.trim().slice(0, 300);
+  const erro = new Error(det && !base.includes(det) ? `${base} Detalhe: ${det}` : base);
   erro.status = status;
   erro.detalheCru = txt;
   return erro;
@@ -739,7 +780,7 @@ export function chaveErroAuth(bruto, status) {
   if (/password.*(short|least|length|characters|letter|number|digit|required)|senha.*(curta|caracteres|letra|numero|número)|weak/i.test(txt)) return "erro_auth.senha_fraca";
   if (/rate limit|too many|muitas tentativas/i.test(txt) || status === 429) return "erro_auth.muitas_tentativas";
   if (/already|registered|exists|ja.*cadastrad/i.test(txt) || status === 409) return "erro_auth.dados_conferir";
-  if (status >= 500 || status === 0 || /failed to fetch|abort|network/i.test(txt)) return "erro_auth.servidor";
+  if (status >= 500 || status === 0 || ehErroRede(txt)) return "erro_auth.servidor";
   return "erro_auth.generico";
 }
 export const SENHA_MINIMA = 8;

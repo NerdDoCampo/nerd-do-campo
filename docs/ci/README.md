@@ -16,7 +16,8 @@ mesma branch/PR. `permissions: contents: read`.
 - `npm audit`: **critical bloqueia**; high é aviso no resumo (CRA
   encerrado, teto assumido do dono) + Dependabot.
 - Testes com **cobertura mínima travada** (threshold no `package.json`,
-  abaixo do medido) e build com warning virando erro.
+  abaixo do medido; v1.91: medido 24,55/22,06/23,08/28,22, trava
+  23/20/21/26) e build com warning virando erro.
 - Pins: actions por SHA (checkout/setup-node/setup-deno), Node exato,
   Deno exato, pglast exato.
 
