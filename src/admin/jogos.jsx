@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
-import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, conferenciaGolsPartida, relatorioDivergenciasGols, expiracaoLinkConfirmacao, expiracaoEfetivaLink } from "../regras";
+import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, conferenciaGolsPartida, relatorioDivergenciasGols, expiracaoLinkConfirmacao, expiracaoEfetivaLink, procurandoAdversario } from "../regras";
 import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, achatarPrivado, timeAdmin, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 
@@ -234,11 +234,14 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
           const res = resultado(p);
           const esq = calcularEsquema(p.participacao, mapaPosLista);
           const pendente = p.gols_marcados === null && p.cancelada !== "S";
-          const procurando = !p.id_adversario && p.cancelada !== "S";
+          // v1.91: procurando so futuro sem placar (mesma regra do publico);
+          // jogado/passado sem adversario = "adversario nao informado".
+          const procurando = procurandoAdversario(p, hojeLocalYMD());
+          const nomeAdvLista = p.adversario?.nome || (procurando ? tr("jogos.procurando_adversario") : tr("publico.adversario_nao_informado"));
           return (
             <div key={p.id_partida}
               onClick={() => { onSelect(p); }}
-              role="button" tabIndex={0} aria-label={tr("jogos.abrir_partida_aria", { nome: p.adversario?.nome || tr("jogos.procurando_adversario"), data: fmtData(p.data) })}
+              role="button" tabIndex={0} aria-label={tr("jogos.abrir_partida_aria", { nome: nomeAdvLista, data: fmtData(p.data) })}
               onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(p); } }}
               style={{ padding: "16px 20px", display: "flex", alignItems: "center", gap: 16, cursor: "pointer", transition: "background 0.15s", background: procurando ? "rgba(232,160,32,0.10)" : C.surface, borderRadius: 12, border: procurando ? `1px solid ${C.gold}` : `1px solid ${C.border}` }}
               onMouseEnter={e => e.currentTarget.style.background = procurando ? "rgba(232,160,32,0.16)" : C.surf2}
@@ -248,7 +251,7 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
                 <div style={{ fontSize: 12, color: C.dim }}>{fmtHora(p.data)}</div>
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 15, color: procurando ? C.gold : C.cream }}>{procurando ? tr("jogos.procurando_adversario") : (p.adversario?.nome || tr("comum.a_definir"))}</div>
+                <div style={{ fontWeight: 700, fontSize: 15, color: procurando ? C.gold : C.cream }}>{nomeAdvLista}</div>
                 <div style={{ fontSize: 12, color: C.dim }}>{p.em_casa === "S" ? tr("jogos.casa_curto") : tr("jogos.fora")}{p.campo?.nome ? ` · ${p.campo.nome}` : ""}</div>
               </div>
               <div style={{ textAlign: "right", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
@@ -1184,11 +1187,14 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
   useEffect(() => { if (meuTime?.raio_busca_km != null && raioKm === null) setRaioKm(meuTime.raio_busca_km); }, [meuTime]);
   // Buscar times disponíveis na mesma data (partida em branco, público, mesmo tipo)
   const dataPartida = partida.data ? partida.data.split("T")[0] : null;
-  const semAdversario = !(partida.id_adversario); // partida "procurando" se não tem adversário
+  const semAdversario = !(partida.id_adversario);
+  // v1.91: procurando de verdade = futuro sem placar; jogado/passado sem
+  // adversario mostra "nao informado" (botao definir continua).
+  const procurandoAdv = procurandoAdversario(partida, hojeLocalYMD());
   // A ordem dos blocos acompanha o estado: antes do jogo, convocar; depois, lançar placar/escalação/gols
   const jaAconteceu = partida.data ? dataParede(partida.data) < agoraParede() : false;
   const [verProcurando, setVerProcurando] = useState(false); // botão: ver times procurando jogo mesmo com adversário definido
-  const mostrarDisponiveis = (semAdversario || verProcurando) && !!dataPartida;
+  const mostrarDisponiveis = (procurandoAdv || verProcurando) && !!dataPartida;
   const { data: disponiveis, loading: loadingDisp } = useQuery(
     () => mostrarDisponiveis
       ? api.get(`partida?id_adversario=is.null&cancelada=eq.N&data=gte.${dataPartida}T00:00:00&data=lte.${dataPartida}T23:59:59&select=id_partida,data,temporada(id_time,time(id_time,nome,escudo_url,telefone,resp_redes_sociais,marca_jogos,data_fundacao,publico,destaque,id_tipo_time,cidade:id_cidade_sede(nome,estado,latitude,longitude),campo:id_campo(nome)))`)
@@ -1377,7 +1383,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
               </div>
             ) : (
               <div style={{ marginBottom: 6 }}>
-                <div style={{ fontSize: 20, fontWeight: 800, color: C.gold }}>{tr("jogos.procurando_adversario")}</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: procurandoAdv ? C.gold : C.cream }}>{procurandoAdv ? tr("jogos.procurando_adversario") : tr("publico.adversario_nao_informado")}</div>
                 {!readOnly && <button onClick={() => { setAdvSel(""); setModalAdv(true); }} style={{ marginTop: 6, background: "none", border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 8, padding: "4px 12px", fontFamily: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{tr("jogos.definir_adversario_btn")}</button>}
               </div>
             )}

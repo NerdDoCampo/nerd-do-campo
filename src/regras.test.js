@@ -13,7 +13,7 @@ import {
   agregarEstatisticas, montarGolsPublico, expiracaoLinkConfirmacao, expiracaoEfetivaLink, publicoImportado,
   celulaPlanilhaSegura, montarCsv, erroArquivoPlanilha, planoPaginacao, caminhoPagina, precoZeroPartes,
   ehContaDemo, conferenciaGolsPartida, relatorioDivergenciasGols, contaUnicaArtilharia, chaveErroBanco, criarErroBanco,
-  classificarRota, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario,
+  classificarRota, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede, criarErroSuper,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -695,5 +695,31 @@ describe("v1.89 rotas, jogos, diretorio e erro amigavel", () => {
     expect(procurandoAdversario({ data: "2026-12-27", gols_marcados: null, cancelada: "S" }, hoje)).toBe(false);
     expect(procurandoAdversario({ data: "2026-12-27", gols_marcados: null, id_adversario: 9 }, hoje)).toBe(false);
     expect(procurandoAdversario(null, hoje)).toBe(false);
+  });
+});
+
+describe("v1.91 erro de rede Safari + Super amigavel", () => {
+  test("ehErroRede reconhece Chrome, Safari, Firefox e timeout; nao confunde servidor", () => {
+    for (const m of ["Failed to fetch", "Load failed", "The network connection was lost.",
+      "Network connection lost", "NetworkError when attempting to fetch resource.",
+      "The Internet connection appears to be offline.", "AbortError: aborted", "timeout"])
+      expect(ehErroRede(new Error(m))).toBe(true);
+    expect(ehErroRede("duplicate key value")).toBe(false);
+    expect(ehErroRede(null)).toBe(false);
+    expect(chaveErroBanco("Load failed", 0)).toBe("erro_banco.servidor");
+    expect(chaveErroAuth("The network connection was lost.", 0)).toBe("erro_auth.servidor");
+  });
+  test("criarErroSuper: PT amigavel preservando detalhe, sem JSON cru", () => {
+    const rede = criarErroSuper(new Error("Load failed"), 0);
+    expect(rede.message).toContain("Sem conexão com o servidor");
+    expect(rede.message).toContain("Detalhe: Load failed");
+    expect(rede.detalheCru).toBe("Load failed");
+    const cru = JSON.stringify({ code: "23505", message: "duplicate key value violates unique constraint" });
+    const dup = criarErroSuper(cru, 409);
+    expect(dup.message).toContain("Esse registro já existe");
+    expect(dup.message).toContain("duplicate key");
+    expect(dup.message).toContain("código 23505");
+    expect(dup.message).not.toContain("{");
+    expect(dup.status).toBe(409);
   });
 });

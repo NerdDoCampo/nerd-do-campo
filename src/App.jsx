@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
-import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario } from "./regras";
+import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
@@ -1700,7 +1700,7 @@ function ModalSolicitacao({ onClose }) {
       } else {
         throw new Error(t(chaveErroAuth(data.error, res.status))); // v1.89 erro da Edge nunca cru na tela
       }
-    } catch(e) { setErro(/failed to fetch|abort|network|timeout/i.test(e.message || "") ? t(chaveErroAuth(e.message, 0)) : e.message); }
+    } catch(e) { setErro(ehErroRede(e) ? t(chaveErroAuth(e.message, 0)) : e.message); }
     finally { setSaving(false); }
   }
 

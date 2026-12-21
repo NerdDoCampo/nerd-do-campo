@@ -254,3 +254,10 @@ antiga seguem decisão/escopo do dono. Ensaio SQL com asserts que falham
 (contagens/RLS/policies) e filtro das views wrapper anon.
 Cadeia de deltas versionados: snapshot v1.74 → … → v1.88 → v1.89 →
 **v1.90**.
+
+**Atualização v1.91 (2026-12-21):** sem SQL e sem mudança de banco —
+fechamento de tela/erro de rede/cobertura (ver manual do Super).
+**Decisão do dono registrada, não reabrir:** MFA do dono e rotação da
+`service_role`/chave antiga não serão feitos; tetos de plano (HIBP é
+recurso Pro) e autocadastro sem posse de e-mail seguem aceitos como
+estão (sistema gratuito, risco assumido pelo dono em 2026-12-21).
