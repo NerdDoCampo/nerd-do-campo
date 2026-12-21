@@ -292,3 +292,35 @@ pela API do Storage com sufixo de 128 bits e atualiza as URLs —
 renomear a linha em `storage.objects` via SQL quebra o download,
 provado no dev). Ordem em produção: delta v1.99 → faxina → código.
 Cadeia: snapshot v1.74 → … → v1.90 → v1.98 → **v1.99**.
+
+**Atualização v1.100 (2026-12-21, processo):** delta
+[`v1100-processo.sql.txt`](v1100-processo.sql.txt) depois do v1.99 —
+teto de tamanho do `log_erro` igual ao front (M4), cota por time nas
+tabelas filhas (M3), RPC `imagem_referencias` p/ o front só apagar
+imagem antiga sem referência (M2) e exceção de sessão SQL direta de
+volta no `proteger_time_modulo` (B2). Cadeia: snapshot v1.74 → … →
+v1.90 → v1.98 → v1.99 → **v1.100**.
+
+Processo ao redor do banco (v1.100):
+- **Backup semanal criptografado** (`scripts/backup_semanal.py`, cópia
+  idêntica à que o cron roda em `~/workspace/nerd-do-campo/`):
+  exportação atômica numa instrução SQL só (snapshot único), arquivo
+  `.json.gz.cms` (AES-256 + chave pública RSA), manifesto externo
+  assinado, permissões 700/600, retenção de 8 podada só depois de
+  ensaio verde, ensaio no dev com contagem/hash/FK órfã/sequences e
+  schema sempre apagado. Limites: storage só inventário, auth sem
+  senha, **cópia fora da máquina e chave privada fora da máquina
+  seguem pendentes do dono** (sem isso, perder a máquina perde tudo).
+- **Banco vivo × cadeia**: `python3 scripts/conferir-banco-vivo.py`
+  (somente leitura, máquina do dono com o conector Supabase) compara
+  dev × produção × cadeia e sai com código 2 se houver divergência.
+  Roda junto do cron semanal do backup; **não bloqueia deploy**.
+  Divergências rotuladas no script: delta pendente de produção e
+  legado só-de-produção (ver `diff-dev-prod.md`, fotografia vencida).
+- **Deploy que pula não é mais silencioso**: trava com poll de 30s,
+  espera de 22min, token opcional `GITHUB_TOKEN_READONLY` nas envs da
+  Vercel e ALERTA destacado no log; workflow `conferir-deploy.yml`
+  confere pós-CI se o domínio serve a versão do commit e falha
+  (e-mail do GitHub) se não servir em ~25min. Atenção: workflow de
+  `workflow_run` só passa a rodar depois que o arquivo estiver na
+  branch padrão (`main`).

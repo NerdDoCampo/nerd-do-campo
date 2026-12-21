@@ -29,3 +29,62 @@ test("main: semantica do ignoreCommand", async () => {
     { VERCEL_ENV: "production", VERCEL_GIT_COMMIT_SHA: "abc" },
     async () => [run("testes-e-build", "completed", "failure"), verde[1]], calado), 0);
 });
+
+// v1.100 (M3): poll espacado, espera maior que o timeout do CI,
+// token opcional e alerta destacado em todo pular de producao.
+import { ESPERA_MAX_MS, POLL_MS, alertaPular, buscarCheckRuns } from "./trava-deploy.mjs";
+
+test("v1.100: poll 30s e espera >= 20min", () => {
+  assert.equal(POLL_MS, 30 * 1000);
+  assert.ok(ESPERA_MAX_MS >= 20 * 60 * 1000);
+});
+
+test("v1.100: pular em producao imprime ALERTA; preview nao", async () => {
+  const linhas = [];
+  const log = (s) => linhas.push(s);
+  assert.equal(await main({ VERCEL_ENV: "production" }, async () => verde, log), 0);
+  assert.ok(linhas.some((l) => l.includes("ALERTA DEPLOY PULADO")));
+  linhas.length = 0;
+  assert.equal(await main(
+    { VERCEL_ENV: "production", VERCEL_GIT_COMMIT_SHA: "abc" },
+    async () => [run("testes-e-build", "completed", "failure"), verde[1]], log), 0);
+  assert.ok(linhas.some((l) => l.includes("ALERTA DEPLOY PULADO")));
+  linhas.length = 0;
+  assert.equal(await main({ VERCEL_ENV: "preview" }, async () => verde, log), 0);
+  assert.ok(!linhas.some((l) => l.includes("ALERTA")));
+  const soltas = [];
+  alertaPular((s) => soltas.push(s), "motivo x");
+  assert.ok(soltas.join("\n").includes("motivo x"));
+});
+
+test("v1.100: token opcional vira Authorization; sem token nao exige", async () => {
+  let headers;
+  const fetchFake = async (url, opts) => {
+    headers = opts.headers;
+    return { ok: true, json: async () => ({ check_runs: verde }) };
+  };
+  assert.deepEqual(await buscarCheckRuns("abc", "tok123", fetchFake), verde);
+  assert.equal(headers.Authorization, "Bearer tok123");
+  await buscarCheckRuns("abc", "", fetchFake);
+  assert.equal(headers.Authorization, undefined);
+});
+
+test("v1.100: erro de API retenta ate o timeout, nao pula na 5a", async () => {
+  let chamadas = 0;
+  const linhas = [];
+  const r = await main(
+    { VERCEL_ENV: "production", VERCEL_GIT_COMMIT_SHA: "abc" },
+    async () => { chamadas++; throw new Error("GitHub API 403"); },
+    (s) => linhas.push(s),
+    { esperaMaxMs: 3000, pollMs: 5 });
+  assert.equal(r, 0);
+  assert.ok(chamadas > 5, `chamadas=${chamadas}`);
+  assert.ok(linhas.some((l) => l.includes("ALERTA DEPLOY PULADO")));
+  // erro transitorio depois verde: constroi
+  let n = 0;
+  const r2 = await main(
+    { VERCEL_ENV: "production", VERCEL_GIT_COMMIT_SHA: "abc" },
+    async () => { if (++n < 3) throw new Error("GitHub API 403"); return verde; },
+    () => {}, { esperaMaxMs: 5000, pollMs: 5 });
+  assert.equal(r2, 1);
+});

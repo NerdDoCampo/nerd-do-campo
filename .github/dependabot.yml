@@ -3,6 +3,18 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
+    # v1.100 (M4): CRA 5 (react-scripts) nao suporta React 19; PR de
+    # major do react/react-dom nunca deve ser mergeado enquanto for
+    # CRA — ignorar p/ nao virar ruido nem merge distraido. Minor e
+    # patch do React 18 seguem vindo.
+    ignore:
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      actions:
+        patterns: ['*']

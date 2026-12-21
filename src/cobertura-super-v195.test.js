@@ -292,7 +292,7 @@ async function irParaAba(container, re) { await clicar(botao(container, re)); aw
 
 describe("Super v1.95: dashboard, filtros e ações por time", () => {
   const fetchOriginal = global.fetch;
-  beforeEach(() => {
+  beforeEach(() => { window.history.replaceState(null, "", "/"); // v1.101 URL limpa por teste
     cenario = {}; mockFetch();
     sessionStorage.clear(); localStorage.clear();
     Object.defineProperty(navigator, "clipboard", { value: { writeText: jest.fn(async () => {}) }, configurable: true });
@@ -419,7 +419,7 @@ describe("Super v1.95: dashboard, filtros e ações por time", () => {
 
   test("observação: Escape cancela, blur sem mudança não grava, apagar exclui, erro avisa", async () => {
     const { container, desmontar } = await montarLogado();
-    const celula = [...container.querySelectorAll("div")].find(d => d.textContent === "📝 obs do Alfa");
+    const celula = [...container.querySelectorAll("button")].find(d => d.textContent === "📝 obs do Alfa");
     await clicar(celula);
     let area = container.querySelector("textarea");
     digitar(area, "mudou mas desisti");
@@ -427,13 +427,13 @@ describe("Super v1.95: dashboard, filtros e ações por time", () => {
     await flush();
     expect(escritas().filter(c => c.url.includes("time_observacao_super"))).toHaveLength(0);
     // blur sem mudança
-    await clicar([...container.querySelectorAll("div")].find(d => d.textContent === "📝 obs do Alfa"));
+    await clicar([...container.querySelectorAll("button")].find(d => d.textContent === "📝 obs do Alfa"));
     area = container.querySelector("textarea");
     await act(async () => { area.blur(); });
     await flush();
     expect(escritas().filter(c => c.url.includes("time_observacao_super"))).toHaveLength(0);
     // apagar -> DELETE permitirZero
-    await clicar([...container.querySelectorAll("div")].find(d => d.textContent === "📝 obs do Alfa"));
+    await clicar([...container.querySelectorAll("button")].find(d => d.textContent === "📝 obs do Alfa"));
     area = container.querySelector("textarea");
     digitar(area, "   ");
     await act(async () => { area.blur(); });
@@ -443,7 +443,7 @@ describe("Super v1.95: dashboard, filtros e ações por time", () => {
     expect(container.textContent).toContain("Observação salva!");
     // erro ao salvar
     cenario.falhar = "time_observacao_super";
-    await clicar([...container.querySelectorAll("div")].find(d => d.textContent === "✏️ adicionar"));
+    await clicar([...container.querySelectorAll("button")].find(d => d.textContent === "✏️ adicionar"));
     area = container.querySelector("textarea");
     digitar(area, "nova obs");
     await act(async () => { area.blur(); });
@@ -496,7 +496,7 @@ describe("Super v1.95: dashboard, filtros e ações por time", () => {
 
 describe("Super v1.95: usuários, permissões, novo admin/time, visão geral", () => {
   const fetchOriginal = global.fetch;
-  beforeEach(() => {
+  beforeEach(() => { window.history.replaceState(null, "", "/"); // v1.101 URL limpa por teste
     cenario = {}; mockFetch();
     sessionStorage.clear(); localStorage.clear();
     Object.defineProperty(navigator, "clipboard", { value: { writeText: jest.fn(async () => {}) }, configurable: true });
@@ -663,7 +663,7 @@ describe("Super v1.95: usuários, permissões, novo admin/time, visão geral", (
     expect(container.textContent).toContain("times com mensalidade em aberto");
     expect(container.textContent).toContain("solicitações de cadastro");
     expect(container.textContent).toContain("→ ver lista");
-    const risco = [...container.querySelectorAll("div")].find(d => d.textContent.startsWith("Em risco"));
+    const risco = [...container.querySelectorAll("button")].find(d => d.textContent.startsWith("Em risco")); // v1.101 card virou button
     await clicar(risco);
     expect(container.textContent).toContain("mostrando só times em risco");
     expect(container.textContent).toContain("Beta Inativo");
@@ -683,7 +683,7 @@ describe("Super v1.95: usuários, permissões, novo admin/time, visão geral", (
 
 describe("Super v1.95: mensalidades dos times", () => {
   const fetchOriginal = global.fetch;
-  beforeEach(() => {
+  beforeEach(() => { window.history.replaceState(null, "", "/"); // v1.101 URL limpa por teste
     cenario = {}; mockFetch();
     sessionStorage.clear(); localStorage.clear();
     window.open = jest.fn(() => ({ close: jest.fn(), location: "", opener: {} }));
@@ -872,7 +872,7 @@ describe("Super v1.95: mensalidades dos times", () => {
 
 describe("Super v1.95: avaliações, erros e aprovações", () => {
   const fetchOriginal = global.fetch;
-  beforeEach(() => {
+  beforeEach(() => { window.history.replaceState(null, "", "/"); // v1.101 URL limpa por teste
     cenario = {}; mockFetch();
     sessionStorage.clear(); localStorage.clear();
     Object.defineProperty(navigator, "clipboard", { value: { writeText: jest.fn(async () => {}) }, configurable: true });
@@ -1147,7 +1147,7 @@ describe("Super v1.95: avaliações, erros e aprovações", () => {
 
 describe("Super v1.95: configurações, cidades, tipos, ajuda e sessão", () => {
   const fetchOriginal = global.fetch;
-  beforeEach(() => {
+  beforeEach(() => { window.history.replaceState(null, "", "/"); // v1.101 URL limpa por teste
     cenario = {}; mockFetch();
     sessionStorage.clear(); localStorage.clear();
     window.open = jest.fn(() => ({ close: jest.fn(), location: "", opener: {} }));

@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: 20.18.1
+          node-version: 24.x
           cache: npm
       - name: Instalar dependências travadas pelo lockfile
         run: npm ci
@@ -31,6 +31,10 @@ jobs:
           for f in docs/manuais/manual-usuario.html docs/manuais/manual-usuario-en.html docs/manuais/manual-usuario-es.html docs/manuais/manual-super.html; do
             grep -q "v$V" "$f" || { echo "$f fora da versao $V"; exit 1; }
           done
+      - name: CACHE_NAME do service worker na mesma versao (v1.100 B7)
+        run: |
+          V=$(node -p "require('./package.json').version")
+          grep -q "nerd-do-campo-$V" public/sw.js || { echo "public/sw.js CACHE_NAME fora da versao $V (usuario preso em shell velho)"; exit 1; }
       - name: Contrato tela x banco (colunas/embeds/args vs schema ordenado)
         run: node scripts/validar-contrato.mjs
       - name: Testes do validador de contrato (rename coluna/arg quebra)

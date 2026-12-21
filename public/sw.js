@@ -1,9 +1,41 @@
 // Cache versionado: muda a cada release, forçando atualização.
-const CACHE_NAME = 'nerd-do-campo-1.99.0';
+const CACHE_NAME = 'nerd-do-campo-1.101.0';
 const STATIC_ASSETS = ['/manifest.json', '/index.html', '/logo.webp'];
+// v1.101 (T-1): teto do cache de imagens/estaticos (antes sem limite).
+const MAX_ESTATICOS = 120;
+
+async function podarCache(cache) {
+  const chaves = await cache.keys();
+  const estaticos = chaves.filter((r) => {
+    const p = new URL(r.url).pathname;
+    return !p.endsWith('.js') && !p.endsWith('.css') && !p.endsWith('.html');
+  });
+  for (const r of estaticos.slice(0, Math.max(0, estaticos.length - MAX_ESTATICOS))) {
+    await cache.delete(r);
+  }
+}
+
+// v1.101 (T-1): precache dos chunks do build no install. O index so
+// referencia main+css; os pacotes lazy (admin-*, super, app...) moram
+// no asset-manifest.json do CRA. Sem isto, modulo nunca aberto
+// offline caia na tela fatal. Falha de um arquivo nao derruba o
+// install (allSettled): o resto cai na tela offline propria do app.
+async function precacheChunks(cache) {
+  try {
+    const resp = await fetch('/asset-manifest.json', { cache: 'no-cache' });
+    if (!resp.ok) return;
+    const manifesto = await resp.json();
+    const arquivos = Object.values(manifesto.files || {})
+      .filter((f) => typeof f === 'string' && (f.endsWith('.js') || f.endsWith('.css')));
+    await Promise.allSettled(arquivos.map((f) => cache.add(f)));
+  } catch (e) { /* offline no install: runtime cache cobre depois */ }
+}
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_ASSETS)));
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(async (cache) => { await cache.addAll(STATIC_ASSETS); await precacheChunks(cache); })
+  );
   self.skipWaiting();
 });
 
@@ -55,12 +87,19 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Demais estáticos (imagens, fontes, manifest) — rede com fallback ao cache.
+  // Demais estáticos (imagens, fontes, manifest) — rede com fallback
+  // ao cache. v1.101 (T-1): so cacheia resposta ok (404 nao entra) e
+  // poda acima do teto.
   event.respondWith(
     fetch(event.request)
       .then(response => {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+        if (response && response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then(async (cache) => {
+            await cache.put(event.request, clone);
+            await podarCache(cache);
+          });
+        }
         return response;
       })
       .catch(() => caches.match(event.request))

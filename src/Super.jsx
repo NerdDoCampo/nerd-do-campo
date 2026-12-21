@@ -1,7 +1,8 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
-import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { useModalAcessivel } from "./modalAcessivel";
 import { montarCsv, planoPaginacao, caminhoPagina, fetchComTimeout, criarErroSuper } from "./regras";
+import { urlComParams, aplicarHistorico, abaSuperValida } from "./navegacao";
 
 // Formatação regional usada nos painéis do Super.
 const localeNerd = () => {
@@ -262,7 +263,7 @@ function Toast({ msg, type, onClose }) {
       <span>{type==="error"?"❌":"✅"} {msg}</span>
       {onClose && (
         <button onClick={onClose} aria-label="Fechar aviso"
-          style={{ background:"none", border:"none", color:C.dim, fontSize:16, cursor:"pointer", padding:4, lineHeight:1, flexShrink:0 }}>✕</button>
+          style={{ background:"none", border:"none", color:C.dim, fontSize:16, cursor:"pointer", padding:4, lineHeight:1, flexShrink:0, minWidth:44, minHeight:44 }}>✕</button>
       )}
     </div>
   );
@@ -597,7 +598,7 @@ function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0,
 
       {/* precisa de atenção */}
       <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:24 }}>
-        <div style={{ fontSize:14, fontWeight:700, textTransform:"uppercase", letterSpacing:"1px", color:C.cream, marginBottom:16 }}>⚠️ Precisa de atenção</div>
+        <h2 style={{ fontSize:14, fontWeight:700, textTransform:"uppercase", letterSpacing:"1px", color:C.cream, margin:"0 0 16px" }}>⚠️ Precisa de atenção</h2>
         {[
           { nm:`${qtdNaoPago.toLocaleString(localeNerd())} times com mensalidade em aberto`, sub:`Referente a ${nomesMes[mes-1]}`, mostra: qtdNaoPago > 0, cor:C.loss },
           { nm:`${solPendentes} solicitações de cadastro`, sub:"Aguardando sua aprovação", mostra: solPendentes > 0, cor:C.gold },
@@ -617,30 +618,49 @@ function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0,
 
       {/* saúde da base */}
       <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:24, marginTop:16 }}>
-        <div style={{ fontSize:14, fontWeight:700, textTransform:"uppercase", letterSpacing:"1px", color:C.cream, marginBottom:6 }}>🩺 Saúde da base</div>
+        <h2 style={{ fontSize:14, fontWeight:700, textTransform:"uppercase", letterSpacing:"1px", color:C.cream, margin:"0 0 6px" }}>🩺 Saúde da base</h2>
         <div style={{ fontSize:12, color:C.dim, marginBottom:18 }}>Com base na última interação de cada time com o sistema.</div>
         {[
           { nm:"Times ativos", sub:`Interagiram nos últimos ${faixaAtivo} dias`, cnt:nAtivos, cor:C.win, faixa:null },
           { nm:"Atenção", sub:`Entre ${faixaAtivo} e ${faixaRisco} dias sem interação`, cnt:nAtencao, cor:C.gold, faixa:null },
           { nm:"Em risco", sub:`Mais de ${faixaRisco} dias sem interação`, cnt:nInativos, cor:C.loss, faixa:"risco" },
-        ].map((x,i) => (
-          <div key={i} onClick={x.faixa && onVerRisco ? onVerRisco : undefined}
-            style={{ display:"flex", alignItems:"center", gap:14, padding:14, borderRadius:10, marginBottom:10, background:x.cor+"15", border:`1px solid ${x.cor}33`, cursor: x.faixa && onVerRisco ? "pointer" : "default" }}>
+        ].map((x,i) => React.createElement(x.faixa && onVerRisco ? "button" : "div", {
+            key: i, type: x.faixa && onVerRisco ? "button" : undefined,
+            onClick: x.faixa && onVerRisco ? onVerRisco : undefined,
+            "aria-label": x.faixa && onVerRisco ? `${x.nm}: ver lista` : undefined,
+            style: { display:"flex", alignItems:"center", gap:14, padding:14, borderRadius:10, marginBottom:10, background:x.cor+"15", border:`1px solid ${x.cor}33`, cursor: x.faixa && onVerRisco ? "pointer" : "default", width:"100%", fontFamily:"inherit", textAlign:"left", color:"inherit" },
+          }, <>
             <span style={{ width:12, height:12, borderRadius:"50%", background:x.cor, flexShrink:0 }}/>
             <div style={{ flex:1 }}>
               <div style={{ fontSize:14, fontWeight:600, color:C.cream }}>{x.nm}{x.faixa && onVerRisco && <span style={{ fontSize:11, color:x.cor, marginLeft:8 }}>→ ver lista</span>}</div>
               <div style={{ fontSize:12, color:C.dim }}>{x.sub}</div>
             </div>
             <div style={{ fontSize:22, fontWeight:800, color:x.cor }}>{x.cnt.toLocaleString(localeNerd())}</div>
-          </div>
-        ))}
+          </>))}
+      }
       </div>
     </div>
   );
 }
 
 function DashboardSuper() {
-  const [aba, setAba] = useState("times");
+  // v1.101 (T-2): aba na URL (?aba=) — refresh/deep-link nao perdem
+  // o lugar (replace: nao polui o Voltar).
+  const [aba, setAba] = useState(() => {
+    try { return abaSuperValida(new URLSearchParams(window.location.search).get("aba")); } catch (e) { return "times"; }
+  });
+  function irAba(id) {
+    if (id === aba) return;
+    setAba(id);
+    try { aplicarHistorico("replace", urlComParams(window.location.href, { aba: id === "times" ? null : id })); } catch (e) { /* best-effort */ }
+  }
+  useEffect(() => {
+    const onPop = () => {
+      try { setAba(abaSuperValida(new URLSearchParams(window.location.search).get("aba"))); } catch (e) { /* mantem */ }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const [filtroTime, setFiltroTime] = useState("");
   const [filtroUf, setFiltroUf] = useState("");       // estado
   const [filtroNivel, setFiltroNivel] = useState(""); // nível de mensalidade
@@ -774,7 +794,7 @@ function DashboardSuper() {
                                        : (temPendentes ? C.loss : C.dim);
           const corBorda = temPendentes ? C.lossBg : (aba===a.id ? C.gold : C.border);
           return (
-          <button key={a.id} onClick={() => setAba(a.id)} aria-current={aba===a.id ? "page" : undefined}
+          <button key={a.id} onClick={() => irAba(a.id)} aria-current={aba===a.id ? "page" : undefined}
             style={{ background: corFundo, color: corTexto,
               border:`1px solid ${corBorda}`, borderRadius:8, padding:"8px 18px",
               fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase",
@@ -784,7 +804,7 @@ function DashboardSuper() {
         );})}
       </nav>
 
-      {aba === "visao"        && <VisaoGeralSuper totalTimes={totalTimes} totalUsuarios={(usuarios||[]).length} solPendentes={(solPendentes||[]).length} novosSelf={(_novosSelf||[]).length} faixaAtivo={faixaAtivo} faixaRisco={faixaRisco} onVerRisco={()=>{setAba("times"); setFiltroAtividade("risco");}} />}
+      {aba === "visao"        && <VisaoGeralSuper totalTimes={totalTimes} totalUsuarios={(usuarios||[]).length} solPendentes={(solPendentes||[]).length} novosSelf={(_novosSelf||[]).length} faixaAtivo={faixaAtivo} faixaRisco={faixaRisco} onVerRisco={()=>{irAba("times"); setFiltroAtividade("risco");}} />}
       {aba === "tipos"        && <CrudTipoTime show={show}/>}
       {aba === "cidades"      && <GestaoCidades show={show}/>}
       {aba === "config"       && <ConfigSistema show={show}/>}
@@ -813,7 +833,7 @@ function DashboardSuper() {
       {/* Times */}
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ padding:"18px 24px", borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-          <div style={{ fontSize:16, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:C.cream }}>Times Cadastrados{filtroAtividade === "risco" && <span style={{ fontSize:12, color:C.loss, marginLeft:10, textTransform:"none", letterSpacing:0 }}>⚠️ mostrando só times em risco (+{faixaRisco} dias sem atividade)</span>}</div>
+          <h2 style={{ fontSize:16, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:C.cream, margin:0 }}>Times Cadastrados{filtroAtividade === "risco" && <span style={{ fontSize:12, color:C.loss, marginLeft:10, textTransform:"none", letterSpacing:0 }}>⚠️ mostrando só times em risco (+{faixaRisco} dias sem atividade)</span>}</h2>
           <Btn onClick={()=>setModalNovoTime(true)}>+ Novo Time</Btn>
         </div>
         <div style={{ padding:"14px 24px", borderBottom:`1px solid ${C.border}` }}>
@@ -985,7 +1005,7 @@ function DashboardSuper() {
       {/* Usuários */}
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ padding:"18px 24px", borderBottom:`1px solid ${C.border}` }}>
-          <div style={{ fontSize:16, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:C.cream }}>Usuários e Acessos</div>
+          <h2 style={{ fontSize:16, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:C.cream, margin:0 }}>Usuários e Acessos</h2>
         </div>
         <UsuariosTable times={times||[]} reload={reload} show={show} onPermissoes={setModalPerms}/>
       </Card>
@@ -1502,7 +1522,7 @@ function GestaoAvaliacoes({ show, onMudou }) {
 
   return (
     <Card>
-      <div style={{ fontSize:18, fontWeight:800, color:C.cream, marginBottom:16 }}>⭐ Moderação de Avaliações</div>
+      <h2 style={{ fontSize:18, fontWeight:800, color:C.cream, margin:"0 0 16px" }}>⭐ Moderação de Avaliações</h2>
 
       {/* filtros */}
       <div style={{ display:"flex", gap:8, marginBottom:20, flexWrap:"wrap" }}>
@@ -2605,11 +2625,13 @@ function CelulaObservacao({ time, show, reload }) {
     );
   }
   return (
-    <div onClick={() => setEditando(true)} title="Clique para editar"
-      style={{ cursor:"text", minHeight:22, maxWidth:240, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
-        color: time.observacao_super ? C.cream : C.dim, fontSize:13, padding:"2px 4px", borderRadius:4 }}>
+    <button type="button" onClick={() => setEditando(true)} title="Clique para editar"
+      aria-label={`Editar observação interna de ${time.nome || "time"}`}
+      style={{ cursor:"text", minHeight:44, maxWidth:240, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
+        color: time.observacao_super ? C.cream : C.dim, fontSize:13, padding:"2px 4px", borderRadius:4,
+        background:"none", border:"none", fontFamily:"inherit", textAlign:"left" }}>
       {salvando ? "salvando..." : (time.observacao_super ? `📝 ${time.observacao_super}` : "✏️ adicionar")}
-    </div>
+    </button>
   );
 }
 
@@ -3698,7 +3720,7 @@ function CrudTipoTime({ show }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ padding:"18px 24px", borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-          <div style={{ fontSize:16, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:C.cream }}>⚽ Tipos de Time</div>
+          <h2 style={{ fontSize:16, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:C.cream, margin:0 }}>⚽ Tipos de Time</h2>
           <Btn onClick={abrirNovo}>+ Novo Tipo</Btn>
         </div>
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
@@ -3782,11 +3804,11 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.99.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.101.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
-    const handler = () => { setSessaoExpirou(true); setSession(null); };
+    const handler = () => { setSessaoExpirou(true); setSession(null); try { aplicarHistorico("replace", urlComParams(window.location.href, { aba: null })); } catch (e) { /* best-effort */ } };
     window.addEventListener("ndc-sessao-expirada", handler);
     return () => window.removeEventListener("ndc-sessao-expirada", handler);
   }, []);
@@ -3847,7 +3869,7 @@ export default function SuperApp() {
         )}
         <div className="super-header-versao" style={{ fontSize:11, color:C.dim }}>v{APP_VERSION}</div>
         <div style={{ marginLeft:"auto" }}>
-          <Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={async ()=>{ await revogarSessaoSuper(); SESSION_TOKEN=null; REFRESH_TOKEN=null; sessionStorage.removeItem("ndc_super_token"); sessionStorage.removeItem("ndc_super_refresh"); setSession(null); }}>Sair</Btn>
+          <Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={async ()=>{ await revogarSessaoSuper(); SESSION_TOKEN=null; REFRESH_TOKEN=null; sessionStorage.removeItem("ndc_super_token"); sessionStorage.removeItem("ndc_super_refresh"); setSession(null); try { aplicarHistorico("replace", urlComParams(window.location.href, { aba: null })); } catch (e) { /* best-effort */ } }}>Sair</Btn>
         </div>
       </header>
       <AvisoErroLeitura/>

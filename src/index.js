@@ -2,7 +2,9 @@ import { SUPABASE_URL as ERR_URL, SUPABASE_KEY as ERR_KEY, SUPABASE_CONFIGURADO 
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { sanitizarTextoLog as _sanitizarTextoLog, urlSegura, rotaPermiteAnalytics, classificarRota } from './regras';
-import { traduzirSalvo, IdiomaProvider, useIdioma } from './i18n';
+import { traduzirSalvo, IdiomaProvider } from './i18n';
+import { AvisoOffline, TelaChunkOffline } from './offline';
+import { ehErroChunk } from './navegacao';
 // v1.52 performance: cada rota baixa só o seu pacote (React.lazy).
 // Antes era um bundle único: link de confirmação baixava Admin+Super.
 const App = React.lazy(() => import(/* webpackChunkName: "app" */ './App'));
@@ -116,6 +118,11 @@ class ErroFatal extends React.Component {
     reportarErro(erro?.message, (erro?.stack || '') + '\n[componente]' + String(info?.componentStack || '').slice(0, 1200), 'render');
   }
   render() {
+    if (this.state.erro && ehErroChunk(this.state.erro)) {
+      // v1.101 (T-1): pacote lazy nao baixou (offline) nao e tela fatal:
+      // mensagem propria + retry ao voltar a conexao (reload reimporta).
+      return <IdiomaProvider><TelaChunkOffline onTentar={() => window.location.reload()} /></IdiomaProvider>;
+    }
     if (this.state.erro) {
       return (
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#F0E8D0', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", padding: 24, textAlign: 'center' }}>
@@ -146,26 +153,6 @@ function Pagina404() {
         <a href="/conheca" style={{ background: 'none', border: '1px solid #E8A020', color: '#E8A020', borderRadius: 10, fontWeight: 800, fontSize: 15, padding: '13px 28px', textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{traduzirSalvo('link.conhecer')}</a>
       </div>
     </main>
-  );
-}
-
-// v1.99 (M6): aviso de offline em qualquer rota (antes: silencio e
-// erro cru nas telas). Some sozinho quando a conexao volta.
-function AvisoOffline() {
-  const { t } = useIdioma();
-  const [offline, setOffline] = React.useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
-  React.useEffect(() => {
-    const off = () => setOffline(true);
-    const on = () => setOffline(false);
-    window.addEventListener('offline', off);
-    window.addEventListener('online', on);
-    return () => { window.removeEventListener('offline', off); window.removeEventListener('online', on); };
-  }, []);
-  if (!offline) return null;
-  return (
-    <div role="alert" style={{ position: 'fixed', left: 12, right: 12, bottom: 12, zIndex: 10001, background: '#E8A020', color: '#0B3D2E', borderRadius: 10, padding: '12px 16px', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontWeight: 700, fontSize: 14, textAlign: 'center', boxShadow: '0 8px 24px rgba(0,0,0,0.35)' }}>
-      📴 {t('comum.sem_conexao')}
-    </div>
   );
 }
 

@@ -1,4 +1,8 @@
 {
+    "framework": null,
+    "buildCommand": "npm run build",
+    "outputDirectory": "build",
+    "installCommand": "npm install",
     "ignoreCommand": "node scripts/trava-deploy.mjs",
     "git": {
         "deploymentEnabled": {
@@ -71,8 +75,49 @@
     ],
     "rewrites": [
         {
-            "destination": "/",
-            "source": "/(.*)"
+            "source": "/admin",
+            "destination": "/"
+        },
+        {
+            "source": "/admin/:path*",
+            "destination": "/"
+        },
+        {
+            "source": "/super",
+            "destination": "/"
+        },
+        {
+            "source": "/super/:path*",
+            "destination": "/"
+        },
+        {
+            "source": "/conheca",
+            "destination": "/"
+        },
+        {
+            "source": "/conheca/:path*",
+            "destination": "/"
+        },
+        {
+            "source": "/confirmar",
+            "destination": "/"
+        },
+        {
+            "source": "/confirmar/:path*",
+            "destination": "/"
+        },
+        {
+            "source": "/craque",
+            "destination": "/"
+        },
+        {
+            "source": "/craque/:path*",
+            "destination": "/"
+        },
+        {
+            "source": "/(.*)",
+            "destination": "/index.html",
+            "statusCode": 404
         }
     ]
 }

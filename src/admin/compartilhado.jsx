@@ -5,7 +5,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.99.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.101.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -478,12 +478,85 @@ export async function apagarObjetoImagem(bucket, url) {
   } catch (e) { return false; }
 }
 
+// v1.100 (auditoria v1.99 banco M2): NAO apagar a imagem antiga na
+// hora da troca/remocao — o formulario pode ser cancelado, o save pode
+// falhar, e a URL pode estar herdada (temporada nova herda o escudo
+// do time). A antiga entra numa fila local e so e apagada depois de
+// IDADE_MIN (save ja confirmado ha tempos) E com zero referencias no
+// banco (RPC imagem_referencias, delta v1.100). Se ainda houver
+// referencia, sai da fila sem apagar (orfao e inofensivo; quebrar
+// imagem referenciada nao e). RPC ausente (SQL ainda nao aplicado)
+// mantem a fila p/ tentar depois.
+export const IMAGEM_FILA_CHAVE = "ndc_imagens_pendentes_apagar";
+export const IMAGEM_FILA_IDADE_MS = 15 * 60 * 1000;
+
+export function enfileirarApagarImagem(lista, bucket, url, agora = Date.now()) {
+  const base = Array.isArray(lista) ? lista : [];
+  if (!bucket || !url) return base;
+  if (base.some((i) => i && i.bucket === bucket && i.url === url)) return base;
+  return [...base, { bucket, url, em: agora }];
+}
+
+export function pendentesVencidas(lista, agora = Date.now(), idadeMs = IMAGEM_FILA_IDADE_MS) {
+  return (Array.isArray(lista) ? lista : []).filter(
+    (i) => i && i.bucket && i.url && agora - (i.em || 0) >= idadeMs);
+}
+
+function lerFilaImagens() {
+  try { return JSON.parse(localStorage.getItem(IMAGEM_FILA_CHAVE) || "[]"); }
+  catch (e) { return []; }
+}
+function gravarFilaImagens(lista) {
+  try { localStorage.setItem(IMAGEM_FILA_CHAVE, JSON.stringify(lista)); } catch (e) { /* best-effort */ }
+}
+
+export function agendarApagarImagem(bucket, url) {
+  if (!bucket || !url) return;
+  gravarFilaImagens(enfileirarApagarImagem(lerFilaImagens(), bucket, url));
+}
+
+export async function processarFilaImagens(deps = {}) {
+  const contarReferencias = deps.contarReferencias || (async (url) => {
+    const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/imagem_referencias`, {
+      method: "POST",
+      headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_url: url }),
+    });
+    if (!res.ok) throw new Error("imagem_referencias indisponivel");
+    return res.json();
+  });
+  const apagar = deps.apagar || apagarObjetoImagem;
+  const agora = deps.agora || Date.now();
+  const fila = lerFilaImagens();
+  const vencidas = pendentesVencidas(fila, agora);
+  if (!vencidas.length) return 0;
+  let restantes = fila.filter((i) => !vencidas.includes(i));
+  let apagadas = 0;
+  for (const item of vencidas) {
+    try {
+      const refs = await contarReferencias(item.url);
+      if (Number(refs) === 0) {
+        if (await apagar(item.bucket, item.url)) apagadas++;
+        else restantes.push(item); // falhou apagar: tenta numa proxima
+      }
+      // refs > 0: ainda referenciada (herdada/cancelada) — nao apaga
+      // e sai da fila; faxina manual resolve se um dia orfanar.
+    } catch (e) {
+      restantes.push(item); // RPC fora: mantem p/ depois
+    }
+  }
+  gravarFilaImagens(restantes);
+  return apagadas;
+}
+
 // ── Componente de upload de imagem ────────────────────────────
 export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readOnly = false }) {
   const { t } = useIdioma();
   const [uploading, setUploading] = useState(false);
   const [erro, setErro] = useState(null); // erro inline: melhor que alert() (não bloqueia a página)
   const inputRef = React.useRef();
+  // v1.100 M2: ao abrir uma tela com upload, processa a fila vencida.
+  React.useEffect(() => { processarFilaImagens().catch(() => {}); }, []);
 
   async function handleFile(e) {
     const file = e.target.files[0];
@@ -500,7 +573,7 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
       const antiga = value;
       const url = await uploadImagem(bucket, file, nomeArquivo);
       onUpload(url);
-      if (antiga && antiga !== url) apagarObjetoImagem(bucket, antiga);
+      if (antiga && antiga !== url) agendarApagarImagem(bucket, antiga); // v1.100 M2: fila, nao apaga na hora
     } catch(e) { setErro(t("comum.imagem_erro", { msg: ehErroRede(e) ? t(chaveErroAuth(e.message, 0)) : e.message })); } // v1.92 rede (Safari "Load failed") nunca cru
     finally { setUploading(false); }
   }
@@ -521,7 +594,7 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
             {uploading ? t("comum.enviando") : value ? t("comum.trocar_imagem") : t("comum.escolher_imagem")}
           </button>
           {value && (
-            <button onClick={() => { const antiga = value; onUpload(""); apagarObjetoImagem(bucket, antiga); }}
+            <button onClick={() => { const antiga = value; onUpload(""); agendarApagarImagem(bucket, antiga); }}
               style={{ background:"none", border:"none", color:"#FF9E94", fontSize:12, cursor:"pointer", fontFamily:"inherit", textAlign:"left" }}>
               ✕ {t("comum.remover")}
             </button>
@@ -1155,7 +1228,7 @@ export function Toast({ msg, type, onClose }) {
       <span>{type === "error" ? "❌" : "✅"} {msg}</span>
       {onClose && (
         <button onClick={onClose} aria-label={t("comum.fechar_aviso")}
-          style={{ background: "none", border: "none", color: C.dim, fontSize: 16, cursor: "pointer", padding: 4, lineHeight: 1, flexShrink: 0 }}>
+          style={{ background: "none", border: "none", color: C.dim, fontSize: 16, cursor: "pointer", padding: 4, lineHeight: 1, flexShrink: 0, minWidth: 44, minHeight: 44 }}>
           ✕
         </button>
       )}

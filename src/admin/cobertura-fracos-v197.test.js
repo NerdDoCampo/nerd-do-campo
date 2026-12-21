@@ -581,6 +581,7 @@ function mockAdmin(opcoes = {}) {
       { id_time: 1, nome: "Time Real FC", time_observacao_super: [{ observacao: "cliente antigo, cuidar" }] },
       { id_time: 2, nome: "Segundo FC", time_observacao_super: { observacao: null } },
     ]);
+    if (u.includes("partida?")) return respostaJson([{ id_partida: 7, id_temporada: 1, id_adversario: null, data: "2026-01-10T15:00:00", em_casa: "S", cancelada: "N", id_campo: null, observacoes: null, gols_marcados: 2, gols_sofridos: 1, link_local: null, votacao_craque: false, id_craque: null, adversario: null, campo: null, participacao: [] }]);
     if (u.includes("mensalidade_vigencia")) return respostaJson([]);
     if (u.includes("solicitacao_admin")) return respostaJson([]);
     if (u.includes("cidade?")) return respostaJson([{ id_cidade: 1, nome: "Cidade Sede", estado: "SP" }]);
@@ -744,6 +745,64 @@ describe("Admin: casca do painel (v1.97)", () => {
     await assentar(container);
     expect(container.textContent).toContain("Segundo FC");
     expect(sessionStorage.getItem("ndc_id_time")).toBe("2");
+    desmontar();
+  });
+
+  test("v1.101 URL: modulo empilha 1x, titulo por modulo, nova partida e Voltar fecha", async () => {
+    mockAdmin();
+    const { container, desmontar } = await montar(<AdminAppCompleto />, false);
+    await logarAdmin(container);
+    await clicar(menuBtn(container, /Jogadores/));
+    expect(window.location.search).toContain("modulo=jogadores");
+    expect(document.title).toContain("Jogadores");
+    const tamanho = window.history.length;
+    await clicar(menuBtn(container, /Jogadores/));
+    expect(window.history.length).toBe(tamanho);
+    await clicar(menuBtn(container, /Partidas/));
+    expect(window.location.search).toContain("modulo=partidas");
+    await esperarAte(() => botao(container, /Nova Partida/), { descricao: "lista de partidas (lazy)" });
+    await clicar(botao(container, /Nova Partida/));
+    expect(window.location.search).toContain("nova=1");
+    await clicar(botao(container, /Voltar/));
+    await esperarAte(() => !window.location.search.includes("nova=1"), { descricao: "Voltar fecha nova partida" });
+    expect(window.location.search).toContain("modulo=partidas");
+    desmontar();
+  });
+
+  test("v1.101 URL: deep-link ?partida= abre ficha do time; troca de time volta ao inicio sem modulo", async () => {
+    mockAdmin({ vinculos: [
+      vinculo(),
+      vinculo({ id: 2, id_time: 2, time: { id_time: 2, nome: "Segundo FC", status: "Ativo", id_tipo_time: 1 } }),
+    ] });
+    // refresh com sessao viva: loga, desmonta e remonta ja no deep-link
+    const primeiro = await montar(<AdminAppCompleto />, false);
+    await logarAdmin(primeiro.container);
+    digitar(primeiro.container.querySelector('select[aria-label*="Selecione um time"]'), "1");
+    await assentar(primeiro.container);
+    primeiro.desmontar();
+    window.history.replaceState(null, "", "/admin?modulo=partidas&partida=7");
+    const { container, desmontar } = await montar(<AdminAppCompleto />, false);
+    await esperarAte(() => /Ficha/.test(container.textContent), { descricao: "ficha via deep-link" });
+    expect(window.location.search).toContain("partida=7");
+    const sel = container.querySelector('select[aria-label*="Selecione um time"]');
+    digitar(sel, "2");
+    await assentar(container);
+    expect(window.location.search).not.toContain("modulo=");
+    expect(window.location.search).not.toContain("partida=");
+    expect(document.title).toContain("Início");
+    desmontar();
+  });
+
+  test("v1.101 URL: redirect por permissao troca a URL (replace)", async () => {
+    window.history.replaceState(null, "", "/admin?modulo=caixa");
+    mockAdmin({
+      vinculos: [vinculo({ eh_dono: false })],
+      permissoes: [{ modulo: "jogadores", pode_ver: true, pode_editar: false }],
+    });
+    const { container, desmontar } = await montar(<AdminAppCompleto />, false);
+    await logarAdmin(container);
+    await esperarAte(() => window.location.search.includes("modulo=jogadores"), { descricao: "redirect p/ primeiro permitido" });
+    expect(container.textContent).toMatch(/Jogadores/);
     desmontar();
   });
 

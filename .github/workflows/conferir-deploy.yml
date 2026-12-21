@@ -1,0 +1,52 @@
+name: Conferir deploy
+
+# v1.100 (auditoria v1.99 cruzamento M3): a trava de deploy pode pular
+# um deploy (rate limit/timeout da API do GitHub) e producao ficar na
+# versao antiga. Este workflow roda DEPOIS do CI verde de main/dev e
+# confere se o dominio serve a versao do package.json daquele commit
+# (CACHE_NAME do /sw.js). Se nao servir em ~25min, FALHA — o GitHub
+# avisa o dono por e-mail (workflow quebrado), em vez de silencio.
+#
+# Falso-positivo conhecido: cota de deploys da Vercel (plano Hobby,
+# 100/dia) ou fila longa atrasam o deploy alem da janela; nesse caso o
+# e-mail chega mas o deploy pode pousar depois — conferir o dominio e
+# re-rodar este workflow (Re-run) antes de redeploy manual. Push que
+# nao muda a versao (docs) passa trivialmente: o dominio ja serve
+# aquela versao. CI vermelho nao dispara (trava pular e o correto).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+jobs:
+  conferir:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Dominio serve a versao do commit?
+        env:
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          if [ "$BRANCH" = "main" ]; then DOMINIO="https://nerddocampo.com.br";
+          else DOMINIO="https://nerd-do-campo-dev.vercel.app"; fi
+          echo "branch=$BRANCH dominio=$DOMINIO versao_esperada=$V"
+          for i in $(seq 1 25); do
+            SW=$(curl -fsS --max-time 20 "$DOMINIO/sw.js?confere=$GITHUB_RUN_ID-$i" || true)
+            if echo "$SW" | grep -q "nerd-do-campo-$V"; then
+              echo "OK: $DOMINIO ja serve v$V (tentativa $i)"
+              exit 0
+            fi
+            echo "tentativa $i/25: ainda nao serve v$V; esperando 60s"
+            sleep 60
+          done
+          echo "::error::Deploy nao pousou: $DOMINIO nao serve v$V apos ~25min do CI verde (branch $BRANCH). Pode ser trava pulando (rate limit/timeout), cota da Vercel ou fila. Confira o log do build na Vercel e faca redeploy manual se o CI estiver verde."
+          exit 1

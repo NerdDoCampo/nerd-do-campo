@@ -3,6 +3,7 @@ import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, ehDemoLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, timeAdmin, temporadasAdmin, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
 import { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./admin/menu";
 import { resolverPermissoes } from "./regras";
+import { urlComParams, aplicarHistorico } from "./navegacao";
 
 // v1.71 pacote por módulo: cada área do painel baixa só quando o gestor
 // entra nela (antes o Admin era um chunk monolítico com tudo dentro).
@@ -55,7 +56,7 @@ function AdminAppConteudo() {
     setPartida(null);
     setNovaPartida(false);
     setMenu("inicio");
-    try { const u = new URL(window.location.href); u.searchParams.delete("modulo"); window.history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) { /* best-effort */ }
+    try { aplicarHistorico("replace", urlComParams(window.location.href, { modulo: null, partida: null, nova: null })); } catch (e) { /* best-effort */ }
     setMenuAberto(false);
     setDeveTrocarSenha(false);
     setTimeInativo(false);
@@ -95,9 +96,13 @@ function AdminAppConteudo() {
   // nao perdem o lugar. Id invalido cai no inicio (fail-safe).
   const [menu, setMenu] = useState(() => {
     try {
-      const m = new URLSearchParams(window.location.search).get("modulo");
+      const q = new URLSearchParams(window.location.search);
+      const m = q.get("modulo");
       const validos = [...MENU_BASE.map(x => x.id), "times_internos"];
-      return validos.includes(m) ? m : "inicio";
+      if (validos.includes(m)) return m;
+      // v1.101 (T-2): link so com ?partida=/?nova= abre em Partidas.
+      if (q.get("partida") || q.get("nova") === "1") return "partidas";
+      return "inicio";
     } catch (e) { return "inicio"; }
   });
   const [menuAberto, setMenuAberto] = useState(false); // gaveta do menu no mobile
@@ -176,19 +181,43 @@ function AdminAppConteudo() {
   }, []);
 
   const [partida, setPartida]   = useState(null);
-  const [novaPartida, setNovaPartida] = useState(false);
+  const [novaPartida, setNovaPartida] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get("nova") === "1"; } catch (e) { return false; }
+  });
+  // v1.101 (T-2): ficha na URL (?partida=ID). Cache da sessao p/ o
+  // Avancar do navegador reabrir sem buscar; refresh/deep-link busca
+  // pelo id e so abre se a temporada for do time atual.
+  const [partidaUrlId, setPartidaUrlId] = useState(() => {
+    try { const v = Number(new URLSearchParams(window.location.search).get("partida")); return v > 0 ? v : null; } catch (e) { return null; }
+  });
+  const partidaCacheRef = useRef({});
+  const empurrouFichaRef = useRef(false);
   useEffect(() => {
     const onPop = () => {
       try {
-        const m = new URLSearchParams(window.location.search).get("modulo");
+        empurrouFichaRef.current = false;
+        const q = new URLSearchParams(window.location.search);
+        const m = q.get("modulo");
         const validos = [...MENU_BASE.map(x => x.id), "times_internos"];
-        setMenu(validos.includes(m) ? m : "inicio");
-        setPartida(null); setNovaPartida(false); setMenuAberto(false);
+        setMenu(validos.includes(m) ? m : (q.get("partida") || q.get("nova") === "1" ? "partidas" : "inicio"));
+        setMenuAberto(false);
+        if (q.get("nova") === "1") { setNovaPartida(true); setPartida(null); setPartidaUrlId(null); return; }
+        setNovaPartida(false);
+        const pid = Number(q.get("partida"));
+        if (pid > 0) {
+          const emCache = partidaCacheRef.current[pid];
+          if (emCache) { setPartida(emCache); setPartidaUrlId(null); }
+          else { setPartida(null); setPartidaUrlId(pid); }
+        } else { setPartida(null); setPartidaUrlId(null); }
       } catch (e) { /* sem URL: mantem */ }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+  // Titulo da aba por modulo (historico/abas distinguiveis).
+  useEffect(() => {
+    try { document.title = `${t(MENU_LABEL_KEY[menu] || "menu.inicio")} — Nerd do Campo`; } catch (e) { /* titulo padrao */ }
+  }, [menu, t]);
   const { toast, show, close }  = useToast();
   useEffect(() => { // v1.89 aviso global (ex.: planilha nao carregou) vira toast, sem alert()
     const handler = (e) => show(String(e.detail || ""), "error");
@@ -328,14 +357,39 @@ function AdminAppConteudo() {
 
   // Redirecionar para o primeiro menu permitido após carregar permissões
   useEffect(() => {
-    if (!permissoesRaw) return;
+    // v1.101: sem usuario/vinculo carregados, permissoesRaw=[] e so
+    // "ainda nao sei" — redirecionar aqui apagava deep-link no refresh.
+    if (!permissoesRaw || !session?.user?.id || !idTime || !vinculoAtual) return;
     if (!canVer(permDoModulo(menu))) {
       const primeiro = MENU_BASE.find(m => canVer(permDoModulo(m.id)));
-      if (primeiro) setMenu(primeiro.id);
+      // v1.101 (T-2): redirect por permissao troca a URL (replace):
+      // refresh/link copiado batem com a tela, sem empilhar o negado.
+      if (primeiro) irPara(primeiro.id, { modo: "replace" });
     }
   }, [permissoesRaw, menu]);
 
   const { data: temporadas, reload: reloadTemporadas, error: _errTemporadas } = useQuery(() => idTime ? temporadasAdmin(idTime) : Promise.resolve([]), [session, idTime]);
+  // v1.101 (T-2): refresh/deep-link em ?partida=ID busca a ficha e so
+  // abre se a temporada pertencer ao time atual; senao limpa a URL
+  // (replace) e fica na lista — nunca abre partida de outro time.
+  useEffect(() => {
+    if (!partidaUrlId || partida || !idTime || !temporadas) return undefined;
+    let vivo = true;
+    api.get(`partida?id_partida=eq.${partidaUrlId}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,observacoes,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome),participacao(id_partida,titular,id_jogador,gols,gols_contra,posicao(id_posicao,id_posicao_pai,ordem))&limit=1`)
+      .then((r) => {
+        if (!vivo) return;
+        const p = r?.[0];
+        if (p && (temporadas || []).some(tp => tp.id_temporada === p.id_temporada)) {
+          partidaCacheRef.current[p.id_partida] = p;
+          setPartida(p); setPartidaUrlId(null);
+        } else {
+          setPartidaUrlId(null);
+          try { aplicarHistorico("replace", urlComParams(window.location.href, { partida: null })); } catch (e) { /* best-effort */ }
+        }
+      })
+      .catch(() => { if (vivo) setPartidaUrlId(null); });
+    return () => { vivo = false; };
+  }, [partidaUrlId, partida, idTime, temporadas]);
   // Dados para onboarding
   const { data: _cidades }    = useQuery(() => api.get(`cidade?select=id_cidade&limit=1`), [session]);
   const { data: _campos, reload: _reloadCampos, error: _errCampos }     = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo&limit=1`) : Promise.resolve([]), [session, idTime]);
@@ -461,18 +515,50 @@ function AdminAppConteudo() {
   const time = times?.[0];
   const ehTurmaFechada = !!_tipoDoTime?.[0]?.eh_turma_fechada;
 
-  function navMenu(id) {
+  // v1.101 (T-2): navegacao central. push = clique do usuario;
+  // replace = troca de time/redirect (URL bate com a tela sem
+  // empilhar). Clicar no modulo atual nao empilha duplicado
+  // (aplicarHistorico ignora URL identica e aqui nem reabre).
+  function irPara(id, { modo = "push" } = {}) {
     // v1.87 gate: navegacao interna tambem respeita permissao (menu
     // filtrado nao basta; onNavegar/onIr passam por aqui).
     if (permissoesRaw && !canVer(permDoModulo(id))) return;
+    if (modo === "push" && id === menu && !partida && !novaPartida) { setMenuAberto(false); return; }
     if (menuAberto) { try { mainRef.current?.focus({ preventScroll: true }); } catch (e) { /* best-effort */ } }
-    setMenu(id); setPartida(null); setNovaPartida(false); setMenuAberto(false);
+    setMenu(id); setPartida(null); setPartidaUrlId(null); setNovaPartida(false); setMenuAberto(false);
+    empurrouFichaRef.current = false;
     try {
-      const u = new URL(window.location.href);
-      if (id === "inicio") u.searchParams.delete("modulo"); else u.searchParams.set("modulo", id);
-      window.history.pushState(null, "", u.pathname + u.search + u.hash);
+      aplicarHistorico(modo, urlComParams(window.location.href, {
+        modulo: id === "inicio" ? null : id, partida: null, nova: null,
+      }));
     } catch (e) { /* URL indisponivel: navegacao interna segue */ }
-    try { window.scrollTo({ top: 0 }); } catch (e) { /* sem janela: ignora */ }
+    if (modo === "push") { try { window.scrollTo({ top: 0 }); } catch (e) { /* sem janela: ignora */ } }
+  }
+  function navMenu(id) { irPara(id); }
+  // Ficha/nova na URL: abrir empilha (Voltar fecha); botao Voltar da
+  // ficha usa o historico quando fomos nos que empilhamos, senao
+  // (deep-link/refresh) limpa com replace sem sair do site.
+  function abrirPartida(p) {
+    if (p?.id_partida) partidaCacheRef.current[p.id_partida] = p;
+    setPartida(p); setNovaPartida(false);
+    try {
+      empurrouFichaRef.current = aplicarHistorico("push", urlComParams(window.location.href, { modulo: "partidas", partida: p?.id_partida, nova: null }));
+    } catch (e) { empurrouFichaRef.current = false; }
+  }
+  function abrirNovaPartida() {
+    setNovaPartida(true); setPartida(null);
+    try {
+      empurrouFichaRef.current = aplicarHistorico("push", urlComParams(window.location.href, { modulo: "partidas", partida: null, nova: 1 }));
+    } catch (e) { empurrouFichaRef.current = false; }
+  }
+  function fecharFicha() {
+    if (empurrouFichaRef.current) { empurrouFichaRef.current = false; window.history.back(); return; }
+    setPartida(null); setPartidaUrlId(null); setNovaPartida(false);
+    try { aplicarHistorico("replace", urlComParams(window.location.href, { partida: null, nova: null })); } catch (e) { /* best-effort */ }
+  }
+  function trocarTime(v) {
+    setIdTime(v ? Number(v) : null); setTemporadaSel(null); setTemporadaManual(null);
+    irPara("inicio", { modo: "replace" });
   }
   // Menu base + item de Times Internos (só para turma fechada). Aditivo: times tradicionais não veem.
   const MENU_COM_TURMA = ehTurmaFechada
@@ -639,7 +725,7 @@ function AdminAppConteudo() {
           {isSuperadmin && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
               <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>👑 Super</span>
-              <select className="header-time-select" aria-label={t("header.selecione_time")} value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
+              <select className="header-time-select" aria-label={t("header.selecione_time")} value={idTime||""} onChange={e => trocarTime(e.target.value)}
                 style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
                 <option value="">{t("header.selecione_time")}</option>
                 {(todosTimesSuper||[]).map(tm=>{
@@ -653,7 +739,7 @@ function AdminAppConteudo() {
           {!isSuperadmin && meusTimes.length > 1 && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
               <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>{t("header.meus_times")}</span>
-              <select className="header-time-select" aria-label={t("header.selecione_time")} value={idTime||""} onChange={e => { const v=e.target.value; setIdTime(v?Number(v):null); setTemporadaSel(null); setTemporadaManual(null); setMenu("inicio"); setPartida(null); setNovaPartida(false); }}
+              <select className="header-time-select" aria-label={t("header.selecione_time")} value={idTime||""} onChange={e => trocarTime(e.target.value)}
                 style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
                 <option value="">{t("header.selecione_time")}</option>
                 {meusTimes.map(ut=><option key={ut.id_time} value={ut.id_time}>{ut.time?.nome || t("shell.time_n", { n: ut.id_time })}</option>)}
@@ -818,25 +904,25 @@ function AdminAppConteudo() {
           {menuLiberado && menu === "partidas" && !ehTurmaFechada && !partida && !novaPartida && temporadaSel && (<>
             {secTitle(t("menu.partidas"))}
             <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={selecionarTemporada}/>
-            <ListaPartidasWrapper temporada={temporadaSel} onSelect={p=>{setPartida(p);}} onNova={()=>setNovaPartida(true)} show={show} readOnly={!canEdit("partidas")} />
+            <ListaPartidasWrapper temporada={temporadaSel} onSelect={abrirPartida} onNova={abrirNovaPartida} show={show} readOnly={!canEdit("partidas")} />
           </>)}
 
           {menuLiberado && menu === "partidas" && !ehTurmaFechada && novaPartida && temporadaSel && (<>
             <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
               {secTitle(t("tela.nova_partida"))}
-              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setNovaPartida(false)}>{t("comum.voltar")}</Btn>
+              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={fecharFicha}>{t("comum.voltar")}</Btn>
             </div>
             <Card style={{ padding:24 }}>
-              <FormNovaPartida temporada={temporadaSel} onSalvo={()=>setNovaPartida(false)} onCancelar={()=>setNovaPartida(false)} readOnly={!canEdit("partidas")} />
+              <FormNovaPartida temporada={temporadaSel} onSalvo={fecharFicha} onCancelar={fecharFicha} readOnly={!canEdit("partidas")} />
             </Card>
           </>)}
 
           {menuLiberado && menu === "partidas" && !ehTurmaFechada && partida && !novaPartida && (<>
             <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
               {secTitle(t("tela.ficha_partida"))}
-              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={()=>setPartida(null)}>{t("comum.voltar")}</Btn>
+              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={fecharFicha}>{t("comum.voltar")}</Btn>
             </div>
-            <FichaPartida partida={partida} onVoltar={()=>setPartida(null)} readOnly={!canEdit("partidas")} idTime={idTime} temporada={temporadaSel}/>
+            <FichaPartida partida={partida} onVoltar={fecharFicha} readOnly={!canEdit("partidas")} idTime={idTime} temporada={temporadaSel}/>
           </>)}
 
           {menuLiberado && menu === "jogadores"   && (<>{secTitle(t("menu.jogadores"))}<CrudJogadores idTime={idTime} show={show} readOnly={!canEdit("jogadores")} /></>)}
