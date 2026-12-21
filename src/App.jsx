@@ -357,13 +357,13 @@ function SeletorTimes({ onSelect }) {
   const timesNormais  = useMemo(() => (times||[]).filter(t => !t.destaque), [times]);
 
   if (loading) return (
-    <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+    <div style={{ minHeight:"100dvh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
       <Spinner />
     </div>
   );
 
   return (
-    <div style={{ minHeight:"100vh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream }}>
+    <div style={{ minHeight:"100dvh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream }}>
       <header style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 24px", display:"flex", alignItems:"center", gap:16, height:68, boxShadow:"0 4px 20px #00000066" }}>
         <Logo size={42}/>
         <div>
@@ -465,7 +465,7 @@ function SeletorTimes({ onSelect }) {
         {/* Busca por nome + demos fora por padrão */}
         <div style={{ display:"flex", gap:10, flexWrap:"wrap", justifyContent:"center", alignItems:"center", marginBottom:16 }}>
           <input value={buscaNome} onChange={e=>setBuscaNome(e.target.value)} placeholder={t("home.busca.nome_ph")} aria-label={t("home.busca.nome_ph")}
-            style={{ flex:"1 1 260px", maxWidth:420, background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"11px 14px", outline:"none" }} />
+            style={{ flex:"1 1 260px", maxWidth:420, background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"11px 14px" }} />
           <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:12, color:C.dim, cursor:"pointer" }}>
             <input type="checkbox" checked={mostrarDemo} onChange={e=>setMostrarDemo(e.target.checked)} />
             {t("home.filtro.mostrar_demo")}
@@ -517,7 +517,7 @@ function SeletorTimes({ onSelect }) {
             {/* Input de data */}
             <div style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:12 }}>
               <input type="date" value={dataRef} aria-label={t("home.filtro.data.titulo")} onChange={e => setDataRef(e.target.value)}
-                style={{ flex:1, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:16, fontWeight:700, padding:"10px 14px", outline:"none", cursor:"pointer", WebkitAppearance:"none" }}/>
+                style={{ flex:1, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:16, fontWeight:700, padding:"10px 14px", cursor:"pointer", WebkitAppearance:"none" }}/>
               {!dataRef && (
                 <span style={{ fontSize:11, color:C.dim, fontStyle:"italic", flexShrink:0 }}>{t("home.filtro.data.deixe_branco")}</span>
               )}
@@ -552,17 +552,17 @@ function SeletorTimes({ onSelect }) {
             </div>
             <div style={{ padding:"12px 16px", display:"grid", gridTemplateColumns:"1fr 1.5fr 1fr", gap:10 }}>
               <select value={ufRef} aria-label={t("home.filtro.raio.estado")} onChange={e => { setUfRef(e.target.value); setCidadeRef(""); }}
-                style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px", outline:"none", cursor:"pointer" }}>
+                style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px", cursor:"pointer" }}>
                 <option value="">{t("home.filtro.raio.estado")}</option>
                 {UFS_BR.map(uf => <option key={uf} value={uf}>{uf}</option>)}
               </select>
               <select value={cidadeRef} aria-label={t("home.filtro.raio.cidade")} onChange={e => setCidadeRef(e.target.value)} disabled={!ufRef}
-                style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px", outline:"none", cursor: ufRef ? "pointer" : "not-allowed", opacity: ufRef ? 1 : 0.5 }}>
+                style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px", cursor: ufRef ? "pointer" : "not-allowed", opacity: ufRef ? 1 : 0.5 }}>
                 <option value="">{!ufRef ? t("home.filtro.raio.escolha_estado") : (_cidadesUf == null ? t("geral.carregando") : t("home.filtro.raio.cidade"))}</option>
                 {(_cidadesUf||[]).map(c => <option key={c.id_cidade} value={c.id_cidade}>{c.nome}</option>)}
               </select>
               <input type="number" min="1" step="1" value={raioRef} aria-label={t("home.filtro.raio.raio_km")} onChange={e => setRaioRef(e.target.value)} placeholder={t("home.filtro.raio.raio_km")}
-                style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:14, fontWeight:700, padding:"10px", outline:"none", WebkitAppearance:"none" }}/>
+                style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:14, fontWeight:700, padding:"10px", WebkitAppearance:"none" }}/>
             </div>
             {cidadeRef && raioRef && (() => {
               const c = (_cidadesUf||[]).find(x => String(x.id_cidade) === String(cidadeRef));
@@ -648,7 +648,7 @@ function SeletorTimes({ onSelect }) {
       {/* Lightbox: imagem do recurso ampliada */}
       {imgAmpliada && (
         <div ref={refLightbox} tabIndex={-1} role="dialog" aria-modal="true" aria-label={imgAmpliada.titulo} onClick={() => setImgAmpliada(null)}
-          style={{ position:"fixed", inset:0, background:"#000000dd", zIndex:200, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:24, cursor:"zoom-out", outline:"none" }}>
+          style={{ position:"fixed", inset:0, background:"#000000dd", zIndex:200, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:24, cursor:"zoom-out" }}>
           <div style={{ color:C.gold, fontSize:14, fontWeight:800, marginBottom:14, textAlign:"center" }}>{imgAmpliada.titulo}</div>
           <img src={imgAmpliada.src} alt={imgAmpliada.titulo}
             onError={e => { e.currentTarget.style.display="none"; e.currentTarget.nextSibling.style.display="flex"; }}
@@ -659,6 +659,8 @@ function SeletorTimes({ onSelect }) {
             <span style={{ fontSize:14 }}>{t("home.hero.img_em_breve")}</span>
           </div>
           <div style={{ color:C.dim, fontSize:12, marginTop:14 }}>{t("home.lightbox.fechar")}</div>
+          <button type="button" aria-label={t("comum.fechar")} onClick={() => setImgAmpliada(null)}
+            style={{ marginTop:12, minWidth:44, minHeight:44, borderRadius:8, border:`1px solid ${C.gold}`, background:"none", color:C.gold, fontFamily:"inherit", fontWeight:800, cursor:"pointer" }}>✕</button>
         </div>
       )}
     </div>
@@ -1447,7 +1449,7 @@ function TimeApp({ time, onVoltar }) {
   ] : [<Spinner key="s"/>];
 
   return (
-    <div style={{ minHeight:"100vh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream, paddingBottom:70 }}>
+    <div style={{ minHeight:"100dvh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream, paddingBottom:70 }}>
 
       {/* Header compacto */}
       <header style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 12px", display:"flex", alignItems:"center", gap:10, height:56, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 24px #00000066" }}>
@@ -1465,7 +1467,7 @@ function TimeApp({ time, onVoltar }) {
             onChange={e => { const tp = (temporadas||[]).find(x => String(x.id_temporada) === e.target.value); if (tp) { setManual({ idTime: time.id_time, idTemporada: tp.id_temporada }); setTemporadaSel(tp); } }}
             style={{ flexShrink:0, maxWidth:170, background:C.gold, color:"#0B3D2E", border:`1px solid ${C.gold}`,
               borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontWeight:800, fontSize:12,
-              cursor:"pointer", textTransform:"uppercase", outline:"none" }}>
+              cursor:"pointer", textTransform:"uppercase" }}>
             {(temporadas||[]).map(tp => (
               <option key={tp.id_temporada} value={tp.id_temporada}>{tp.nome}</option>
             ))}
@@ -1779,7 +1781,7 @@ function ModalSolicitacao({ onClose }) {
               <label htmlFor="cad-nome-time" style={{ display:"block", fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.nome_time")}</label>
               <input id="cad-nome-time" value={form.nome_time} onChange={e => set("nome_time", e.target.value)}
                 placeholder={t("cadastro.nome_time_ph")}
-                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
+                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
             </div>
 
             {/* Passo 1: como o time joga — traduz tipo vs turma fechada numa pergunta simples */}
@@ -1849,7 +1851,7 @@ function ModalSolicitacao({ onClose }) {
                 <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.estado")}</div>
                 <select value={uf} onChange={e => { setErro(""); setUf(e.target.value); set("id_cidade", ""); setBuscaCidade(""); }}
                   aria-label={t("cadastro.estado")}
-                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}>
+                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}>
                   <option value="">{t("cadastro.selecione_estado")}</option>
                   {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
                 </select>
@@ -1860,7 +1862,7 @@ function ModalSolicitacao({ onClose }) {
                   onChange={e => { setBuscaCidade(e.target.value); set("id_cidade", ""); }}
                   placeholder={!uf ? t("cadastro.cidade_escolha_estado") : cidadesUf === null ? t("cadastro.carregando") : t("cadastro.cidade_buscar_ph")}
                   aria-label={t("cadastro.cidade")}
-                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none", opacity: uf ? 1 : 0.55 }}/>
+                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", opacity: uf ? 1 : 0.55 }}/>
                 {uf && buscaCidade.trim() && !form.id_cidade && (
                   <div style={{ display:"flex", flexDirection:"column", gap:4, marginTop:6, maxHeight:180, overflowY:"auto" }}>
                     {(cidadesUf || [])
@@ -1912,14 +1914,14 @@ function ModalSolicitacao({ onClose }) {
               <label htmlFor="cad-nome-resp" style={{ display:"block", fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.nome_resp")}</label>
               <input id="cad-nome-resp" value={form.nome_responsavel} onChange={e => set("nome_responsavel", e.target.value)}
                 placeholder={t("cadastro.nome_resp_ph")} autoComplete="name"
-                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
+                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
             </div>
 
             <div>
               <label htmlFor="cad-email" style={{ display:"block", fontSize:11, color:C.dim, marginBottom:4 }}>{t("cadastro.email")}</label>
               <input id="cad-email" type="email" value={form.email_responsavel} onChange={e => set("email_responsavel", e.target.value)}
                 placeholder={t("comum.email_ph")} autoComplete="email" inputMode="email"
-                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
+                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
               <div style={{ fontSize:11, color:C.dim, marginTop:4 }}>{t("cadastro.email_acesso")}</div>
             </div>
 
@@ -1928,7 +1930,7 @@ function ModalSolicitacao({ onClose }) {
               <input id="cad-telefone" value={form.telefone} onChange={e => set("telefone", e.target.value.replace(/\D/g, ""))}
                 inputMode="numeric" maxLength={13}
                 placeholder={t("cadastro.telefone_ph")} autoComplete="tel"
-                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none" }}/>
+                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
               <div style={{ fontSize:11, color:C.dim, marginTop:4 }}>{t("cadastro.telefone_justificativa")}</div>
             </div>
 
@@ -1937,7 +1939,7 @@ function ModalSolicitacao({ onClose }) {
               <div style={{ position:"relative" }}>
                 <input id="cad-senha" type={mostrarSenha ? "text" : "password"} value={form.senha} onChange={e => set("senha", e.target.value)}
                   placeholder={t("cadastro.senha_ph")} autoComplete="new-password"
-                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 40px 10px 12px", boxSizing:"border-box", outline:"none" }}/>
+                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 40px 10px 12px", boxSizing:"border-box" }}/>
                 <button type="button" onClick={() => setMostrarSenha(v => !v)}
                   aria-label={mostrarSenha ? t("login.ocultar_senha") : t("login.mostrar_senha")} title={mostrarSenha ? t("login.ocultar_senha") : t("login.mostrar_senha")}
                   style={{ position:"absolute", right:8, top:"50%", transform:"translateY(-50%)", background:"none", border:"none", cursor:"pointer", fontSize:17, padding:4, lineHeight:1 }}>
@@ -2021,9 +2023,9 @@ function AppConteudo() {
     sb(`config_sistema?chave=eq.sistema_manutencao&select=valor&limit=1`)
   );
 
-  if (loadManut || deepLink === "carregando") return <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>{traduzirSalvo("shell.carregando")}</div>;
+  if (loadManut || deepLink === "carregando") return <div style={{minHeight:"100dvh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>{traduzirSalvo("shell.carregando")}</div>;
   if (erroManut) return (
-    <div style={{minHeight:"100vh",background:C.bg,color:C.cream,display:"flex",flexDirection:"column",gap:16,alignItems:"center",justifyContent:"center",fontFamily:"inherit",padding:24,textAlign:"center"}}>
+    <div style={{minHeight:"100dvh",background:C.bg,color:C.cream,display:"flex",flexDirection:"column",gap:16,alignItems:"center",justifyContent:"center",fontFamily:"inherit",padding:24,textAlign:"center"}}>
       <div role="alert">{traduzirSalvo("shell.erro_vinculo")}</div>
       <button onClick={() => window.location.reload()} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>{traduzirSalvo("shell.tentar_de_novo")}</button>
     </div>
@@ -2079,7 +2081,7 @@ function AppConteudo() {
 function TelaManutencao() {
   const { t } = useIdioma();
   return (
-    <div style={{ minHeight:"100vh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+    <div style={{ minHeight:"100dvh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
       <div style={{ textAlign:"center", maxWidth:420 }}>
         <div style={{ fontSize:64, marginBottom:20 }}>🔧</div>
         <div style={{ fontSize:26, fontWeight:800, color:C.cream, marginBottom:14, textTransform:"uppercase", letterSpacing:"0.06em" }}>

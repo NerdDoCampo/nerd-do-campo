@@ -28,11 +28,11 @@ for d in v175-integridade v176-transacoes v178-performance v180-negociados \
          v181-seguranca v1811-p0-vitrine v182-numero-nao-mente \
          v184-banco-reproduzivel v185-autocadastro-freio v186-leitura-modulo \
          v1861-fechamento-fino v187-porta-entrada v1871-bateria-dev \
-         v188-fechamento v189-fechamento v190-fechamento; do
+         v188-fechamento v189-fechamento v190-fechamento v198-bordas; do
   rodar "docs/banco/$d.sql.txt"
 done
 # Idempotencia do delta novo: reaplicar nao pode quebrar.
-rodar docs/banco/v190-fechamento.sql.txt
+rodar docs/banco/v198-bordas.sql.txt
 # v1.90 asserts que FALHAM (antes era so impressao): contagens, RLS,
 # policy/funcao com interno, e filtro das views wrapper anon
 # (toda view legivel por anon filtra publico/aprovado; _base sem anon).
@@ -67,13 +67,27 @@ begin
    where v.schemaname='public'
      and to_regclass('public.'||quote_ident(v.viewname)) is not null
      and has_table_privilege('anon', to_regclass('public.'||quote_ident(v.viewname)), 'select')
-     and v.definition not ilike '%publico%' and v.definition not ilike '%aprovado%';
+     and v.definition not ilike '%publico%' and v.definition not ilike '%aprovado%'
+     and v.definition not ilike '%publica_base%';
   if n <> 0 then raise exception 'views anon sem filtro publico/aprovado: %', n; end if;
   select count(*) into n from pg_views v
    where v.schemaname='public' and v.viewname like '%\_base'
      and to_regclass('public.'||quote_ident(v.viewname)) is not null
      and has_table_privilege('anon', to_regclass('public.'||quote_ident(v.viewname)), 'select');
   if n <> 0 then raise exception 'views _base legiveis por anon: %', n; end if;
+  -- v1.98 asserts: base publica sem anon, cota e limpar campo presentes
+  if has_table_privilege('anon', 'public.vw_estatisticas_jogadores_publica_base', 'select') then
+    raise exception 'base publica legivel por anon';
+  end if;
+  select count(*) into n from pg_trigger where tgname = 'zz_trg_cota_time';
+  if n <> 10 then raise exception 'triggers cota=% (esperado 10)', n; end if;
+  if to_regprocedure('public.limpar_campo_modulo(text,integer,text)') is null then
+    raise exception 'limpar_campo_modulo ausente';
+  end if;
+  if (select definition from pg_views where viewname = 'vw_estatisticas_jogadores')
+       not ilike '%publica_base%' then
+    raise exception 'wrapper estatisticas sem base publica';
+  end if;
   raise notice 'asserts ensaio ok';
 end $$;
 SQL

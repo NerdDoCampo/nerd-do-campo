@@ -21,6 +21,7 @@ import {
   ListaEncontros, FichaEncontro, JogosEncontro, PresencaEncontro,
   SorteioTimes, grupoDaPosicao, sortearTimes,
 } from "./encontros";
+import { assentar, esperarAte } from "../espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 if (!global.crypto || !global.crypto.getRandomValues) {
@@ -203,7 +204,7 @@ async function montar(elemento) {
     desmontar: () => { act(() => root.unmount()); container.remove(); },
   };
 }
-async function flush(n = 3) { for (let i = 0; i < n; i++) await act(async () => {}); }
+async function flush() { await assentar(document.body); } // v1.97 C2
 function digitar(input, valor) {
   const proto = input.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
   const setter = Object.getOwnPropertyDescriptor(proto, "value").set;
@@ -267,7 +268,8 @@ async function importar(c, linhas, indice = 0) {
   expect(input).toBeTruthy();
   Object.defineProperty(input, "files", { value: [arquivoXlsx(linhas)], configurable: true });
   await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
-  for (let i = 0; i < 8; i++) await act(async () => { await new Promise(r => setTimeout(r, 10)); });
+  await esperarAte(() => !/Validando/.test(c.textContent), { descricao: "importação validada" }); // v1.97 C2
+  await assentar(document.body);
   await flush(2);
 }
 
@@ -910,7 +912,7 @@ describe("JogosEncontro planilha e erros (v1.95)", () => {
     const lixo = new File(["isto não é planilha"], "lixo.xlsx");
     Object.defineProperty(input, "files", { value: [lixo], configurable: true });
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
-    for (let i = 0; i < 8; i++) await act(async () => { await new Promise(r => setTimeout(r, 10)); });
+    await assentar(document.body); // v1.97 C2: importação assenta por condição
     expect(show).toHaveBeenCalledWith(expect.any(String), "error");
     expect(botao(container, /^Confirmar$/)).toBeUndefined();
     desmontar();
@@ -1101,7 +1103,7 @@ describe("PresencaEncontro planilha, confirmados e conferência (v1.95)", () => 
     const input = container.querySelector('input[type="file"]');
     Object.defineProperty(input, "files", { value: [new File(["lixo"], "lixo.xlsx")], configurable: true });
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
-    for (let i = 0; i < 8; i++) await act(async () => { await new Promise(r => setTimeout(r, 10)); });
+    await assentar(document.body); // v1.97 C2: importação assenta por condição
     expect(show).toHaveBeenCalledWith(expect.any(String), "error");
     expect(botao(container, /^Confirmar$/)).toBeUndefined();
     desmontar();

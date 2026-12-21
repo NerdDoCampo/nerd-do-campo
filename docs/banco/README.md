@@ -261,3 +261,23 @@ fechamento de tela/erro de rede/cobertura (ver manual do Super).
 `service_role`/chave antiga não serão feitos; tetos de plano (HIBP é
 recurso Pro) e autocadastro sem posse de e-mail seguem aceitos como
 estão (sistema gratuito, risco assumido pelo dono em 2026-12-21).
+
+**Atualização v1.92–v1.97 (2026-12-21):** sem delta SQL novo — a cadeia
+segue snapshot v1.74 → … → v1.90. v1.92 contrato tela×banco no CI;
+v1.93–v1.95 cobertura; v1.96 acessibilidade/bug do Super/foto privada;
+v1.97 processo (trava de deploy, testes estáveis, cobertura dos
+arquivos fracos, contrato das Edge Functions + jsonb parcial,
+`supabase/config.toml` com `verify_jwt` versionado).
+
+**Atualização v1.98 (2026-12-21):** delta
+[`v198-bordas.sql.txt`](v198-bordas.sql.txt) depois do v1.90 (v1.91–v1.97
+sem SQL) — estatística pública só de temporada pública
+(`vw_estatisticas_jogadores_publica_base` p/ anon, wrappers com
+`interno=false`), cota generosa por time (trigger + policy restritiva de
+storage), RPC `limpar_campo_modulo` p/ apagar campo de módulo, baixos
+B2/B3/B4 (whitelist de papel, dono não vira viewer, senha provisória
+fail-closed, checks NOT VALID, redação/retenção de logs, oráculo de
+existência fechado). M5 sessões com prazo é recurso Pro
+(`402 entitlement_required` na API do dev) e M6 backup segue sem PITR no
+plano gratuito — limites documentados no manual do Super. Cadeia de
+deltas versionados: snapshot v1.74 → … → v1.90 → **v1.98**.

@@ -5,7 +5,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.95.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.98.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -351,6 +351,19 @@ export function achatarPrivado(linhas, chave) {
 }
 export const timeAdmin = (idTime) => api.post("rpc/time_admin", { p_id_time: idTime }).then(r => r ? [r] : []);
 export const temporadasAdmin = (idTime) => api.post("rpc/temporadas_admin", { p_id_time: idTime });
+// v1.98 (M4): campo movido p/ tabela de modulo nao apaga com PATCH null
+// (trigger nao distingue "nao mexeu" de "apagou"). Quando o gestor limpa
+// um campo que tinha valor, a tela chama a RPC explicita apos salvar.
+export async function limparCamposModulo(entidade, id, original, form, campos) {
+  const limpos = (campos || []).filter(c =>
+    original?.[c] != null && String(original[c]).trim() !== ""
+    && (form?.[c] == null || String(form[c]).trim() === ""));
+  for (const campo of limpos) {
+    await api.post("rpc/limpar_campo_modulo",
+      { p_entidade: entidade, p_id: Number(id), p_campo: campo });
+  }
+  return limpos;
+}
 // v1.76: RPC transacional — uma chamada, tudo-ou-nada no banco.
 // Retorno sem ok:true é erro (nada de sucesso falso).
 export async function rpcTransacional(nome, params) {
@@ -423,7 +436,12 @@ export async function uploadImagem(bucket, file, nomeArquivo) {
   // do storage só aceita escrita no prefixo de time com permissão de editar.
   if (!_idTimeAtivo) throw new Error(traduzirSalvo("comum.erro_upload_imagem"));
   const ext  = String(file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const nome = String(nomeArquivo || `${Date.now()}_${gerarTokenSeguro().slice(0, 8)}`).replace(/[^a-zA-Z0-9_-]/g, "_");
+  // v1.96 (M1): sufixo aleatorio de 128 bits — caminho nao enumeravel
+  // (antes jogador_<id>.png/time_<id>.png/uniforme_<n>_<id>.png em bucket
+  // publico). URL antiga gravada no banco continua lendo igual; trocar a
+  // imagem gera objeto novo (o antigo fica orfao ate faxina manual).
+  const base = String(nomeArquivo || "imagem").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const nome = `${base}_${gerarTokenSeguro()}`;
   const path = `${_idTimeAtivo}/${nome}.${ext}`;
   const res = await fetchComTimeout(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
     method: "POST",
@@ -471,7 +489,7 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
       {erro && <div role="alert" style={{ fontSize:12, color:"#FF9E94", background:"#FF9E9418", border:"1px solid #FF9E9455", borderRadius:8, padding:"7px 10px" }}>⚠️ {erro}</div>}
       <div style={{ display:"flex", alignItems:"center", gap:12 }}>
         {value ? (
-          <img src={value} alt="preview" style={{ width:64, height:64, borderRadius:8, objectFit:"cover", border:"2px solid #1F5C3E" }}/>
+          <img src={value} alt="" style={{ width:64, height:64, borderRadius:8, objectFit:"cover", border:"2px solid #1F5C3E" }}/>
         ) : (
           <div style={{ width:64, height:64, borderRadius:8, background:"#14422E", border:"2px dashed #1F5C3E", display:"flex", alignItems:"center", justifyContent:"center", fontSize:24 }}>📷</div>
         )}
@@ -1672,6 +1690,8 @@ export function VitrineCaptacao() {
             <div style={{ color:C.gold, fontSize:15, fontWeight:800, marginBottom:10 }}>{imgAmpliada.titulo}</div>
             <img src={imgAmpliada.src} alt={imgAmpliada.titulo} style={{ maxWidth:"100%", maxHeight:"80vh", borderRadius:10, border:`2px solid ${C.gold}` }}/>
             <div style={{ color:C.dim, fontSize:12, marginTop:10 }}>{t("login.toque_fechar")}</div>
+            <button type="button" aria-label={t("comum.fechar")} onClick={() => setImgAmpliada(null)}
+              style={{ marginTop:12, minWidth:44, minHeight:44, borderRadius:8, border:`1px solid ${C.gold}`, background:"none", color:C.gold, fontFamily:"inherit", fontWeight:800, cursor:"pointer" }}>✕</button>
           </div>
         </div>
       )}
@@ -1717,7 +1737,7 @@ export function TrocarSenhaProvisoria({ onDone, onSair }) {
   }
 
   return (
-    <main id="conteudo" style={{ minHeight:"100vh", background:C.bg, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-start", padding:16, paddingTop:48, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
+    <main id="conteudo" style={{ minHeight:"100dvh", background:C.bg, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-start", padding:16, paddingTop:48, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
       <style>{`@media(max-width:768px){button{min-height:44px;} input{min-height:44px;box-sizing:border-box;}}`}</style>
       <div style={{ width:"100%", maxWidth:380, display:"flex", justifyContent:"flex-end", marginBottom:10 }}>
         <SeletorIdioma C={C}/>
@@ -1798,7 +1818,7 @@ export function Login({ onLogin, aviso }) {
   }
 
   return (
-    <main id="conteudo" style={{ minHeight: "100vh", background: C.bg, display: "flex", flexDirection:"column", alignItems: "center", justifyContent: "flex-start", padding: 16, paddingTop:48, fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif" }}>
+    <main id="conteudo" style={{ minHeight: "100dvh", background: C.bg, display: "flex", flexDirection:"column", alignItems: "center", justifyContent: "flex-start", padding: 16, paddingTop:48, fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif" }}>
       <style>{`html,body{overflow-x:clip;max-width:100vw;} @media(max-width:768px){button{min-height:44px;} input,select,textarea{min-height:44px;max-width:100%;box-sizing:border-box;}}`}</style>
       <style>{`:focus-visible{outline:2px solid ${C.gold} !important;outline-offset:2px;border-radius:8px;}`}</style>
       <div style={{ width:"100%", maxWidth:380, display:"flex", justifyContent:"flex-end", marginBottom:10 }}>

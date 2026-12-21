@@ -21,9 +21,15 @@
 // (allowlist velha) tambem quebra. Alguns dinamicos sao ainda
 // resolvidos e validados de verdade em validarDinamicosResolvidos.
 //
-// Limites conhecidos (nao valida): conteudo jsonb de RPC (p_dados/
-// p_linhas), payloads de Auth/Storage/Edge Functions, Edge Functions
-// (supabase/functions, supabase-js), tipos/valores das colunas,
+// v1.97 (C5): Edge Functions (supabase/functions/*/index.ts) entram no
+// contrato: cadeias supabase-js .from()/.rpc() (tabela, select, filtros,
+// chaves de insert/update/upsert, args de RPC) e fetch REST. Jsonb
+// parcial: chaves literais de p_dados/p_linhas conferidas contra as
+// chaves que o corpo SQL da funcao le (->/->>/? 'chave'); chave que a
+// funcao le por outro padrao nao entra (parcial de proposito).
+//
+// Limites conhecidos (nao valida): payloads de Auth/Storage, tipos/
+// valores das colunas,
 // grants/RLS (cobertos pelo ensaio SQL), DDL dentro de string de
 // `execute format(...)` e nomes citados com maiuscula no SQL.
 //
@@ -52,6 +58,7 @@ export const CADEIA_BANCO = [
   "v188-fechamento.sql.txt",
   "v189-fechamento.sql.txt",
   "v190-fechamento.sql.txt",
+  "v198-bordas.sql.txt",
 ];
 // Arquivos de docs/banco fora da cadeia, contados: delta novo fora
 // da cadeia quebra o CI ate entrar na lista acima (na ordem certa).
@@ -609,9 +616,25 @@ function processarStatement(schema, erros, onde, bruto) {
 // Monta o schema final aplicando os arquivos NA ORDEM dada.
 // arquivos: [{nome, texto}] -> {relacoes, funcoes, fks, erros}
 export function montarSchema(arquivos) {
-  const schema = { relacoes: new Map(), funcoes: new Map(), fks: [] };
+  const schema = { relacoes: new Map(), funcoes: new Map(), fks: [], jsonbChaves: new Map() };
   const erros = [];
   for (const { nome, texto } of arquivos) {
+    // v1.97: chaves jsonb lidas no corpo de cada funcao (texto bruto,
+    // antes de limparSql apagar as strings). Or replace sobrescreve.
+    const reFn = /create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?"?([a-z_][a-z0-9_]*)"?\s*\(/gi;
+    let mFn;
+    while ((mFn = reFn.exec(texto))) {
+      const resto = texto.slice(mFn.index, mFn.index + 200000);
+      const mAbre = /\$(\w*)\$/.exec(resto);
+      if (!mAbre) continue;
+      const fecha = resto.indexOf(mAbre[0], mAbre.index + mAbre[0].length);
+      if (fecha < 0) continue;
+      const corpoSql = resto.slice(mAbre.index + mAbre[0].length, fecha);
+      const chaves = new Set();
+      for (const m of corpoSql.matchAll(/(?:->>?|\?)\s*'([a-z_][a-z0-9_]*)'/g))
+        chaves.add(m[1]);
+      schema.jsonbChaves.set(mFn[1].toLowerCase(), chaves);
+    }
     const limpo = limparSql(texto);
     for (const stmtBruto of dividirStatements(limpo)) {
       const stmt = stmtBruto.trim();
@@ -1348,6 +1371,147 @@ function linhaDe(t, indice) {
   return t.slice(0, indice).split("\n").length;
 }
 
+
+// v1.97 (C5) jsonb parcial: chaves literais dentro de p_dados/p_linhas
+// contra as chaves que o corpo SQL le. Sem chaves extraidas da funcao
+// (le por outro padrao) nao valida nada aqui — parcial declarado.
+function validarJsonbRpc(schema, nomeRpc, t, corpo, antesDe, ctx) {
+  const lidas = schema.jsonbChaves?.get(nomeRpc);
+  if (!lidas || !lidas.size || !corpo || corpo.tipo !== "objeto") return;
+  for (const e of corpo.objeto.entradas) {
+    if (e.tipo !== "fixa" || !["p_dados", "p_linhas"].includes(e.nome) || e.valorIni == null) continue;
+    const valor = analisarExpressao(t, e.valorIni);
+    const { chaves } = chavesDoCorpo(t, valor, antesDe);
+    for (const chave of chaves) {
+      if (!lidas.has(chave))
+        ctx.erro(`jsonb ${nomeRpc}.${e.nome}: chave '${chave}' nao e lida no corpo SQL da funcao`);
+      else ctx.contagens.jsonbChaves = (ctx.contagens.jsonbChaves || 0) + 1;
+    }
+  }
+}
+
+// v1.97 (C5): contrato das Edge Functions (supabase-js). Cadeia
+// .from("tabela").select/insert/update/upsert/delete + filtros e
+// .rpc("nome", {...}). Metodo desconhecido = fail-closed. Spread nao
+// resolvido vira dinamico contado (conferirAllowlist com ALLOWLIST_EDGE).
+export const ALLOWLIST_EDGE = [
+  din("supabase/functions/criar-time-self/index.ts", "spread", "paramsTipo", 1,
+    "colunas do tipo_time selecionadas logo acima (numero_titulares etc.)"),
+];
+const METODOS_FILTRO_EDGE = new Set([
+  "eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "in", "is",
+  "contains", "containedBy", "overlaps", "match",
+]);
+const METODOS_IGNORADOS_EDGE = new Set([
+  "limit", "range", "single", "maybeSingle", "csv", "returns",
+  "throwOnError", "abortSignal", "explain",
+]);
+export function validarEdge(schema, fontes) {
+  const erros = [];
+  const dinamicos = [];
+  const contagens = {
+    chamadas: 0, select: 0, filtros: 0, order: 0, onConflict: 0,
+    escrita: 0, embeds: 0, rpcChamadas: 0, rpcArgs: 0, caminhos: 0,
+    valoresDinamicos: 0, jsonbChaves: 0,
+  };
+  for (const fonte of fontes) {
+    const t = fonte.texto;
+    const ctxDe = (ini) => ({
+      contagens,
+      erro: (msg) => erros.push(`${fonte.nome}:${linhaDe(t, ini)}: ${msg}`),
+      dinamico: (tipo, trecho) => dinamicos.push({
+        arquivo: fonte.nome, tipo, trecho: normalizarTrecho(trecho), linha: linhaDe(t, ini),
+      }),
+    });
+    // argumentos de uma chamada a partir do '(' : lista de analises + fim
+    const argumentos = (abre) => {
+      const args = [];
+      let pos = pularEspacos(t, abre + 1);
+      if (t[pos] === ")") return { args, fim: pos + 1 };
+      for (;;) {
+        const arg = analisarExpressao(t, pos);
+        args.push(arg);
+        pos = pularEspacos(t, arg.fim);
+        if (t[pos] === ",") { pos = pularEspacos(t, pos + 1); continue; }
+        if (t[pos] === ")") return { args, fim: pos + 1 };
+        return { args, fim: fimExpressao(t, abre) };
+      }
+    };
+    let m;
+    const reFrom = /\.from\s*\(/g;
+    while ((m = reFrom.exec(t))) {
+      const ini = m.index;
+      const ctx = ctxDe(ini);
+      const { args, fim } = argumentos(ini + m[0].length - 1);
+      const tabela = args[0]?.tipo === "literal" ? args[0].valor : null;
+      if (!tabela) { ctx.erro(".from() sem tabela literal (fail-closed)"); continue; }
+      if (!schema.relacoes.has(tabela)) {
+        ctx.erro(`.from("${tabela}"): relacao inexistente no schema ordenado`);
+        continue;
+      }
+      contagens.chamadas++;
+      let pos = fim;
+      for (;;) {
+        const resto = t.slice(pos);
+        const mm = /^\s*\.\s*([a-zA-Z]+)\s*\(/.exec(resto);
+        if (!mm) break;
+        const metodo = mm[1];
+        const abre = pos + mm[0].length - 1;
+        const chamada = argumentos(abre);
+        const [a1] = chamada.args;
+        if (metodo === "select") {
+          if (!a1) contagens.select++;
+          else if (a1.tipo === "literal") validarSelect(schema, tabela, a1.valor, ctx);
+          else ctx.erro(`.select() em ${tabela} sem literal (fail-closed)`);
+        } else if (["insert", "update", "upsert"].includes(metodo)) {
+          const { chaves, dinamicos: dins } = chavesDoCorpo(t, a1, ini);
+          for (const d of dins) ctx.dinamico(d.tipo, d.trecho);
+          validarEscrita(schema, tabela, chaves, ctx);
+          const opcoes = chamada.args[1];
+          if (opcoes?.tipo === "objeto") {
+            for (const e of opcoes.objeto.entradas) {
+              if (e.tipo === "fixa" && e.nome === "onConflict" && e.valorIni != null) {
+                const v = analisarExpressao(t, e.valorIni);
+                if (v.tipo === "literal")
+                  for (const col of v.valor.split(",")) validarColunaFiltro(schema, tabela, col.trim(), ctx, "onConflict");
+              }
+            }
+          }
+        } else if (metodo === "delete") {
+          // sem corpo: filtros da cadeia conferem as colunas
+        } else if (METODOS_FILTRO_EDGE.has(metodo) || metodo === "order") {
+          if (a1?.tipo === "literal") validarColunaFiltro(schema, tabela, a1.valor, ctx, metodo);
+          else ctx.erro(`.${metodo}() em ${tabela} sem coluna literal (fail-closed)`);
+        } else if (metodo === "or" || metodo === "and") {
+          if (a1?.tipo === "literal") validarOrAnd(schema, tabela, a1.valor, ctx, []);
+          else ctx.erro(`.${metodo}() em ${tabela} sem literal (fail-closed)`);
+        } else if (metodo === "filter" || metodo === "not") {
+          if (a1?.tipo === "literal") validarColunaFiltro(schema, tabela, a1.valor, ctx, metodo);
+          else ctx.erro(`.${metodo}() em ${tabela} sem coluna literal (fail-closed)`);
+        } else if (METODOS_IGNORADOS_EDGE.has(metodo)) {
+          // sem coluna envolvida
+        } else {
+          ctx.erro(`metodo .${metodo}() em ${tabela} nao reconhecido (fail-closed)`);
+        }
+        pos = chamada.fim;
+      }
+    }
+    const reRpc = /\.rpc\s*\(/g;
+    while ((m = reRpc.exec(t))) {
+      const ini = m.index;
+      const ctx = ctxDe(ini);
+      const { args } = argumentos(ini + m[0].length - 1);
+      const nome = args[0]?.tipo === "literal" ? args[0].valor : null;
+      if (!nome) { ctx.erro(".rpc() sem nome literal (fail-closed)"); continue; }
+      const { chaves, dinamicos: dins } = chavesDoCorpo(t, args[1], ini);
+      for (const d of dins) ctx.dinamico(d.tipo, d.trecho);
+      validarArgsRpc(schema, nome, chaves, ctx);
+      validarJsonbRpc(schema, nome, t, args[1], ini, ctx);
+    }
+  }
+  return { erros, dinamicos, contagens };
+}
+
 // fontes: [{nome, texto}] -> {erros, dinamicos, contagens}
 export function validarFontes(schema, fontes) {
   const erros = [];
@@ -1355,7 +1519,7 @@ export function validarFontes(schema, fontes) {
   const contagens = {
     chamadas: 0, caminhos: 0, select: 0, filtros: 0, order: 0,
     onConflict: 0, escrita: 0, embeds: 0, rpcChamadas: 0, rpcArgs: 0,
-    valoresDinamicos: 0, corposResolvidos: 0, foraEscopo: 0,
+    valoresDinamicos: 0, corposResolvidos: 0, foraEscopo: 0, jsonbChaves: 0,
   };
   for (const fonte of fontes) {
     const t = fonte.texto;
@@ -1415,6 +1579,7 @@ export function validarFontes(schema, fontes) {
         }
         const { chaves } = registrarCorpo(arg2);
         validarArgsRpc(schema, arg1.valor, chaves, ctx);
+        validarJsonbRpc(schema, arg1.valor, t, arg2, ini, ctx);
         continue;
       }
 
@@ -1454,6 +1619,7 @@ export function validarFontes(schema, fontes) {
         } else {
           const { chaves } = registrarCorpo(corpo);
           validarArgsRpc(schema, destino.rpc, chaves, ctx);
+          validarJsonbRpc(schema, destino.rpc, t, corpo, ini, ctx);
         }
       } else if (metodo === "POST" || metodo === "PATCH" || metodo === "PUT") {
         if (!corpo) {
@@ -1719,11 +1885,28 @@ export function validarRepo(raiz = ".") {
   erros.push(...conferirAllowlist(frente.dinamicos));
   const extras = validarDinamicosResolvidos(schema, fontes);
   erros.push(...extras.erros);
-  return { erros, schema, frente, extras };
+  // v1.97 (C5): Edge Functions no mesmo contrato (supabase-js + fetch REST)
+  const dirEdge = join(raiz, "supabase/functions");
+  const fontesEdge = existsSync(dirEdge)
+    ? readdirSync(dirEdge).sort()
+        .filter((n) => statSync(join(dirEdge, n)).isDirectory())
+        .map((n) => join(dirEdge, n, "index.ts"))
+        .filter((caminho) => existsSync(caminho))
+        .map((caminho) => ({
+          nome: caminho.replaceAll("\\", "/").replace(/^\.\//, ""),
+          texto: readFileSync(caminho, "utf8"),
+        }))
+    : [];
+  const edge = validarEdge(schema, fontesEdge);
+  erros.push(...edge.erros);
+  erros.push(...conferirAllowlist(edge.dinamicos, ALLOWLIST_EDGE));
+  const edgeFetch = validarFontes(schema, fontesEdge);
+  erros.push(...edgeFetch.erros);
+  return { erros, schema, frente, extras, edge, edgeFetch };
 }
 
 function main() {
-  const { erros, schema, frente, extras } = validarRepo(".");
+  const { erros, schema, frente, extras, edge, edgeFetch } = validarRepo(".");
   const tabelas = [...schema.relacoes.values()].filter((r) => r.tipo === "tabela").length;
   const views = [...schema.relacoes.values()].filter((r) => r.tipo === "view").length;
   const c = frente.contagens;
@@ -1745,7 +1928,11 @@ function main() {
     `${c.valoresDinamicos} valores dinamicos. Dinamicos na allowlist contada: ` +
     `${frente.dinamicos.length} (${Object.entries(porTipo)
       .map(([k, v]) => `${k}=${v}`).join(", ")}), ` +
-    `${extras.validados} resolvidos e validados, ${c.foraEscopo} fetch fora do REST.`);
+    `${extras.validados} resolvidos e validados, ${c.foraEscopo} fetch fora do REST, ` +
+    `${c.jsonbChaves} chaves jsonb. Edge: ${edge.contagens.chamadas} .from(), ` +
+    `${edge.contagens.select} colunas select, ${edge.contagens.filtros} filtros, ` +
+    `${edge.contagens.escrita} chaves insert/update, ${edge.contagens.rpcChamadas} RPC, ` +
+    `${edgeFetch.contagens.chamadas} fetch REST validados.`);
 }
 
 if (process.argv[1] &&

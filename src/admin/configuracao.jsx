@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useIdioma } from "../i18n";
 import { telefoneValido, valorVigenteMensalidade, mesNumero, anoMesDeNumero } from "../regras";
-import { UFS_BR, C, emailUsuarioLogado, api, timeAdmin, sb, ImageUpload, hojeLocalYMD, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, tiposSemDuplicar, posicaoMesclada, fmtMoeda } from "./compartilhado";
+import { UFS_BR, C, emailUsuarioLogado, api, timeAdmin, sb, ImageUpload, hojeLocalYMD, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, tiposSemDuplicar, posicaoMesclada, fmtMoeda, limparCamposModulo } from "./compartilhado";
 
 export const MODULOS_ADMIN = [
   { id:"inicio", ic:"🏠", chave:"menu.inicio" },
@@ -270,6 +270,8 @@ export function ConfigTime({ idTime, show, readOnly }) {
         body.modo_gol = form.modo_gol;
       }
       await api.patch(`time?id_time=eq.${form.id_time}`, body);
+      await limparCamposModulo("time", form.id_time, times?.[0], form,
+        ["telefone", "observacoes", "financeiro", "vice_financeiro"]);
       if (vigencias && form.valor_mensalidade !== "" && Number(form.valor_mensalidade) !== Number(valorVigenteAtual)) {
         // v1.67: vigência + valor gravado do time numa transação (RPC).
         // Sem a RPC (banco sem o SQL v1.67), volta ao upsert da vigência.

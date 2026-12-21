@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useIdioma } from "../i18n";
 import { camisaNormalizada, telefoneValido, emailValido, excecaoVigenteJogador, escudoNovaTemporada, publicoImportado } from "../regras";
-import { localeNerd, UFS_BR, C, NIVEIS_FORCA, api, achatarPrivado, timeAdmin, temporadasAdmin, exigirLinhas, ImageUpload, hojeLocalYMD, fmtDataParede, linkLocalValido, normalizarLink, carregarTodasCidades, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, calcularIdade, sortData, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, _semAcento, nomeNormalizado, nomePosicaoLimpo, nomePosicaoExibicao, descricaoPosicaoExibicao, posicoesSelecionaveis, posicoesSomenteAtivas, fmtData, resultado, _corAvatar, _iniciais, sb, fmtMoeda, nomeMes } from "./compartilhado";
+import { localeNerd, UFS_BR, C, NIVEIS_FORCA, api, achatarPrivado, timeAdmin, temporadasAdmin, exigirLinhas, ImageUpload, hojeLocalYMD, fmtDataParede, linkLocalValido, normalizarLink, carregarTodasCidades, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, calcularIdade, sortData, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, _semAcento, nomeNormalizado, nomePosicaoLimpo, nomePosicaoExibicao, descricaoPosicaoExibicao, posicoesSelecionaveis, posicoesSomenteAtivas, fmtData, resultado, _corAvatar, _iniciais, sb, fmtMoeda, nomeMes, limparCamposModulo } from "./compartilhado";
 import { EscolherModoGol } from "./acompanhar";
 
 export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readOnly, mapaPosJog }) {
@@ -376,7 +376,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
       )}
       {ativos.length === 0 && inativos.length === 0 && !loading && (
         busca.trim()
-          ? <EstadoVazio icone="🔍" titulo="Nenhum jogador encontrado" texto={`Nada para "${busca}". Confira a escrita ou limpe a busca.`} acaoLabel="Limpar busca" onAcao={()=>setBusca("")}/>
+          ? <EstadoVazio icone="🔍" titulo={t("cadjogadores.busca_vazia_titulo")} texto={t("cadjogadores.busca_vazia_texto", { busca })} acaoLabel={t("cadjogadores.busca_vazia_limpar")} onAcao={()=>setBusca("")}/>
           : <EstadoVazio icone="👟" titulo={t("cadjogadores.vazio_titulo")}
               texto={t("cadjogadores.vazio_texto")}
               acaoLabel={!readOnly ? t("cadjogadores.cadastrar_primeiro") : null} onAcao={!readOnly ? abrirNovo : null}/>
@@ -580,7 +580,11 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
     try {
       const body = { nome: form.nome.trim(), id_campo: form.id_campo?Number(form.id_campo):null, id_cidade: form.id_cidade?Number(form.id_cidade):null, contato: form.contato||null, observacoes: form.observacoes||null, id_time: idTime||null };
       if (modal === "novo") await api.post("adversario", body);
-      else await api.patch(`adversario?id_adversario=eq.${form.id_adversario}`, body);
+      else {
+        await api.patch(`adversario?id_adversario=eq.${form.id_adversario}`, body);
+        await limparCamposModulo("adversario", form.id_adversario, modal, form,
+          ["contato", "observacoes"]);
+      }
       show(t("comum.salvo")); setModal(null); reload();
     } catch (e) { show(e.message, "error"); } finally { setSaving(false); }
   }
@@ -1206,7 +1210,11 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
     try {
       const body = { nome: form.nome, id_time: idTime || (form.id_time ? Number(form.id_time) : null), data_inicio: form.data_inicio, data_fim: form.data_fim, publico: form.publico !== false, uniforme_1_url: form.uniforme_1_url||null, uniforme_2_url: form.uniforme_2_url||null, uniforme_3_url: form.uniforme_3_url||null, escudo_url: form.escudo_url||null, tecnico: form.tecnico||null, presidente: form.presidente||null, vice_presidente: form.vice_presidente||null, financeiro: form.financeiro||null, vice_financeiro: form.vice_financeiro||null, marca_jogos: form.marca_jogos||null, resp_redes_sociais: form.resp_redes_sociais||null, resp_eventos: form.resp_eventos||null, observacoes: form.observacoes||null };
       if (modal === "novo") await api.post("temporada", body);
-      else await api.patch(`temporada?id_temporada=eq.${form.id_temporada}`, body);
+      else {
+        await api.patch(`temporada?id_temporada=eq.${form.id_temporada}`, body);
+        await limparCamposModulo("temporada", form.id_temporada, modal, form,
+          ["observacoes", "financeiro", "vice_financeiro"]);
+      }
       show(tr("comum.salvo")); setModal(null); reload(); onMudou && onMudou();
     } catch (e) { show(tr("temporada.erro_salvar"), "error"); }
     finally { setSaving(false); }

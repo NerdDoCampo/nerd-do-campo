@@ -12,9 +12,9 @@ mesma branch/PR. `permissions: contents: read`.
   insert/update e argumentos de RPC contra o schema ordenado de
   `docs/banco` — snapshot de produção + deltas na ordem do ensaio;
   dinâmico só pela allowlist contada do script, fail-closed) +
-  testes do validador (`node --test
-  scripts/validar-contrato.test.mjs`, negativos de rename de
-  coluna/argumento), manifest de hashes dos
+  testes do validador e da trava de deploy (`node --test
+  scripts/validar-contrato.test.mjs scripts/trava-deploy.test.mjs`,
+  negativos de rename de coluna/argumento e de CI vermelho), manifest de hashes dos
   manuais (`scripts/validar-manuais.mjs`, sem `--atualizar`: o manifest
   só é gerado por `docs/manuais/gerar_manuais.py` junto com os PDFs).
 - Parse (pglast pinado) de todos os SQL versionados.
@@ -23,8 +23,23 @@ mesma branch/PR. `permissions: contents: read`.
 - `npm audit`: **critical bloqueia**; high é aviso no resumo (CRA
   encerrado, teto assumido do dono) + Dependabot.
 - Testes com **cobertura mínima travada** (threshold no `package.json`,
-  abaixo do medido; v1.91: medido 24,55/22,06/23,08/28,22, trava
-  23/20/21/26) e build com warning virando erro.
+  abaixo do medido; v1.97: medido 92,07/82,59/90,65/94,21
+  statements/branches/functions/lines, trava global 90/80/88/92 +
+  trava por arquivo nos fracos históricos: configuracao, Confirmar,
+  Craque, Admin, publico) e build com warning virando erro.
+- Contrato também cobre as Edge Functions (cadeias supabase-js
+  `.from()`/`.rpc()` + fetch REST) e, parcial, as chaves jsonb de
+  `p_dados`/`p_linhas` contra as chaves lidas no corpo SQL (v1.97).
+- **Trava de deploy (v1.97, C4):** branch protection/required checks
+  em `main` exigem permissão Administration no token GitHub (o atual
+  tem Contents/Workflows; PUT protection e POST rulesets retornam
+  403, testado em 2026-12-21). A trava equivalente é
+  `scripts/trava-deploy.mjs` como `ignoreCommand` da Vercel: em
+  produção espera `testes-e-build` + `sql-executado` verdes no commit
+  e pula o deploy (fail-closed) se vermelho/cancelado/timeout.
+  Escape do dono: `TRAVA_DEPLOY=off` nas envs da Vercel. Se um dia o
+  dono conceder Administration ou ativar required checks no GitHub,
+  a trava do script vira redundante (pode ficar).
 - Pins: actions por SHA (checkout/setup-node/setup-deno), Node exato,
   Deno exato, pglast exato.
 

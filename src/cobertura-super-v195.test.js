@@ -13,6 +13,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import SuperApp from "./Super";
+import { assentar, esperarAte } from "./espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 if (!global.crypto || !global.crypto.getRandomValues) {
@@ -242,7 +243,7 @@ const escritas = () => global.fetch.mock.calls
   .map(([url, opts = {}]) => ({ url: String(url), metodo: (opts.method || "GET").toUpperCase(), corpo: opts.body && typeof opts.body === "string" ? JSON.parse(opts.body) : null }))
   .filter(c => c.metodo !== "GET" && !c.url.includes("/auth/v1/"));
 
-async function flush(n = 4) { for (let i = 0; i < n; i++) await act(async () => {}); }
+async function flush() { await assentar(document.body); } // v1.97 C2: condição, não microtasks
 async function montar() {
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -268,7 +269,13 @@ const campoLabel = (c, texto) => {
   const l = [...c.querySelectorAll("label")].find(x => x.textContent === texto);
   return l ? document.getElementById(l.htmlFor) : null;
 };
-async function esperarDebounce() { await act(async () => { await new Promise(r => setTimeout(r, 460)); }); await flush(3); }
+// v1.97 C2: debounce de 400ms do filtro — espera a busca nova sair
+// (condição observável), não 460ms fixos que sob carga expiram antes.
+async function esperarDebounce() {
+  const antes = global.fetch.mock.calls.length;
+  await esperarAte(() => global.fetch.mock.calls.length > antes, { timeout: 5000, descricao: "busca do debounce do filtro" }).catch(() => {});
+  await flush();
+}
 async function logar(container) {
   digitar(container.querySelector('input[type="email"]'), "dono@exemplo.com");
   const senha = container.querySelector('input[type="password"]') || campoLabel(container, "Senha");
@@ -322,9 +329,9 @@ describe("Super v1.95: dashboard, filtros e ações por time", () => {
     const wa = [...container.querySelectorAll("a")].find(a => a.href.includes("wa.me/5551999998888"));
     expect(wa).toBeTruthy();
     // ordenação por status (clica 2x: asc->desc) e por nome
-    const ths = [...container.querySelectorAll("th")];
+    const ths = [...container.querySelectorAll("th button")]; // v1.96: botao dentro do th
     await clicar(ths.find(t => t.textContent.startsWith("Status")));
-    await clicar([...container.querySelectorAll("th")].find(t => t.textContent.startsWith("Status")));
+    await clicar([...container.querySelectorAll("th button")].find(t => t.textContent.startsWith("Status")));
     expect(global.fetch.mock.calls.some(([u]) => String(u).includes("order=status.desc"))).toBe(true);
     // filtro UF
     selecionar(container.querySelector('select[aria-label="Filtrar por estado"]'), "SP");

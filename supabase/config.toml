@@ -1,0 +1,17 @@
+# Config das Edge Functions (v1.97, C5): verify_jwt versionado no repo,
+# nao so no painel. Espelha a tabela de supabase/README.md — mudar um,
+# mudar o outro. Deploy segue manual e so com o sim do dono; a flag
+# --no-verify-jwt da notificar-solicitacao continua no comando de
+# deploy como cinto extra (o trigger chama sem JWT desde a v1.87).
+
+[functions.criar-time-self]
+verify_jwt = true
+
+[functions.criar-usuario-time]
+verify_jwt = true
+
+[functions.notificar-solicitacao]
+verify_jwt = false
+
+[functions.manual-super]
+verify_jwt = true

@@ -19,6 +19,7 @@ import { createRoot } from "react-dom/client";
 import * as XLSX from "xlsx";
 import { IdiomaProvider } from "../i18n";
 import * as comp from "./compartilhado";
+import { assentar } from "../espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 if (!global.crypto || !global.crypto.getRandomValues) {
@@ -66,7 +67,7 @@ function montar(elemento) {
     desmontar: () => { act(() => root.unmount()); container.remove(); },
   };
 }
-const flush = async () => { await act(async () => {}); };
+const flush = async () => { await assentar(document.body); }; // v1.97 C2
 async function clicar(el) { await act(async () => { el.click(); }); }
 const botoes = (c) => [...c.querySelectorAll("button")];
 const botaoPorTexto = (c, re) => botoes(c).find(b => re.test(b.textContent));
@@ -1162,16 +1163,16 @@ describe("uploadImagem", () => {
     setIdTimeAtivoGlobal(7);
     fila(resposta({ Key: "ok" }));
     const url = await uploadImagem("escudos", file, "escudo do time!");
-    expect(urlsChamadas()[0]).toContain("/storage/v1/object/escudos/7/escudo_do_time_.png");
+    expect(urlsChamadas()[0]).toMatch(/\/storage\/v1\/object\/escudos\/7\/escudo_do_time__[0-9a-f]{32}\.png$/);
     expect(global.fetch.mock.calls[0][1].headers["x-upsert"]).toBe("true");
-    expect(url).toContain("/storage/v1/object/public/escudos/7/escudo_do_time_.png?t=");
+    expect(url).toMatch(/\/storage\/v1\/object\/public\/escudos\/7\/escudo_do_time__[0-9a-f]{32}\.png\?t=/);
   });
 
   test("nome gerado quando não informado; erro do storage vira mensagem", async () => {
     setIdTimeAtivoGlobal(7);
     fila(resposta({}));
     const url = await uploadImagem("fotos", new File(["x"], "a.webp", { type: "image/webp" }));
-    expect(url).toMatch(/\/fotos\/7\/\d+_[0-9a-f]{8}\.webp\?t=/);
+    expect(url).toMatch(/\/fotos\/7\/imagem_[0-9a-f]{32}\.webp\?t=/);
     fila(resposta("negado", { ok: false, status: 403 }));
     await expect(uploadImagem("fotos", new File(["x"], "a.webp", { type: "image/webp" }), "x"))
       .rejects.toThrow(/upload/i);
@@ -1643,7 +1644,7 @@ describe("ImageUpload", () => {
     const input = container.querySelector('input[type="file"]');
     escolherArquivo(input, new File(["x"], "foto.png", { type: "image/png" }));
     await flush();
-    expect(onUpload).toHaveBeenCalledWith(expect.stringContaining("/escudos/7/escudo.png"));
+    expect(onUpload).toHaveBeenCalledWith(expect.stringMatching(/\/escudos\/7\/escudo_[0-9a-f]{32}\.png/));
 
     rerender(<ImageUpload value="https://exemplo.com/escudo.png" onUpload={onUpload}
       bucket="escudos" nomeArquivo="escudo" />);

@@ -684,7 +684,7 @@ export function chaveErroBanco(bruto, status) {
   const tudo = `${code} ${txt}`;
   if (/23505|duplicate key|already exists/i.test(tudo)) return "erro_banco.duplicado";
   if (/23503|foreign key/i.test(tudo)) return "erro_banco.referencia";
-  if (/avaliacao_limite|avaliacao_demo|demo_somente_leitura|conta demo protegida/i.test(tudo)) return "erro_banco.limite";
+  if (/cota_time_excedida|avaliacao_limite|avaliacao_demo|demo_somente_leitura|conta demo protegida/i.test(tudo)) return "erro_banco.limite";
   if (/42501|sem_permissao|permission denied|row-level security|acesso negado/i.test(tudo) || status === 401 || status === 403) return "erro_banco.permissao";
   if (/23514|23502|22P02|check constraint|invalid input|violates/i.test(tudo) || status === 400 || status === 422) return "erro_banco.dados_invalidos";
   if (/PGRST116/i.test(tudo) || status === 404) return "erro_banco.nao_encontrado";

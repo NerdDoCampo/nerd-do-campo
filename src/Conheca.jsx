@@ -289,7 +289,7 @@ function ConhecaConteudo() {
   );
 
   return (
-    <div style={{ minHeight:"100vh", background:C.bg, color:C.cream, fontFamily:"-apple-system, Segoe UI, Roboto, sans-serif" }}>
+    <div style={{ minHeight:"100dvh", background:C.bg, color:C.cream, fontFamily:"-apple-system, Segoe UI, Roboto, sans-serif" }}>
       <style>{`
         /* ── v1.47.1 mobile opção A: sem rolagem lateral, toque ≥44px, tabelas → cards ── */
         html, body { overflow-x:clip; max-width:100vw; }
@@ -412,7 +412,7 @@ function ConhecaConteudo() {
           <div style={{ fontSize:15, color:C.dim, textTransform:"uppercase", letterSpacing:"0.12em", fontWeight:700, marginBottom:14 }}>{t("conheca.preco.pergunta")}</div>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:6, marginBottom:10, flexWrap:"wrap" }}>
             <span style={{ fontSize:44, fontWeight:900, color:C.cream }}>{precoZero.simbolo}</span>
-            <span style={{ fontSize:58, lineHeight:1 }} role="img" aria-label="zero">⚽</span>
+            <span style={{ fontSize:58, lineHeight:1 }} role="img" aria-label={t("login.zero")}>⚽</span>
             <span style={{ fontSize:44, fontWeight:900, color:C.cream }}>{precoZero.separador}</span>
           </div>
           <div style={{ fontSize:20, fontWeight:800, color:C.gold, marginBottom:8 }}>{t("conheca.preco.zero_reais")}</div>
@@ -430,7 +430,7 @@ function ConhecaConteudo() {
 
         {/* Manual do usuário — disponível para quem quer se aprofundar antes */}
         <div style={{ textAlign:"center", marginBottom:40 }}>
-          <a href={manualDoIdioma(idioma, "1.95.0")} target="_blank" rel="noopener noreferrer"
+          <a href={manualDoIdioma(idioma)} target="_blank" rel="noopener noreferrer"
             style={{ display:"inline-flex", alignItems:"center", gap:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 24px", color:C.cream, textDecoration:"none", fontSize:14, fontWeight:700 }}>
             <span style={{ fontSize:24 }}>📖</span>
             <span style={{ textAlign:"left" }}>

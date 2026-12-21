@@ -13,6 +13,7 @@ import {
   ToggleCell, NumCell, CamisaCell, PosicaoCell, GolsSimples,
   FormNovaPartida, LinkConfirmacao, BlocoCraque,
 } from "./jogos";
+import { assentar, esperarAte } from "../espera-teste";
 import {
   grupoDaPosicao, JogosEncontro, PresencaEncontro, SorteioTimes, FichaEncontro,
 } from "./encontros";
@@ -49,8 +50,7 @@ async function montar(elemento) {
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => { root.render(<IdiomaProvider>{elemento}</IdiomaProvider>); });
-  await act(async () => {});
-  await act(async () => {});
+  await assentar(container); // v1.97 C2
   return { container, desmontar: () => { act(() => root.unmount()); container.remove(); } };
 }
 function digitar(input, valor) {
@@ -260,7 +260,7 @@ describe("jogos: gols simples, nova partida, link e craque (v1.93)", () => {
     expect(rpc.corpo.p_dados.id_campo).toBe(1); // campo principal auto-preenchido
     expect(rpc.corpo.p_dados.id_adversario).toBeNull(); // procurando adversário
     expect(container.textContent).toMatch(/Partida criada/);
-    await act(async () => { await new Promise(r => setTimeout(r, 900)); });
+    await esperarAte(() => onSalvo.mock.calls.length > 0, { descricao: "onSalvo após criar partida" }); // v1.97 C2
     expect(onSalvo).toHaveBeenCalled();
     desmontar();
   });

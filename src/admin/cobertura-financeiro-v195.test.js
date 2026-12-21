@@ -26,6 +26,7 @@ import { createRoot } from "react-dom/client";
 import { IdiomaProvider } from "../i18n";
 import { CrudTiposMov, CrudCaixa, RelatorioFinanceiro } from "./financeiro";
 import { CrudMensalidades, STATUS_CFG } from "./mensalidades";
+import { assentar } from "../espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -263,9 +264,7 @@ async function montar(elemento) {
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => { root.render(<IdiomaProvider>{elemento}</IdiomaProvider>); });
-  await act(async () => {});
-  await act(async () => {});
-  await act(async () => {});
+  await assentar(container); // v1.97 C2
   return { container, desmontar: () => { act(() => root.unmount()); container.remove(); } };
 }
 const montarTipos = (props = {}, dados, extra) => {

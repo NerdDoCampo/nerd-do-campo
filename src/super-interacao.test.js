@@ -9,6 +9,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import SuperApp from "./Super";
+import { assentar } from "./espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 if (!global.crypto || !global.crypto.getRandomValues) {
@@ -83,7 +84,7 @@ function mockFetch(cenario = {}) {
   });
 }
 const escritas = () => global.fetch.mock.calls
-  .map(([url, opts = {}]) => ({ url: String(url), metodo: (opts.method || "GET").toUpperCase(), corpo: opts.body && typeof opts.body === "string" ? JSON.parse(opts.body) : null }))
+  .map(([url, opts = {}]) => ({ url: String(url), metodo: (opts.method || "GET").toUpperCase(), headers: opts.headers || {}, corpo: opts.body && typeof opts.body === "string" ? JSON.parse(opts.body) : null }))
   .filter(c => c.metodo !== "GET" && !c.url.includes("/auth/v1/"));
 
 async function montar() {
@@ -91,9 +92,7 @@ async function montar() {
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => { root.render(<SuperApp />); });
-  await act(async () => {});
-  await act(async () => {});
-  await act(async () => {});
+  await assentar(container); // v1.97 C2
   return { container, desmontar: () => { act(() => root.unmount()); container.remove(); } };
 }
 function digitar(input, valor) {
@@ -178,6 +177,15 @@ describe("Super: login e dashboard com escrita (v1.93)", () => {
     const upsert = escritas().find(c => c.url.includes("time_observacao_super"));
     expect(upsert.metodo).toBe("POST");
     expect(upsert.corpo).toMatchObject({ id_time: 1, observacao: "Time parceiro, cuidar bem" });
+    // v1.96 (C1): upsert com headers proprios nao pode perder auth
+    expect(upsert.headers).toHaveProperty("apikey"); // valor vazio no teste (sem env); presenca + Authorization provam o C1
+    expect(upsert.headers.Authorization).toBe("Bearer tok-super");
+    expect(upsert.headers.Prefer).toContain("resolution=merge-duplicates");
+    // v1.96 (A2): ordenar a lista de times por teclado (botao + aria-sort)
+    const btnOrdem = [...container.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Ordenar por Time");
+    expect(btnOrdem).toBeTruthy();
+    await clicar(btnOrdem);
+    expect(btnOrdem.closest("th").getAttribute("aria-sort")).toMatch(/ascending|descending/);
     desmontar();
   });
 

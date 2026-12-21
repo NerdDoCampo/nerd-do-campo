@@ -671,7 +671,7 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, rea
       <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>{nota ? t("avaliar.deu_nota", { n: nota }) : t("avaliar.toque_estrelas")}</div>
 
       <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>{t("avaliar.experiencia")}</div>
-      <textarea disabled={readOnly} value={texto} onChange={e => setTexto(e.target.value.slice(0,500))} rows={4}
+      <textarea aria-label={t("avaliar.experiencia")} disabled={readOnly} value={texto} onChange={e => setTexto(e.target.value.slice(0,500))} rows={4}
         placeholder={t("avaliar.placeholder")}
         style={{ width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"14px 16px", resize:"vertical", boxSizing:"border-box", lineHeight:1.5 }}/>
       <div style={{ fontSize:11, color:C.dim, textAlign:"right", marginTop:4, marginBottom:22 }}>{texto.length} / 500</div>
@@ -1115,7 +1115,7 @@ export function PaginaAjuda() {
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>
-        <a href={manualDoIdioma(idioma, "1.95.0")} target="_blank" rel="noopener noreferrer"
+        <a href={manualDoIdioma(idioma)} target="_blank" rel="noopener noreferrer"
           style={{ display:"inline-flex", alignItems:"center", gap:10,
             background:C.gold, color:"#0B3D2E", borderRadius:10,
             padding:"14px 28px", fontFamily:"inherit", fontWeight:800,

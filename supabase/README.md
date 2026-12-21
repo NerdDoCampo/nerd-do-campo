@@ -2,10 +2,10 @@
 
 Fonte extraída em 2026-12-16 via API do Supabase (bundle de produção,
 só o `source/index.ts` de cada uma; dependências fora) e mantida aqui
-desde a v1.74. Não há `supabase/config.toml` no repo: o `verify_jwt`
-de cada função é o configurado no deploy (painel/CLI), não no código —
-por isso a tabela abaixo é a referência e o comando de deploy da
-`notificar-solicitacao` leva a flag explícita.
+desde a v1.74. Desde a v1.97 o `verify_jwt` de cada função está
+versionado em `supabase/config.toml`, espelhando a tabela abaixo
+(mudar um, mudar o outro); o comando de deploy da
+`notificar-solicitacao` mantém a flag explícita como cinto extra.
 
 | Função | Quem chama | verify_jwt | Secrets |
 | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ painel depois de qualquer deploy dela.
 ## Restauração (projeto novo)
 
 Pré-requisito: banco restaurado pela cadeia de `docs/banco/README.md`
-(snapshot + deltas até a v1.88) e Auth configurado à parte. As Edge
+(snapshot + deltas até a v1.90; v1.91–v1.97 sem delta SQL) e Auth configurado à parte. As Edge
 Functions não moram no banco; numa restauração:
 
 1. **Secrets primeiro** (painel: Edge Functions → Secrets, ou
