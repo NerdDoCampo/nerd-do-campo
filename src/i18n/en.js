@@ -636,6 +636,7 @@ export default {
     "link.gerado": "Confirmation link generated!",
     "link.erro_gerar": "Could not generate the link: {erro}",
     "link.erro_criar": "The link was not created. Try again.",
+    "link.url_aria": "Attendance confirmation link",
     "link.copiar": "Copy",
     "link.copiado": "Link copied!",
     "link.erro_copiar": "Could not copy — select the link and copy it manually.",

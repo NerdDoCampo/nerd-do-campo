@@ -232,19 +232,19 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
                 <div>
                   <div style={{ fontSize:11, color:C.dim, marginBottom:2 }}>{tr("eventos.vendidos")}</div>
                   <input key={`vend-${v.id_evento_vendedor}-${v.vendidos}-${v.status}`} type="number" min="0" step="1" disabled={travado} defaultValue={v.vendidos||0}
-                    onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.vendidos||0)) atualizarCampo(v,"vendidos",n); }}
+                    aria-label={`${tr("eventos.vendidos")} — ${nomeVend(v)}`} onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.vendidos||0)) atualizarCampo(v,"vendidos",n); }}
                     style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
                 </div>
                 <div>
                   <div style={{ fontSize:11, color:C.dim, marginBottom:2 }}>{tr("eventos.meta_un")}</div>
                   <input key={`meta-${v.id_evento_vendedor}-${v.meta_unidades}-${v.status}`} type="number" min="0" step="1" disabled={travado} defaultValue={v.meta_unidades||0}
-                    onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.meta_unidades||0)) atualizarCampo(v,"meta_unidades",n); }}
+                    aria-label={`${tr("eventos.meta_un")} — ${nomeVend(v)}`} onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.meta_unidades||0)) atualizarCampo(v,"meta_unidades",n); }}
                     style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
                 </div>
                 <div>
                   <div style={{ fontSize:11, color:C.dim, marginBottom:2 }}>{tr("eventos.complemento_rs")}</div>
                   <input key={`comp-${v.id_evento_vendedor}-${v.complemento}-${v.status}`} type="number" min="0" step="0.01" disabled={travado} defaultValue={v.complemento||0}
-                    onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.complemento||0)) atualizarCampo(v,"complemento",n); }}
+                    aria-label={`${tr("eventos.complemento_rs")} — ${nomeVend(v)}`} onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.complemento||0)) atualizarCampo(v,"complemento",n); }}
                     style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
                 </div>
               </div>
@@ -350,10 +350,19 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
   }
   function exportarPDF() { window.print(); }
 
+  // v1.96 (A2): botao + aria-sort (antes th onClick, so mouse).
+  // Direcao espelha o sort acima: vendidos/arrecadado desc, resto asc.
   const Th = ({ children, k, alin }) => (
-    <th onClick={k?()=>setOrdem(k):undefined}
-      style={{ padding:"8px 10px", textAlign: alin||"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700, cursor:k?"pointer":"default", whiteSpace:"nowrap" }}>
-      {children}{k && ordem===k ? " ▾" : ""}
+    <th scope="col" aria-sort={k && ordem===k ? (k==="vendidos" || k==="arrecadado" ? "descending" : "ascending") : undefined}
+      style={{ padding:0, textAlign: alin||"left", background:C.surf2 }}>
+      {k ? (
+        <button type="button" onClick={()=>setOrdem(k)} aria-label={tr("publico.ordenar_por", { coluna: children })}
+          style={{ display:"block", width:"100%", padding:"8px 10px", background:"none", border:"none", textAlign: alin||"left", fontSize:11, fontFamily:"inherit", color: ordem===k ? C.cream : C.dim, textTransform:"uppercase", fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
+          {children}{ordem===k ? <span aria-hidden="true"> ▾</span> : ""}
+        </button>
+      ) : (
+        <span style={{ display:"block", padding:"8px 10px", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{children}</span>
+      )}
     </th>
   );
 

@@ -2363,7 +2363,7 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
         <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
           {!readOnly && (
             <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-              <input readOnly value={urlBase + link.token} onFocus={e => e.target.select()}
+              <input readOnly aria-label={tr("link.url_aria")} value={urlBase + link.token} onFocus={e => e.target.select()}
                 style={{ flex:1, minWidth:200, background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontSize:12, padding:"8px 10px", fontFamily:"monospace" }} />
               <Btn onClick={copiar}>{tr("link.copiar")}</Btn>
               <Btn variant="secondary" style={{color:C.loss}} onClick={revogar} disabled={revogando}>{revogando ? tr("link.revogando") : tr("link.revogar_btn")}</Btn>

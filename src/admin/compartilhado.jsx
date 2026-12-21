@@ -5,7 +5,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.95.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.96.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -423,7 +423,12 @@ export async function uploadImagem(bucket, file, nomeArquivo) {
   // do storage só aceita escrita no prefixo de time com permissão de editar.
   if (!_idTimeAtivo) throw new Error(traduzirSalvo("comum.erro_upload_imagem"));
   const ext  = String(file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const nome = String(nomeArquivo || `${Date.now()}_${gerarTokenSeguro().slice(0, 8)}`).replace(/[^a-zA-Z0-9_-]/g, "_");
+  // v1.96 (M1): sufixo aleatorio de 128 bits — caminho nao enumeravel
+  // (antes jogador_<id>.png/time_<id>.png/uniforme_<n>_<id>.png em bucket
+  // publico). URL antiga gravada no banco continua lendo igual; trocar a
+  // imagem gera objeto novo (o antigo fica orfao ate faxina manual).
+  const base = String(nomeArquivo || "imagem").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const nome = `${base}_${gerarTokenSeguro()}`;
   const path = `${_idTimeAtivo}/${nome}.${ext}`;
   const res = await fetchComTimeout(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
     method: "POST",

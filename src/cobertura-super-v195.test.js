@@ -322,9 +322,9 @@ describe("Super v1.95: dashboard, filtros e ações por time", () => {
     const wa = [...container.querySelectorAll("a")].find(a => a.href.includes("wa.me/5551999998888"));
     expect(wa).toBeTruthy();
     // ordenação por status (clica 2x: asc->desc) e por nome
-    const ths = [...container.querySelectorAll("th")];
+    const ths = [...container.querySelectorAll("th button")]; // v1.96: botao dentro do th
     await clicar(ths.find(t => t.textContent.startsWith("Status")));
-    await clicar([...container.querySelectorAll("th")].find(t => t.textContent.startsWith("Status")));
+    await clicar([...container.querySelectorAll("th button")].find(t => t.textContent.startsWith("Status")));
     expect(global.fetch.mock.calls.some(([u]) => String(u).includes("order=status.desc"))).toBe(true);
     // filtro UF
     selecionar(container.querySelector('select[aria-label="Filtrar por estado"]'), "SP");

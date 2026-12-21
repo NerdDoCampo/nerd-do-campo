@@ -124,16 +124,16 @@ async function sb(path, opts = {}, _jaTentou = false) {
       if (lote.length < pagina) return todos;
     }
   }
-  const res = await fetchSuper(`${SUPABASE_URL}/rest/v1/${path}`, {
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SESSION_TOKEN || SUPABASE_KEY}`,
-      "Content-Type": "application/json",
-      Prefer: opts.prefer || "return=representation",
-      ...opts.headers,
-    },
-    ...opts,
-  });
+  // v1.96 (C1): headers por ultimo — com ...opts depois, opts.headers
+  // (upsert da observacao) substituia apikey/Authorization e dava 401.
+  const headers = {
+    apikey: SUPABASE_KEY,
+    Authorization: `Bearer ${SESSION_TOKEN || SUPABASE_KEY}`,
+    "Content-Type": "application/json",
+    Prefer: opts.prefer || "return=representation",
+    ...opts.headers,
+  };
+  const res = await fetchSuper(`${SUPABASE_URL}/rest/v1/${path}`, { ...opts, headers });
   // Token expirado: tenta renovar UMA vez e repete a chamada.
   if (res.status === 401 && !_jaTentou && SESSION_TOKEN) {
     const renovou = await renovarToken();
@@ -818,7 +818,7 @@ function DashboardSuper() {
         </div>
         <div style={{ padding:"14px 24px", borderBottom:`1px solid ${C.border}` }}>
           <div style={{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"center" }}>
-            <input
+            <input aria-label="Filtrar por nome do time"
               value={filtroTime}
               onChange={e => setFiltroTime(e.target.value)}
               placeholder="🔍 Filtrar por nome do time"
@@ -860,9 +860,16 @@ function DashboardSuper() {
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {[["Time","nome"],["Status","status"],["Nível","nivel_mensalidade"],["Temporadas",null],["Admins",null],["Telefone",null],["Atividade","ultima_atividade"],["Fundação","data_fundacao"],["Observação",null],["Ações",null]].map(([h,campo]) => (
-              <th key={h} onClick={campo ? () => alternarOrdem(campo) : undefined}
-                style={{ padding:"10px 16px", textAlign:"left", fontSize:11, color: ordemCampo===campo ? C.gold : C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, cursor: campo ? "pointer" : "default", userSelect:"none" }}>
-                {h}{campo && (ordemCampo===campo ? <span style={{ marginLeft:4 }}>{ordemDir==="asc"?"▲":"▼"}</span> : <span style={{ marginLeft:4, opacity:0.4 }}>⇅</span>)}
+              <th key={h} scope="col" aria-sort={campo && ordemCampo===campo ? (ordemDir==="asc" ? "ascending" : "descending") : undefined}
+                style={{ padding:0, textAlign:"left", background:C.surf2 }}>
+                {campo ? (
+                  <button type="button" onClick={() => alternarOrdem(campo)} aria-label={`Ordenar por ${h}`}
+                    style={{ display:"block", width:"100%", padding:"10px 16px", background:"none", border:"none", textAlign:"left", fontSize:11, fontFamily:"inherit", color: ordemCampo===campo ? C.gold : C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, cursor:"pointer", userSelect:"none", whiteSpace:"nowrap" }}>
+                    {h}{ordemCampo===campo ? <span aria-hidden="true" style={{ marginLeft:4 }}>{ordemDir==="asc"?"▲":"▼"}</span> : <span aria-hidden="true" style={{ marginLeft:4, opacity:0.4 }}>⇅</span>}
+                  </button>
+                ) : (
+                  <span style={{ display:"block", padding:"10px 16px", fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, whiteSpace:"nowrap" }}>{h}</span>
+                )}
               </th>
             ))}
           </tr></thead>
@@ -1051,7 +1058,7 @@ function UsuariosTable({ times, reload, show, onPermissoes }) {
   return (
     <div>
       <div style={{ marginBottom:14 }}>
-        <input
+        <input aria-label="Filtrar por e-mail"
           value={filtroEmail}
           onChange={e => setFiltroEmail(e.target.value)}
           placeholder="🔍 Filtrar por e-mail (para descobrir de qual time é o usuário)"
@@ -1862,7 +1869,7 @@ Abraço do Nerd!`,
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
             <div style={{ fontSize:13, color:C.dim }}>Copie e envie por e-mail/WhatsApp para o novo admin:</div>
             <div style={{ fontSize:12, color:C.gold, fontWeight:700 }}>{emailPronto.assunto}</div>
-            <textarea readOnly value={emailPronto.corpo} style={{ width:"100%", minHeight:220, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:12, boxSizing:"border-box" }}/>
+            <textarea readOnly aria-label="Mensagem para o novo admin" value={emailPronto.corpo} style={{ width:"100%", minHeight:220, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:12, boxSizing:"border-box" }}/>
             <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
               <Btn onClick={async () => { (await copiarTexto(emailPronto.corpo)) ? show("Copiado!") : show("Selecione e copie manualmente.", "error"); }}>📋 Copiar mensagem</Btn>
               <Btn variant="secondary" onClick={() => setEmailPronto(null)}>Fechar</Btn>
@@ -2230,7 +2237,7 @@ nerddocampo.com.br/admin`;
             <div>
               <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>Senha provisória forte do acesso (gerada — passe ao responsável)</div>
               <div style={{ display:"flex", gap:8 }}>
-                <input value={senhaInicial} onChange={e => setSenhaInicial(e.target.value)}
+                <input aria-label="Senha provisória forte do acesso" value={senhaInicial} onChange={e => setSenhaInicial(e.target.value)}
                   placeholder="Senha inicial"
                   style={{ flex:1, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
                     color:C.cream, fontFamily:"inherit", fontSize:13, padding:"10px 12px",
@@ -2243,7 +2250,7 @@ nerddocampo.com.br/admin`;
             {/* Observações */}
             <div>
               <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>Observações (obrigatório para recusar)</div>
-              <textarea value={obs} onChange={e => setObs(e.target.value)} rows={3}
+              <textarea aria-label="Observações para o solicitante" value={obs} onChange={e => setObs(e.target.value)} rows={3}
                 placeholder="Mensagem para o solicitante..."
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
                   color:C.cream, fontFamily:"inherit", fontSize:12, padding:"10px 12px",
@@ -2275,7 +2282,7 @@ nerddocampo.com.br/admin`;
             <Btn variant="secondary" onClick={async () => { (await copiarTexto(emailPronto.assunto)) ? show("Assunto copiado!") : show("Não deu pra copiar automático — selecione o texto e copie manualmente.", "error"); }} style={{ fontSize:12, whiteSpace:"nowrap" }}>📋 Copiar</Btn>
           </div>
           <div style={{ fontSize:12, color:C.gold, fontWeight:700, marginBottom:6 }}>Corpo do e-mail</div>
-          <textarea readOnly value={emailPronto.corpo}
+          <textarea readOnly aria-label="Corpo do e-mail" value={emailPronto.corpo}
             style={{ width:"100%", height:240, background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:12.5, padding:"12px 14px", boxSizing:"border-box", lineHeight:1.5, resize:"vertical", marginBottom:8 }}/>
           <Btn onClick={async () => { (await copiarTexto(emailPronto.corpo)) ? show("Corpo do e-mail copiado!") : show("Não deu pra copiar automático — toque no texto acima, selecione tudo e copie.", "error"); }} style={{ width:"100%", marginBottom:14 }}>📋 Copiar corpo do e-mail</Btn>
           <div style={{ display:"flex", justifyContent:"flex-end" }}>
@@ -2464,7 +2471,7 @@ function ConfigSistema({ show }) {
           <div>
             <div style={{ fontSize:12, color:C.win, marginBottom:5 }}>● Ativo: até</div>
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-              <input type="number" min="1" value={faixas.ativo} onChange={e=>setFaixas(f=>({...f, ativo:e.target.value}))}
+              <input aria-label="Ativo até quantos dias" type="number" min="1" value={faixas.ativo} onChange={e=>setFaixas(f=>({...f, ativo:e.target.value}))}
                 style={{ width:80, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"8px 12px" }}/>
               <span style={{ fontSize:13, color:C.dim }}>dias</span>
             </div>
@@ -2472,7 +2479,7 @@ function ConfigSistema({ show }) {
           <div>
             <div style={{ fontSize:12, color:C.loss, marginBottom:5 }}>● Em risco: acima de</div>
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-              <input type="number" min="2" value={faixas.risco} onChange={e=>setFaixas(f=>({...f, risco:e.target.value}))}
+              <input aria-label="Em risco acima de quantos dias" type="number" min="2" value={faixas.risco} onChange={e=>setFaixas(f=>({...f, risco:e.target.value}))}
                 style={{ width:80, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"8px 12px" }}/>
               <span style={{ fontSize:13, color:C.dim }}>dias</span>
             </div>
@@ -2502,7 +2509,7 @@ function ConfigSistema({ show }) {
                 <div style={{ width:90, fontSize:13, fontWeight:700, color:C.cream }}>Nível {nivel}</div>
                 <div style={{ display:"flex", alignItems:"center", gap:6, flex:1 }}>
                   <span style={{ fontSize:13, color:C.dim }}>R$</span>
-                  <input type="number" min="0" step="0.01"
+                  <input aria-label={`Valor mensal do nível ${nivel} em reais`} type="number" min="0" step="0.01"
                     value={niveis[cfg.chave] ?? ""}
                     onChange={e => setNiveis(prev => ({ ...prev, [cfg.chave]: e.target.value }))}
                     style={{ width:120, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
@@ -2515,7 +2522,7 @@ function ConfigSistema({ show }) {
                 </Btn>
               </div>
               <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:8, paddingLeft:102 }}>
-                <input type="text" placeholder="Quando aplicar este nível? (ex: times até 20 jogadores)"
+                <input aria-label={`Quando aplicar o nível ${nivel}`} type="text" placeholder="Quando aplicar este nível? (ex: times até 20 jogadores)"
                   value={niveis[chaveDesc] ?? ""}
                   onChange={e => setNiveis(prev => ({ ...prev, [chaveDesc]: e.target.value }))}
                   style={{ flex:1, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
@@ -2543,7 +2550,7 @@ function ConfigSistema({ show }) {
         <div style={{ display:"flex", alignItems:"center", gap:12, padding:"10px 0" }}>
           <div style={{ width:90, fontSize:13, fontWeight:700, color:C.cream }}>Padrão</div>
           <div style={{ display:"flex", alignItems:"center", gap:6, flex:1 }}>
-            <input type="number" min="1" step="1"
+            <input aria-label="Raio de busca padrão em quilômetros" type="number" min="1" step="1"
               value={raioPadrao}
               onChange={e => setRaioPadrao(e.target.value)}
               style={{ width:120, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
@@ -2585,6 +2592,7 @@ function CelulaObservacao({ time, show, reload }) {
     return (
       <textarea
         autoFocus
+        aria-label={`Observação interna de ${time.nome || "time"}`}
         value={valor}
         disabled={salvando}
         onChange={e => setValor(e.target.value)}
@@ -2654,7 +2662,7 @@ function ModalNivelMensalidade({ time, onClose, onSalvo, show }) {
         <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
           <label style={{ fontSize:12, color:C.gold, fontWeight:700 }}>📝 Observação interna (só super admin)</label>
           <div style={{ fontSize:11, color:C.dim }}>Anotações sobre este time. Nunca visível para os admins do time.</div>
-          <textarea value={obsSuper} onChange={e => setObsSuper(e.target.value)} rows={3}
+          <textarea aria-label="Observação interna do time" value={obsSuper} onChange={e => setObsSuper(e.target.value)} rows={3}
             placeholder="Ex: contato pelo WhatsApp, combinou desconto nos 3 primeiros meses..."
             style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"9px 12px", resize:"vertical" }}/>
         </div>
@@ -3039,7 +3047,7 @@ function CrudMensalidadeTimes({ show }) {
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ padding:"14px 16px", borderBottom:`1px solid ${C.border}` }}>
           <div style={{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"center" }}>
-            <input
+            <input aria-label="Filtrar mensalidades por nome do time"
               value={filtroNomeMens}
               onChange={e => setFiltroNomeMens(e.target.value)}
               placeholder="🔍 Filtrar por nome do time"
@@ -3051,7 +3059,7 @@ function CrudMensalidadeTimes({ show }) {
               {adminsDistintos.map(em => <option key={em} value={em}>{em}</option>)}
             </select>
             <div style={{ display:"flex", gap:6, alignItems:"center" }}>
-              <input
+              <input aria-label="Buscar por telefone"
                 value={buscaTel}
                 onChange={e => setBuscaTel(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter") { setTelConfirmado(buscaTel); setSelecionados(new Set()); } }}
@@ -3106,7 +3114,7 @@ function CrudMensalidadeTimes({ show }) {
           )}
           <thead><tr style={{ background:C.surf2 }}>
             <th style={{ padding:"10px 14px", width:36 }}>
-              <input type="checkbox" checked={todosSelecionados} onChange={toggleTodos} title="Selecionar todos os não pagos"
+              <input type="checkbox" checked={todosSelecionados} onChange={toggleTodos} aria-label="Selecionar todos os não pagos" title="Selecionar todos os não pagos"
                 style={{ cursor:"pointer", width:16, height:16 }}/>
             </th>
             {["Time","Admin","Nível","Status","Esperado","Pago","Comprovante","Ações"].map(h => (
@@ -3774,7 +3782,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.95.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.96.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

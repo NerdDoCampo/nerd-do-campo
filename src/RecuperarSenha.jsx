@@ -81,7 +81,7 @@ export default function RecuperarSenha() {
   const inputStyle = {
     background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 8,
     padding: "11px 14px", color: C.cream, fontFamily: "inherit", fontSize: 15,
-    outline: "none", width: "100%", boxSizing: "border-box",
+    width: "100%", boxSizing: "border-box",
   };
 
   return (

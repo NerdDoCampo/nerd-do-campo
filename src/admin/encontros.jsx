@@ -823,8 +823,8 @@ export function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload
           <Select label={tr("encontro.time_a_label")} value={form.a} onChange={e => setForm(f => ({ ...f, a:e.target.value }))} style={{ minWidth:120 }}>
             <option value="">—</option>{timesInternos.map(ti => <option key={ti.id_time_interno} value={ti.id_time_interno}>{ti.nome}</option>)}
           </Select>
-          <Input label={tr("comum.placar")} type="number" min="0" value={form.pa} onChange={e => setForm(f => ({ ...f, pa:e.target.value }))} style={{ width:70 }} />
-          <Input label={tr("comum.placar")} type="number" min="0" value={form.pb} onChange={e => setForm(f => ({ ...f, pb:e.target.value }))} style={{ width:70 }} />
+          <Input label={`${tr("comum.placar")} ${tr("encontro.time_a_label")}`} type="number" min="0" value={form.pa} onChange={e => setForm(f => ({ ...f, pa:e.target.value }))} style={{ width:70 }} />
+          <Input label={`${tr("comum.placar")} ${tr("encontro.time_b_label")}`} type="number" min="0" value={form.pb} onChange={e => setForm(f => ({ ...f, pb:e.target.value }))} style={{ width:70 }} />
           <Select label={tr("encontro.time_b_label")} value={form.b} onChange={e => setForm(f => ({ ...f, b:e.target.value }))} style={{ minWidth:120 }}>
             <option value="">—</option>{timesInternos.map(ti => <option key={ti.id_time_interno} value={ti.id_time_interno}>{ti.nome}</option>)}
           </Select>

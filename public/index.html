@@ -108,7 +108,11 @@
       @media (max-width: 768px) {
         input, select, textarea { font-size: 16px !important; }
       }
-      :focus-visible { outline: 2px solid #E8A020; outline-offset: 2px; border-radius: 8px; }
+      /* v1.96 (A1): !important para vencer outline:none inline de campo
+         (App publico/RecuperarSenha); container de modal focado por
+         programa nao ganha anel. */
+      :focus-visible { outline: 2px solid #E8A020 !important; outline-offset: 2px !important; border-radius: 8px; }
+      [role="dialog"]:focus-visible { outline: none !important; }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
           animation-duration: 0.01ms !important;

@@ -403,8 +403,9 @@ describe("RelatorioVendas: ordenação, CSV, PDF e vazio (v1.94)", () => {
     expect(nomes()[0]).toContain("Beto Silva");
     expect(nomes()[1]).toContain("Maria Convidada");
     expect(nomes()[2]).toContain("Ze");
-    const th = (re) => [...container.querySelectorAll("th")].find(t => re.test(t.textContent));
+    const th = (re) => [...container.querySelectorAll("th button")].find(t => re.test(t.textContent)); // v1.96: botao dentro do th
     await clicar(th(/^Vendidos/)); // 8, 5, 2
+    expect(th(/^Vendidos/).closest("th").getAttribute("aria-sort")).toBe("descending");
     expect(nomes()[0]).toContain("Ze"); expect(nomes()[2]).toContain("Maria");
     await clicar(th(/^Entregue/)); // 100, 55, 20
     expect(nomes()[0]).toContain("Ze"); expect(nomes()[1]).toContain("Beto");

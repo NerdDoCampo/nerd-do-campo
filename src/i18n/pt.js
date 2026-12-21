@@ -643,6 +643,7 @@ export default {
     "link.gerado": "Link de confirmação gerado!",
     "link.erro_gerar": "Não consegui gerar o link: {erro}",
     "link.erro_criar": "O link não foi criado. Tente de novo.",
+    "link.url_aria": "Link de confirmação de presença",
     "link.copiar": "Copiar",
     "link.copiado": "Link copiado!",
     "link.erro_copiar": "Não consegui copiar — selecione o link e copie manualmente.",
