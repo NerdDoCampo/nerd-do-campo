@@ -692,3 +692,58 @@ export function criarErroBanco(bruto, status, traduzir) {
   erro.detalheCru = txt;
   return erro;
 }
+
+
+// ── v1.89 rotas exatas + 404 ──
+// Prefixo solto fazia /administrador abrir o admin e rota digitada errada
+// cair na home sem aviso. Rota conhecida = exata ou prefixo com "/".
+export function classificarRota(pathname) {
+  const p = String(pathname || "/").replace(/\/+$/, "") || "/";
+  if (p === "/") return "app";
+  for (const nome of ["admin", "super", "conheca", "confirmar", "craque"]) {
+    if (p === "/" + nome || p.startsWith("/" + nome + "/")) return nome;
+  }
+  return "404";
+}
+
+// ── v1.89 ultimo/proximo jogo sem mentir ──
+// Proximo = primeiro sem placar com data >= hoje; passado sem placar nao e
+// proximo. Ultimo = ultimo com placar e data <= hoje; futuro com placar
+// (lancado adiantado) nao e ultimo. Datas comparadas pela parede (YMD).
+export function ultimaEProximaPartida(partidas, hojeYMD) {
+  const lista = [...(partidas || [])]
+    .filter(p => p && p.cancelada !== "S")
+    .sort((a, b) => String(a.data || "").localeCompare(String(b.data || "")));
+  const dia = (p) => String(p.data || "").slice(0, 10);
+  const ultima = [...lista].reverse().find(p => p.gols_marcados !== null && p.gols_marcados !== undefined && dia(p) <= hojeYMD) || null;
+  const proxima = lista.find(p => (p.gols_marcados === null || p.gols_marcados === undefined) && dia(p) >= hojeYMD) || null;
+  return { ultima, proxima };
+}
+
+// ── v1.89 diretorio da home: time interno/teste e inativo fora ──
+// `interno` e flag do banco (v189), nao regex no nome: time real chamado
+// "Teste FC" nao some. [DEMO] segue no toggle mostrarDemo.
+export function timeVisivelDiretorio(time, mostrarDemo) {
+  if (!time) return false;
+  if (time.interno === true) return false;
+  if (String(time.status || "").toLowerCase() === "inativo") return false;
+  if (!mostrarDemo && /\[\s*demo\s*\]/i.test(String(time.nome || ""))) return false;
+  return true;
+}
+
+// ── v1.89 erro amigavel de Auth/Edge (nunca cru na tela) ──
+// Mapeia status/texto conhecido para chave i18n; o cru fica so no log.
+export function chaveErroAuth(bruto, status) {
+  const txt = String(bruto || "");
+  if (status === 401 || status === 403 || /invalid.*(token|jwt)|expired|expirad/i.test(txt)) return "erro_auth.link_expirado";
+  if (/password.*(short|least|length|characters)|senha.*(curta|caracteres)|weak/i.test(txt)) return "erro_auth.senha_fraca";
+  if (/rate limit|too many|muitas tentativas/i.test(txt) || status === 429) return "erro_auth.muitas_tentativas";
+  if (/already|registered|exists|ja.*cadastrad/i.test(txt) || status === 409) return "erro_auth.dados_conferir";
+  if (status >= 500 || status === 0 || /failed to fetch|abort|network/i.test(txt)) return "erro_auth.servidor";
+  return "erro_auth.generico";
+}
+export const SENHA_MINIMA = 8;
+export function senhaAceitavel(senha) {
+  const s = String(senha || "");
+  return s.length >= SENHA_MINIMA && s.length <= 72;
+}

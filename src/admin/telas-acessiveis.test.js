@@ -28,10 +28,10 @@ function montar(elemento) {
 }
 
 describe("vitrine do login por teclado (item 1)", () => {
-  test("5 miniaturas focáveis com nome; Enter e Espaço abrem o lightbox", () => {
+  test("miniaturas com imagem focáveis com nome; Enter e Espaço abrem o lightbox (v1.89: card sem captura não é botão)", () => {
     const { container, desmontar } = montar(<VitrineCaptacao />);
     const botoes = container.querySelectorAll('[role="button"]');
-    expect(botoes).toHaveLength(5);
+    expect(botoes).toHaveLength(3); // presenca, financeiro, privacidade
     botoes.forEach(b => {
       expect(b.tabIndex).toBe(0);
       expect(b.getAttribute("aria-label")).toBeTruthy();

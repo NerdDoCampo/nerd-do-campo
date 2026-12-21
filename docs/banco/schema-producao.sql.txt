@@ -1965,53 +1965,8 @@ CASE
 END)) WHERE ((id_jogador > 0) AND (camisa IS NOT NULL) AND (TRIM(BOTH FROM (camisa)::text) <> ''::text));
 
 -- 7. Views (ordem alfabetica; se dependencia falhar, reordenar)
-create or replace view public."avaliacao_resumo" as
- SELECT count(*) AS total,
-    round(avg(nota), 1) AS media
-   FROM avaliacao
-  WHERE status = 'aprovado'::text;
-
-create or replace view public."vw_calendario" as
- SELECT t.nome AS temporada,
-    p.id_partida,
-    a.nome AS adversario,
-    to_char(p.data, 'DD/MM/YYYY'::text) AS data,
-    to_char(p.data, 'HH24:MI'::text) AS horario,
-        CASE
-            WHEN p.em_casa = 'S'::bpchar THEN 'Em Casa'::text
-            ELSE 'Fora'::text
-        END AS local,
-        CASE
-            WHEN p.cancelada = 'S'::bpchar THEN 'Sim'::text
-            ELSE 'Não'::text
-        END AS cancelada,
-    c.nome AS campo,
-        CASE
-            WHEN p.gols_marcados > p.gols_sofridos THEN 'Vitória'::text
-            WHEN p.gols_marcados < p.gols_sofridos THEN 'Derrota'::text
-            WHEN p.cancelada = 'S'::bpchar OR p.gols_marcados IS NULL AND p.gols_sofridos IS NULL THEN ''::text
-            ELSE 'Empate'::text
-        END AS resultado,
-    p.gols_marcados,
-    p.gols_sofridos,
-    p.observacoes
-   FROM partida p
-     JOIN temporada t ON p.id_temporada = t.id_temporada
-     LEFT JOIN adversario a ON p.id_adversario = a.id_adversario
-     JOIN campo c ON p.id_campo = c.id_campo
-  ORDER BY p.data;
-
-create or replace view public."vw_craque_ano" as
- SELECT id_time,
-    id_temporada,
-    id_jogador,
-    titulos
-   FROM vw_craque_ano_base b
-  WHERE is_superadmin() OR tem_acesso_time(id_time) OR auth.role() = 'anon'::text AND (EXISTS ( SELECT 1
-           FROM temporada te
-             JOIN "time" t ON t.id_time = te.id_time
-          WHERE te.id_temporada = b.id_temporada AND te.publico = true AND t.publico = true));
-
+-- v1.89: views reordenadas (base antes do wrapper) para o snapshot
+-- restaurar de cima para baixo num Postgres limpo (ensaio no CI).
 create or replace view public."vw_craque_ano_base" as
  SELECT id_time,
     id_temporada,
@@ -2034,32 +1989,6 @@ create or replace view public."vw_craque_ano_base" as
           WHERE e.id_craque IS NOT NULL AND e.votacao_craque = 'encerrada'::text) z
   WHERE id_jogador IS NOT NULL
   GROUP BY id_time, id_temporada, id_jogador;
-
-create or replace view public."vw_estatisticas_jogadores" as
- SELECT id_jogador,
-    camisa,
-    jogador,
-    nome_completo,
-    posicao,
-    id_time,
-    total_partidas,
-    partidas_titular,
-    partidas_reserva,
-    partidas_capitao,
-    cartoes_amarelos,
-    cartoes_vermelhos,
-    gols_marcados,
-    gols_penalti,
-    gols_contra,
-    gols_1tempo,
-    gols_2tempo,
-    assistencias,
-    minuto_medio_gol
-   FROM vw_estatisticas_jogadores_base b
-  WHERE is_superadmin() OR tem_acesso_time(id_time) OR auth.role() = 'anon'::text AND (EXISTS ( SELECT 1
-           FROM "time" t
-          WHERE t.id_time = b.id_time AND t.publico = true));
-
 create or replace view public."vw_estatisticas_jogadores_base" as
  SELECT j.id_jogador,
     j.camisa,
@@ -2126,28 +2055,6 @@ create or replace view public."vw_estatisticas_jogadores_base" as
           WHERE g.id_assistente IS NOT NULL
           GROUP BY g.id_assistente) adet ON adet.id_jogador = j.id_jogador
   WHERE j.id_jogador > 0;
-
-create or replace view public."vw_gols_partida" as
- SELECT id_gol,
-    periodo,
-    minuto,
-    gol_contra,
-    penalti,
-    id_partida,
-    data_partida,
-    id_temporada,
-    em_casa,
-    adversario,
-    jogador,
-    camisa,
-    id_time,
-    assistente
-   FROM vw_gols_partida_base b
-  WHERE is_superadmin() OR tem_acesso_time(id_time) OR auth.role() = 'anon'::text AND (EXISTS ( SELECT 1
-           FROM temporada te
-             JOIN "time" t ON t.id_time = te.id_time
-          WHERE te.id_temporada = b.id_temporada AND te.publico = true AND t.publico = true));
-
 create or replace view public."vw_gols_partida_base" as
  SELECT g.id_gol,
     g.periodo,
@@ -2169,113 +2076,6 @@ create or replace view public."vw_gols_partida_base" as
      JOIN jogador j ON p.id_jogador = j.id_jogador
      LEFT JOIN adversario adv ON pa.id_adversario = adv.id_adversario
      LEFT JOIN jogador ja ON g.id_assistente = ja.id_jogador;
-
-create or replace view public."vw_premiacao_base" as
- SELECT id_temporada,
-    id_jogador,
-    jogos,
-    gols,
-    cartoes,
-    amarelos,
-    vermelhos,
-    vitorias,
-    assistencias,
-    nome,
-    apelido,
-    camisa,
-    foto_url,
-    aproveitamento_pct,
-    craque_titulos
-   FROM vw_premiacao_base_base b
-  WHERE is_superadmin() OR (EXISTS ( SELECT 1
-           FROM temporada te
-          WHERE te.id_temporada = b.id_temporada AND tem_acesso_time(te.id_time)));
-
-create or replace view public."vw_premiacao_base_base" as
- WITH part_validas AS (
-         SELECT p.id_partida,
-            p.id_temporada,
-            p.gols_marcados > p.gols_sofridos AS venceu
-           FROM partida p
-          WHERE COALESCE(p.cancelada, 'N'::bpchar) = 'N'::bpchar AND p.gols_marcados IS NOT NULL AND p.gols_sofridos IS NOT NULL
-        ), gols_detalhado AS (
-         SELECT g.id_participacao,
-            count(*) FILTER (WHERE COALESCE(g.gol_contra, 'N'::bpchar) = 'N'::bpchar) AS gols_det
-           FROM gol g
-          GROUP BY g.id_participacao
-        ), com_detalhe AS (
-         SELECT DISTINCT pp.id_partida
-           FROM gol g
-             JOIN participacao pp ON pp.id_participacao = g.id_participacao
-        ), assist_detalhado AS (
-         SELECT pa2.id_partida,
-            g.id_assistente AS id_jogador,
-            count(*) AS assist_det
-           FROM gol g
-             JOIN participacao pa2 ON pa2.id_participacao = g.id_participacao
-          WHERE g.id_assistente IS NOT NULL
-          GROUP BY pa2.id_partida, g.id_assistente
-        ), por_jogador AS (
-         SELECT pv.id_temporada,
-            pa.id_jogador,
-            count(*) AS jogos,
-            COALESCE(sum(
-                CASE
-                    WHEN gd.id_participacao IS NOT NULL THEN gd.gols_det
-                    ELSE COALESCE(pa.gols, 0)::bigint
-                END), 0::bigint::numeric) AS gols,
-            COALESCE(sum(
-                CASE
-                    WHEN cd.id_partida IS NOT NULL THEN COALESCE(ad.assist_det, 0::bigint)
-                    ELSE COALESCE(pa.assistencias, 0)::bigint
-                END), 0::numeric)::bigint AS assistencias,
-            COALESCE(sum(pa.cartao_amarelo), 0::bigint) + COALESCE(sum(pa.cartao_vermelho), 0::bigint) AS cartoes,
-            COALESCE(sum(pa.cartao_amarelo), 0::bigint) AS amarelos,
-            COALESCE(sum(pa.cartao_vermelho), 0::bigint) AS vermelhos,
-            COALESCE(sum(
-                CASE
-                    WHEN pv.venceu THEN 1
-                    ELSE 0
-                END), 0::bigint) AS vitorias
-           FROM participacao pa
-             JOIN part_validas pv ON pv.id_partida = pa.id_partida
-             LEFT JOIN gols_detalhado gd ON gd.id_participacao = pa.id_participacao
-             LEFT JOIN com_detalhe cd ON cd.id_partida = pa.id_partida
-             LEFT JOIN assist_detalhado ad ON ad.id_partida = pa.id_partida AND ad.id_jogador = pa.id_jogador
-          WHERE pa.id_jogador > 0
-          GROUP BY pv.id_temporada, pa.id_jogador
-        )
- SELECT pj.id_temporada,
-    pj.id_jogador,
-    pj.jogos,
-    pj.gols,
-    pj.cartoes,
-    pj.amarelos,
-    pj.vermelhos,
-    pj.vitorias,
-    pj.assistencias,
-    j.nome,
-    j.apelido,
-    j.camisa,
-    j.foto_url,
-        CASE
-            WHEN pj.jogos > 0 THEN round(100.0 * pj.vitorias::numeric / pj.jogos::numeric, 1)
-            ELSE 0::numeric
-        END AS aproveitamento_pct,
-    COALESCE(ca.titulos, 0::bigint) AS craque_titulos
-   FROM por_jogador pj
-     JOIN jogador j ON j.id_jogador = pj.id_jogador
-     LEFT JOIN vw_craque_ano_base ca ON ca.id_jogador = pj.id_jogador AND ca.id_temporada = pj.id_temporada;
-
-create or replace view public."vw_premiacao_lavagem" as
- SELECT id_jogador,
-    id_temporada,
-    lavagens
-   FROM vw_premiacao_lavagem_base b
-  WHERE is_superadmin() OR (EXISTS ( SELECT 1
-           FROM temporada te
-          WHERE te.id_temporada = b.id_temporada AND tem_acesso_time(te.id_time)));
-
 create or replace view public."vw_premiacao_lavagem_base" as
  SELECT id_responsavel_lavagem AS id_jogador,
     id_temporada,
@@ -2283,17 +2083,6 @@ create or replace view public."vw_premiacao_lavagem_base" as
    FROM encontro e
   WHERE id_responsavel_lavagem IS NOT NULL
   GROUP BY id_responsavel_lavagem, id_temporada;
-
-create or replace view public."vw_premiacao_rodizio" as
- SELECT id_jogador,
-    id_temporada,
-    vitorias_internas,
-    jogos_internos
-   FROM vw_premiacao_rodizio_base b
-  WHERE is_superadmin() OR (EXISTS ( SELECT 1
-           FROM temporada te
-          WHERE te.id_temporada = b.id_temporada AND tem_acesso_time(te.id_time)));
-
 create or replace view public."vw_premiacao_rodizio_base" as
  WITH jogos AS (
          SELECT e.id_temporada,
@@ -2319,35 +2108,6 @@ create or replace view public."vw_premiacao_rodizio_base" as
      JOIN jogos j ON j.id_encontro = ep.id_encontro
   WHERE ep.id_time_interno IS NOT NULL
   GROUP BY ep.id_jogador, j.id_temporada;
-
-create or replace view public."vw_stats_temporada" as
- SELECT id_temporada,
-    id_jogador,
-    camisa,
-    jogador,
-    nome_completo,
-    posicao,
-    id_time,
-    foto_url,
-    total_partidas,
-    partidas_titular,
-    partidas_reserva,
-    partidas_capitao,
-    cartoes_amarelos,
-    cartoes_vermelhos,
-    gols_marcados,
-    gols_penalti,
-    gols_contra,
-    gols_1tempo,
-    gols_2tempo,
-    assistencias,
-    minuto_medio_gol
-   FROM vw_stats_temporada_base b
-  WHERE is_superadmin() OR tem_acesso_time(id_time) OR auth.role() = 'anon'::text AND (EXISTS ( SELECT 1
-           FROM temporada te
-             JOIN "time" t ON t.id_time = te.id_time
-          WHERE te.id_temporada = b.id_temporada AND te.publico = true AND t.publico = true));
-
 create or replace view public."vw_stats_temporada_base" as
  SELECT base.id_temporada,
     j.id_jogador,
@@ -2438,26 +2198,6 @@ create or replace view public."vw_stats_temporada_base" as
           GROUP BY pa.id_temporada, p.id_jogador) base
      JOIN jogador j ON j.id_jogador = base.id_jogador
      LEFT JOIN posicao pos ON j.id_posicao = pos.id_posicao;
-
-create or replace view public."vw_turma_aproveitamento" as
- SELECT id_temporada,
-    id_time_interno,
-    id_time,
-    nome,
-    cor,
-    jogos,
-    vitorias,
-    empates,
-    derrotas,
-    gols_pro,
-    gols_contra,
-    aproveitamento
-   FROM vw_turma_aproveitamento_base b
-  WHERE is_superadmin() OR tem_acesso_time(id_time) OR auth.role() = 'anon'::text AND (EXISTS ( SELECT 1
-           FROM temporada te
-             JOIN "time" t ON t.id_time = te.id_time
-          WHERE te.id_temporada = b.id_temporada AND te.publico = true AND t.publico = true));
-
 create or replace view public."vw_turma_aproveitamento_base" as
  WITH lados AS (
          SELECT e.id_temporada,
@@ -2506,7 +2246,206 @@ create or replace view public."vw_turma_aproveitamento_base" as
    FROM lados l
      JOIN time_interno ti ON ti.id_time_interno = l.id_time_interno
   GROUP BY l.id_temporada, l.id_time_interno, ti.id_time, ti.nome, ti.cor;
-
+create or replace view public."vw_turma_goleadas_base" as
+ SELECT e.id_temporada,
+    j.id_encontro_jogo,
+    e.data,
+    j.id_time_interno_a,
+    tia.nome AS nome_a,
+    tia.cor AS cor_a,
+    j.id_time_interno_b,
+    tib.nome AS nome_b,
+    tib.cor AS cor_b,
+    j.placar_a,
+    j.placar_b,
+    abs(j.placar_a - j.placar_b) AS diferenca,
+    j.placar_a + j.placar_b AS total_gols
+   FROM encontro_jogo j
+     JOIN encontro e ON e.id_encontro = j.id_encontro
+     JOIN time_interno tia ON tia.id_time_interno = j.id_time_interno_a
+     JOIN time_interno tib ON tib.id_time_interno = j.id_time_interno_b;
+create or replace view public."vw_turma_jogador_base" as
+ SELECT e.id_temporada,
+    e2.id_time,
+    p.id_jogador,
+    j.nome,
+    j.apelido,
+    j.camisa,
+    count(DISTINCT p.id_encontro) AS presencas,
+    sum(p.gols) AS gols,
+    sum(p.assistencias) AS assistencias,
+    sum(p.gols_contra) AS gols_contra,
+    sum(p.cartao_amarelo) AS amarelos,
+    sum(p.cartao_vermelho) AS vermelhos,
+    round(sum(p.gols)::numeric / NULLIF(count(DISTINCT p.id_encontro), 0)::numeric, 2) AS media_gols
+   FROM encontro_participacao p
+     JOIN encontro e ON e.id_encontro = p.id_encontro
+     JOIN temporada e2 ON e2.id_temporada = e.id_temporada
+     JOIN jogador j ON j.id_jogador = p.id_jogador
+  GROUP BY e.id_temporada, e2.id_time, p.id_jogador, j.nome, j.apelido, j.camisa;
+create or replace view public."vw_turma_lavagens_base" as
+ SELECT e.id_temporada,
+    t.id_time,
+    e.id_responsavel_lavagem AS id_jogador,
+    j.nome,
+    j.apelido,
+    j.camisa,
+    count(*) AS lavagens
+   FROM encontro e
+     JOIN temporada t ON t.id_temporada = e.id_temporada
+     JOIN jogador j ON j.id_jogador = e.id_responsavel_lavagem
+  WHERE e.id_responsavel_lavagem IS NOT NULL
+  GROUP BY e.id_temporada, t.id_time, e.id_responsavel_lavagem, j.nome, j.apelido, j.camisa;
+create or replace view public."avaliacao_resumo" as
+ SELECT count(*) AS total,
+    round(avg(nota), 1) AS media
+   FROM avaliacao
+  WHERE status = 'aprovado'::text;
+create or replace view public."vw_calendario" as
+ SELECT t.nome AS temporada,
+    p.id_partida,
+    a.nome AS adversario,
+    to_char(p.data, 'DD/MM/YYYY'::text) AS data,
+    to_char(p.data, 'HH24:MI'::text) AS horario,
+        CASE
+            WHEN p.em_casa = 'S'::bpchar THEN 'Em Casa'::text
+            ELSE 'Fora'::text
+        END AS local,
+        CASE
+            WHEN p.cancelada = 'S'::bpchar THEN 'Sim'::text
+            ELSE 'Não'::text
+        END AS cancelada,
+    c.nome AS campo,
+        CASE
+            WHEN p.gols_marcados > p.gols_sofridos THEN 'Vitória'::text
+            WHEN p.gols_marcados < p.gols_sofridos THEN 'Derrota'::text
+            WHEN p.cancelada = 'S'::bpchar OR p.gols_marcados IS NULL AND p.gols_sofridos IS NULL THEN ''::text
+            ELSE 'Empate'::text
+        END AS resultado,
+    p.gols_marcados,
+    p.gols_sofridos,
+    p.observacoes
+   FROM partida p
+     JOIN temporada t ON p.id_temporada = t.id_temporada
+     LEFT JOIN adversario a ON p.id_adversario = a.id_adversario
+     JOIN campo c ON p.id_campo = c.id_campo
+  ORDER BY p.data;
+create or replace view public."vw_craque_ano" as
+ SELECT id_time,
+    id_temporada,
+    id_jogador,
+    titulos
+   FROM vw_craque_ano_base b
+  WHERE is_superadmin() OR tem_acesso_time(id_time) OR auth.role() = 'anon'::text AND (EXISTS ( SELECT 1
+           FROM temporada te
+             JOIN "time" t ON t.id_time = te.id_time
+          WHERE te.id_temporada = b.id_temporada AND te.publico = true AND t.publico = true));
+create or replace view public."vw_estatisticas_jogadores" as
+ SELECT id_jogador,
+    camisa,
+    jogador,
+    nome_completo,
+    posicao,
+    id_time,
+    total_partidas,
+    partidas_titular,
+    partidas_reserva,
+    partidas_capitao,
+    cartoes_amarelos,
+    cartoes_vermelhos,
+    gols_marcados,
+    gols_penalti,
+    gols_contra,
+    gols_1tempo,
+    gols_2tempo,
+    assistencias,
+    minuto_medio_gol
+   FROM vw_estatisticas_jogadores_base b
+  WHERE is_superadmin() OR tem_acesso_time(id_time) OR auth.role() = 'anon'::text AND (EXISTS ( SELECT 1
+           FROM "time" t
+          WHERE t.id_time = b.id_time AND t.publico = true));
+create or replace view public."vw_gols_partida" as
+ SELECT id_gol,
+    periodo,
+    minuto,
+    gol_contra,
+    penalti,
+    id_partida,
+    data_partida,
+    id_temporada,
+    em_casa,
+    adversario,
+    jogador,
+    camisa,
+    id_time,
+    assistente
+   FROM vw_gols_partida_base b
+  WHERE is_superadmin() OR tem_acesso_time(id_time) OR auth.role() = 'anon'::text AND (EXISTS ( SELECT 1
+           FROM temporada te
+             JOIN "time" t ON t.id_time = te.id_time
+          WHERE te.id_temporada = b.id_temporada AND te.publico = true AND t.publico = true));
+create or replace view public."vw_premiacao_lavagem" as
+ SELECT id_jogador,
+    id_temporada,
+    lavagens
+   FROM vw_premiacao_lavagem_base b
+  WHERE is_superadmin() OR (EXISTS ( SELECT 1
+           FROM temporada te
+          WHERE te.id_temporada = b.id_temporada AND tem_acesso_time(te.id_time)));
+create or replace view public."vw_premiacao_rodizio" as
+ SELECT id_jogador,
+    id_temporada,
+    vitorias_internas,
+    jogos_internos
+   FROM vw_premiacao_rodizio_base b
+  WHERE is_superadmin() OR (EXISTS ( SELECT 1
+           FROM temporada te
+          WHERE te.id_temporada = b.id_temporada AND tem_acesso_time(te.id_time)));
+create or replace view public."vw_stats_temporada" as
+ SELECT id_temporada,
+    id_jogador,
+    camisa,
+    jogador,
+    nome_completo,
+    posicao,
+    id_time,
+    foto_url,
+    total_partidas,
+    partidas_titular,
+    partidas_reserva,
+    partidas_capitao,
+    cartoes_amarelos,
+    cartoes_vermelhos,
+    gols_marcados,
+    gols_penalti,
+    gols_contra,
+    gols_1tempo,
+    gols_2tempo,
+    assistencias,
+    minuto_medio_gol
+   FROM vw_stats_temporada_base b
+  WHERE is_superadmin() OR tem_acesso_time(id_time) OR auth.role() = 'anon'::text AND (EXISTS ( SELECT 1
+           FROM temporada te
+             JOIN "time" t ON t.id_time = te.id_time
+          WHERE te.id_temporada = b.id_temporada AND te.publico = true AND t.publico = true));
+create or replace view public."vw_turma_aproveitamento" as
+ SELECT id_temporada,
+    id_time_interno,
+    id_time,
+    nome,
+    cor,
+    jogos,
+    vitorias,
+    empates,
+    derrotas,
+    gols_pro,
+    gols_contra,
+    aproveitamento
+   FROM vw_turma_aproveitamento_base b
+  WHERE is_superadmin() OR tem_acesso_time(id_time) OR auth.role() = 'anon'::text AND (EXISTS ( SELECT 1
+           FROM temporada te
+             JOIN "time" t ON t.id_time = te.id_time
+          WHERE te.id_temporada = b.id_temporada AND te.publico = true AND t.publico = true));
 create or replace view public."vw_turma_goleadas" as
  SELECT id_temporada,
     id_encontro_jogo,
@@ -2528,26 +2467,6 @@ create or replace view public."vw_turma_goleadas" as
            FROM temporada te
              JOIN "time" t ON t.id_time = te.id_time
           WHERE te.id_temporada = b.id_temporada AND te.publico = true AND t.publico = true));
-
-create or replace view public."vw_turma_goleadas_base" as
- SELECT e.id_temporada,
-    j.id_encontro_jogo,
-    e.data,
-    j.id_time_interno_a,
-    tia.nome AS nome_a,
-    tia.cor AS cor_a,
-    j.id_time_interno_b,
-    tib.nome AS nome_b,
-    tib.cor AS cor_b,
-    j.placar_a,
-    j.placar_b,
-    abs(j.placar_a - j.placar_b) AS diferenca,
-    j.placar_a + j.placar_b AS total_gols
-   FROM encontro_jogo j
-     JOIN encontro e ON e.id_encontro = j.id_encontro
-     JOIN time_interno tia ON tia.id_time_interno = j.id_time_interno_a
-     JOIN time_interno tib ON tib.id_time_interno = j.id_time_interno_b;
-
 create or replace view public."vw_turma_jogador" as
  SELECT id_temporada,
     id_time,
@@ -2567,27 +2486,6 @@ create or replace view public."vw_turma_jogador" as
            FROM temporada te
              JOIN "time" t ON t.id_time = te.id_time
           WHERE te.id_temporada = b.id_temporada AND te.publico = true AND t.publico = true));
-
-create or replace view public."vw_turma_jogador_base" as
- SELECT e.id_temporada,
-    e2.id_time,
-    p.id_jogador,
-    j.nome,
-    j.apelido,
-    j.camisa,
-    count(DISTINCT p.id_encontro) AS presencas,
-    sum(p.gols) AS gols,
-    sum(p.assistencias) AS assistencias,
-    sum(p.gols_contra) AS gols_contra,
-    sum(p.cartao_amarelo) AS amarelos,
-    sum(p.cartao_vermelho) AS vermelhos,
-    round(sum(p.gols)::numeric / NULLIF(count(DISTINCT p.id_encontro), 0)::numeric, 2) AS media_gols
-   FROM encontro_participacao p
-     JOIN encontro e ON e.id_encontro = p.id_encontro
-     JOIN temporada e2 ON e2.id_temporada = e.id_temporada
-     JOIN jogador j ON j.id_jogador = p.id_jogador
-  GROUP BY e.id_temporada, e2.id_time, p.id_jogador, j.nome, j.apelido, j.camisa;
-
 create or replace view public."vw_turma_lavagens" as
  SELECT id_temporada,
     id_time,
@@ -2601,21 +2499,6 @@ create or replace view public."vw_turma_lavagens" as
            FROM temporada te
              JOIN "time" t ON t.id_time = te.id_time
           WHERE te.id_temporada = b.id_temporada AND te.publico = true AND t.publico = true));
-
-create or replace view public."vw_turma_lavagens_base" as
- SELECT e.id_temporada,
-    t.id_time,
-    e.id_responsavel_lavagem AS id_jogador,
-    j.nome,
-    j.apelido,
-    j.camisa,
-    count(*) AS lavagens
-   FROM encontro e
-     JOIN temporada t ON t.id_temporada = e.id_temporada
-     JOIN jogador j ON j.id_jogador = e.id_responsavel_lavagem
-  WHERE e.id_responsavel_lavagem IS NOT NULL
-  GROUP BY e.id_temporada, t.id_time, e.id_responsavel_lavagem, j.nome, j.apelido, j.camisa;
-
 create or replace view public."vw_usuarios_time" with (security_invoker=true) as
  SELECT ut.id,
     ut.user_id,
@@ -2626,6 +2509,101 @@ create or replace view public."vw_usuarios_time" with (security_invoker=true) as
     u.last_sign_in_at
    FROM usuario_time ut
      JOIN auth.users u ON ut.user_id = u.id;
+create or replace view public."vw_premiacao_base_base" as
+ WITH part_validas AS (
+         SELECT p.id_partida,
+            p.id_temporada,
+            p.gols_marcados > p.gols_sofridos AS venceu
+           FROM partida p
+          WHERE COALESCE(p.cancelada, 'N'::bpchar) = 'N'::bpchar AND p.gols_marcados IS NOT NULL AND p.gols_sofridos IS NOT NULL
+        ), gols_detalhado AS (
+         SELECT g.id_participacao,
+            count(*) FILTER (WHERE COALESCE(g.gol_contra, 'N'::bpchar) = 'N'::bpchar) AS gols_det
+           FROM gol g
+          GROUP BY g.id_participacao
+        ), com_detalhe AS (
+         SELECT DISTINCT pp.id_partida
+           FROM gol g
+             JOIN participacao pp ON pp.id_participacao = g.id_participacao
+        ), assist_detalhado AS (
+         SELECT pa2.id_partida,
+            g.id_assistente AS id_jogador,
+            count(*) AS assist_det
+           FROM gol g
+             JOIN participacao pa2 ON pa2.id_participacao = g.id_participacao
+          WHERE g.id_assistente IS NOT NULL
+          GROUP BY pa2.id_partida, g.id_assistente
+        ), por_jogador AS (
+         SELECT pv.id_temporada,
+            pa.id_jogador,
+            count(*) AS jogos,
+            COALESCE(sum(
+                CASE
+                    WHEN gd.id_participacao IS NOT NULL THEN gd.gols_det
+                    ELSE COALESCE(pa.gols, 0)::bigint
+                END), 0::bigint::numeric) AS gols,
+            COALESCE(sum(
+                CASE
+                    WHEN cd.id_partida IS NOT NULL THEN COALESCE(ad.assist_det, 0::bigint)
+                    ELSE COALESCE(pa.assistencias, 0)::bigint
+                END), 0::numeric)::bigint AS assistencias,
+            COALESCE(sum(pa.cartao_amarelo), 0::bigint) + COALESCE(sum(pa.cartao_vermelho), 0::bigint) AS cartoes,
+            COALESCE(sum(pa.cartao_amarelo), 0::bigint) AS amarelos,
+            COALESCE(sum(pa.cartao_vermelho), 0::bigint) AS vermelhos,
+            COALESCE(sum(
+                CASE
+                    WHEN pv.venceu THEN 1
+                    ELSE 0
+                END), 0::bigint) AS vitorias
+           FROM participacao pa
+             JOIN part_validas pv ON pv.id_partida = pa.id_partida
+             LEFT JOIN gols_detalhado gd ON gd.id_participacao = pa.id_participacao
+             LEFT JOIN com_detalhe cd ON cd.id_partida = pa.id_partida
+             LEFT JOIN assist_detalhado ad ON ad.id_partida = pa.id_partida AND ad.id_jogador = pa.id_jogador
+          WHERE pa.id_jogador > 0
+          GROUP BY pv.id_temporada, pa.id_jogador
+        )
+ SELECT pj.id_temporada,
+    pj.id_jogador,
+    pj.jogos,
+    pj.gols,
+    pj.cartoes,
+    pj.amarelos,
+    pj.vermelhos,
+    pj.vitorias,
+    pj.assistencias,
+    j.nome,
+    j.apelido,
+    j.camisa,
+    j.foto_url,
+        CASE
+            WHEN pj.jogos > 0 THEN round(100.0 * pj.vitorias::numeric / pj.jogos::numeric, 1)
+            ELSE 0::numeric
+        END AS aproveitamento_pct,
+    COALESCE(ca.titulos, 0::bigint) AS craque_titulos
+   FROM por_jogador pj
+     JOIN jogador j ON j.id_jogador = pj.id_jogador
+     LEFT JOIN vw_craque_ano_base ca ON ca.id_jogador = pj.id_jogador AND ca.id_temporada = pj.id_temporada;
+create or replace view public."vw_premiacao_base" as
+ SELECT id_temporada,
+    id_jogador,
+    jogos,
+    gols,
+    cartoes,
+    amarelos,
+    vermelhos,
+    vitorias,
+    assistencias,
+    nome,
+    apelido,
+    camisa,
+    foto_url,
+    aproveitamento_pct,
+    craque_titulos
+   FROM vw_premiacao_base_base b
+  WHERE is_superadmin() OR (EXISTS ( SELECT 1
+           FROM temporada te
+          WHERE te.id_temporada = b.id_temporada AND tem_acesso_time(te.id_time)));
 
 
 -- 8. Triggers

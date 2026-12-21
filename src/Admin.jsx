@@ -169,6 +169,11 @@ function AdminAppConteudo() {
   const [partida, setPartida]   = useState(null);
   const [novaPartida, setNovaPartida] = useState(false);
   const { toast, show, close }  = useToast();
+  useEffect(() => { // v1.89 aviso global (ex.: planilha nao carregou) vira toast, sem alert()
+    const handler = (e) => show(String(e.detail || ""), "error");
+    window.addEventListener("ndc-aviso", handler);
+    return () => window.removeEventListener("ndc-aviso", handler);
+  }, []); // eslint-disable-line
 
   // Verificar manutenção do sistema
   // v1.72: observacao_super saiu da tabela time (qualquer membro lia via
@@ -542,7 +547,7 @@ function AdminAppConteudo() {
           .tabela-cards td{display:flex !important; align-items:center; justify-content:space-between;
             gap:12px; padding:6px 0 !important; border:none !important; text-align:right;
             white-space:normal !important; max-width:none !important;}
-          .tabela-cards td::before{content:attr(data-label); font-size:10px; color:${C.dim};
+          .tabela-cards td::before{content:attr(data-label); font-size:11px; color:${C.dim};
             text-transform:uppercase; letter-spacing:0.06em; font-weight:700; text-align:left; flex-shrink:0;}
           .tabela-cards td:not([data-label])::before, .tabela-cards td[data-label=""]::before{content:none;}
           .tabela-cards td.td-titulo{font-size:16px; justify-content:flex-start;}
@@ -565,7 +570,7 @@ function AdminAppConteudo() {
           box-shadow:0 -4px 20px #00000066;}
         .barra-inferior button{flex:1; min-height:52px; background:none; border:none; cursor:pointer;
           display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
-          font-family:inherit; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:${C.dim};}
+          font-family:inherit; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:${C.dim};}
         .barra-inferior button.ativo{color:${C.gold};}
         /* ── Empilhamento de campos: só telas realmente estreitas (retrato/celular pequeno) ── */
         @media(max-width:560px){
@@ -594,15 +599,15 @@ function AdminAppConteudo() {
         <h1 className="header-titulo" style={{ fontSize:18, fontWeight:800, letterSpacing:"0.06em", textTransform:"uppercase", color:C.cream, margin:0 }}>Nerd do Campo</h1>
         <div className="header-badge" style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px" }}>Admin</div>
         {process.env.REACT_APP_ENV === "development" && (
-          <div className="header-badge" style={{ fontSize:10, color:"#FF9E94", textTransform:"uppercase", letterSpacing:"0.1em", background:"#ff6b6b22", border:"1px solid #ff6b6b44", borderRadius:6, padding:"2px 8px", fontWeight:700 }}>
+          <div className="header-badge" style={{ fontSize:11, color:"#FF9E94", textTransform:"uppercase", letterSpacing:"0.1em", background:"#ff6b6b22", border:"1px solid #ff6b6b44", borderRadius:6, padding:"2px 8px", fontWeight:700 }}>
             🧪 DEV
           </div>
         )}
-        <div className="header-versao" style={{ fontSize:10, color:C.dim, letterSpacing:"0.05em" }}>
+        <div className="header-versao" style={{ fontSize:11, color:C.dim, letterSpacing:"0.05em" }}>
           v{APP_VERSION}
         </div>
         {emailUsuarioLogado()===DEMO_EMAIL && (
-          <div className="header-badge" title={t("header.demonstracao_titulo")} style={{ fontSize:10, color:"#0B3D2E", textTransform:"uppercase", letterSpacing:"0.05em", background:C.gold, borderRadius:6, padding:"2px 8px", fontWeight:800 }}>{t("header.demonstracao")}</div>
+          <div className="header-badge" title={t("header.demonstracao_titulo")} style={{ fontSize:11, color:"#0B3D2E", textTransform:"uppercase", letterSpacing:"0.05em", background:C.gold, borderRadius:6, padding:"2px 8px", fontWeight:800 }}>{t("header.demonstracao")}</div>
         )}
         <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:12 }}>
           {isSuperadmin && (
@@ -676,7 +681,7 @@ function AdminAppConteudo() {
             if (!itens.length) return null;
             return (
               <div key={grupo} className="menu-grupo">
-                <div className="menu-grupo-titulo" style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.12em", fontWeight:700, padding:"12px 20px 6px" }}>{t(MENU_GRUPO_KEY[grupo] || grupo)}</div>
+                <div className="menu-grupo-titulo" style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.12em", fontWeight:700, padding:"12px 20px 6px" }}>{t(MENU_GRUPO_KEY[grupo] || grupo)}</div>
                 {itens.map(m => (
                   <button key={m.id} onClick={() => navMenu(m.id)} title={t("menu.hint." + m.id)} aria-current={menu===m.id ? "page" : undefined} style={{
                     display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 20px",
@@ -704,7 +709,7 @@ function AdminAppConteudo() {
         </nav>
 
         {/* Conteúdo */}
-        <main ref={mainRef} tabIndex={-1} className="admin-main" style={{ flex:1, padding:"28px 28px", minWidth:0, maxWidth:1150, margin:"0 auto", width:"100%", outline:"none" }}>
+        <main id="conteudo" ref={mainRef} tabIndex={-1} className="admin-main" style={{ flex:1, padding:"28px 28px", minWidth:0, maxWidth:1150, margin:"0 auto", width:"100%", outline:"none" }}>
           <Suspense fallback={<div role="status" style={{ textAlign:"center", padding:"48px 20px", color:C.dim }}>{t("geral.carregando")}</div>}>
           {isSuperadmin && !idTime ? (
             <div style={{ textAlign:"center", padding:"60px 20px", color:C.dim }}>

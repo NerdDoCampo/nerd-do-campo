@@ -11,23 +11,26 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
 const DESTINO = "nerddocampo10@gmail.com";
 const REMETENTE = "Nerd do Campo <naoresponda@nerddocampo.com.br>";
-const esc = (v)=>String(v ?? "—").replace(/[<>&]/g, (c)=>({
+export function segredoConfere(recebido: string, segredo: string): boolean {
+  let igual = segredo.length > 0 && recebido.length === segredo.length;
+  for (let i = 0; igual && i < segredo.length; i++) {
+    if (recebido.charCodeAt(i) !== segredo.charCodeAt(i)) igual = false;
+  }
+  return igual;
+}
+const esc = (v: unknown)=>String(v ?? "—").replace(/[<>&]/g, (c: string)=>({
       "<": "&lt;",
       ">": "&gt;",
       "&": "&amp;"
-    })[c]);
-serve(async (req)=>{
+    } as Record<string,string>)[c] ?? c);
+export async function handler(req: Request): Promise<Response> {
   try {
     // v1.81: so o trigger do banco chama. Segredo compartilhado no header
     // (secret NOTIFICACAO_SECRET; o trigger envia x-notificacao-secret).
     // Sem secret configurado, falha fechado: nao envia.
     const segredo = Deno.env.get("NOTIFICACAO_SECRET") || "";
     const recebido = req.headers.get("x-notificacao-secret") || "";
-    let igual = segredo.length > 0 && recebido.length === segredo.length;
-    for (let i = 0; igual && i < segredo.length; i++) {
-      if (recebido.charCodeAt(i) !== segredo.charCodeAt(i)) igual = false;
-    }
-    if (!igual) return new Response("Nao autorizado", { status: 401 });
+    if (!segredoConfere(recebido, segredo)) return new Response("Nao autorizado", { status: 401 });
     const payload = await req.json();
     const idSol = payload?.record?.id;
     if (!idSol) return new Response("Sem dados", {
@@ -38,7 +41,7 @@ serve(async (req)=>{
     const busca = await fetch(
       `${Deno.env.get("SUPABASE_URL")}/rest/v1/solicitacao_time?id=eq.${encodeURIComponent(idSol)}&select=*&limit=1`,
       { headers: {
-          apikey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+          apikey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
           Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`
         } }
     );
@@ -49,7 +52,7 @@ serve(async (req)=>{
     const quando = new Date(sol.criado_em || Date.now()).toLocaleString("pt-BR", {
       timeZone: "America/Sao_Paulo"
     });
-    const linha = (rotulo, valor)=>`<tr><td style="color:#7A9ABF;padding:4px 0;width:150px;">${rotulo}</td><td style="color:#F0E8D0;">${esc(valor)}</td></tr>`;
+    const linha = (rotulo: string, valor: unknown)=>`<tr><td style="color:#7A9ABF;padding:4px 0;width:150px;">${rotulo}</td><td style="color:#F0E8D0;">${esc(valor)}</td></tr>`;
     const dadosTime = `
       <div style="background:#0F2340;border-radius:8px;padding:20px;margin:20px 0;">
         <h2 style="color:#F0E8D0;font-size:15px;margin:0 0 16px;border-bottom:1px solid #1E3A5F;padding-bottom:8px;">Dados do Time</h2>
@@ -112,9 +115,10 @@ serve(async (req)=>{
     return new Response("ok", {
       status: 200
     });
-  } catch (e) {
-    return new Response("erro: " + String(e?.message || e), {
+  } catch (e) { const _e = e as Error;
+    return new Response("erro: " + String(_e?.message || e), {
       status: 500
     });
   }
-});
+}
+if (import.meta.main) serve(handler);

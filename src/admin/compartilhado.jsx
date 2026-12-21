@@ -5,7 +5,7 @@ import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, mont
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.88.1";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.89.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -803,7 +803,7 @@ export function carregarXLSX() {
 
 export async function exportarExcel(dados, colunas, nomeArquivo, instrucoes, abaReferencia) {
   let XLSX;
-  try { XLSX = await carregarXLSX(); } catch { alert(traduzirSalvo("comum.recarregue_funcao")); return; }
+  try { XLSX = await carregarXLSX(); } catch { try { window.dispatchEvent(new CustomEvent("ndc-aviso", { detail: traduzirSalvo("comum.recarregue_funcao") })); } catch(e) {} return; }
   const wb = XLSX.utils.book_new();
   const header = colunas.map(c => c.label);
   const rows = dados.map(row => colunas.map(c => {
@@ -1611,30 +1611,30 @@ export function VitrineCaptacao() {
         </div>
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(125px, 1fr))", gap:14, marginBottom:30, maxWidth:760, marginLeft:"auto", marginRight:"auto" }}>
           {[
-            ["📅", t("home.hero.item1_tit"), t("home.hero.item1_desc"), "/recurso-estatisticas.webp"],
-            ["📋", t("home.hero.item2_tit"), t("home.hero.item2_desc"), "/recurso-financeiro.webp"],
-            ["💰", t("home.hero.item3_tit"), t("home.hero.item3_desc"), "/recurso-presenca.webp"],
-            ["🎟️", t("home.hero.item4_tit"), t("home.hero.item4_desc"), "/recurso-whatsapp.webp"],
+            ["📅", t("home.hero.item1_tit"), t("home.hero.item1_desc"), null],
+            ["📋", t("home.hero.item2_tit"), t("home.hero.item2_desc"), "/recurso-presenca.webp"],
+            ["💰", t("home.hero.item3_tit"), t("home.hero.item3_desc"), "/recurso-financeiro.webp"],
+            ["🎟️", t("home.hero.item4_tit"), t("home.hero.item4_desc"), null],
             ["🔒", t("home.hero.item5_tit"), t("home.hero.item5_desc"), "/recurso-privacidade.webp"],
           ].map(([ic, tit, desc, img]) => (
             <div key={tit} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, padding:"18px 16px", textAlign:"left", display:"flex", flexDirection:"column", height:"100%" }}>
               <div style={{ fontSize:26, marginBottom:8 }}>{ic}</div>
               <div style={{ fontSize:14, fontWeight:800, color:C.gold, marginBottom:6 }}>{tit}</div>
               <div style={{ fontSize:12, color:C.dim, lineHeight:1.5, marginBottom:12, flex:1 }}>{desc}</div>
-              <div role="button" tabIndex={0} aria-label={`${tit} — ${t("home.hero.ampliar")}`}
-                onClick={() => setImgAmpliada({ src: img, titulo: tit })}
-                onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setImgAmpliada({ src: img, titulo: tit }); } }}
+              <div role={img ? "button" : undefined} tabIndex={img ? 0 : undefined} aria-label={img ? `${tit} — ${t("home.hero.ampliar")}` : undefined}
+                onClick={() => { if (img) setImgAmpliada({ src: img, titulo: tit }); }}
+                onKeyDown={e => { if (img && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setImgAmpliada({ src: img, titulo: tit }); } }}
                 onFocus={e => { e.currentTarget.style.outline = `2px solid ${C.gold}`; e.currentTarget.style.outlineOffset = "2px"; }}
                 onBlur={e => { e.currentTarget.style.outline = "none"; }}
                 style={{ position:"relative", borderRadius:8, overflow:"hidden", cursor:"pointer", border:`1px solid ${C.border}`, aspectRatio:"16/10", background:C.surf2 }}>
-                <img src={img} alt={tit} loading="lazy" decoding="async"
+                {img ? <img src={img} alt={tit} loading="lazy" decoding="async"
                   onError={e => { e.currentTarget.style.display="none"; e.currentTarget.nextSibling.style.display="flex"; }}
-                  style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/>
-                <div style={{ display:"none", width:"100%", height:"100%", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:4, color:C.dim, fontSize:11, textAlign:"center", padding:8 }}>
+                  style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/> : null}
+                <div style={{ display: img ? "none" : "flex", width:"100%", height:"100%", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:4, color:C.dim, fontSize:11, textAlign:"center", padding:8 }}>
                   <span style={{ fontSize:22, opacity:0.6 }}>{ic}</span>
                   <span>{t("home.hero.img_em_breve")}</span>
                 </div>
-                <div style={{ position:"absolute", bottom:6, right:6, background:"#000000aa", color:C.cream, fontSize:10, padding:"2px 7px", borderRadius:6 }}>{t("home.hero.ampliar")}</div>
+                <div style={{ position:"absolute", bottom:6, right:6, background:"#000000aa", color:C.cream, fontSize:11, padding:"2px 7px", borderRadius:6 }}>{t("home.hero.ampliar")}</div>
               </div>
             </div>
           ))}
@@ -1848,7 +1848,7 @@ export function Login({ onLogin, aviso }) {
           style={{ width:"100%", background:C.gold, color:"#0B3D2E", border:"none", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, cursor:loading?"default":"pointer", fontFamily:"inherit" }}>
           {loading ? t("login.entrando") : t("login.demo_botao")}
         </button>
-        <div style={{ fontSize:10.5, color:C.dim, marginTop:8, fontStyle:"italic", lineHeight:1.4 }}>
+        <div style={{ fontSize:11, color:C.dim, marginTop:8, fontStyle:"italic", lineHeight:1.4 }}>
           {t("login.demo_aviso")}
         </div>
       </div>

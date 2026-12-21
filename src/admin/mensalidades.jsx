@@ -322,7 +322,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
               ].map(s => (
                 <div key={s.label} style={{ textAlign:"center", background:C.surf2, borderRadius:8, padding:"10px 16px", flex:1 }}>
                   <div style={{ fontSize:16, fontWeight:800, color:s.cor }}>{s.valor}</div>
-                  <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase" }}>{s.label}</div>
+                  <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase" }}>{s.label}</div>
                 </div>
               ))}
             </div>
@@ -360,7 +360,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                     {cfg.icon} {tr(cfg.chave)}
                   </span>
                 </td>
-                <td data-label={tr("mensal.esperado")} style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" && j.excecaoIndividual!==0 ? "—" : fm(esperado)}{j.excecaoIndividual!=null && <span style={{ marginLeft:6, background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"1px 7px", fontSize:10, fontWeight:700, whiteSpace:"nowrap" }}>{tr("mensal.individual")}</span>}</td>
+                <td data-label={tr("mensal.esperado")} style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" && j.excecaoIndividual!==0 ? "—" : fm(esperado)}{j.excecaoIndividual!=null && <span style={{ marginLeft:6, background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"1px 7px", fontSize:11, fontWeight:700, whiteSpace:"nowrap" }}>{tr("mensal.individual")}</span>}</td>
                 <td data-label={tr("mensal.status_pago")} style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fm(pago) : "—"}</td>
                 <td data-label={tr("mensal.saldo_total")} style={{ padding:"11px 14px", color: (j.saldoTotal?.deve||0)>0 ? C.loss : C.win, fontWeight:700 }}>
                   {j.status==="isento" && !(j.saldoTotal?.deve>0) ? "—" : (j.saldoTotal?.deve||0)>0 ? `-${fm(j.saldoTotal.deve)}` : (j.saldoTotal?.credito||0)>0 ? tr("mensal.credito", { valor: fm(j.saldoTotal.credito) }) : "✓"}

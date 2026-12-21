@@ -2118,7 +2118,7 @@ nerddocampo.com.br/admin`;
                       <span style={{ background:cfg.cor+"22", color:cfg.cor, border:`1px solid ${cfg.cor}44`, borderRadius:6, padding:"2px 10px", fontSize:11, fontWeight:700 }}>
                         {cfg.label}
                       </span>
-                      {ehSelf && <span title="Time criado por autocadastro (acesso na hora)" style={{ marginLeft:6, background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px", fontSize:10, fontWeight:700 }}>🆕 self</span>}
+                      {ehSelf && <span title="Time criado por autocadastro (acesso na hora)" style={{ marginLeft:6, background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700 }}>🆕 self</span>}
                     </td>
                     <td className="td-acoes" style={{ padding:"11px 14px" }}>
                       {s.status === "pendente" && (
@@ -2183,7 +2183,7 @@ nerddocampo.com.br/admin`;
               <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:12 }}>
                 <thead><tr style={{ background:C.surf2 }}>
                   {["Módulo","Ver","Editar"].map(h => (
-                    <th key={h} style={{ padding:"8px 12px", textAlign: h==="Módulo"?"left":"center", fontSize:10, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                    <th key={h} style={{ padding:"8px 12px", textAlign: h==="Módulo"?"left":"center", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
                   ))}
                 </tr></thead>
                 <tbody>
@@ -2228,7 +2228,7 @@ nerddocampo.com.br/admin`;
                     boxSizing:"border-box" }}/>
                 <Btn variant="secondary" onClick={() => setSenhaInicial(gerarSenhaProvisoria())} style={{ fontSize:11, whiteSpace:"nowrap" }}>🎲 Gerar</Btn>
               </div>
-              <div style={{ fontSize:10, color:C.dim, marginTop:4 }}>Troca obrigatória no primeiro acesso. Mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo. Anote antes de aprovar.</div>
+              <div style={{ fontSize:11, color:C.dim, marginTop:4 }}>Troca obrigatória no primeiro acesso. Mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo. Anote antes de aprovar.</div>
             </div>
 
             {/* Observações */}
@@ -3007,7 +3007,7 @@ function CrudMensalidadeTimes({ show }) {
             ].map(s => (
               <div key={s.label} style={{ textAlign:"center", background:C.surf2, borderRadius:8, padding:"10px 16px" }}>
                 <div style={{ fontSize:16, fontWeight:800, color:s.cor }}>{s.valor}</div>
-                <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase" }}>{s.label}</div>
+                <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase" }}>{s.label}</div>
               </div>
             ))}
           </div>
@@ -3765,7 +3765,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.88.1";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.89.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
@@ -3804,7 +3804,7 @@ export default function SuperApp() {
           .tabela-cards td{display:flex !important; align-items:center; justify-content:space-between;
             gap:12px; padding:6px 0 !important; border:none !important; text-align:right;
             white-space:normal !important; max-width:none !important; overflow-wrap:anywhere;}
-          .tabela-cards td::before{content:attr(data-label); font-size:10px; color:${C.dim};
+          .tabela-cards td::before{content:attr(data-label); font-size:11px; color:${C.dim};
             text-transform:uppercase; letter-spacing:0.06em; font-weight:700; text-align:left; flex-shrink:0;}
           .tabela-cards td:not([data-label])::before, .tabela-cards td[data-label=""]::before{content:none;}
           .tabela-cards td.td-titulo{font-size:16px; justify-content:flex-start;}
@@ -3826,15 +3826,15 @@ export default function SuperApp() {
         <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px" }}>Super Admin</div>
         <BadgePendentes/>
         {process.env.REACT_APP_ENV === "development" && (
-          <div style={{ fontSize:10, color:"#FF9E94", textTransform:"uppercase", background:"#ff6b6b22", border:"1px solid #ff6b6b44", borderRadius:6, padding:"2px 8px", fontWeight:700 }}>🧪 DEV</div>
+          <div style={{ fontSize:11, color:"#FF9E94", textTransform:"uppercase", background:"#ff6b6b22", border:"1px solid #ff6b6b44", borderRadius:6, padding:"2px 8px", fontWeight:700 }}>🧪 DEV</div>
         )}
-        <div className="super-header-versao" style={{ fontSize:10, color:C.dim }}>v{APP_VERSION}</div>
+        <div className="super-header-versao" style={{ fontSize:11, color:C.dim }}>v{APP_VERSION}</div>
         <div style={{ marginLeft:"auto" }}>
           <Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={async ()=>{ await revogarSessaoSuper(); SESSION_TOKEN=null; REFRESH_TOKEN=null; sessionStorage.removeItem("ndc_super_token"); sessionStorage.removeItem("ndc_super_refresh"); setSession(null); }}>Sair</Btn>
         </div>
       </header>
       <AvisoErroLeitura/>
-      <main className="super-main" style={{ maxWidth:1400, margin:"0 auto", padding:"28px 24px" }}>
+      <main id="conteudo" className="super-main" style={{ maxWidth:1400, margin:"0 auto", padding:"28px 24px" }}>
         <DashboardSuper/>
       </main>
     </div>

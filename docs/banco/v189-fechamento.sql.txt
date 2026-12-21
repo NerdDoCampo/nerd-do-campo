@@ -1,0 +1,55 @@
+-- v1.89 fechamento (idempotente; dev antes de producao)
+-- A1: flag explicita de time interno/teste fora do diretorio publico da
+-- home (antes so [DEMO] no nome era escondido; time de auditoria publico
+-- aparecia como time real). [DEMO] NAO vira interno: segue no toggle.
+alter table public.time add column if not exists interno boolean not null default false;
+comment on column public.time.interno is 'Time interno/de teste: fora do diretorio publico da home (v1.89).';
+grant select (interno) on public.time to anon, authenticated;
+-- Migracao via SQL direto (postgres) nao tem auth.uid(): sem esta excecao
+-- o trigger proteger_time_modulo barra o update abaixo. Acesso direto ao
+-- banco ja e total; a excecao nao abre nada para anon/authenticated.
+create or replace function public.proteger_time_modulo()
+ returns trigger language plpgsql security definer set search_path to 'public'
+as $function$
+begin
+  if session_user in ('postgres', 'supabase_admin') then return new; end if;
+  if public.is_superadmin() or public.pode_modulo(old.id_time,'time','editar') then return new; end if;
+  if public.pode_modulo(old.id_time,'mensalidades','editar')
+     and (to_jsonb(new) - 'cobranca_desde_ano' - 'cobranca_desde_mes')
+       = (to_jsonb(old) - 'cobranca_desde_ano' - 'cobranca_desde_mes') then
+    return new;
+  end if;
+  raise exception 'Sem permissao para alterar o time (modulo time).';
+end $function$;
+update public.time set interno = true
+ where interno = false
+   and (upper(nome) like '%TESTE AUDITORIA%'
+        or upper(nome) like '[TESTE]%'
+        or upper(nome) = 'TESTE NERD DO CAMPO');
+
+-- Baixo da auditoria v1.88.1: 13 funcoes sem search_path fixo (nenhuma
+-- SECURITY DEFINER). Fixa em todas as que existirem, sem quebrar as que
+-- nao existem neste ambiente.
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.criar_tipos_padrao_time()',
+    'public.fn_log_generico()',
+    'public.fn_validar_camisa_partida()',
+    'public.fn_validar_data_partida()',
+    'public.fn_validar_gol_duplicado()',
+    'public.fn_validar_participacao_cancelada()',
+    'public.fn_validar_periodo_gol()',
+    'public.log_redigir(jsonb)',
+    'public.trg_evento_encerrado()',
+    'public.trg_mov_evento_encerrado()',
+    'public.trg_vendedor_evento_encerrado()',
+    'public.tx_linhas(jsonb)',
+    'public.tx_tenant_ok(integer, integer)'
+  ] loop
+    if to_regprocedure(f) is not null then
+      execute format('alter function %s set search_path = public, pg_temp', f);
+    end if;
+  end loop;
+end $$;

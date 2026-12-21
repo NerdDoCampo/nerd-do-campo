@@ -13,6 +13,7 @@ import {
   agregarEstatisticas, montarGolsPublico, expiracaoLinkConfirmacao, expiracaoEfetivaLink, publicoImportado,
   celulaPlanilhaSegura, montarCsv, erroArquivoPlanilha, planoPaginacao, caminhoPagina, precoZeroPartes,
   ehContaDemo, conferenciaGolsPartida, relatorioDivergenciasGols, contaUnicaArtilharia, chaveErroBanco, criarErroBanco,
+  classificarRota, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel,
 } from "./regras";
 import PT from "./i18n/pt";
 import EN from "./i18n/en";
@@ -638,5 +639,49 @@ describe("erro amigavel central (v1.87)", () => {
     expect(chaveErroBanco('{"message":"avaliacao_limite_mensal"}', 400)).toBe("erro_banco.limite");
     expect(chaveErroBanco("boom", 503)).toBe("erro_banco.servidor");
     expect(chaveErroBanco("???", 418)).toBe("erro_banco.generico");
+  });
+});
+
+describe("v1.89 rotas, jogos, diretorio e erro amigavel", () => {
+  test("rota exata: /administrador e desconhecida sao 404, conhecidas ok", () => {
+    expect(classificarRota("/")).toBe("app");
+    expect(classificarRota("/admin")).toBe("admin");
+    expect(classificarRota("/admin/")).toBe("admin");
+    expect(classificarRota("/super")).toBe("super");
+    expect(classificarRota("/conheca")).toBe("conheca");
+    expect(classificarRota("/confirmar")).toBe("confirmar");
+    expect(classificarRota("/craque")).toBe("craque");
+    expect(classificarRota("/administrador")).toBe("404");
+    expect(classificarRota("/superx")).toBe("404");
+    expect(classificarRota("/rota-que-nao-existe")).toBe("404");
+  });
+  test("proximo so futuro sem placar; ultimo so passado com placar", () => {
+    const partidas = [
+      { id_partida: 1, data: "2026-12-10T20:00:00", gols_marcados: 2, gols_sofridos: 1 },
+      { id_partida: 2, data: "2026-12-15T20:00:00", gols_marcados: null }, // passado sem placar
+      { id_partida: 3, data: "2026-12-20T20:00:00", gols_marcados: null }, // hoje
+      { id_partida: 4, data: "2026-12-28T20:00:00", gols_marcados: 5, gols_sofridos: 0 }, // futuro com placar
+      { id_partida: 5, data: "2026-12-27T20:00:00", gols_marcados: null, cancelada: "S" },
+    ];
+    const { ultima, proxima } = ultimaEProximaPartida(partidas, "2026-12-20");
+    expect(ultima.id_partida).toBe(1);
+    expect(proxima.id_partida).toBe(3);
+    expect(ultimaEProximaPartida([], "2026-12-20")).toEqual({ ultima: null, proxima: null });
+  });
+  test("diretorio: interno e inativo fora, demo so com toggle, real com Teste no nome fica", () => {
+    expect(timeVisivelDiretorio({ nome: "Time Real", status: "Ativo", interno: false }, false)).toBe(true);
+    expect(timeVisivelDiretorio({ nome: "Teste FC", status: "Ativo", interno: false }, false)).toBe(true);
+    expect(timeVisivelDiretorio({ nome: "TESTE AUDITORIA", status: "Ativo", interno: true }, true)).toBe(false);
+    expect(timeVisivelDiretorio({ nome: "Velho FC", status: "Inativo", interno: false }, false)).toBe(false);
+    expect(timeVisivelDiretorio({ nome: "[DEMO] Campo 1", status: "Ativo", interno: false }, false)).toBe(false);
+    expect(timeVisivelDiretorio({ nome: "[DEMO] Campo 1", status: "Ativo", interno: false }, true)).toBe(true);
+  });
+  test("erro de auth vira chave amigavel e senha minima e 8", () => {
+    expect(chaveErroAuth('{"msg":"Invalid JWT"}', 401)).toBe("erro_auth.link_expirado");
+    expect(chaveErroAuth("Password should be at least 8 characters", 422)).toBe("erro_auth.senha_fraca");
+    expect(chaveErroAuth("rate limit exceeded", 429)).toBe("erro_auth.muitas_tentativas");
+    expect(chaveErroAuth("boom", 500)).toBe("erro_auth.servidor");
+    expect(senhaAceitavel("1234567")).toBe(false);
+    expect(senhaAceitavel("12345678")).toBe(true);
   });
 });

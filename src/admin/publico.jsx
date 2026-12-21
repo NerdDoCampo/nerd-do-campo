@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useIdioma } from "../i18n";
-import { agregarEstatisticas, montarGolsPublico } from "../regras";
+import { agregarEstatisticas, montarGolsPublico, ultimaEProximaPartida } from "../regras";
 import { C, sb, achatarPrivado, hojeLocalYMD, temporadaPadrao, fmtDataA, fmtHoraA, resultadoA, BadgeA, Card, EstadoVazio, Spinner, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, resultado } from "./compartilhado";
 
 export function VisaoGeral({ temporada }) {
@@ -28,8 +28,7 @@ export function VisaoGeral({ temporada }) {
   const gs = jogadas.reduce((a,p) => a + (p.gols_sofridos||0), 0);
   const pts = v*3+e;
   const pct = jogadas.length > 0 ? Math.round((pts/(jogadas.length*3))*100) : 0;
-  const ultima  = [...jogadas].reverse()[0];
-  const proxima = (partidas||[]).find(p => p.cancelada !== "S" && p.gols_marcados === null);
+  const { ultima, proxima } = ultimaEProximaPartida(partidas, hojeLocalYMD());
   const _hojeVG = hojeLocalYMD();
   const _encsVG = [...(encontrosVG||[])].sort((a,b)=>String(a.data).localeCompare(String(b.data)));
   const ultimoEncVG  = [..._encsVG].reverse().find(e => String(e.data).slice(0,10) <= _hojeVG);
@@ -87,7 +86,7 @@ export function VisaoGeral({ temporada }) {
                   <div key={u.label} style={{ textAlign:"center" }}>
                     <img src={u.url} alt={u.label}
                       style={{ width:72, height:72, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}`, display:"block", marginBottom:4 }}/>
-                    <div style={{ fontSize:10, color:C.dim }}>{u.label}</div>
+                    <div style={{ fontSize:11, color:C.dim }}>{u.label}</div>
                   </div>
                 ))}
               </div>
@@ -127,12 +126,12 @@ export function VisaoGeral({ temporada }) {
             {ultimoEncVG.campo?.nome && <div style={{ fontSize:12, color:C.dim }}>🏟️ {ultimoEncVG.campo.nome}</div>}
           </>) : <div style={{color:C.dim}}>{t("publico.turma_sem_encontros")}</div>) : ultima ? (<>
             <div style={{ fontSize:13, color:C.dim, marginBottom:4 }}>{fmtDataA(ultima.data)} · {ultima.em_casa==="S"?t("jogos.em_casa").replace("🏠 ",""):t("jogos.fora").replace("✈️ ","")}</div>
-            <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{ultima.adversario?.nome || t("publico.a_definir")}</div>
+            <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{ultima.adversario?.nome || t("publico.adversario_nao_informado")}</div>
             <div style={{ display:"flex", alignItems:"center", gap:12 }}>
               <span style={{ fontSize:32, fontWeight:800, color:C.gold }}>{ultima.gols_marcados} × {ultima.gols_sofridos}</span>
               <BadgeA {...resultadoA(ultima)}/>
             </div>
-            <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>🏟️ {ultima.campo?.nome}</div>
+            {ultima.campo?.nome && <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>🏟️ {ultima.campo.nome}</div>}
           </>) : <div style={{color:C.dim}}>{t("publico.nenhum_jogo")}</div>}
         </Card>
         <Card>
@@ -143,7 +142,7 @@ export function VisaoGeral({ temporada }) {
           </>) : <div style={{color:C.dim}}>{t("inicio.nenhum_encontro")}</div>) : proxima ? (<>
             <div style={{ fontSize:13, color:C.dim, marginBottom:4 }}>{fmtDataA(proxima.data)} · {fmtHoraA(proxima.data)} · {proxima.em_casa==="S"?t("jogos.em_casa").replace("🏠 ",""):t("jogos.fora").replace("✈️ ","")}</div>
             <div style={{ fontSize:20, fontWeight:700, marginBottom:8 }}>{proxima.adversario?.nome||t("publico.a_definir")}</div>
-            <div style={{ fontSize:12, color:C.dim }}>🏟️ {proxima.campo?.nome}</div>
+            {proxima.campo?.nome && <div style={{ fontSize:12, color:C.dim }}>🏟️ {proxima.campo.nome}</div>}
             <div style={{ marginTop:12, padding:"8px 14px", background:C.gold+"22", border:`1px solid ${C.gold}55`, borderRadius:8, display:"inline-block" }}>
               <span style={{ color:C.gold, fontWeight:700, fontSize:13 }}>⏰ {t("jogos.res_aguardando")}</span>
             </div>
@@ -258,7 +257,7 @@ export function FichaPartidaPublica({ partida, onVoltar }) {
                   }
                   <div style={{ minWidth:0 }}>
                     <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                    <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoExibicao(tr, p.posicao?.nome)}</div>
+                    <div style={{ fontSize:11, color:C.dim }}>{nomePosicaoExibicao(tr, p.posicao?.nome)}</div>
                   </div>
                   {p.capitao==="S" && <span title={t("publico.capitao")} style={{ fontSize:14, marginLeft:"auto" }}>©</span>}
                 </div>
@@ -276,7 +275,7 @@ export function FichaPartidaPublica({ partida, onVoltar }) {
                     <div style={{ width:28, height:28, borderRadius:"50%", background:C.border, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:C.dim, fontSize:11, flexShrink:0 }}>{p.camisa}</div>
                     <div style={{ minWidth:0 }}>
                       <div style={{ fontWeight:700, fontSize:12, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.jogador?.apelido||p.jogador?.nome}</div>
-                      <div style={{ fontSize:10, color:C.dim }}>{nomePosicaoExibicao(tr, p.posicao?.nome)}</div>
+                      <div style={{ fontSize:11, color:C.dim }}>{nomePosicaoExibicao(tr, p.posicao?.nome)}</div>
                     </div>
                   </div>
                 ))}
@@ -383,13 +382,13 @@ export function Elenco({ time, temporada }) {
           <div style={{ display:"flex", gap:24, flexWrap:"wrap" }}>
             {temporada.tecnico && (
               <div>
-                <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:2 }}>{t("publico.tecnico")}</div>
+                <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:2 }}>{t("publico.tecnico")}</div>
                 <div style={{ fontWeight:700, color:C.cream }}>{temporada.tecnico}</div>
               </div>
             )}
             {temporada.presidente && (
               <div>
-                <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:2 }}>{t("publico.presidente")}</div>
+                <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:2 }}>{t("publico.presidente")}</div>
                 <div style={{ fontWeight:700, color:C.cream }}>{temporada.presidente}</div>
               </div>
             )}
@@ -686,7 +685,7 @@ export function VisaoAppPublico({ time, temporadas, onNavegar, readOnly }) {
 
         {/* Seletor de temporada — sempre visível */}
         <div style={{ marginBottom:12 }}>
-          <div style={{ fontSize:10, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>{tr("comum.temporada")}</div>
+          <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>{tr("comum.temporada")}</div>
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
             {(temporadas||[]).map(tp => (
               <button key={tp.id_temporada}

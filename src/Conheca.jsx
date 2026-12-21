@@ -29,7 +29,7 @@ function BlocoDemo({ titulo, texto, rodape }) {
       <a href="/admin" style={{ display:"block", background:C.gold, color:"#0B3D2E", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, textAlign:"center", textDecoration:"none" }}>
         {t("publico.demo_abrir")}
       </a>
-      {rodape && <div style={{ fontSize:10.5, color:C.dim, marginTop:8, fontStyle:"italic", lineHeight:1.4 }}>{rodape}</div>}
+      {rodape && <div style={{ fontSize:11, color:C.dim, marginTop:8, fontStyle:"italic", lineHeight:1.4 }}>{rodape}</div>}
     </div>
   );
 }
@@ -296,7 +296,7 @@ function ConhecaConteudo() {
           .tabela-cards td{display:flex !important; align-items:center; justify-content:space-between;
             gap:12px; padding:6px 0 !important; border:none !important; text-align:right;
             white-space:normal !important; max-width:none !important; overflow-wrap:anywhere;}
-          .tabela-cards td::before{content:attr(data-label); font-size:10px; color:${C.dim};
+          .tabela-cards td::before{content:attr(data-label); font-size:11px; color:${C.dim};
             text-transform:uppercase; letter-spacing:0.06em; font-weight:700; text-align:left; flex-shrink:0;}
           .tabela-cards td:not([data-label])::before, .tabela-cards td[data-label=""]::before{content:none;}
           .tabela-cards td.td-titulo{font-size:16px; justify-content:flex-start;}
@@ -319,7 +319,7 @@ function ConhecaConteudo() {
           .conheca-main{padding-bottom:110px !important;}
         }
       `}</style>
-      <main className="conheca-main" style={{ maxWidth:880, margin:"0 auto", padding:"32px 20px 60px" }}>
+      <main id="conteudo" className="conheca-main" style={{ maxWidth:880, margin:"0 auto", padding:"32px 20px 60px" }}>
 
         {/* topo */}
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:24 }}>
@@ -418,7 +418,7 @@ function ConhecaConteudo() {
 
         {/* Manual do usuário — disponível para quem quer se aprofundar antes */}
         <div style={{ textAlign:"center", marginBottom:40 }}>
-          <a href={manualDoIdioma(idioma, "1.88.1")} target="_blank" rel="noopener noreferrer"
+          <a href={manualDoIdioma(idioma, "1.89.0")} target="_blank" rel="noopener noreferrer"
             style={{ display:"inline-flex", alignItems:"center", gap:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 24px", color:C.cream, textDecoration:"none", fontSize:14, fontWeight:700 }}>
             <span style={{ fontSize:24 }}>📖</span>
             <span style={{ textAlign:"left" }}>
