@@ -60,6 +60,7 @@ export const CADEIA_BANCO = [
   "v190-fechamento.sql.txt",
   "v198-bordas.sql.txt",
   "v199-medios.sql.txt",
+  "v1100-processo.sql.txt",
 ];
 // Arquivos de docs/banco fora da cadeia, contados: delta novo fora
 // da cadeia quebra o CI ate entrar na lista acima (na ordem certa).

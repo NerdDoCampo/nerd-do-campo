@@ -1,7 +1,10 @@
 {
   "name": "nerd-do-campo",
-  "version": "1.99.0",
+  "version": "1.100.0",
   "private": true,
+  "engines": {
+    "node": "20.x"
+  },
   "dependencies": {
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

@@ -1,5 +1,10 @@
 # Diff dev × produção — 2026-12-16 (v1.74)
 
+> **Fotografia vencida — regenerar antes de usar** (selo v1.100).
+> Para o estado atual, rode `python3 scripts/conferir-banco-vivo.py`
+> (somente leitura): ele compara dev × produção × cadeia e rotula o
+> legado só-de-produção listado abaixo.
+
 Extração somente leitura dos dois catálogos no mesmo dia. Produção
 `nxztffulmvohduvudbhg`, dev `rvkzzmguvooeqjossjzb`.
 

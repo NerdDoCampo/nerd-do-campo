@@ -1,4 +1,5 @@
-// Trava de deploy v1.97 (C4): CI vermelho nao sobe.
+// Trava de deploy v1.97 (C4) + v1.100 (auditoria v1.99 cruzamento M3):
+// CI vermelho nao sobe, e pular deploy nunca e silencioso.
 //
 // Por que nao branch protection: o token GitHub conectado tem
 // Contents/Workflows, mas nao Administration — PUT
@@ -17,14 +18,19 @@
 //   Verde -> constroi. Vermelho/cancelado/timeout/erro de API ->
 //   pula (fail-closed): producao continua na versao anterior.
 //   CI e Vercel comecam juntos no push, por isso a espera com poll.
-// Limites: API publica sem token tem rate limit por IP (compartilhado
-// na Vercel); se pular por timeout/rate limit com CI verde, redeploy
-// manual na Vercel resolve. Escape do dono: TRAVA_DEPLOY=off nas envs
-// do projeto Vercel desliga a trava (constroi sem esperar).
+// v1.100: poll 30s (metade das requisicoes), espera 22min (CI tem
+// timeout de 15min no job + fila), token opcional
+// GITHUB_TOKEN_READONLY nas envs da Vercel sai do rate limit anonimo
+// (60/h por IP compartilhado -> 5.000/h; sem token segue funcionando),
+// e todo "pular" em producao imprime ALERTA destacado no log do build.
+// O workflow .github/workflows/conferir-deploy.yml confere depois se o
+// dominio serve a versao do commit e FALHA (e-mail do GitHub) se o
+// deploy pulou. Escape do dono: TRAVA_DEPLOY=off nas envs do projeto
+// Vercel desliga a trava (constroi sem esperar).
 export const OBRIGATORIOS = ["testes-e-build", "sql-executado"];
 const REPO = "NerdDoCampo/nerd-do-campo";
-const ESPERA_MAX_MS = 14 * 60 * 1000;
-const POLL_MS = 15 * 1000;
+export const ESPERA_MAX_MS = 22 * 60 * 1000;
+export const POLL_MS = 30 * 1000;
 
 // checkRuns: [{name, status, conclusion, id}] -> {acao, motivo}
 // acao: "build" | "pular" | "esperar"
@@ -41,10 +47,12 @@ export function decidir(checkRuns, obrigatorios = OBRIGATORIOS) {
   return { acao: "build", motivo: "CI verde" };
 }
 
-async function buscarCheckRuns(sha) {
-  const res = await fetch(
+export async function buscarCheckRuns(sha, token = process.env.GITHUB_TOKEN_READONLY, fetchImpl = fetch) {
+  const headers = { Accept: "application/vnd.github+json", "User-Agent": "nerd-do-campo-trava-deploy" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetchImpl(
     `https://api.github.com/repos/${REPO}/commits/${sha}/check-runs?per_page=100`,
-    { headers: { Accept: "application/vnd.github+json", "User-Agent": "nerd-do-campo-trava-deploy" } });
+    { headers });
   if (!res.ok) throw new Error(`GitHub API ${res.status}`);
   const dados = await res.json();
   return dados.check_runs || [];
@@ -52,12 +60,22 @@ async function buscarCheckRuns(sha) {
 
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// v1.100: pular deploy em producao grita no log (nunca silencioso).
+export function alertaPular(log, motivo) {
+  log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+  log(`!!! ALERTA DEPLOY PULADO (producao NAO atualizada): ${motivo}`);
+  log("!!! Confira o CI do commit e faca redeploy manual na Vercel");
+  log("!!! se o CI estiver verde. O workflow conferir-deploy tambem");
+  log("!!! falha por e-mail se o dominio nao servir esta versao.");
+  log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+}
+
 export async function main(env = process.env, buscar = buscarCheckRuns, log = console.log) {
   if (!env.VERCEL_ENV) { log("trava-deploy: sem VERCEL_ENV, constroi"); return 1; }
   if (env.VERCEL_ENV !== "production") { log("trava-deploy: preview, pula"); return 0; }
   if (env.TRAVA_DEPLOY === "off") { log("trava-deploy: desligada por TRAVA_DEPLOY=off"); return 1; }
   const sha = env.VERCEL_GIT_COMMIT_SHA;
-  if (!sha) { log("trava-deploy: sem VERCEL_GIT_COMMIT_SHA, pula (fail-closed)"); return 0; }
+  if (!sha) { alertaPular(log, "sem VERCEL_GIT_COMMIT_SHA (fail-closed)"); return 0; }
   const inicio = Date.now();
   let errosSeguidos = 0;
   for (;;) {
@@ -67,14 +85,14 @@ export async function main(env = process.env, buscar = buscarCheckRuns, log = co
       const { acao, motivo } = decidir(runs);
       log(`trava-deploy: ${motivo} (${Math.round((Date.now() - inicio) / 1000)}s)`);
       if (acao === "build") return 1;
-      if (acao === "pular") return 0;
+      if (acao === "pular") { alertaPular(log, motivo); return 0; }
     } catch (e) {
       errosSeguidos++;
       log(`trava-deploy: erro consultando GitHub (${e.message}), tentativa ${errosSeguidos}`);
-      if (errosSeguidos >= 5) { log("trava-deploy: API inacessivel, pula (fail-closed)"); return 0; }
+      if (errosSeguidos >= 5) { alertaPular(log, "API do GitHub inacessivel apos 5 tentativas (fail-closed; rate limit?)"); return 0; }
     }
     if (Date.now() - inicio >= ESPERA_MAX_MS) {
-      log("trava-deploy: timeout esperando CI, pula (fail-closed); redeploy manual apos CI verde");
+      alertaPular(log, `timeout de ${ESPERA_MAX_MS / 60000}min esperando CI (fail-closed)`);
       return 0;
     }
     await dormir(POLL_MS);

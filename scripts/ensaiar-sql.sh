@@ -28,11 +28,12 @@ for d in v175-integridade v176-transacoes v178-performance v180-negociados \
          v181-seguranca v1811-p0-vitrine v182-numero-nao-mente \
          v184-banco-reproduzivel v185-autocadastro-freio v186-leitura-modulo \
          v1861-fechamento-fino v187-porta-entrada v1871-bateria-dev \
-         v188-fechamento v189-fechamento v190-fechamento v198-bordas v199-medios; do
+         v188-fechamento v189-fechamento v190-fechamento v198-bordas v199-medios \
+         v1100-processo; do
   rodar "docs/banco/$d.sql.txt"
 done
 # Idempotencia do delta novo: reaplicar nao pode quebrar.
-rodar docs/banco/v199-medios.sql.txt
+rodar docs/banco/v1100-processo.sql.txt
 # v1.90 asserts que FALHAM (antes era so impressao): contagens, RLS,
 # policy/funcao com interno, e filtro das views wrapper anon
 # (toda view legivel por anon filtra publico/aprovado; _base sem anon).
@@ -80,13 +81,30 @@ begin
     raise exception 'base publica legivel por anon';
   end if;
   select count(*) into n from pg_trigger where tgname = 'zz_trg_cota_time';
-  if n <> 10 then raise exception 'triggers cota=% (esperado 10)', n; end if;
+  if n < 10 then raise exception 'triggers cota=% (esperado >=10; 18 apos v1.100)', n; end if;
   if to_regprocedure('public.limpar_campo_modulo(text,integer,text)') is null then
     raise exception 'limpar_campo_modulo ausente';
   end if;
   if (select definition from pg_views where viewname = 'vw_estatisticas_jogadores')
        not ilike '%publica_base%' then
     raise exception 'wrapper estatisticas sem base publica';
+  end if;
+  -- v1.99 assert (B4): proteger_time_modulo libera service_role
+  if pg_get_functiondef('public.proteger_time_modulo()'::regprocedure) not ilike '%service_role%' then
+    raise exception 'proteger_time_modulo sem service_role (delta v1.99 virou no-op?)';
+  end if;
+  -- v1.100 asserts: cota nas filhas (18 triggers), teto log_erro,
+  -- imagem_referencias e excecao de sessao SQL direta
+  select count(*) into n from pg_trigger where tgname = 'zz_trg_cota_time';
+  if n <> 18 then raise exception 'triggers cota=% (esperado 18)', n; end if;
+  if not exists (select 1 from pg_constraint where conname = 'ck_log_erro_tamanhos') then
+    raise exception 'ck_log_erro_tamanhos ausente';
+  end if;
+  if to_regprocedure('public.imagem_referencias(text)') is null then
+    raise exception 'imagem_referencias ausente';
+  end if;
+  if pg_get_functiondef('public.proteger_time_modulo()'::regprocedure) not ilike '%session_user%' then
+    raise exception 'proteger_time_modulo sem excecao session_user (v1.100)';
   end if;
   raise notice 'asserts ensaio ok';
 end $$;

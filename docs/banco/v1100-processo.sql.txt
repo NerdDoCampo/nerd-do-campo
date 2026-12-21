@@ -1,0 +1,172 @@
+-- v1.100.0 processo (auditoria v1.99 banco M2/M3/M4 + B2).
+-- Idempotente: pode rodar de novo sem quebrar nem duplicar.
+-- Ordem: depois de v199-medios. Sem mudanca de dado existente.
+-- M4: log_erro com teto de tamanho igual ao front (src/index.js corta
+--   mensagem 500, stack 4000, url 500, navegador 300, origem 200).
+-- M3: cota por time tambem nas tabelas filhas (tetos generosos, so
+--   barra script enchendo o plano gratuito).
+-- M2: imagem_referencias conta quantas linhas ainda apontam p/ uma URL
+--   de imagem; o front so apaga o objeto antigo apos save + zero refs.
+-- B2: proteger_time_modulo volta a liberar sessao SQL direta
+--   (postgres/supabase_admin), excecao perdida na v1.99.
+
+begin;
+
+-- ============ M4: teto de tamanho do log_erro ============
+-- NOT VALID: vale p/ escrita nova, nao quebra linha antiga.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'ck_log_erro_tamanhos') then
+    alter table public.log_erro add constraint ck_log_erro_tamanhos
+      check (char_length(coalesce(mensagem,'')) <= 500
+         and char_length(coalesce(stack,'')) <= 4000
+         and char_length(coalesce(url,'')) <= 500
+         and char_length(coalesce(navegador,'')) <= 300
+         and char_length(coalesce(origem,'')) <= 200
+         and char_length(coalesce(app,'')) <= 50
+         and char_length(coalesce(versao,'')) <= 20
+         and char_length(coalesce(hash,'')) <= 128) not valid;
+  end if;
+end $$;
+-- Valida se o legado ja couber (producao 2026-12-21: maximos bem abaixo).
+do $$
+begin
+  if exists (select 1 from pg_constraint
+              where conname = 'ck_log_erro_tamanhos' and not convalidated)
+     and not exists (select 1 from public.log_erro
+                      where char_length(coalesce(mensagem,'')) > 500
+                         or char_length(coalesce(stack,'')) > 4000
+                         or char_length(coalesce(url,'')) > 500
+                         or char_length(coalesce(navegador,'')) > 300
+                         or char_length(coalesce(origem,'')) > 200
+                         or char_length(coalesce(app,'')) > 50
+                         or char_length(coalesce(versao,'')) > 20
+                         or char_length(coalesce(hash,'')) > 128) then
+    alter table public.log_erro validate constraint ck_log_erro_tamanhos;
+  end if;
+end $$;
+
+-- ============ M3: cota nas tabelas filhas ============
+-- Mesma funcao da v1.98, agora resolvendo o time tambem via pai
+-- (participacao/gol/encontro_participacao/confirmacao_presenca) e
+-- contando a filha pelo mesmo caminho. Super e sessao sem usuario
+-- (service/migracao/importacao do dono via SQL) nao sao barrados.
+create or replace function public.cota_time_excedida()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+declare v_id_time integer; v_limite integer; v_atual bigint; v_filtro text;
+begin
+  if auth.uid() is null or public.is_superadmin() then return new; end if;
+  v_limite := (tg_argv[0])::integer;
+  if tg_table_name in ('partida','encontro') then
+    select id_time into v_id_time from public.temporada where id_temporada = new.id_temporada;
+    v_filtro := 'id_temporada in (select id_temporada from public.temporada where id_time = $1)';
+  elsif tg_table_name = 'participacao' then
+    select te.id_time into v_id_time from public.partida p
+      join public.temporada te on te.id_temporada = p.id_temporada
+     where p.id_partida = new.id_partida;
+    v_filtro := 'id_partida in (select p.id_partida from public.partida p '
+             || 'join public.temporada te on te.id_temporada = p.id_temporada '
+             || 'where te.id_time = $1)';
+  elsif tg_table_name = 'gol' then
+    select te.id_time into v_id_time from public.participacao pa
+      join public.partida p on p.id_partida = pa.id_partida
+      join public.temporada te on te.id_temporada = p.id_temporada
+     where pa.id_participacao = new.id_participacao;
+    v_filtro := 'id_participacao in (select pa.id_participacao from public.participacao pa '
+             || 'join public.partida p on p.id_partida = pa.id_partida '
+             || 'join public.temporada te on te.id_temporada = p.id_temporada '
+             || 'where te.id_time = $1)';
+  elsif tg_table_name = 'encontro_participacao' then
+    select te.id_time into v_id_time from public.encontro e
+      join public.temporada te on te.id_temporada = e.id_temporada
+     where e.id_encontro = new.id_encontro;
+    v_filtro := 'id_encontro in (select e.id_encontro from public.encontro e '
+             || 'join public.temporada te on te.id_temporada = e.id_temporada '
+             || 'where te.id_time = $1)';
+  elsif tg_table_name = 'confirmacao_presenca' then
+    select id_time into v_id_time from public.link_confirmacao where id_link = new.id_link;
+    v_filtro := 'id_link in (select id_link from public.link_confirmacao where id_time = $1)';
+  elsif tg_table_name = 'jogador' then
+    v_id_time := new.id_time;
+    v_filtro := 'id_time = $1 and id_jogador > 0';
+  else
+    -- tabelas com id_time direto (incl. mensalidade, movimento_caixa,
+    -- evento_vendedor, voto_craque e as da v1.98)
+    v_id_time := new.id_time;
+    v_filtro := 'id_time = $1';
+  end if;
+  if v_id_time is null then return new; end if;
+  perform pg_advisory_xact_lock(hashtext('cota:' || tg_table_name || ':' || v_id_time));
+  execute format('select count(*) from public.%I where %s', tg_table_name, v_filtro)
+    into v_atual using v_id_time;
+  if v_atual >= v_limite then
+    raise exception 'cota_time_excedida:%:%', tg_table_name, v_limite
+      using errcode = '54000';
+  end if;
+  return new;
+end $$;
+revoke all on function public.cota_time_excedida() from public, anon, authenticated;
+
+-- Tetos das filhas: uso real e ordens de grandeza abaixo (partida ja
+-- tem teto 5.000; 30 participacoes/partida => 150 mil e o teto natural).
+do $$
+declare r record;
+begin
+  for r in select * from (values
+    ('participacao', 200000), ('gol', 100000),
+    ('encontro_participacao', 100000), ('mensalidade', 100000),
+    ('movimento_caixa', 100000), ('evento_vendedor', 50000),
+    ('confirmacao_presenca', 100000), ('voto_craque', 100000)
+  ) as t(tabela, limite) loop
+    execute format('drop trigger if exists zz_trg_cota_time on public.%I', r.tabela);
+    execute format('create trigger zz_trg_cota_time before insert on public.%I '
+                   || 'for each row execute function public.cota_time_excedida(%L)',
+                   r.tabela, r.limite::text);
+  end loop;
+end $$;
+
+-- ============ M2: referencias de uma URL de imagem ============
+-- Conta linhas que ainda apontam p/ a URL (time, temporada+uniformes,
+-- jogador). O front enfileira a imagem antiga e so apaga o objeto do
+-- storage quando esta contagem e zero (save confirmado e sem herdeiro).
+create or replace function public.imagem_referencias(p_url text)
+returns integer language sql stable security definer set search_path to 'public' as $$
+  -- compara sem a query (?t= cache-bust da URL gravada)
+  select (select count(*) from public."time"
+           where split_part(coalesce(escudo_url,''),'?',1) = split_part(p_url,'?',1))
+       + (select count(*) from public.temporada
+           where split_part(coalesce(escudo_url,''),'?',1) = split_part(p_url,'?',1)
+              or split_part(coalesce(uniforme_1_url,''),'?',1) = split_part(p_url,'?',1)
+              or split_part(coalesce(uniforme_2_url,''),'?',1) = split_part(p_url,'?',1)
+              or split_part(coalesce(uniforme_3_url,''),'?',1) = split_part(p_url,'?',1))
+       + (select count(*) from public.jogador
+           where split_part(coalesce(foto_url,''),'?',1) = split_part(p_url,'?',1))
+       + (select count(*) from public.avaliacao_publica
+           where split_part(coalesce(escudo_url,''),'?',1) = split_part(p_url,'?',1))
+       + (select count(*) from public.mensalidade_time
+           where split_part(coalesce(comprovante_url,''),'?',1) = split_part(p_url,'?',1))
+$$;
+revoke all on function public.imagem_referencias(text) from public, anon;
+grant execute on function public.imagem_referencias(text)
+  to authenticated, service_role;
+
+-- ============ B2: sessao SQL direta volta a passar ============
+create or replace function public.proteger_time_modulo()
+ returns trigger
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+begin
+  if session_user in ('postgres','supabase_admin')
+     or auth.role() = 'service_role' or public.is_superadmin()
+     or public.pode_modulo(old.id_time,'time','editar') then return new; end if;
+  if public.pode_modulo(old.id_time,'mensalidades','editar')
+     and (to_jsonb(new) - 'cobranca_desde_ano' - 'cobranca_desde_mes')
+       = (to_jsonb(old) - 'cobranca_desde_ano' - 'cobranca_desde_mes') then
+    return new;
+  end if;
+  raise exception 'Sem permissao para alterar o time (modulo time).';
+end $function$;
+
+commit;

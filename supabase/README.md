@@ -53,7 +53,7 @@ painel depois de qualquer deploy dela.
 ## Restauração (projeto novo)
 
 Pré-requisito: banco restaurado pela cadeia de `docs/banco/README.md`
-(snapshot + deltas até a v1.90; v1.91–v1.97 sem delta SQL) e Auth configurado à parte. As Edge
+(snapshot + deltas até a v1.100; v1.91–v1.97 sem delta SQL) e Auth configurado à parte. As Edge
 Functions não moram no banco; numa restauração:
 
 1. **Secrets primeiro** (painel: Edge Functions → Secrets, ou

@@ -71,9 +71,10 @@ describe("M6 offline", () => {
 });
 
 describe("R1 foto legada / objeto antigo", () => {
-  test("ImageUpload apaga antiga ao trocar e ao remover", () => {
+  test("ImageUpload agenda apagar antiga ao trocar e ao remover (v1.100 M2: fila, nao na hora)", () => {
     const comp = ler("src/admin/compartilhado.jsx");
-    expect(comp).toContain("apagarObjetoImagem(bucket, antiga)");
+    expect(comp).toContain("agendarApagarImagem(bucket, antiga)");
+    expect(comp).not.toContain("apagarObjetoImagem(bucket, antiga)");
   });
   test("delta libera service_role no trigger e faxina existe", () => {
     expect(ler("docs/banco/v199-medios.sql.txt")).toContain("auth.role() = 'service_role'");
