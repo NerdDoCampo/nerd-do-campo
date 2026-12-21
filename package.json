@@ -1,6 +1,6 @@
 {
   "name": "nerd-do-campo",
-  "version": "1.94.0",
+  "version": "1.95.0",
   "private": true,
   "dependencies": {
     "react": "^18.2.0",
@@ -26,10 +26,10 @@
   "jest": {
     "coverageThreshold": {
       "global": {
-        "statements": 63,
-        "branches": 52,
-        "functions": 56,
-        "lines": 66
+        "statements": 84,
+        "branches": 72,
+        "functions": 81,
+        "lines": 86
       }
     }
   },

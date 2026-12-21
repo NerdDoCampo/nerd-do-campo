@@ -219,7 +219,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
     const ws = XLSX.utils.json_to_sheet(linhas);
     XLSX.utils.book_append_sheet(wb, ws, tr("caixa.aba_extrato"));
     // Resumo
-    const resumo = [
+    const linhasResumo = [
       { [tr("caixa.campo")]: tr("caixa.saldo_abertura"), [tr("comum.valor")]: aberturaExtrato },
       { [tr("caixa.campo")]: tr("caixa.entradas"), [tr("comum.valor")]: entradasSel },
       { [tr("caixa.campo")]: tr("caixa.saidas"), [tr("comum.valor")]: saidasSel },
@@ -229,7 +229,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
         { [tr("caixa.campo")]: tr("caixa.saldo_projetado"), [tr("comum.valor")]: resumo.saldoProjetado },
       ] : []),
     ];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumo), tr("caixa.aba_resumo"));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(linhasResumo), tr("caixa.aba_resumo"));
     XLSX.writeFile(wb, `${nomeArq}.xlsx`);
   }
 
