@@ -535,7 +535,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
         valor_unitario: controlaVenda ? (Number(form.valor_unitario)||0) : 0,
         meta_padrao: controlaVenda ? (Number(form.meta_padrao)||0) : 0,
         id_temporada: form.id_temporada?Number(form.id_temporada):null,
-        observacoes: form.observacoes||null, id_time: idTime,
+        observacoes: form.observacoes||null,
       };
       // v1.76: evento + ressync do caixa dos acertados numa transação.
       // As observações (i18n) são montadas aqui com os valores NOVOS;

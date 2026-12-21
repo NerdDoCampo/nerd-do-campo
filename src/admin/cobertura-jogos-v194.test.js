@@ -21,6 +21,7 @@ import {
   FormEscalacao, FormGol, GolsSimples, LinkConfirmacao, BlocoCraque,
   CompartilharResultado, ConvocarPartida, CompartilharPresenca,
 } from "./jogos";
+import { assentar, esperarAte } from "../espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 if (!global.crypto || !global.crypto.getRandomValues) {
@@ -238,9 +239,7 @@ async function montar(elemento) {
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => { root.render(<IdiomaProvider>{elemento}</IdiomaProvider>); });
-  await act(async () => {});
-  await act(async () => {});
-  await act(async () => {});
+  await assentar(container); // v1.97 C2
   return { container, desmontar: () => { act(() => root.unmount()); container.remove(); } };
 }
 function digitar(input, valor) {
@@ -444,7 +443,8 @@ describe("ListaPartidas filtros e seleção (v1.94)", () => {
     const { container, desmontar } = await montar(
       <ListaPartidas temporada={TEMPORADA} onSelect={jest.fn()} onNova={jest.fn()} adversarios={ADVERSARIOS} campos={CAMPOS} show={jest.fn()} />);
     await clicar(botao(container, /Exportar/));
-    await act(async () => { await new Promise(r => setTimeout(r, 400)); });
+    // v1.97 C2: espera o download/arquivo existir, não 400ms fixos
+    await esperarAte(() => downloads.length > 0 || require("fs").existsSync("partidas.xlsx"), { descricao: "planilha exportada" });
     // no navegador baixa; no Jest o SheetJS grava o arquivo em disco
     const fs = require("fs");
     try {
@@ -476,8 +476,8 @@ describe("ListaPartidas filtros e seleção (v1.94)", () => {
     expect(input).toBeTruthy();
     Object.defineProperty(input, "files", { value: [file], configurable: true });
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
-    await act(async () => { await new Promise(r => setTimeout(r, 80)); });
-    await act(async () => {});
+    await esperarAte(() => !/Validando/.test(container.textContent), { descricao: "importação validada" }); // v1.97 C2
+    await assentar(container);
   }
   const CABECALHO = ["id_partida", "adversario", "data", "hora", "em_casa", "cancelada", "campo", "gols_marcados", "gols_sofridos", "observacoes"];
 

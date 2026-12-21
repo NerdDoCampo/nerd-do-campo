@@ -261,3 +261,10 @@ fechamento de tela/erro de rede/cobertura (ver manual do Super).
 `service_role`/chave antiga não serão feitos; tetos de plano (HIBP é
 recurso Pro) e autocadastro sem posse de e-mail seguem aceitos como
 estão (sistema gratuito, risco assumido pelo dono em 2026-12-21).
+
+**Atualização v1.92–v1.97 (2026-12-21):** sem delta SQL novo — a cadeia
+segue snapshot v1.74 → … → v1.90. v1.92 contrato tela×banco no CI;
+v1.93–v1.95 cobertura; v1.96 acessibilidade/bug do Super/foto privada;
+v1.97 processo (trava de deploy, testes estáveis, cobertura dos
+arquivos fracos, contrato das Edge Functions + jsonb parcial,
+`supabase/config.toml` com `verify_jwt` versionado).

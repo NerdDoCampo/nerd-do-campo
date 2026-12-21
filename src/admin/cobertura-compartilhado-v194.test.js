@@ -19,6 +19,7 @@ import { createRoot } from "react-dom/client";
 import * as XLSX from "xlsx";
 import { IdiomaProvider } from "../i18n";
 import * as comp from "./compartilhado";
+import { assentar } from "../espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 if (!global.crypto || !global.crypto.getRandomValues) {
@@ -66,7 +67,7 @@ function montar(elemento) {
     desmontar: () => { act(() => root.unmount()); container.remove(); },
   };
 }
-const flush = async () => { await act(async () => {}); };
+const flush = async () => { await assentar(document.body); }; // v1.97 C2
 async function clicar(el) { await act(async () => { el.click(); }); }
 const botoes = (c) => [...c.querySelectorAll("button")];
 const botaoPorTexto = (c, re) => botoes(c).find(b => re.test(b.textContent));

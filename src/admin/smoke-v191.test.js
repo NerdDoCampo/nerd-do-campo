@@ -16,6 +16,7 @@ import { ListaEncontros } from "./encontros";
 import { ListaPartidas, FichaPartida } from "./jogos";
 import AdminAppCompleto from "../Admin";
 import SuperApp from "../Super";
+import { assentar } from "../espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -70,9 +71,7 @@ async function montar(elemento, comIdioma = true) {
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => { root.render(comIdioma ? <IdiomaProvider>{elemento}</IdiomaProvider> : elemento); });
-  await act(async () => {});
-  await act(async () => {});
-  await act(async () => {});
+  await assentar(container); // v1.97 C2
   return { container, desmontar: () => { act(() => root.unmount()); container.remove(); } };
 }
 const show = () => {};

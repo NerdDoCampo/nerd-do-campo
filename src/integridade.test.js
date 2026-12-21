@@ -36,7 +36,7 @@ describe("versão consistente (bump completo)", () => {
     for (const arq of ["manual-usuario.html", "manual-usuario-en.html", "manual-usuario-es.html", "manual-super.html"]) {
       const html = ler(`docs/manuais/${arq}`);
       expect(html).toContain(`v${versao}</title>`);
-      expect(html).toContain(`${versao} · 2026`);
+      expect(html).toMatch(new RegExp(`${versao.replaceAll('.', '\\.')} · 20\\d\\d`)); // C7: ano nao quebra no bump
     }
   });
 });

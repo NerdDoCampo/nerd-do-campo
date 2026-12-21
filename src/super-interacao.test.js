@@ -9,6 +9,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import SuperApp from "./Super";
+import { assentar } from "./espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 if (!global.crypto || !global.crypto.getRandomValues) {
@@ -91,9 +92,7 @@ async function montar() {
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => { root.render(<SuperApp />); });
-  await act(async () => {});
-  await act(async () => {});
-  await act(async () => {});
+  await assentar(container); // v1.97 C2
   return { container, desmontar: () => { act(() => root.unmount()); container.remove(); } };
 }
 function digitar(input, valor) {

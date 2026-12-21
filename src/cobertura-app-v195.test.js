@@ -14,6 +14,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { assentar } from "./espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -240,12 +241,10 @@ async function montar() {
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => { root.render(<App />); });
-  await act(async () => {});
-  await act(async () => {});
-  await act(async () => {});
+  await assentar(container); // v1.97 C2
   return { container, desmontar: () => { act(() => root.unmount()); container.remove(); } };
 }
-async function flush() { await act(async () => {}); await act(async () => {}); }
+async function flush() { await assentar(document.body); } // v1.97 C2
 function digitar(input, valor) {
   const proto = input.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
   const setter = Object.getOwnPropertyDescriptor(proto, "value").set;

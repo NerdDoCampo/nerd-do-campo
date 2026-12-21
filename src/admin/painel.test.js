@@ -12,6 +12,7 @@ import { ListaPartidas } from "./jogos";
 import { CrudCaixa, RelatorioFinanceiro } from "./financeiro";
 import { CrudMensalidades } from "./mensalidades";
 import { Calendario, VisaoGeral, Gols } from "./publico";
+import { assentar } from "../espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -59,8 +60,7 @@ async function montar(elemento) {
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => { root.render(<IdiomaProvider>{elemento}</IdiomaProvider>); });
-  await act(async () => {});
-  await act(async () => {});
+  await assentar(container); // v1.97 C2
   return { container, desmontar: () => { act(() => root.unmount()); container.remove(); } };
 }
 const TEMPORADA = { id_temporada: 1, id_time: 1, nome: "2026" };

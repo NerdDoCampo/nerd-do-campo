@@ -14,6 +14,7 @@ import {
   CrudJogadores, CrudAdversarios, CrudCampos, CrudTemporadas,
   CrudPosicoes, CrudTimesInternos, excluirCadastro, excluirTemporada,
 } from "./cadastros";
+import { assentar, esperarAte } from "../espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -123,12 +124,10 @@ async function montar(elemento) {
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => { root.render(<IdiomaProvider>{elemento}</IdiomaProvider>); });
-  await act(async () => {});
-  await act(async () => {});
-  await act(async () => {});
+  await assentar(container); // v1.97 C2
   return { container, desmontar: () => { act(() => root.unmount()); container.remove(); } };
 }
-async function flush(n = 3) { for (let i = 0; i < n; i++) await act(async () => {}); }
+async function flush() { await assentar(document.body); } // v1.97 C2
 function digitar(input, valor) {
   const proto = input.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
   const setter = Object.getOwnPropertyDescriptor(proto, "value").set;
@@ -174,7 +173,10 @@ async function importar(container, linhas) {
   expect(input).not.toBeNull();
   Object.defineProperty(input, "files", { value: [arquivoXlsx(linhas)], configurable: true });
   await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
-  for (let i = 0; i < 8; i++) await act(async () => { await new Promise(r => setTimeout(r, 10)); });
+  // v1.97 C2: espera o botão sair de "Validando" (FileReader+parse),
+  // não estabilidade do DOM (spinner parado assentaria cedo demais)
+  await esperarAte(() => !/Validando/.test(container.textContent), { descricao: "importação validada" });
+  await assentar(container);
 }
 
 

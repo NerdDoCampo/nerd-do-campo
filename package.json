@@ -1,6 +1,6 @@
 {
   "name": "nerd-do-campo",
-  "version": "1.96.0",
+  "version": "1.97.0",
   "private": true,
   "dependencies": {
     "react": "^18.2.0",
@@ -26,10 +26,40 @@
   "jest": {
     "coverageThreshold": {
       "global": {
-        "statements": 84,
-        "branches": 72,
-        "functions": 81,
+        "statements": 90,
+        "branches": 80,
+        "functions": 88,
+        "lines": 92
+      },
+      "./src/admin/configuracao.jsx": {
+        "statements": 85,
+        "branches": 80,
+        "functions": 78,
         "lines": 86
+      },
+      "./src/Confirmar.jsx": {
+        "statements": 85,
+        "branches": 72,
+        "functions": 88,
+        "lines": 90
+      },
+      "./src/Craque.jsx": {
+        "statements": 85,
+        "branches": 80,
+        "functions": 80,
+        "lines": 90
+      },
+      "./src/Admin.jsx": {
+        "statements": 82,
+        "branches": 80,
+        "functions": 76,
+        "lines": 87
+      },
+      "./src/admin/publico.jsx": {
+        "statements": 88,
+        "branches": 74,
+        "functions": 86,
+        "lines": 90
       }
     }
   },

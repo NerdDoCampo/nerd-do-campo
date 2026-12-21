@@ -1,5 +1,5 @@
 {
-    "ignoreCommand": "[ -z \"$VERCEL_ENV\" ] && exit 1; [ \"$VERCEL_ENV\" != \"production\" ]",
+    "ignoreCommand": "node scripts/trava-deploy.mjs",
     "git": {
         "deploymentEnabled": {
             "main": true,

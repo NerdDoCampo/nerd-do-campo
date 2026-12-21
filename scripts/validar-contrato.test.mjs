@@ -175,3 +175,41 @@ test("fail-closed: DDL, alter, operador e parametro desconhecidos", () => {
     /item nao reconhecido|embed time\.nome/);
   quebra(s, "api.get(`planeta?select=id`)", /recurso 'planeta' inexistente/);
 });
+
+// v1.97 (C5): Edge Functions (supabase-js) + jsonb parcial
+import { validarEdge } from "./validar-contrato.mjs";
+const errosEdge = (schema, texto) =>
+  validarEdge(schema, [{ nome: "supabase/functions/x/index.ts", texto }]).erros;
+
+test("edge: cadeia supabase-js valida e negativos quebram", () => {
+  const s = schemaCom();
+  assert.deepEqual(errosEdge(s,
+    `await admin.from("jogador").select("id_jogador,nome").eq("id_time", 1).limit(1);
+     await admin.from("jogador").insert({ id_time: 1, nome: "x" }).select("id_jogador").single();
+     await admin.from("time").delete().eq("id_time", 1);
+     await admin.rpc("salvar_time", { p_id_time: 1, p_nome: "x" });`), []);
+  assert.ok(errosEdge(s, `admin.from("jogador").select("apelido")`)
+    .some((e) => /select em jogador: coluna 'apelido' inexistente/.test(e)));
+  assert.ok(errosEdge(s, `admin.from("jogador").insert({ apelido: "x" })`)
+    .some((e) => /insert\/update em jogador: chave 'apelido' inexistente/.test(e)));
+  assert.ok(errosEdge(s, `admin.from("jogador").eq("apelido", 1)`)
+    .some((e) => /eq em jogador: coluna 'apelido' inexistente/.test(e)));
+  assert.ok(errosEdge(s, `admin.from("sumiu").select("id")`)
+    .some((e) => /relacao inexistente/.test(e)));
+  assert.ok(errosEdge(s, `admin.rpc("salvar_time", { p_id_time: 1, p_nome: "x", p_extra: 1 })`)
+    .some((e) => /argumento\(s\) desconhecido\(s\): p_extra/.test(e)));
+  assert.ok(errosEdge(s, `admin.from("jogador").metodoNovo("nome")`)
+    .some((e) => /nao reconhecido \(fail-closed\)/.test(e)));
+});
+
+test("jsonb parcial: chave de p_dados nao lida no corpo SQL quebra", () => {
+  const s = schemaCom(`
+create or replace function public.salvar_coisa(p_dados jsonb)
+returns void language plpgsql as $f$
+begin
+  perform (p_dados ->> 'nome');
+end $f$;`);
+  ok(s, `rpcTransacional("salvar_coisa", { p_dados: { nome: "x" } })`);
+  quebra(s, `rpcTransacional("salvar_coisa", { p_dados: { apelido: "x" } })`,
+    /jsonb salvar_coisa\.p_dados: chave 'apelido' nao e lida/);
+});

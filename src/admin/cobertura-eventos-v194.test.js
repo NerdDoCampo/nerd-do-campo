@@ -10,6 +10,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { IdiomaProvider } from "../i18n";
 import { GestaoVendedores, RelatorioVendas, CrudEventos } from "./eventos";
+import { assentar, esperarAte } from "../espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 if (!global.crypto || !global.crypto.getRandomValues) {
@@ -44,9 +45,7 @@ async function montar(elemento) {
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => { root.render(<IdiomaProvider>{elemento}</IdiomaProvider>); });
-  await act(async () => {});
-  await act(async () => { await new Promise(r => setTimeout(r, 0)); });
-  await act(async () => {});
+  await assentar(container); // v1.97 C2
   return { container, desmontar: () => { act(() => root.unmount()); container.remove(); } };
 }
 function digitar(input, valor) {
@@ -65,10 +64,9 @@ async function sairDoCampo(input) {
 async function clicar(el) {
   expect(el).toBeTruthy();
   await act(async () => { el.click(); });
-  await act(async () => {});
   // Btn ocupado só libera no fim da Promise da ação (ex.: após cancelar
-  // a confirmação): um tick de macrotask antes do próximo clique.
-  await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+  // a confirmação): assenta por condição antes do próximo clique (v1.97 C2).
+  await assentar(document.body);
 }
 const botoes = (container, re) => [...container.querySelectorAll("button")].filter(b => re.test(b.textContent));
 const botao = (container, re) => botoes(container, re)[0];
@@ -443,7 +441,7 @@ describe("RelatorioVendas: ordenação, CSV, PDF e vazio (v1.94)", () => {
     expect(csv).toContain("Maria Convidada");
     expect(csv).toContain("acertado");
     // revoke agendado (4s) não pode quebrar depois do teste
-    await act(async () => { await new Promise(r => setTimeout(r, 4100)); });
+    await esperarAte(() => window.URL.revokeObjectURL.mock.calls.length > 0, { timeout: 9000, descricao: "revokeObjectURL agendado (4s)" }); // v1.97 C2
     expect(window.URL.revokeObjectURL).toHaveBeenCalledWith("blob:fake");
     window.URL.createObjectURL = urlOriginal;
     window.URL.revokeObjectURL = revokeOriginal;
@@ -690,8 +688,9 @@ describe("CrudEventos: criar e editar evento (v1.94)", () => {
       nome: "Bingo Beneficente", link_local: "https://maps.google.com/bingo",
       eh_financeiro: true, meta: 2000, modo: "direto", resultado_direto: 1500.5,
       controla_venda: true, valor_unitario: 25, meta_padrao: 8,
-      id_temporada: 1, observacoes: "Levar troco", id_time: 1,
+      id_temporada: 1, observacoes: "Levar troco", // v1.97: id_time so em p_id_time (contrato jsonb)
     });
+    expect(rpc.corpo.p_dados).not.toHaveProperty("id_time");
     expect(rpc.corpo.p_dados.data_evento).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(show).toHaveBeenCalledWith("Evento salvo!");
     expect(container.textContent).not.toContain("Nome do Evento"); // modal fechou
