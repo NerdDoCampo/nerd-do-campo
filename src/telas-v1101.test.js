@@ -196,7 +196,9 @@ describe("T-7 soft-404", () => {
       expect(fontes).toContain("/" + rota);
       expect(fontes).toContain(`/${rota}/:path*`);
     }
-    expect(fontes).not.toContain("/(.*)");
+    // catch-all final serve o shell com status 404 de verdade
+    const ultimo = vercel.rewrites[vercel.rewrites.length - 1];
+    expect(ultimo).toEqual({ source: "/(.*)", destination: "/index.html", statusCode: 404 });
     expect(classificarRota("/administrador")).toBe("404");
     expect(fontes.some((f) => f.startsWith("/administrador"))).toBe(false);
   });
