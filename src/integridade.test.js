@@ -329,12 +329,16 @@ describe("fechamento (v1.88)", () => {
     expect(cfg).toContain("process.env.REACT_APP_SUPABASE_URL");
     expect(cfg).toContain("SUPABASE_CONFIGURADO");
   });
-  test("contrato CI exige definicao real e cobre embed/rpc helper", () => {
+  test("contrato CI v1.92: schema ordenado, allowlist contada, fail-closed", () => {
     const v = ler("scripts/validar-contrato.mjs");
-    expect(v).toContain("create table");
-    expect(v).toContain("!inner");
-    expect(v).toContain('rpc\\("');
-    expect(ler(".github/workflows/ci.yml")).toContain("validar-manuais.mjs");
+    expect(v).toContain("CADEIA_BANCO");
+    expect(v).toContain("schema-producao.sql.txt");
+    expect(v).toContain("ALLOWLIST_DINAMICOS");
+    expect(v).toContain("fail-closed");
+    const ci = ler(".github/workflows/ci.yml");
+    expect(ci).toContain("node scripts/validar-contrato.mjs");
+    expect(ci).toContain("node --test scripts/validar-contrato.test.mjs");
+    expect(ci).toContain("validar-manuais.mjs");
   });
   test("Edge notificar sem chave Resend embutida, so secret", () => {
     const f = ler("supabase/functions/notificar-solicitacao/index.ts");
@@ -346,5 +350,30 @@ describe("fechamento (v1.88)", () => {
     expect(man.versao).toBe(versao);
     expect(Object.keys(man.arquivos)).toHaveLength(8);
     expect(ler("docs/manuais/gerar_manuais.py")).toContain("manifest.json");
+  });
+});
+describe("erro de rede nunca cru (v1.92)", () => {
+  test("upload de imagem e troca de senha provisoria usam ehErroRede", () => {
+    const comp = ler("src/admin/compartilhado.jsx");
+    expect(comp).toContain("criarErroBanco, ehErroRede, chaveErroAuth");
+    expect(comp).toContain('msg: ehErroRede(e) ? t(chaveErroAuth(e.message, 0)) : e.message');
+    expect(comp).toContain('aceita ? t("login.troca_marca_erro") : ehErroRede(e) ? t(chaveErroAuth(e.message, 0))');
+    expect(comp).not.toContain('setErro(t("comum.imagem_erro", { msg: e.message }))');
+  });
+  test("nenhum helper de rede propaga texto cru do servidor/rede", () => {
+    const arquivos = [];
+    const andar = (dir) => {
+      for (const e of fs.readdirSync(path.join(process.cwd(), dir), { withFileTypes: true })) {
+        const rel = `${dir}/${e.name}`;
+        if (e.isDirectory()) andar(rel);
+        else if (/\.(js|jsx)$/.test(e.name) && !e.name.endsWith(".test.js")) arquivos.push(rel);
+      }
+    };
+    andar("src");
+    const ofensores = arquivos.filter(a => /throw new Error\(await res\.text\(\)\)/.test(ler(a)));
+    expect(ofensores).toEqual([]);
+    for (const a of ["src/App.jsx", "src/Conheca.jsx", "src/Confirmar.jsx", "src/Craque.jsx"]) {
+      expect(ler(a)).toContain("throw criarErroBanco(String(e?.message || e), 0, traduzirSalvo)");
+    }
   });
 });

@@ -31,8 +31,10 @@ jobs:
           for f in docs/manuais/manual-usuario.html docs/manuais/manual-usuario-en.html docs/manuais/manual-usuario-es.html docs/manuais/manual-super.html; do
             grep -q "v$V" "$f" || { echo "$f fora da versao $V"; exit 1; }
           done
-      - name: Contrato tela x banco (definicao real no versionado)
+      - name: Contrato tela x banco (colunas/embeds/args vs schema ordenado)
         run: node scripts/validar-contrato.mjs
+      - name: Testes do validador de contrato (rename coluna/arg quebra)
+        run: node --test scripts/validar-contrato.test.mjs
       - name: Manuais regenerados (manifest de hashes)
         run: node scripts/validar-manuais.mjs
       - name: SQL versionado sem erro de sintaxe grosseiro

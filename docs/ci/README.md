@@ -7,7 +7,14 @@ mesma branch/PR. `permissions: contents: read`.
 ## Job `testes-e-build`
 
 - `npm ci` (lockfile), manuais na versão do `package.json`, contrato
-  tela×banco (`scripts/validar-contrato.mjs`), manifest de hashes dos
+  tela×banco (`scripts/validar-contrato.mjs`: colunas de
+  select/filtros/order/on_conflict, embeds com FK, chaves de
+  insert/update e argumentos de RPC contra o schema ordenado de
+  `docs/banco` — snapshot de produção + deltas na ordem do ensaio;
+  dinâmico só pela allowlist contada do script, fail-closed) +
+  testes do validador (`node --test
+  scripts/validar-contrato.test.mjs`, negativos de rename de
+  coluna/argumento), manifest de hashes dos
   manuais (`scripts/validar-manuais.mjs`, sem `--atualizar`: o manifest
   só é gerado por `docs/manuais/gerar_manuais.py` junto com os PDFs).
 - Parse (pglast pinado) de todos os SQL versionados.

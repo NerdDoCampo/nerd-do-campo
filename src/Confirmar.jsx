@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import React, { useState, useEffect } from "react";
-import { fetchComTimeout } from "./regras";
-import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual } from "./i18n";
+import { fetchComTimeout, criarErroBanco } from "./regras";
+import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo } from "./i18n";
 import { confirmacaoVencida } from "./regras";
 
 
@@ -13,12 +13,15 @@ const C = {
 };
 
 async function rpc(fn, body) {
-  const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
-    method: "POST",
-    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(await res.text());
+  let res;
+  try {
+    res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch (e) { throw criarErroBanco(String(e?.message || e), 0, traduzirSalvo); } // v1.92 rede nunca cru
+  if (!res.ok) throw criarErroBanco(await res.text(), res.status, traduzirSalvo);
   return res.json();
 }
 

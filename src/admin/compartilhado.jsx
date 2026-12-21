@@ -1,11 +1,11 @@
 import { SUPABASE_URL, SUPABASE_KEY as ANON } from "../supabaseConfig";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } from "../i18n";
-import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina, criarErroBanco } from "../regras";
+import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina, criarErroBanco, ehErroRede, chaveErroAuth } from "../regras";
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.91.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.92.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -461,7 +461,7 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
     try {
       const url = await uploadImagem(bucket, file, nomeArquivo);
       onUpload(url);
-    } catch(e) { setErro(t("comum.imagem_erro", { msg: e.message })); }
+    } catch(e) { setErro(t("comum.imagem_erro", { msg: ehErroRede(e) ? t(chaveErroAuth(e.message, 0)) : e.message })); } // v1.92 rede (Safari "Load failed") nunca cru
     finally { setUploading(false); }
   }
 
@@ -1712,7 +1712,7 @@ export function TrocarSenhaProvisoria({ onDone, onSair }) {
       await api.post("rpc/senha_provisoria_trocada", {});
       onDone();
     } catch (e) {
-      setErro(aceita ? t("login.troca_marca_erro") : (e.message || t("login.troca_erro")));
+      setErro(aceita ? t("login.troca_marca_erro") : ehErroRede(e) ? t(chaveErroAuth(e.message, 0)) : (e.message || t("login.troca_erro"))); // v1.92 idem upload
     } finally { setSalvando(false); }
   }
 
