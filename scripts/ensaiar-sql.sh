@@ -114,9 +114,6 @@ begin
   if to_regprocedure('public.contato_canal_disponivel(integer)') is null then
     raise exception 'contato_canal_disponivel ausente';
   end if;
-  if to_regprocedure('public.registrar_contato_email(uuid,integer)') is null then
-    raise exception 'registrar_contato_email ausente';
-  end if;
   -- v1.105: registrar ganhou p_idempotencia; estado/idempotencia no
   -- log, finalizar so service_role, orfa contato_disponivel fora e
   -- TRAVA dos locks atomicos (remover pg_advisory_xact_lock quebra).
