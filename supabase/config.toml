@@ -15,3 +15,6 @@ verify_jwt = false
 
 [functions.manual-super]
 verify_jwt = true
+
+[functions.contato-email]
+verify_jwt = true

@@ -1,8 +1,45 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
-import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, conferenciaGolsPartida, relatorioDivergenciasGols, expiracaoLinkConfirmacao, expiracaoEfetivaLink, procurandoAdversario } from "../regras";
-import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, achatarPrivado, timeAdmin, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, chamarAdminNoZap, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
+import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, conferenciaGolsPartida, relatorioDivergenciasGols, expiracaoLinkConfirmacao, expiracaoEfetivaLink, procurandoAdversario, chaveErroContato } from "../regras";
+import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, achatarPrivado, timeAdmin, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, chamarAdminNoZap, obterSessionToken, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
+import { canalContatoTime, FormularioContatoEmail } from "../contato";
+
+// v1.102/v1.103 botao de contato no card do buscar adversario: o canal
+// e o que o admin do time destino aceitou (zap abre wa.me; e-mail abre
+// o formulario que envia pelo sistema, sem expor o endereco).
+export function BotaoContatoAdversario({ disp, mensagem, show }) {
+  const { t: tr } = useIdioma();
+  const [canal, setCanal] = useState(null);
+  const [chamando, setChamando] = useState(false);
+  const [formEmail, setFormEmail] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    canalContatoTime(disp.id_time, obterSessionToken())
+      .then(c => { if (vivo) setCanal(c); });
+    return () => { vivo = false; };
+  }, [disp.id_time]);
+  if (!canal) return null;
+  return (
+    <>
+      <Btn disabled={chamando} style={{ marginTop:10, fontSize:12, padding:"8px 14px", minHeight:44 }}
+        onClick={async () => {
+          if (canal === "email") { setFormEmail(true); return; }
+          setChamando(true);
+          try { await chamarAdminNoZap(disp.id_time, mensagem, tr); }
+          catch (e) { show(e.message, "error"); }
+          finally { setChamando(false); }
+        }}>{tr(canal === "email" ? "contato.chamar_email" : "contato.chamar_zap")}</Btn>
+      {formEmail && (
+        <FormularioContatoEmail idTimeDestino={disp.id_time} nomeTime={disp.nome}
+          mensagemInicial={mensagem} token={obterSessionToken()}
+          onFechar={() => setFormEmail(false)}
+          onSucesso={() => show(tr("contato.email_enviado"))}
+          onErro={(e) => show(tr(chaveErroContato(e?.message || e)), "error")} />
+      )}
+    </>
+  );
+}
 
 export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow, readOnly = false }) {
   const { t: tr } = useIdioma();
@@ -1194,7 +1231,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
   // A ordem dos blocos acompanha o estado: antes do jogo, convocar; depois, lançar placar/escalação/gols
   const jaAconteceu = partida.data ? dataParede(partida.data) < agoraParede() : false;
   const [verProcurando, setVerProcurando] = useState(false);
-  const [chamandoId, setChamandoId] = useState(null); // v1.102 botao chamar no zap // botão: ver times procurando jogo mesmo com adversário definido
+  // botão: ver times procurando jogo mesmo com adversário definido
   const mostrarDisponiveis = (procurandoAdv || verProcurando) && !!dataPartida;
   const { data: disponiveis, loading: loadingDisp } = useQuery(
     () => mostrarDisponiveis
@@ -1660,15 +1697,8 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                     {disp.resp_redes_sociais && <div style={{ fontSize: 12, color: C.dim }}>📱 <span style={{ color: C.cream }}>{disp.resp_redes_sociais}</span></div>}
                     {!disp.telefone && !disp.resp_redes_sociais && <div style={{ fontSize: 11, color: C.dim, fontStyle: "italic" }}>{tr("jogos.sem_contato")}</div>}
                     {!readOnly && (
-                      <Btn disabled={chamandoId === disp.id_time} style={{ marginTop:10, fontSize:12, padding:"8px 14px", minHeight:44 }}
-                        onClick={async () => {
-                          setChamandoId(disp.id_time);
-                          try {
-                            await chamarAdminNoZap(disp.id_time,
-                              tr("contato.msg_jogo", { meu_time: meuTime?.nome || "", data: fmtData(partida.data) }), tr);
-                          } catch (e) { show(e.message, "error"); }
-                          finally { setChamandoId(null); }
-                        }}>{tr("contato.chamar_zap")}</Btn>
+                      <BotaoContatoAdversario disp={disp} show={show}
+                        mensagem={tr("contato.msg_jogo", { meu_time: meuTime?.nome || "", data: fmtData(partida.data) })} />
                     )}
                   </div>
                 ))}

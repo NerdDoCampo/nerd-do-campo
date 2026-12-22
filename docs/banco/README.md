@@ -312,6 +312,21 @@ em `contato_admin_log` sem policy pública) e `definir_contato_admin`
 (o próprio admin grava opt-in/canal/telefone). Cadeia: snapshot v1.74 →
 … → v1.100 → **v1.102**.
 
+**Atualização v1.103 (2026-12-21):** delta
+[`v1103-contato-email.sql.txt`](v1103-contato-email.sql.txt) depois do
+v1.102 — contato por e-mail pelo sistema, versão 2 do plano:
+`contato_admin_log` ganha `canal` (default `'whatsapp'`), RPC
+`contato_canal_disponivel` (só o canal `'whatsapp'|'email'|null`, sem
+dado pessoal, anon pode) e RPC `registrar_contato_email` executável
+**só por `service_role`** (a Edge Function `contato-email` valida o
+token, a RPC valida admin/demo/membro/opt-in email/time público-ativo,
+aplica os mesmos tetos 10/24h e 3/24h por destino no mesmo log e
+devolve os e-mails só para a Edge — o endereço do destino nunca chega
+ao navegador; responder vai ao chamador via reply-to). Ordem em
+produção: delta v1.103 → deploy da Edge `contato-email`
+(`verify_jwt=true`, secret `RESEND_API_KEY` já existente) → código.
+Cadeia: snapshot v1.74 → … → v1.102 → **v1.103**.
+
 Processo ao redor do banco (v1.100):
 - **Backup semanal criptografado** (`scripts/backup_semanal.py`, cópia
   idêntica à que o cron roda em `~/workspace/nerd-do-campo/`):
