@@ -40,7 +40,7 @@ jobs:
           else DOMINIO="https://nerd-do-campo-dev.vercel.app"; fi
           echo "branch=$BRANCH dominio=$DOMINIO versao_esperada=$V"
           for i in $(seq 1 25); do
-            SW=$(curl -fsS --max-time 20 "$DOMINIO/sw.js?confere=$GITHUB_RUN_ID-$i" || true)
+            SW=$(curl -fsSL --max-time 20 "$DOMINIO/sw.js?confere=$GITHUB_RUN_ID-$i" || true)
             if echo "$SW" | grep -q "nerd-do-campo-$V"; then
               echo "OK: $DOMINIO ja serve v$V (tentativa $i)"
               exit 0
