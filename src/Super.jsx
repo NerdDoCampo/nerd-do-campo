@@ -277,9 +277,12 @@ function Modal({ title, children, onClose, size="md", bloqueado=false }) {
   const fotoRef = useRef(null);
   const mexeuRef = useRef(false);
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
-  const lerCampos = () => [...(ref.current?.querySelectorAll("input, select, textarea") || [])]
+  // v1.111: switch role=switch entra no snapshot (aria-checked);
+  // antes mexer em permissao e fechar descartava sem perguntar.
+  const lerCampos = () => [...(ref.current?.querySelectorAll("input, select, textarea, [role=\"switch\"]") || [])]
     .filter(el => el.type !== "search" && !el.dataset.semGuarda)
-    .map(el => el.type === "checkbox" || el.type === "radio" ? String(el.checked) : String(el.value ?? ""));
+    .map(el => el.getAttribute("role") === "switch" ? String(el.getAttribute("aria-checked"))
+      : el.type === "checkbox" || el.type === "radio" ? String(el.checked) : String(el.value ?? ""));
   const tentarFechar = () => {
     if (bloqueado) return;
     if (mexeuRef.current && fotoRef.current
@@ -305,6 +308,7 @@ function Modal({ title, children, onClose, size="md", bloqueado=false }) {
       <Card className="ndc-modal-card" style={{ width:"100%", maxWidth:larguras[size]||560, maxHeight:"90vh", overflowY:"auto" }}>
         <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline:"none" }}
           onFocusCapture={() => { if (!fotoRef.current) fotoRef.current = lerCampos(); }}
+          onClickCapture={() => { mexeuRef.current = true; }}
           onInputCapture={() => { mexeuRef.current = true; }}
           onChangeCapture={() => { mexeuRef.current = true; }}>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 20px", borderBottom:`1px solid ${C.border}` }}>
@@ -3802,7 +3806,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.110.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.111.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

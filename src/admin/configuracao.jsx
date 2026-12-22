@@ -341,6 +341,9 @@ export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
   }
 
   function aplicarSubtipo(id_sub) {
+    // v1.111: modalidade da turma tambem marca pendencia (antes a
+    // troca sumia em silencio ao navegar, sem barra nem guarda).
+    setDirty(true);
     const sub = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(id_sub));
     setForm(f => ({ ...f,
       id_subtipo: String(id_sub),

@@ -2049,6 +2049,7 @@ export default {
     "contato.nao_salvo": "Alteração de contato ainda não salva: toque em Salvar contato para valer.",
     "contato.sair_sem_salvar": "Você alterou o contato de outros admins e ainda não salvou. Sair agora descarta a alteração e vale o canal antigo. Sair mesmo assim?",
     "config.sair_sem_salvar": "Você alterou a configuração do time e ainda não salvou. Sair agora descarta as alterações. Sair mesmo assim?",
+    "jogos.sair_sem_salvar": "Você começou a cadastrar uma partida e ainda não salvou. Sair agora descarta o que foi digitado. Sair mesmo assim?",
     "contato.erro_envio": "Não consegui enviar a mensagem agora. Tente de novo em instantes.",
     "config.admins_time": "Administradores do time",
     "config.admins_desc": "Precisa de mais alguém ajudando a gerir o time? Solicite um novo administrador e escolha o que ele poderá ver e editar em cada módulo. O acesso é liberado após aprovação da nossa equipe.",
