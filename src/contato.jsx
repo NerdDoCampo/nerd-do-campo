@@ -6,7 +6,7 @@
 import React, { useRef, useState } from "react";
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useIdioma } from "./i18n";
-import { chaveErroContato, fetchComTimeout } from "./regras";
+import { chaveErroContato, fetchComTimeoutECorpo } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 
 // Mesma paleta do App/admin (identidade do sistema).
@@ -22,13 +22,15 @@ const C = {
 // pendurada nao trava a consulta.
 export async function canalContatoTime(idTime, token) {
   try {
-    const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/contato_canal_disponivel`, {
+    const canal = await fetchComTimeoutECorpo(`${SUPABASE_URL}/rest/v1/rpc/contato_canal_disponivel`, {
       method: "POST",
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token || SUPABASE_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({ p_id_time: Number(idTime) }),
+    }, async (res) => {
+      if (!res.ok) { await res.text().catch(() => ""); return "__erro__"; }
+      return res.json().catch(() => null);
     });
-    if (!res.ok) return { canal: null, erro: true };
-    const canal = await res.json().catch(() => null);
+    if (canal === "__erro__") return { canal: null, erro: true };
     return { canal: canal === "whatsapp" || canal === "email" ? canal : null, erro: false };
   } catch (e) { return { canal: null, erro: true }; }
 }
@@ -59,13 +61,12 @@ export async function enviarContatoEmail(idTimeDestino, mensagem, token, idempot
   // v1.105: timeout (modal nao prende em "Enviando...") + chave de
   // idempotencia do formulario (retry apos falha nao duplica e-mail
   // nem cobra o teto duas vezes).
-  const res = await fetchComTimeout(`${SUPABASE_URL}/functions/v1/contato-email`, {
+  const { ok, status, dados } = await fetchComTimeoutECorpo(`${SUPABASE_URL}/functions/v1/contato-email`, {
     method: "POST",
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ id_time: Number(idTimeDestino), mensagem: String(mensagem || "").trim(), idempotencia: idempotencia || undefined }),
-  });
-  const dados = await res.json().catch(() => null);
-  if (!res.ok || dados?.ok !== true) throw new Error(dados?.erro || String(res.status));
+  }, async (res) => ({ ok: res.ok, status: res.status, dados: await res.json().catch(() => null) }));
+  if (!ok || dados?.ok !== true) throw new Error(dados?.erro || String(status));
   return true;
 }
 

@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
-import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede, linkWhatsApp, chaveErroContato } from "./regras";
+import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, fetchComTimeoutECorpo, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede, linkWhatsApp, chaveErroContato } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 import { canalContatoTime, FormularioContatoEmail, abrirAbaContato, navegarAbaContato, fecharAbaContato } from "./contato";
 import { urlComParams, aplicarHistorico, ABAS_PUBLICAS, abaPublicaValida } from "./navegacao";
@@ -80,12 +80,11 @@ async function sb(path) {
 // pessoal (anon); zap revela telefone e e-mail vai pela Edge, os dois so
 // com token de admin logado no navegador.
 async function sbRpc(nome, params, token) {
-  const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/${nome}`, {
+  const { res, txt } = await fetchComTimeoutECorpo(`${SUPABASE_URL}/rest/v1/rpc/${nome}`, {
     method: "POST",
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token || SUPABASE_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify(params || {}),
-  });
-  const txt = await res.text();
+  }, async (r) => ({ res: r, txt: await r.text() }));
   if (!res.ok) throw new Error(txt || String(res.status));
   return txt ? JSON.parse(txt) : null;
 }
@@ -124,9 +123,9 @@ export function BotaoContatoAdmin({ time, mostrarToast }) {
   useEffect(() => {
     let vivo = true;
     if (!sessao?.uid || ehDemo) return undefined;
-    fetchComTimeout(`${SUPABASE_URL}/rest/v1/usuario_time?user_id=eq.${sessao.uid}&id_time=eq.${time.id_time}&select=id&limit=1`, {
+    fetchComTimeoutECorpo(`${SUPABASE_URL}/rest/v1/usuario_time?user_id=eq.${sessao.uid}&id_time=eq.${time.id_time}&select=id&limit=1`, {
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${sessao.token}` },
-    }).then(r => r.ok ? r.json() : [])
+    }, async (r) => (r.ok ? r.json() : []))
       .then(linhas => { if (vivo && Array.isArray(linhas) && linhas.length) setMeuTime(true); })
       .catch(() => {});
     return () => { vivo = false; };

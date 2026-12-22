@@ -6,7 +6,7 @@ import { useModalAcessivel } from "../modalAcessivel";
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.105.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.106.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -203,6 +203,17 @@ export async function fetchComTimeout(url, opts = {}, ms = 30000) {
   finally { clearTimeout(timer); }
 }
 
+// v1.106: teto cobrindo a leitura do corpo (ver regras.js). O sb()
+// abaixo le o corpo com o timer armado.
+export async function fetchComTimeoutECorpo(url, opts = {}, ler, ms = 30000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { ...opts, signal: ctrl.signal });
+    return await ler(res);
+  } finally { clearTimeout(timer); }
+}
+
 export async function sbAuth(path, body) {
   const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/${path}`, {
     method: "POST",
@@ -301,17 +312,20 @@ export async function sb(path, opts = {}, _jaTentou = false) {
     Prefer: opts.prefer || "return=representation",
     ...opts.headers,
   };
-  let res;
-  try { res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/${path}`, { ...opts, headers }); }
-  catch (e) { throw criarErroBanco(String(e?.message || e), 0, traduzirSalvo); }
-  if (res.status === 401 && !_jaTentou && SESSION_TOKEN) {
+  let pacote;
+  try {
+    pacote = await fetchComTimeoutECorpo(`${SUPABASE_URL}/rest/v1/${path}`, { ...opts, headers },
+      async (res) => ({ status: res.status, ok: res.ok,
+        txt: res.status === 401 && !_jaTentou && SESSION_TOKEN ? "" : await res.text() }));
+  } catch (e) { throw criarErroBanco(String(e?.message || e), 0, traduzirSalvo); }
+  if (pacote.status === 401 && !_jaTentou && SESSION_TOKEN) {
     const renovou = await renovarToken();
     if (renovou) return sb(path, opts, true);
     encerrarSessao();
     throw new Error(traduzirSalvo("shell.sessao_expirou"));
   }
-  if (!res.ok) { const e = await res.text(); throw criarErroBanco(e, res.status, traduzirSalvo); }
-  const txt = await res.text();
+  if (!pacote.ok) throw criarErroBanco(pacote.txt, pacote.status, traduzirSalvo);
+  const txt = pacote.txt;
   return txt ? JSON.parse(txt) : null;
 }
 

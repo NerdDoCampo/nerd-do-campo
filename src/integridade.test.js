@@ -291,7 +291,7 @@ describe("porta de entrada (v1.87)", () => {
     const adm = ler("src/Admin.jsx");
     expect(adm).toContain("menuLiberado");
     expect(adm).toContain("onNavegar={navMenu}");
-    expect(ler("src/admin/compartilhado.jsx")).toContain("criarErroBanco(e, res.status, traduzirSalvo)");
+    expect(ler("src/admin/compartilhado.jsx")).toContain("criarErroBanco(pacote.txt, pacote.status, traduzirSalvo)");
   });
 });
 
