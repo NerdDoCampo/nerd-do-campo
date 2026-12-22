@@ -1,11 +1,11 @@
 import { SUPABASE_URL, SUPABASE_KEY as ANON } from "../supabaseConfig";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } from "../i18n";
-import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina, criarErroBanco, ehErroRede, chaveErroAuth } from "../regras";
+import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina, criarErroBanco, ehErroRede, chaveErroAuth, linkWhatsApp, chaveErroContato } from "../regras";
 import { useModalAcessivel } from "../modalAcessivel";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.101.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.102.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -164,6 +164,15 @@ export function emailUsuarioLogado() {
 // v1.80: demo pública somente leitura (decisão do dono). A trava de
 // verdade é no banco (pode_modulo); aqui a tentativa de salvar vira
 // convite de cadastro em vez de erro seco de permissão.
+export function idUsuarioLogado() {
+  try {
+    if (!SESSION_TOKEN) return null;
+    const payload = SESSION_TOKEN.split(".")[1];
+    if (!payload) return null;
+    const json = JSON.parse(decodeURIComponent(escape(atob(payload.replace(/-/g, "+").replace(/_/g, "/")))));
+    return json.sub || null;
+  } catch { return null; }
+}
 export function ehDemoLogado(){ return ehContaDemo(emailUsuarioLogado()); }
 // RPCs de LEITURA via POST que a demo pode chamar. v1.81.3: as RPCs sem
 // token da vitrine (v1.81.1) ficaram fora da lista e a trava bloqueava a
@@ -348,6 +357,21 @@ export function achatarPrivado(linhas, chave) {
     const resto = { ...r }; delete resto[chave];
     return { ...resto, ...(priv || {}) };
   });
+}
+// v1.102 contato entre admins: revela o telefone do admin do time
+// destino via RPC (opt-in + admin logado + teto diario no banco) e
+// abre o wa.me com mensagem pronta. Erro vira chave i18n, nunca cru.
+export async function chamarAdminNoZap(idTimeDestino, mensagem, t) {
+  let r;
+  try {
+    r = await api.post("rpc/contato_admin_time", { p_id_time: Number(idTimeDestino) });
+  } catch (e) {
+    throw new Error(t(chaveErroContato(e?.message || e)));
+  }
+  const link = linkWhatsApp(r?.telefone, mensagem);
+  if (!link) throw new Error(t("contato.erro_indisponivel"));
+  window.open(link, "_blank", "noopener,noreferrer");
+  return true;
 }
 export const timeAdmin = (idTime) => api.post("rpc/time_admin", { p_id_time: idTime }).then(r => r ? [r] : []);
 export const temporadasAdmin = (idTime) => api.post("rpc/temporadas_admin", { p_id_time: idTime });

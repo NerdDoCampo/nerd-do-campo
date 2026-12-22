@@ -47,9 +47,12 @@ jest.mock("xlsx", () => {
 });
 
 // ── Datas relativas ──────────────────────────────────────────────
-const HOJE = new Date();
+// v1.102: "hoje" do app e America/Sao_Paulo (hojeLocalYMD); o teste em
+// maquina UTC divergia entre 00h-03h UTC e quebrava 4 casos sem bug.
+const _hojeSP = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const HOJE = new Date(_hojeSP + "T12:00:00");
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const dia = (delta) => { const d = new Date(); d.setDate(d.getDate() + delta); return ymd(d); };
+const dia = (delta) => { const d = new Date(HOJE); d.setDate(d.getDate() + delta); return ymd(d); };
 const mesOffset = (delta) => {
   const d = new Date(HOJE.getFullYear(), HOJE.getMonth() + delta, 1);
   return { ano: d.getFullYear(), mes: d.getMonth() + 1 };

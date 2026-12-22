@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
 import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, conferenciaGolsPartida, relatorioDivergenciasGols, expiracaoLinkConfirmacao, expiracaoEfetivaLink, procurandoAdversario } from "../regras";
-import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, achatarPrivado, timeAdmin, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
+import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, achatarPrivado, timeAdmin, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, chamarAdminNoZap, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 
 export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos, show: onShow, readOnly = false }) {
@@ -1193,7 +1193,8 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
   const procurandoAdv = procurandoAdversario(partida, hojeLocalYMD());
   // A ordem dos blocos acompanha o estado: antes do jogo, convocar; depois, lançar placar/escalação/gols
   const jaAconteceu = partida.data ? dataParede(partida.data) < agoraParede() : false;
-  const [verProcurando, setVerProcurando] = useState(false); // botão: ver times procurando jogo mesmo com adversário definido
+  const [verProcurando, setVerProcurando] = useState(false);
+  const [chamandoId, setChamandoId] = useState(null); // v1.102 botao chamar no zap // botão: ver times procurando jogo mesmo com adversário definido
   const mostrarDisponiveis = (procurandoAdv || verProcurando) && !!dataPartida;
   const { data: disponiveis, loading: loadingDisp } = useQuery(
     () => mostrarDisponiveis
@@ -1658,6 +1659,17 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                     {disp.telefone && <div style={{ fontSize: 13, color: C.dim, marginBottom: 2 }}>📞 <span style={{ color: C.cream, fontWeight: 700 }}>{disp.telefone}</span></div>}
                     {disp.resp_redes_sociais && <div style={{ fontSize: 12, color: C.dim }}>📱 <span style={{ color: C.cream }}>{disp.resp_redes_sociais}</span></div>}
                     {!disp.telefone && !disp.resp_redes_sociais && <div style={{ fontSize: 11, color: C.dim, fontStyle: "italic" }}>{tr("jogos.sem_contato")}</div>}
+                    {!readOnly && (
+                      <Btn disabled={chamandoId === disp.id_time} style={{ marginTop:10, fontSize:12, padding:"8px 14px", minHeight:44 }}
+                        onClick={async () => {
+                          setChamandoId(disp.id_time);
+                          try {
+                            await chamarAdminNoZap(disp.id_time,
+                              tr("contato.msg_jogo", { meu_time: meuTime?.nome || "", data: fmtData(partida.data) }), tr);
+                          } catch (e) { show(e.message, "error"); }
+                          finally { setChamandoId(null); }
+                        }}>{tr("contato.chamar_zap")}</Btn>
+                    )}
                   </div>
                 ))}
               </div>
