@@ -389,7 +389,23 @@ Processo ao redor do banco (v1.100):
   `tgenabled` do trigger e opções da view. Depois de um delta aceito,
   regerar a base com `--gerar-base --confirmar-divergencia-conferida`
   (sem a flag de confirmação, o script só lista o que mudaria e sai
-  2 sem gravar) e commitar junto.
+  2 sem gravar) e commitar junto. **v1.110 (cobertura completa):**
+  grants de coluna (`attacl`), config dos buckets, `pg_default_acl`,
+  event triggers, extensões, publicação realtime, config de Auth
+  (segredo fora do hash, só presença) e Edge Functions deployadas ×
+  repo (fonte original extraída do sourcemap do bundle, hash ×
+  `supabase/functions/`; `verify_jwt` × `supabase/config.toml`).
+  ACL nula ≠ vazia e cast fora de literal não é mais mascarado.
+  Defasagem conhecida (legado, divergência dev×prod conferida, Edge
+  aguardando deploy) fica rotulada na base sem alarme; mudança nova
+  alarma. Rodada baixa ~45 MB de bundles Edge (semanal, aceito).
+- **E2E real de RLS no dev (v1.110)**: `scripts/e2e-rls-dev.py`
+  prova comportamento anon/authenticated/demo via REST/Auth contra o
+  banco dev (leitura pública, escrita anon barrada, isolamento entre
+  times, demo somente leitura; 17 cenários). Não roda no push:
+  workflow manual `.github/workflows/e2e-dev.yml` com secrets só do
+  dev (`E2E_*`) ou local; o script recusa o ref de produção. No CI
+  de push rodam só os testes de lógica dele, sem rede.
 - **Deploy que pula não é mais silencioso**: trava com poll de 30s,
   espera de 22min, token opcional `GITHUB_TOKEN_READONLY` nas envs da
   Vercel e ALERTA destacado no log; workflow `conferir-deploy.yml`

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Conferencia banco vivo x repo (v1.100; v1.107 por conteudo).
+"""Conferencia banco vivo x repo (v1.100; v1.107 por conteudo; v1.110 completa).
 
 Somente leitura. Compara o catalogo de DEV e PRODUCAO (tabelas, views,
 funcoes, policies, triggers + contagem de linhas por tabela) entre si
@@ -27,6 +27,25 @@ trigger de notificacao) fica rotulado na base e NAO gera alarme;
 mudanca de conteudo num objeto conhecido, objeto novo ou sumido gera
 divergencia (exit 2). Segredo/URL do trigger de notificacao sao
 redigidos antes do hash (nunca impressos nem gravados).
+
+v1.110 (auditoria v1.108 banco M1): cobertura completa do entorno --
+grants de COLUNA (pg_attribute.attacl, a superficie publica real),
+config dos buckets de storage (publico/limite/MIME), pg_default_acl
+(grant futuro automatico), event triggers, extensoes, publicacao
+realtime, config de Auth (Management API; segredo fora do hash, so a
+presenca entra) e Edge Functions deployadas x repo: a fonte original
+sai do sourcemap embutido no bundle (sourcesContent) e o hash dela e
+comparado com supabase/functions/<slug>/ (index.ts + manual.ts) e o
+verify_jwt com supabase/config.toml. ACL nula (default do Postgres:
+em funcao, EXECUTE p/ PUBLIC) e distinguida de ACL vazia (ninguem) --
+antes as duas viravam []. A normalizacao nao remove mais cast fora de
+literal (x::text != x); as 3 policies solicitacao_admin dev x prod
+que so diferem por (id_time)::integer x id_time ficam rotuladas
+divergencia_conhecida na base. Defasagem conhecida Edge x repo
+(ex.: manual-super aguardando deploy) fica rotulada
+repo_divergencia_conhecida por ambiente, sem alarme; mudanca nova
+alarma. Baixar o bundle das 5 funcoes x 2 ambientes custa ~45 MB por
+rodada semanal -- aceito e documentado.
 
 Saida: divergencia = lista clara + exit 2. Sem divergencia = exit 0.
 NAO bloqueia deploy (decisao do escopo v1.100): e alarme semanal.
@@ -58,13 +77,10 @@ DEV = "rvkzzmguvooeqjossjzb"
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Objetos do delta mais novo ainda nao aplicados em producao entram
 # aqui p/ o relatorio rotular "pendente conhecido" (continua exit 2).
-PENDENTE_CONHECIDO = {
-    # v1.108 no dev aguardando producao (funcoes ja existem dos dois
-    # lados; o rotulo cobre o alarme de conteudo dev x producao).
-    "funcoes:contato_admin_time(p_id_time integer)",
-    "funcoes:registrar_contato_email(p_user_id uuid, p_id_time integer, p_idempotencia text)",
-    "funcoes:definir_contato_admin(p_id_time integer, p_aceita boolean, p_canal text, p_telefone text)",
-}
+PENDENTE_CONHECIDO = set()
+# (v1.110: vazio -- a v1.108 ja esta em producao; o rotulo antigo era
+# ruido. Delta novo aguardando producao entra aqui so durante a
+# janela dev-antes-de-producao e sai na promocao.)
 
 # Mesma ordem de scripts/validar-contrato.mjs (CADEIA_BANCO) e do
 # ensaio SQL. Delta novo entra aqui, la e no ensaiar-sql.sh juntos.
@@ -203,7 +219,9 @@ LEGADO_CONHECIDO = {
 # de tabela/view/funcao, permissive da policy, tgenabled do trigger
 # (desabilitado nao passa mais como igual) e opcoes da view.
 CATEGORIAS_CONTEUDO = ("funcoes", "views", "policies", "triggers",
-                       "tabelas", "grants")
+                       "tabelas", "grants", "grants_coluna", "buckets",
+                       "default_acl", "event_triggers", "extensoes",
+                       "realtime", "auth_config", "edge_functions")
 CONTEUDO_SQL = """
 select jsonb_build_object(
  'funcoes', (select coalesce(jsonb_object_agg(
@@ -259,18 +277,59 @@ select jsonb_build_object(
    from pg_class c join pg_namespace n on n.oid=c.relnamespace
   where n.nspname='public' and c.relkind='r'),
  'grants', (select coalesce(jsonb_object_agg(chave, acl),'{}') from (
-   select 'tabela:'||c.relname as chave,
-          coalesce((select jsonb_agg(x::text order by x::text)
-                      from unnest(c.relacl) x),'[]'::jsonb) as acl
+   -- v1.110: ACL nula (default do Postgres) != ACL vazia (ninguem).
+   -- Nula vira {"acl_nula":true}; vazia continua []. Sem isso, funcao
+   -- nova sem revoke (EXECUTE p/ PUBLIC) tinha o hash de uma trancada.
+   select (case when c.relkind='S' then 'sequencia:' else 'tabela:' end)
+          ||c.relname as chave,
+          case when c.relacl is null then '{"acl_nula":true}'::jsonb
+               else coalesce((select jsonb_agg(x::text order by x::text)
+                                from unnest(c.relacl) x),'[]'::jsonb) end as acl
      from pg_class c join pg_namespace n on n.oid=c.relnamespace
-    where n.nspname='public' and c.relkind in ('r','v')
+    where n.nspname='public' and c.relkind in ('r','v','S')
    union all
    select 'funcao:'||p.proname||'('
           ||pg_get_function_identity_arguments(p.oid)||')',
-          coalesce((select jsonb_agg(x::text order by x::text)
-                      from unnest(p.proacl) x),'[]'::jsonb)
+          case when p.proacl is null then '{"acl_nula":true}'::jsonb
+               else coalesce((select jsonb_agg(x::text order by x::text)
+                                from unnest(p.proacl) x),'[]'::jsonb) end
      from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-    where n.nspname='public') g)
+    where n.nspname='public') g),
+ 'grants_coluna', (select coalesce(jsonb_object_agg(
+   c.relname||'.'||a.attname,
+   coalesce((select jsonb_agg(x::text order by x::text)
+               from unnest(a.attacl) x),'[]'::jsonb)),'{}')
+   from pg_attribute a join pg_class c on c.oid=a.attrelid
+   join pg_namespace n on n.oid=c.relnamespace
+  where n.nspname='public' and c.relkind in ('r','v')
+    and a.attnum>0 and not a.attisdropped and a.attacl is not null),
+ 'buckets', (select coalesce(jsonb_object_agg(id, jsonb_build_object(
+   'nome', name, 'publico', public, 'limite_bytes', file_size_limit,
+   'mimes', (select coalesce(jsonb_agg(m order by m),'[]')
+               from unnest(coalesce(allowed_mime_types,'{}')) m),
+   'avif_autodetection', avif_autodetection, 'tipo', type,
+   'versioning_status', versioning_status)),'{}')
+   from storage.buckets),
+ 'default_acl', (select coalesce(jsonb_object_agg(
+   pg_get_userbyid(d.defaclrole)||'|'||coalesce(n.nspname,'(global)')
+   ||'|'||d.defaclobjtype::text,
+   case when d.defaclacl is null then '{"acl_nula":true}'::jsonb
+        else coalesce((select jsonb_agg(x::text order by x::text)
+                         from unnest(d.defaclacl) x),'[]'::jsonb) end),'{}')
+   from pg_default_acl d
+   left join pg_namespace n on n.oid=d.defaclnamespace),
+ 'event_triggers', (select coalesce(jsonb_object_agg(e.evtname,
+   jsonb_build_object('evento', e.evtevent,
+     'funcao', fn.nspname||'.'||p.proname, 'enabled', e.evtenabled,
+     'tags', coalesce(e.evttags,'{}'))),'{}')
+   from pg_event_trigger e join pg_proc p on p.oid=e.evtfoid
+   join pg_namespace fn on fn.oid=p.pronamespace),
+ 'extensoes', (select coalesce(jsonb_object_agg(e.extname,
+   jsonb_build_object('versao', e.extversion, 'schema', n.nspname)),'{}')
+   from pg_extension e join pg_namespace n on n.oid=e.extnamespace),
+ 'realtime', jsonb_build_object('supabase_realtime',
+   (select coalesce(jsonb_agg(schemaname||'.'||tablename order by 1),'[]')
+      from pg_publication_tables where pubname='supabase_realtime'))
 ) as conteudo;
 """
 
@@ -281,8 +340,9 @@ _LITERAL_OU_IDENT = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"")
 
 
 def _normalizar_fora_de_literal(trecho):
-    trecho = re.sub(r"::(integer|bigint|text|boolean)\b", "", trecho)
-    trecho = re.sub(r"\(([a-z_][a-z0-9_]*)\)", r"\1", trecho)
+    # v1.110: cast e parenteses NAO sao mais removidos -- x::text e x
+    # podem divergir (tipo/operador) e mascarar era o residuo do M1.
+    # So caixa e espaco fora de literal sao cosmeticos.
     trecho = re.sub(r"\s+", " ", trecho).lower()
     return re.sub(r"\s*([=<>(),])\s*", r"\1", trecho)
 
@@ -313,8 +373,9 @@ def _normalizar_valor(valor):
 
 
 def normalizar(valor):
-    """Hash estavel do conteudo (v1.108): caixa/espaco/cast redundante
-    so FORA de literal e de identificador entre aspas -- 'Ativo' e
+    """Hash estavel do conteudo (v1.108; v1.110 sem remover cast):
+    caixa/espaco so FORA de literal e de identificador entre aspas --
+    'Ativo' e
     'ativo' sao valores diferentes e NAO podem dar o mesmo hash
     (auditoria v1.107 banco M3/cruzamento M1), idem 'a  b' x 'a b'.
     Dict/lista normaliza cada string (policy/trigger/tabela), nao o
@@ -327,15 +388,159 @@ def normalizar(valor):
     return hashlib.sha256(texto.encode()).hexdigest()
 
 
+def api_get(caminho, binario=False):
+    req = urllib.request.Request("https://api.supabase.com" + caminho,
+                                 method="GET")
+    add_surrogate_to_request(req, "custom.supabase",
+                             allowed_hosts=["api.supabase.com"])
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return r.read() if binario else read_json_response(r)
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"ERRO {e.code} em {caminho}: "
+                         f"{e.read().decode()[:300]}")
+
+
+# v1.110: config de Auth entra no hash SEM segredo: chave cujo nome
+# indica segredo vira so presenca (true/false) -- ligar um provedor
+# alarma, mas o valor nunca entra no hash gravado na base (hash de
+# config com senha dentro seria atacavel offline). site_url e
+# uri_allow_list entram: sao seguranca (redirect) e a diferenca
+# legitima dev x producao fica rotulada divergencia_conhecida.
+_AUTH_SEGREDO = re.compile(
+    r"secret|_pass$|api_key|auth_token|account_sid|service_sid|"
+    r"content_sid|_secrets$")
+
+
+def auth_config_saneada(bruta):
+    saneada = {}
+    for chave, valor in sorted(bruta.items()):
+        if _AUTH_SEGREDO.search(chave):
+            saneada[chave] = {"configurado": bool(valor)}
+        else:
+            saneada[chave] = valor
+    return saneada
+
+
+def extrair_fontes_edge(bundle):
+    """Fonte original da Edge deployada, do sourcemap embutido no
+    bundle ESZIP (sourcesContent). O corpo executavel e JS transpilado
+    e nao compara com o repo; o sourcemap guarda o .ts original byte a
+    byte (provado na v1.110: funcoes iguais ao repo batem exatas).
+    Fail-closed: sem source/index.ts, levanta -- conferir nao pode
+    abencoar o que nao conseguiu ler."""
+    texto = bundle.decode("utf-8", errors="replace")
+    fontes, pos = {}, 0
+    while True:
+        m = re.search(r'\{"version":\s*3', texto[pos:])
+        if not m:
+            break
+        i = pos + m.start()
+        try:
+            mapa, _ = json.JSONDecoder().raw_decode(texto[i:])
+        except ValueError:
+            pos = i + 10
+            continue
+        for nome, conteudo_fonte in zip(mapa.get("sources", []),
+                                        mapa.get("sourcesContent", [])):
+            if nome.startswith("source/") and conteudo_fonte is not None:
+                fontes[nome[len("source/"):]] = conteudo_fonte
+        pos = i + 10
+    if "index.ts" not in fontes:
+        raise SystemExit("ERRO: bundle da Edge sem source/index.ts no "
+                         "sourcemap -- conferencia nao pode prosseguir")
+    return fontes
+
+
+def hash_fontes(fontes):
+    """Hash de um conjunto {arquivo: conteudo} da Edge (repo ou vivo)."""
+    h = hashlib.sha256()
+    for nome in sorted(fontes):
+        h.update(nome.encode())
+        h.update(b"\0")
+        h.update(fontes[nome].encode())
+        h.update(b"\0")
+    return h.hexdigest()
+
+
+def edge_repo():
+    """{slug: hash das fontes no repo} + verify_jwt do config.toml."""
+    pasta = os.path.join(RAIZ, "supabase", "functions")
+    hashes = {}
+    for slug in sorted(os.listdir(pasta)):
+        caminho = os.path.join(pasta, slug)
+        if not os.path.isdir(caminho) or slug == "node_modules":
+            continue
+        fontes = {}
+        for nome in sorted(os.listdir(caminho)):
+            if nome.endswith(".ts") and not nome.endswith(".test.ts"):
+                with open(os.path.join(caminho, nome),
+                          encoding="utf-8") as f:
+                    fontes[nome] = f.read()
+        if "index.ts" in fontes:
+            hashes[slug] = hash_fontes(fontes)
+    verify = {}
+    config = open(os.path.join(RAIZ, "supabase", "config.toml"),
+                  encoding="utf-8").read()
+    for m in re.finditer(r"\[functions\.([\w-]+)\]\s*\nverify_jwt\s*=\s*"
+                         r"(true|false)", config):
+        verify[m.group(1)] = m.group(2) == "true"
+    return hashes, verify
+
+
+_EDGE_CACHE = {}
+
+
+def edge_vivo(ref):
+    """{slug: hash} do deployado: verify_jwt + status + fontes.
+    Cacheia tambem o hash so das fontes (comparacao com o repo) e o
+    verify_jwt vivo (comparacao com o config.toml)."""
+    if ref not in _EDGE_CACHE:
+        detalhe = {}
+        for fn in api_get(f"/v1/projects/{ref}/functions"):
+            slug = fn["slug"]
+            bundle = api_get(f"/v1/projects/{ref}/functions/{slug}/body",
+                             binario=True)
+            fontes = extrair_fontes_edge(bundle)
+            detalhe[slug] = {
+                "fontes_sha256": hash_fontes(fontes),
+                "verify_jwt": fn.get("verify_jwt"),
+                "hash": normalizar({
+                    "verify_jwt": fn.get("verify_jwt"),
+                    "status": fn.get("status"),
+                    "fontes_sha256": hash_fontes(fontes),
+                }),
+            }
+        _EDGE_CACHE[ref] = detalhe
+    return {slug: d["hash"] for slug, d in _EDGE_CACHE[ref].items()}
+
+
+def edge_fontes_vivo(ref):
+    edge_vivo(ref)
+    return {slug: d["fontes_sha256"]
+            for slug, d in _EDGE_CACHE[ref].items()}
+
+
+def edge_verify_vivo(ref):
+    edge_vivo(ref)
+    return {slug: d["verify_jwt"] for slug, d in _EDGE_CACHE[ref].items()}
+
+
 def conteudo(ref):
     bruto = query(ref, CONTEUDO_SQL)[0]["conteudo"]
-    return {chave: {obj: normalizar(v) for obj, v in objetos.items()}
-            for chave, objetos in bruto.items()}
+    resultado = {chave: {obj: normalizar(v) for obj, v in objetos.items()}
+                 for chave, objetos in bruto.items()}
+    auth = api_get(f"/v1/projects/{ref}/config/auth")
+    resultado["auth_config"] = {
+        "config": normalizar(auth_config_saneada(auth))}
+    resultado["edge_functions"] = edge_vivo(ref)
+    return resultado
 
 
-def gerar_base(dev_c, prod_c):
+def gerar_base(dev_c, prod_c, repo_edge=None, fontes_dev=None,
+               fontes_prod=None):
     base = {"_nota": "hashes normalizados do conteudo vivo aceito "
-                      "(v1.108); regerar so com "
+                      "(v1.110, cobertura completa); regerar so com "
                       "--confirmar-divergencia-conferida",
             "objetos": {}}
     for chave in CATEGORIAS_CONTEUDO:
@@ -357,6 +562,19 @@ def gerar_base(dev_c, prod_c):
                 # Pendente conhecido NAO rotula: segue alarmando ate
                 # a producao receber o delta.
                 entrada["divergencia_conhecida"] = True
+            if chave == "edge_functions" and repo_edge is not None:
+                # v1.110: hash do repo na regeracao + ambientes cuja
+                # defasagem deployado x repo foi conferida e aceita
+                # (ex.: manual-super aguardando deploy). Repo mudar
+                # depois alarma ate redeploy + regerar a base.
+                entrada["repo"] = repo_edge.get(obj)
+                defasados = [amb for amb, fontes in
+                             (("dev", fontes_dev or {}),
+                              ("producao", fontes_prod or {}))
+                             if obj in fontes and repo_edge.get(obj)
+                             and fontes[obj] != repo_edge[obj]]
+                if defasados:
+                    entrada["repo_divergencia_conhecida"] = defasados
             base["objetos"][chave][obj] = entrada
     with open(BASE_CONTEUDO, "w", encoding="utf-8") as f:
         json.dump(base, f, ensure_ascii=False, indent=1, sort_keys=True)
@@ -365,8 +583,10 @@ def gerar_base(dev_c, prod_c):
     print(f"BASE GRAVADA {BASE_CONTEUDO} objetos={total}")
 
 
-def conferir_conteudo(dev_c, prod_c):
-    """Divergencias de conteudo; legado conhecido nao alarma."""
+def conferir_conteudo(dev_c, prod_c, repo_edge=None, fontes_dev=None,
+                      fontes_prod=None):
+    """Divergencias de conteudo; legado conhecido nao alarma.
+    repo_edge/fontes_*: comparacao Edge deployada x repo (v1.110)."""
     divergencias, conhecidos = [], []
     if not os.path.exists(BASE_CONTEUDO):
         return ["conteudo: base conhecida ausente (rodar --gerar-base)"], []
@@ -397,6 +617,27 @@ def conferir_conteudo(dev_c, prod_c):
                         f"conteudo {chave}:{obj} apareceu em {amb} fora da base")
             if esp.get("legado_conhecido"):
                 conhecidos.append(f"{chave}:{obj}")
+    if repo_edge is not None:
+        esperado = base.get("edge_functions", {})
+        for slug in sorted(set(repo_edge) | set(esperado)):
+            esp = esperado.get(slug, {})
+            if esp.get("repo") != repo_edge.get(slug):
+                divergencias.append(
+                    f"edge_functions:{slug} repo mudou desde a base "
+                    f"(redeploy dev+producao e regerar a base, ou "
+                    f"confirmar a defasagem)")
+            for amb, fontes in (("dev", fontes_dev or {}),
+                                ("producao", fontes_prod or {})):
+                if slug in fontes and slug in repo_edge \
+                        and fontes[slug] != repo_edge[slug]:
+                    if amb in esp.get("repo_divergencia_conhecida", []):
+                        conhecidos.append(
+                            f"edge_functions:{slug} defasada do repo "
+                            f"em {amb} (conhecida)")
+                    else:
+                        divergencias.append(
+                            f"edge_functions:{slug} deployada difere "
+                            f"do repo em {amb}")
     return divergencias, conhecidos
 
 
@@ -404,11 +645,14 @@ def main():
     como_json = "--json" in sys.argv
     dev, prod = catalogo(DEV), catalogo(PROD)
     dev_c, prod_c = conteudo(DEV), conteudo(PROD)
+    repo_edge, verify_repo = edge_repo()
+    fontes_dev, fontes_prod = edge_fontes_vivo(DEV), edge_fontes_vivo(PROD)
     if "--gerar-base" in sys.argv:
         # v1.108 (banco M3): regerar rotula legado so-de-um-lado e
         # abencoa o estado vivo -- so com confirmacao explicita, e
         # mostrando antes o que mudaria em relacao a base atual.
-        div, _ = conferir_conteudo(dev_c, prod_c)
+        div, _ = conferir_conteudo(dev_c, prod_c, repo_edge,
+                                   fontes_dev, fontes_prod)
         so_um_lado = [f"{c}:{o}" for c in CATEGORIAS_CONTEUDO
                       for o in sorted(set(dev_c.get(c, {}))
                                       ^ set(prod_c.get(c, {})))]
@@ -421,7 +665,7 @@ def main():
             print("NAO GRAVADO: confira a lista acima e repita com "
                   "--confirmar-divergencia-conferida para aceitar.")
             return 2
-        gerar_base(dev_c, prod_c)
+        gerar_base(dev_c, prod_c, repo_edge, fontes_dev, fontes_prod)
         return 0
     esperado = esperado_da_cadeia()
     divergencias, avisos, conhecidos_nome = [], [], []
@@ -445,8 +689,18 @@ def main():
                 divergencias.append(f"{chave}:{obj} so em producao")
         for obj in sorted((d | p) - e):
             conhecidos_nome.append(f"{chave}:{obj} fora da cadeia")
-    div_conteudo, conhecidos_conteudo = conferir_conteudo(dev_c, prod_c)
+    div_conteudo, conhecidos_conteudo = conferir_conteudo(
+        dev_c, prod_c, repo_edge, fontes_dev, fontes_prod)
     divergencias.extend(div_conteudo)
+    # v1.110: verify_jwt vivo x config.toml do repo, nos dois ambientes.
+    for amb, ref in (("dev", DEV), ("producao", PROD)):
+        vivo = edge_verify_vivo(ref)
+        for slug in sorted(set(verify_repo) | set(vivo)):
+            if verify_repo.get(slug) != vivo.get(slug):
+                divergencias.append(
+                    f"edge_functions:{slug} verify_jwt em {amb} "
+                    f"({vivo.get(slug)}) difere do config.toml "
+                    f"({verify_repo.get(slug)})")
     resumo = {c: {"dev": len(dev[c]), "producao": len(prod[c]),
                   "cadeia": len(esperado[c])}
               for c in ("tabelas", "views", "funcoes", "policies", "triggers")}
@@ -461,6 +715,10 @@ def main():
         print("Banco vivo x cadeia (somente leitura)")
         for c, r in resumo.items():
             print(f"  {c}: dev={r['dev']} producao={r['producao']} cadeia={r['cadeia']}")
+        for c in CATEGORIAS_CONTEUDO:
+            if c not in resumo:
+                print(f"  {c}: dev={len(dev_c.get(c, {}))} "
+                      f"producao={len(prod_c.get(c, {}))} (conteudo)")
         tot_d = sum(v for v in dev["contagens"].values() if v and v > 0)
         tot_p = sum(v for v in prod["contagens"].values() if v and v > 0)
         print(f"  linhas (estimativa pg_class): dev~{tot_d} producao~{tot_p}")

@@ -1,5 +1,5 @@
 // Cache versionado: muda a cada release, forçando atualização.
-const CACHE_NAME = 'nerd-do-campo-1.109.0';
+const CACHE_NAME = 'nerd-do-campo-1.110.0';
 const STATIC_ASSETS = ['/manifest.json', '/index.html', '/logo.webp'];
 // v1.101 (T-1): teto do cache de imagens/estaticos (antes sem limite).
 const MAX_ESTATICOS = 120;
