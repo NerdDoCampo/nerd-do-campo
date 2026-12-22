@@ -39,6 +39,8 @@ jobs:
         run: node scripts/validar-contrato.mjs
       - name: Testes do validador de contrato (rename coluna/arg quebra)
         run: node --test scripts/validar-contrato.test.mjs scripts/trava-deploy.test.mjs
+      - name: Testes da conferencia banco vivo por conteudo (legado nao alarma, mudanca alarma)
+        run: python3 scripts/conferir-banco-vivo.test.py
       - name: Manuais regenerados (manifest de hashes)
         run: node scripts/validar-manuais.mjs
       - name: SQL versionado sem erro de sintaxe grosseiro

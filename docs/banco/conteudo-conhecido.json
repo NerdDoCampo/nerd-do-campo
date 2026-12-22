@@ -1,0 +1,1521 @@
+{
+ "_nota": "hashes normalizados do conteudo vivo aceito (v1.107); regerar so apos conferir divergencia",
+ "objetos": {
+  "funcoes": {
+   "acertar_vendedor_evento(p_id_evento_vendedor integer, p_observacao text)": {
+    "dev": "2be3a707edd783031c8cd909256fff7cc32781887c957e6b4a5d5729133564ab",
+    "producao": "2be3a707edd783031c8cd909256fff7cc32781887c957e6b4a5d5729133564ab"
+   },
+   "acesso_encontro(p_id integer)": {
+    "dev": "460d994b96ddbb68ba904c89bd288bb5d5fcb663a0769b8b1bed34245e189c3e",
+    "producao": "460d994b96ddbb68ba904c89bd288bb5d5fcb663a0769b8b1bed34245e189c3e"
+   },
+   "acesso_participacao(p_id integer)": {
+    "dev": "6ef20c0a52406eee0743176fdda1c33d9c8a41a269bf2e72f60cc6f6b7e46593",
+    "producao": "6ef20c0a52406eee0743176fdda1c33d9c8a41a269bf2e72f60cc6f6b7e46593"
+   },
+   "acesso_partida(p_id integer)": {
+    "dev": "88431767dc9e057bd5c17272f3a948c7becc0869ecf4c38572dd01aff30f2bd4",
+    "producao": "88431767dc9e057bd5c17272f3a948c7becc0869ecf4c38572dd01aff30f2bd4"
+   },
+   "acesso_temporada(p_id integer)": {
+    "dev": "d0d0845ca2cdf50696986fc33bae3c060779a9ff0da1b1a46a249d55c0f818ae",
+    "producao": "d0d0845ca2cdf50696986fc33bae3c060779a9ff0da1b1a46a249d55c0f818ae"
+   },
+   "aniversariantes_time(p_id_time integer)": {
+    "dev": "3a0f6f494fc82995a5f35fe407755f84085fe350643f144ca3ba5deec5d8b86d",
+    "producao": "3a0f6f494fc82995a5f35fe407755f84085fe350643f144ca3ba5deec5d8b86d"
+   },
+   "avaliacoes_super()": {
+    "dev": "a40764e4d407ab0edea33afa9bf86da1af1db294e8817e1a423972358e8a21b5",
+    "producao": "a40764e4d407ab0edea33afa9bf86da1af1db294e8817e1a423972358e8a21b5"
+   },
+   "barrar_demo_escrita_link()": {
+    "dev": "28f757062ca950eef724843ddb2deafbb8bd54d1eccc78fd87ddeecdd18a7e4a",
+    "producao": "28f757062ca950eef724843ddb2deafbb8bd54d1eccc78fd87ddeecdd18a7e4a"
+   },
+   "confirmacao_dados(p_token text)": {
+    "dev": "5b65b44848c54ba4eeb413c7e8b488487296a7f6f5aa61613c6cc40063f10c94",
+    "producao": "5b65b44848c54ba4eeb413c7e8b488487296a7f6f5aa61613c6cc40063f10c94"
+   },
+   "confirmacao_responder(p_token text, p_id_jogador integer, p_nome_convidado text, p_status text, p_observacao text)": {
+    "dev": "9426181529cd8fb9553424e4ced953641955f5f310055b8b64ac5c6030b6c7c7",
+    "producao": "9426181529cd8fb9553424e4ced953641955f5f310055b8b64ac5c6030b6c7c7"
+   },
+   "contato_admin_time(p_id_time integer)": {
+    "dev": "7dc3d66f8343aba3b5aa418ece0b0da1034bddec0c50a6a176c8755ce0e8a6f8",
+    "producao": "7dc3d66f8343aba3b5aa418ece0b0da1034bddec0c50a6a176c8755ce0e8a6f8"
+   },
+   "contato_canal_disponivel(p_id_time integer)": {
+    "dev": "00a3cd4264ba6e2b2d15b752d3df569da91d33581ead434dd175bc0335f55211",
+    "producao": "00a3cd4264ba6e2b2d15b752d3df569da91d33581ead434dd175bc0335f55211"
+   },
+   "cota_time_excedida()": {
+    "dev": "bbb8cf95668ff9a9cac5b60962e15448e90de22f1757f2b8f01fee0123baf2d7",
+    "producao": "bbb8cf95668ff9a9cac5b60962e15448e90de22f1757f2b8f01fee0123baf2d7"
+   },
+   "craque_apurar(p_token text)": {
+    "dev": "6aa229b46a3894e60c9fc7dbbe1bd693309740ee97ae6562649b4a072c66dece",
+    "producao": "6aa229b46a3894e60c9fc7dbbe1bd693309740ee97ae6562649b4a072c66dece"
+   },
+   "craque_apurar_ref(p_tipo text, p_id_ref integer)": {
+    "dev": "fccd46af4f535d2ca6b5085840c71d119fea6473386c6275843cdc225ee019e6",
+    "producao": "fccd46af4f535d2ca6b5085840c71d119fea6473386c6275843cdc225ee019e6"
+   },
+   "craque_dados(p_token text)": {
+    "dev": "78f9510088d3da693196c3d6bf537b78f4d428aeac13bf149c77719a76d78b4a",
+    "producao": "78f9510088d3da693196c3d6bf537b78f4d428aeac13bf149c77719a76d78b4a"
+   },
+   "craque_votar(p_token text, p_id_votante integer, p_nome_convidado text, p_id_votado integer)": {
+    "dev": "122c0fd58bc6bbdf81919e1826b8f1138aaa1ad47e66077170b54e999f15c4c1",
+    "producao": "122c0fd58bc6bbdf81919e1826b8f1138aaa1ad47e66077170b54e999f15c4c1"
+   },
+   "criar_admin_time(p_email text, p_id_time integer, p_role text)": {
+    "dev": "4db805cffaf9b3cdb99bc66087e7d3cc3a8954f951931be6b725ce7fe2a1f4ca",
+    "producao": "4db805cffaf9b3cdb99bc66087e7d3cc3a8954f951931be6b725ce7fe2a1f4ca"
+   },
+   "criar_tipos_padrao_time()": {
+    "dev": "8f4d1ea7d1d2a2166464c59220ba09cdbba8c4a0d3668adb9f94907bc78183f5",
+    "producao": "8f4d1ea7d1d2a2166464c59220ba09cdbba8c4a0d3668adb9f94907bc78183f5"
+   },
+   "definir_contato_admin(p_id_time integer, p_aceita boolean, p_canal text, p_telefone text)": {
+    "dev": "1f910637df31a8244a32130a1c6e4d737fafabfa43d75d94d364477d382e4a30",
+    "producao": "1f910637df31a8244a32130a1c6e4d737fafabfa43d75d94d364477d382e4a30"
+   },
+   "eh_admin_de_algum_time()": {
+    "dev": "931f124c5cd77b33dfd5e58f7f2f0434f76b823a12c36d79674f013ef82c40fa",
+    "producao": "931f124c5cd77b33dfd5e58f7f2f0434f76b823a12c36d79674f013ef82c40fa"
+   },
+   "eh_conta_demo()": {
+    "dev": "86b0d15ea8e6db87940583bfd3e07c6fbee7b016ce82ee1770024129135515e3",
+    "producao": "86b0d15ea8e6db87940583bfd3e07c6fbee7b016ce82ee1770024129135515e3"
+   },
+   "encerrar_evento(p_id_evento integer, p_observacoes jsonb)": {
+    "dev": "dc2d5c53823595ec84dfbb4d97666d19495f15661abca58da97602abffe360c0",
+    "producao": "dc2d5c53823595ec84dfbb4d97666d19495f15661abca58da97602abffe360c0"
+   },
+   "encontro_publico(p_id integer)": {
+    "dev": "6741f9e491a9710250336dd5ea667e8c48fcbb1bcdd8a8de68fdd98747dc55ae",
+    "producao": "6741f9e491a9710250336dd5ea667e8c48fcbb1bcdd8a8de68fdd98747dc55ae"
+   },
+   "finalizar_contato_email(p_user_id uuid, p_id_log bigint, p_enviado boolean)": {
+    "dev": "eb1cb4155ac94188c03a929bd79c1b4069908d3016ba812d0b92ab1dfb0613b5",
+    "producao": "eb1cb4155ac94188c03a929bd79c1b4069908d3016ba812d0b92ab1dfb0613b5"
+   },
+   "fn_log_generico()": {
+    "legado_conhecido": true,
+    "producao": "1c823fde923ec1d7bd50c829fea5277c23aa001b809cc8b505fa8b23ef65c9c4"
+   },
+   "fn_partida_cria_jogador_zero()": {
+    "dev": "0c5adcb2f9ac19b0f344fce3542f4a934aef98a80164239e4d8025fdfdac985a",
+    "producao": "0c5adcb2f9ac19b0f344fce3542f4a934aef98a80164239e4d8025fdfdac985a"
+   },
+   "fn_partida_uma_por_data_time()": {
+    "dev": "d3e9c4563377a29b8b2c15293c63a8790ad88f58e17854984a7f4e8e166753b3",
+    "producao": "d3e9c4563377a29b8b2c15293c63a8790ad88f58e17854984a7f4e8e166753b3"
+   },
+   "fn_validar_camisa_partida()": {
+    "legado_conhecido": true,
+    "producao": "8bcfa1f0f0c5d21f0e0cb1d72a1249611ffdac303bedd2a8828b8fea0fec1e99"
+   },
+   "fn_validar_data_partida()": {
+    "legado_conhecido": true,
+    "producao": "55d5df81ea56fee940e2b4add7cec33cdb6604e63cd2f4405864565df893a7e4"
+   },
+   "fn_validar_gol_duplicado()": {
+    "legado_conhecido": true,
+    "producao": "a43b15eec1c194da2e13360bb937dde3653dd4c5034471035cc069aa36bcaeb5"
+   },
+   "fn_validar_participacao_cancelada()": {
+    "legado_conhecido": true,
+    "producao": "893a5e9b36cb8e1d8878067242da03035d938440bae6ad1c1b494458dbab41d6"
+   },
+   "fn_validar_periodo_gol()": {
+    "legado_conhecido": true,
+    "producao": "2aa22285ad04dff71e58786cb3a6239baad864b8107721846507338340a64273"
+   },
+   "freio_avaliacao()": {
+    "dev": "980e1c6ccde649bf3c71c8faa04dd4a9baacf636c210ef5c5389e107ca4138ed",
+    "producao": "980e1c6ccde649bf3c71c8faa04dd4a9baacf636c210ef5c5389e107ca4138ed"
+   },
+   "freio_log_erro()": {
+    "dev": "aa9bdaca19fbae562b166689414e82de2b50070078b172243a234738d19da60e",
+    "producao": "aa9bdaca19fbae562b166689414e82de2b50070078b172243a234738d19da60e"
+   },
+   "imagem_referencias(p_url text)": {
+    "dev": "7f3a809580ae7a804e1003c834f7c6af512d02b76becc16a2cfa4aec5ab9468a",
+    "producao": "7f3a809580ae7a804e1003c834f7c6af512d02b76becc16a2cfa4aec5ab9468a"
+   },
+   "importar_adversarios(p_id_time integer, p_linhas jsonb)": {
+    "dev": "c9c0cf3f917e2fd7c7bfc631fd4c99c5ac3ef4bc21cf05d39c493e0c0f7a6185",
+    "producao": "c9c0cf3f917e2fd7c7bfc631fd4c99c5ac3ef4bc21cf05d39c493e0c0f7a6185"
+   },
+   "importar_campos(p_id_time integer, p_linhas jsonb)": {
+    "dev": "58b7cb77400f1ba5e9f5839dd7b790771320af49a7551830f3a8c988bcb606c9",
+    "producao": "58b7cb77400f1ba5e9f5839dd7b790771320af49a7551830f3a8c988bcb606c9"
+   },
+   "importar_encontro_jogos(p_id_encontro integer, p_linhas jsonb)": {
+    "dev": "c416d3f99534db2b36a27d7e3ae69a94064c773e9938ae1933ee531f5bd6c1c7",
+    "producao": "c416d3f99534db2b36a27d7e3ae69a94064c773e9938ae1933ee531f5bd6c1c7"
+   },
+   "importar_encontro_stats(p_id_encontro integer, p_linhas jsonb)": {
+    "dev": "5793ef701e8cd745d16d8a609f34e46ff3d82ff8219ba605b97b20065e7b1fd7",
+    "producao": "5793ef701e8cd745d16d8a609f34e46ff3d82ff8219ba605b97b20065e7b1fd7"
+   },
+   "importar_jogadores(p_id_time integer, p_linhas jsonb)": {
+    "dev": "3eef04d29f71f8312a0f6cab355d903a780fccef51b869e86ab1551d032a2e6d",
+    "producao": "3eef04d29f71f8312a0f6cab355d903a780fccef51b869e86ab1551d032a2e6d"
+   },
+   "importar_partidas(p_id_temporada integer, p_linhas jsonb)": {
+    "dev": "8cd6617b9a006f4835edb96beb790459dc69805faf0bc88678eceef0aa8638f4",
+    "producao": "8cd6617b9a006f4835edb96beb790459dc69805faf0bc88678eceef0aa8638f4"
+   },
+   "importar_temporadas(p_id_time integer, p_linhas jsonb)": {
+    "dev": "9fced7b338e7e3cec979b78e4d9151b6fde868f1a97bc9508cd46d1b8dabc358",
+    "producao": "9fced7b338e7e3cec979b78e4d9151b6fde868f1a97bc9508cd46d1b8dabc358"
+   },
+   "importar_times_internos(p_id_time integer, p_linhas jsonb)": {
+    "dev": "d93846fa68dcb6a07ea7251e812e192ccc1f877300b3b77eec8aecb0330fe606",
+    "producao": "d93846fa68dcb6a07ea7251e812e192ccc1f877300b3b77eec8aecb0330fe606"
+   },
+   "is_superadmin()": {
+    "dev": "b9ffd12ea2a7dff9e5881e2a20802781eb73c9c88a1376f9228e018c546e67ab",
+    "producao": "b9ffd12ea2a7dff9e5881e2a20802781eb73c9c88a1376f9228e018c546e67ab"
+   },
+   "limpar_campo_modulo(p_entidade text, p_id integer, p_campo text)": {
+    "dev": "a00a5ebc7431a61585e2cb2c7615ec33e2a36e38e09bd83a3b55b34dd75884c3",
+    "producao": "a00a5ebc7431a61585e2cb2c7615ec33e2a36e38e09bd83a3b55b34dd75884c3"
+   },
+   "limpar_link_evento_ref()": {
+    "dev": "041691ccc7e0426d5ab9c8d7db4ab8754cf1f863551ea0aa53cd6c8e13f5ed4b",
+    "producao": "041691ccc7e0426d5ab9c8d7db4ab8754cf1f863551ea0aa53cd6c8e13f5ed4b"
+   },
+   "limpar_links_votos_ref()": {
+    "dev": "fa946e49fbbf2ecd59d01d6088dce7c6e83c4c0a9f944d59a28fcefbfcb2c5a7",
+    "producao": "fa946e49fbbf2ecd59d01d6088dce7c6e83c4c0a9f944d59a28fcefbfcb2c5a7"
+   },
+   "limpar_logs_antigos()": {
+    "dev": "046e32aae83e69f256bd25e9e13f8fcabab974badc93a0bb6dad9644929bc69a",
+    "producao": "046e32aae83e69f256bd25e9e13f8fcabab974badc93a0bb6dad9644929bc69a"
+   },
+   "link_confirmacao_resumo(p_tipo text, p_id_ref integer)": {
+    "dev": "04bdaab2065e3ca7145ffb73c4a0377f3c84b49c87ec4e7a64f1c55e8bc0485a",
+    "producao": "04bdaab2065e3ca7145ffb73c4a0377f3c84b49c87ec4e7a64f1c55e8bc0485a"
+   },
+   "link_eh_demo(p_id_time integer)": {
+    "dev": "bb3c38009dc433021affceba5e345ac7bc3fddf1574c0934962c583be854f417",
+    "producao": "bb3c38009dc433021affceba5e345ac7bc3fddf1574c0934962c583be854f417"
+   },
+   "links_confirmacao_eventos(p_id_time integer)": {
+    "dev": "b10beb94775c21e37f60238b861289988c88c02130fc3be9435c4c9e7d087ab4",
+    "producao": "b10beb94775c21e37f60238b861289988c88c02130fc3be9435c4c9e7d087ab4"
+   },
+   "listar_usuarios_time()": {
+    "dev": "dbb8dc06357df7a1167c9d8e2c98281c5ece16d3f4b75c8bf5d52d88d51d3059",
+    "producao": "dbb8dc06357df7a1167c9d8e2c98281c5ece16d3f4b75c8bf5d52d88d51d3059"
+   },
+   "log_acao_trigger()": {
+    "dev": "7f66747879b50c2c9abbe850ab1ecd5de9cd46c3aecff892fe8285d56b1db2c2",
+    "producao": "7f66747879b50c2c9abbe850ab1ecd5de9cd46c3aecff892fe8285d56b1db2c2"
+   },
+   "log_redigir(p_dados jsonb)": {
+    "dev": "ef40d8e37e2696c768c7ac7678ce2559ac8de372b0e06a499d4499de3dcd2215",
+    "producao": "ef40d8e37e2696c768c7ac7678ce2559ac8de372b0e06a499d4499de3dcd2215"
+   },
+   "marcar_atividade_time(p_id_time integer)": {
+    "dev": "612a683fed7eb1664ca267d44041214754294caeb886950a236051f204cfbd14",
+    "producao": "612a683fed7eb1664ca267d44041214754294caeb886950a236051f204cfbd14"
+   },
+   "marcar_senha_provisoria(p_user_id uuid, p_id_time integer)": {
+    "dev": "1ff7cd0918bcf9af2915bc8b157e50d13e055217c31d8fb45924520bdf760429",
+    "producao": "1ff7cd0918bcf9af2915bc8b157e50d13e055217c31d8fb45924520bdf760429"
+   },
+   "mover_dados_adversario()": {
+    "dev": "8ba617087e5111b249b4d76a9a710abda023d31336d4c8478500b2e0550690e0",
+    "producao": "8ba617087e5111b249b4d76a9a710abda023d31336d4c8478500b2e0550690e0"
+   },
+   "mover_dados_modulo_temporada()": {
+    "dev": "4137c7372e634d6eb80ff08a2fcbd7a5fe25e59a5e3b42a842b65bab0c03cf66",
+    "producao": "4137c7372e634d6eb80ff08a2fcbd7a5fe25e59a5e3b42a842b65bab0c03cf66"
+   },
+   "mover_dados_modulo_time()": {
+    "dev": "68fa6e452680973c2306fde810600040e0c7478d12a12f348d6ee398d8449fb8",
+    "producao": "68fa6e452680973c2306fde810600040e0c7478d12a12f348d6ee398d8449fb8"
+   },
+   "mover_forca_jogador()": {
+    "dev": "5c733af3068cfe4b54b7dbd7fe22c7c1c23ca346b35cdf08cfe01bac1ea6d837",
+    "producao": "5c733af3068cfe4b54b7dbd7fe22c7c1c23ca346b35cdf08cfe01bac1ea6d837"
+   },
+   "participacao_publica(p_id integer)": {
+    "dev": "9db266b4a3825420288db8d70b91bfcb18c8101aa6988fd2c7601b90e6d32655",
+    "producao": "9db266b4a3825420288db8d70b91bfcb18c8101aa6988fd2c7601b90e6d32655"
+   },
+   "partida_publica(p_id integer)": {
+    "dev": "01f569060cb926792d4dd1646c814a5343bafe388f6b20b367dcea3c3b5db906",
+    "producao": "01f569060cb926792d4dd1646c814a5343bafe388f6b20b367dcea3c3b5db906"
+   },
+   "pode_modulo(p_id_time integer, p_modulo text, p_acao text)": {
+    "dev": "fbd018a0662395a924be28287c6dc62a49a44d0280de62b368e22617e5112b77",
+    "producao": "fbd018a0662395a924be28287c6dc62a49a44d0280de62b368e22617e5112b77"
+   },
+   "pode_modulo_encontro(p_id_encontro integer, p_modulo text, p_acao text)": {
+    "dev": "33dd605dd9b56a3998914225dc420da57f29f0b5464ad18267b268591b886740",
+    "producao": "33dd605dd9b56a3998914225dc420da57f29f0b5464ad18267b268591b886740"
+   },
+   "pode_modulo_partida(p_id_partida integer, p_modulo text, p_acao text)": {
+    "dev": "d9ced1bac9c4eda550363930e7962574303fad824241368e3d53e3dc10b88fdd",
+    "producao": "d9ced1bac9c4eda550363930e7962574303fad824241368e3d53e3dc10b88fdd"
+   },
+   "pode_modulo_temporada(p_id_temporada integer, p_modulo text, p_acao text)": {
+    "dev": "27c35bac2a08d8c0376bb1398c8fa37d16177c31ff134d0f790e9dfe8667594b",
+    "producao": "27c35bac2a08d8c0376bb1398c8fa37d16177c31ff134d0f790e9dfe8667594b"
+   },
+   "proteger_conta_demo()": {
+    "dev": "07ad5a1fdece32b81809efa371efa6f45203c2d854bf51a25a35bac4c929735f",
+    "producao": "07ad5a1fdece32b81809efa371efa6f45203c2d854bf51a25a35bac4c929735f"
+   },
+   "proteger_solicitacao_admin()": {
+    "dev": "c500c031bf1d26911a431f755136b5131cca34fbe363dff3e927e4a12dc98766",
+    "producao": "c500c031bf1d26911a431f755136b5131cca34fbe363dff3e927e4a12dc98766"
+   },
+   "proteger_time_modulo()": {
+    "dev": "f23b164902ea247c4cfdc39a84f8ce8d2ece430911e8ab019603daa583a5f9c7",
+    "producao": "f23b164902ea247c4cfdc39a84f8ce8d2ece430911e8ab019603daa583a5f9c7"
+   },
+   "proteger_vinculo_demo()": {
+    "dev": "41d89a9fda26013c1cf0b4a235dc16cd1c25dae3d65eee527e80c020f20ff380",
+    "producao": "41d89a9fda26013c1cf0b4a235dc16cd1c25dae3d65eee527e80c020f20ff380"
+   },
+   "reabrir_vendedor_evento(p_id_evento_vendedor integer)": {
+    "dev": "686f027f654e9ad5bb1e46edb3f9e3cf13ce21f216c46696e70f52893e39a7fc",
+    "producao": "686f027f654e9ad5bb1e46edb3f9e3cf13ce21f216c46696e70f52893e39a7fc"
+   },
+   "registrar_contato_email(p_user_id uuid, p_id_time integer, p_idempotencia text)": {
+    "dev": "287741fda298f53bec60a5faeca82246e82dc18ba491024f99624fdfd1b58142",
+    "producao": "287741fda298f53bec60a5faeca82246e82dc18ba491024f99624fdfd1b58142"
+   },
+   "registrar_tentativa_autocadastro(p_email text, p_ip text)": {
+    "dev": "e837f52feef7790106f5dda96b1990b35595969adeaa9e62d1a16724b3452ea1",
+    "producao": "e837f52feef7790106f5dda96b1990b35595969adeaa9e62d1a16724b3452ea1"
+   },
+   "remover_vendedor_evento(p_id_evento_vendedor integer)": {
+    "dev": "4db94f8b89c61e378f49ff4b707d36aff40155e4fe6f20714770194c71a4805c",
+    "producao": "4db94f8b89c61e378f49ff4b707d36aff40155e4fe6f20714770194c71a4805c"
+   },
+   "salvar_encontro_transacional(p_acao text, p_dados jsonb)": {
+    "dev": "2655429be42df57a2929a02c59d3da0bde1c3c25191a34262ed161ece5ace82d",
+    "producao": "2655429be42df57a2929a02c59d3da0bde1c3c25191a34262ed161ece5ace82d"
+   },
+   "salvar_evento(p_id_time integer, p_id_evento integer, p_dados jsonb, p_observacoes jsonb)": {
+    "dev": "7e0d869287aa46c6b07fd90b5336a94466ecbde53a987b66ad2d64ae585b759b",
+    "producao": "7e0d869287aa46c6b07fd90b5336a94466ecbde53a987b66ad2d64ae585b759b"
+   },
+   "salvar_mensalidade_caixa(p_id_time integer, p_id_jogador integer, p_mes integer, p_ano integer, p_status text, p_valor_esperado numeric, p_valor_pago numeric, p_data_pagamento date, p_observacoes text, p_nome_jogador text, p_registrado_por text)": {
+    "dev": "d2f4eaf31574895b0bc77bf3fd9fcdc29dc8799c7f717611815a3449b456c40c",
+    "producao": "d2f4eaf31574895b0bc77bf3fd9fcdc29dc8799c7f717611815a3449b456c40c"
+   },
+   "salvar_partida_gols(p_acao text, p_dados jsonb)": {
+    "dev": "98497408120cdc0fca1544b3494636efe13a6ac9ec10f15d3726615f8b845f88",
+    "producao": "98497408120cdc0fca1544b3494636efe13a6ac9ec10f15d3726615f8b845f88"
+   },
+   "salvar_reajuste_mensalidade(p_id_time integer, p_ano_inicio integer, p_mes_inicio integer, p_valor numeric)": {
+    "dev": "4db89a4328da4d82f572eb70fbf358282afc42924e2d47e5358660591d921e5a",
+    "producao": "4db89a4328da4d82f572eb70fbf358282afc42924e2d47e5358660591d921e5a"
+   },
+   "senha_provisoria_pendente()": {
+    "dev": "083d076a513131b553177ff5b2594ee3b374b2f98d45009087c52035ba70c438",
+    "producao": "083d076a513131b553177ff5b2594ee3b374b2f98d45009087c52035ba70c438"
+   },
+   "senha_provisoria_trocada()": {
+    "dev": "fb492ceeb9253d875ba42ba228de3199f3e29d57bb69d2dacbf04d3d30e44712",
+    "producao": "fb492ceeb9253d875ba42ba228de3199f3e29d57bb69d2dacbf04d3d30e44712"
+   },
+   "storage_pode_escrever(p_bucket text, p_name text)": {
+    "dev": "753c75557399f20f6801fd6ee0b3c69f764551800e487526a9898a39e5a18be1",
+    "producao": "753c75557399f20f6801fd6ee0b3c69f764551800e487526a9898a39e5a18be1"
+   },
+   "tem_acesso_time(p_id_time integer)": {
+    "dev": "09be717551672e2415c9f07372f226ccb5555d6197207a55707097c14aca9469",
+    "producao": "09be717551672e2415c9f07372f226ccb5555d6197207a55707097c14aca9469"
+   },
+   "temporada_publica(p_id integer)": {
+    "dev": "25eaec9550826619312290e317a033f41be2b94b12d00fb0825dc5b93ef2e7b0",
+    "producao": "25eaec9550826619312290e317a033f41be2b94b12d00fb0825dc5b93ef2e7b0"
+   },
+   "temporadas_admin(p_id_time integer)": {
+    "dev": "2b572035ec8e72d3940f31014b20108ec3be1b52477054f78cc996719a0449e0",
+    "producao": "2b572035ec8e72d3940f31014b20108ec3be1b52477054f78cc996719a0449e0"
+   },
+   "tenant_de(p_modo text, p_id integer)": {
+    "dev": "6eb7483f3b6d2cfb0a3f3d0047d4cd7b331d63e709fac233b9d88678fe0043aa",
+    "producao": "6eb7483f3b6d2cfb0a3f3d0047d4cd7b331d63e709fac233b9d88678fe0043aa"
+   },
+   "time_admin(p_id_time integer)": {
+    "dev": "91018b87a2fbee68837de0ee7281f64cf4d210b08674bbf5bc19253917ca0b42",
+    "producao": "91018b87a2fbee68837de0ee7281f64cf4d210b08674bbf5bc19253917ca0b42"
+   },
+   "times_super_resumo()": {
+    "dev": "590ce8669cdd8d58c9e914e86f0a906d35a32e65823681c995e1ef959e37a8a8",
+    "producao": "590ce8669cdd8d58c9e914e86f0a906d35a32e65823681c995e1ef959e37a8a8"
+   },
+   "totais_mensalidade_sistema(p_mes integer, p_ano integer)": {
+    "dev": "9db943ee1962aea1a30ef0d706fcbddc5c1e017f4e07c04230451d106b400aae",
+    "producao": "9db943ee1962aea1a30ef0d706fcbddc5c1e017f4e07c04230451d106b400aae"
+   },
+   "trg_evento_encerrado()": {
+    "dev": "7448ce910e74052ba6972b50b5ebc20ca055c493a041c3556f71260c52c65ded",
+    "producao": "7448ce910e74052ba6972b50b5ebc20ca055c493a041c3556f71260c52c65ded"
+   },
+   "trg_mov_evento_encerrado()": {
+    "dev": "b87bd368a07831b79ef8894b6b5bf18b10a292ea1917e7f2d4c7375ca363a6b7",
+    "producao": "b87bd368a07831b79ef8894b6b5bf18b10a292ea1917e7f2d4c7375ca363a6b7"
+   },
+   "trg_vendedor_evento_encerrado()": {
+    "dev": "85c7fe4f4ef5a320992d6c6d0097d668182191d40c9e5c2d9995c211c21ab9ab",
+    "producao": "85c7fe4f4ef5a320992d6c6d0097d668182191d40c9e5c2d9995c211c21ab9ab"
+   },
+   "tx_acertar_vendedor(p_id_vendedor integer, p_observacao text)": {
+    "dev": "0950304cdfad4a24b854651cb40595ca0a5682ff91230e23bf924c9bfd8d19ca",
+    "producao": "0950304cdfad4a24b854651cb40595ca0a5682ff91230e23bf924c9bfd8d19ca"
+   },
+   "tx_exigir_modulo(p_id_time integer, p_modulo text)": {
+    "dev": "af2f6c06a3e871cf9945b65383b29da39bbc98a6c43b3aa69f5d3825b3bd1d6e",
+    "producao": "af2f6c06a3e871cf9945b65383b29da39bbc98a6c43b3aa69f5d3825b3bd1d6e"
+   },
+   "tx_linhas(p_linhas jsonb)": {
+    "dev": "e65976ab4a56dbbd8ddaec4b7e5881673372760506d388f7d92a2704a9fd39e1",
+    "producao": "e65976ab4a56dbbd8ddaec4b7e5881673372760506d388f7d92a2704a9fd39e1"
+   },
+   "tx_tenant_ok(p_id_time_ref integer, p_id_time integer)": {
+    "dev": "270b3e6bbe85ee848945a869f57f66c26df82a5ab5e06b6cf3695ff9a17c0f0c",
+    "producao": "270b3e6bbe85ee848945a869f57f66c26df82a5ab5e06b6cf3695ff9a17c0f0c"
+   },
+   "tx_tipo_venda_cartoes(p_id_time integer)": {
+    "dev": "e7110efbcca8d4e479414a0a485b27a4e1037774bd414e799df209cfaa6e30ea",
+    "producao": "e7110efbcca8d4e479414a0a485b27a4e1037774bd414e799df209cfaa6e30ea"
+   },
+   "validar_craque_tenant()": {
+    "dev": "2a4750cddac82f576c83881d0b49d8dd4d11a0bc340f06fa015cef028380d55c",
+    "producao": "2a4750cddac82f576c83881d0b49d8dd4d11a0bc340f06fa015cef028380d55c"
+   },
+   "validar_link_tenant()": {
+    "dev": "cb98db13e93bf32abaab90550ad2358cc6bd80b0c672e6bc0a893bd2da3b2a09",
+    "producao": "cb98db13e93bf32abaab90550ad2358cc6bd80b0c672e6bc0a893bd2da3b2a09"
+   },
+   "validar_tenant()": {
+    "dev": "b83bfc67cfebd347f837e90fb6a86f89db9d69c5ef10d8ac3863f6b89cddeb70",
+    "producao": "b83bfc67cfebd347f837e90fb6a86f89db9d69c5ef10d8ac3863f6b89cddeb70"
+   },
+   "vincular_admin_time(p_email text, p_id_time integer, p_role text)": {
+    "dev": "4f79ca8114f02d04820f0042dc9fd0a9479e309c8de48d57e9d5899b6c3ea075",
+    "producao": "4f79ca8114f02d04820f0042dc9fd0a9479e309c8de48d57e9d5899b6c3ea075"
+   }
+  },
+  "policies": {
+   "public.adversario.del_time": {
+    "dev": "87f03a7a7a7373fa7737bb630092fa2e5e119d32fc58b1a6e1970533d08dae3b",
+    "producao": "87f03a7a7a7373fa7737bb630092fa2e5e119d32fc58b1a6e1970533d08dae3b"
+   },
+   "public.adversario.ins_time": {
+    "dev": "ff56438077b30128abc2743f9755dc153deae6950190fdadfcf4a8a1452d475b",
+    "producao": "ff56438077b30128abc2743f9755dc153deae6950190fdadfcf4a8a1452d475b"
+   },
+   "public.adversario.sel_adversario_pub": {
+    "dev": "fea0c43cdfb96543b3c31d04068fb931da5e07241e4a6b17a3ae7e4a16c487d2",
+    "producao": "fea0c43cdfb96543b3c31d04068fb931da5e07241e4a6b17a3ae7e4a16c487d2"
+   },
+   "public.adversario.upd_time": {
+    "dev": "692d874e5f1244299125f2f091601931f2b0432f7435eddfce1bb8d06b2616ec",
+    "producao": "692d874e5f1244299125f2f091601931f2b0432f7435eddfce1bb8d06b2616ec"
+   },
+   "public.adversario_dados_modulo.sel_modulo": {
+    "dev": "efe923bae9e3d719fae171cee6b3278e8b189cc48eca01c10884fbc74f1f1801",
+    "producao": "efe923bae9e3d719fae171cee6b3278e8b189cc48eca01c10884fbc74f1f1801"
+   },
+   "public.avaliacao.aval_insert": {
+    "dev": "4a2cf01a20828ea5866d7624ac9ea18d4ba6513ac5f265d870aa83c94a5316b8",
+    "producao": "4a2cf01a20828ea5866d7624ac9ea18d4ba6513ac5f265d870aa83c94a5316b8"
+   },
+   "public.avaliacao.aval_leitura_propria": {
+    "dev": "c475fe38aa8e3e03531ad06bf8d0bd9547b2180e9be0e2b97a43848d4f9c8944",
+    "producao": "c475fe38aa8e3e03531ad06bf8d0bd9547b2180e9be0e2b97a43848d4f9c8944"
+   },
+   "public.avaliacao.aval_leitura_super": {
+    "dev": "aac3526abef3391d34a7078eef88a0abb477bc6de0e892249d8fa3353539d9aa",
+    "producao": "aac3526abef3391d34a7078eef88a0abb477bc6de0e892249d8fa3353539d9aa"
+   },
+   "public.avaliacao.aval_update_super": {
+    "dev": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db",
+    "producao": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db"
+   },
+   "public.campo.del_time": {
+    "dev": "eb96ad963352e1c099adbe26876418e536f218a42b316120704068b6114827a6",
+    "producao": "eb96ad963352e1c099adbe26876418e536f218a42b316120704068b6114827a6"
+   },
+   "public.campo.ins_time": {
+    "dev": "a0d6fba8180dd02eb574ae68a79ddbb2f42d72500a417f760476ffa3fa5906d7",
+    "producao": "a0d6fba8180dd02eb574ae68a79ddbb2f42d72500a417f760476ffa3fa5906d7"
+   },
+   "public.campo.sel_campo_pub": {
+    "dev": "8a21dfc2da288b892ccb9db12ffd0054aeeb2a4f32461e1e3e9373cbca8b4188",
+    "producao": "8a21dfc2da288b892ccb9db12ffd0054aeeb2a4f32461e1e3e9373cbca8b4188"
+   },
+   "public.campo.upd_time": {
+    "dev": "f8af89ee775eea681fa00d1542af062a91ad68e235ab952e8ba98192733a17b8",
+    "producao": "f8af89ee775eea681fa00d1542af062a91ad68e235ab952e8ba98192733a17b8"
+   },
+   "public.cidade.del_super": {
+    "dev": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e",
+    "producao": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e"
+   },
+   "public.cidade.ins_super": {
+    "dev": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c",
+    "producao": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c"
+   },
+   "public.cidade.sel_publico": {
+    "dev": "5bae44aaf2a264de84499fc6b6fc8430ca75936452c2403eef956a19ef94b826",
+    "producao": "5bae44aaf2a264de84499fc6b6fc8430ca75936452c2403eef956a19ef94b826"
+   },
+   "public.cidade.upd_super": {
+    "dev": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db",
+    "producao": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db"
+   },
+   "public.config_sistema.del_time": {
+    "dev": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e",
+    "producao": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e"
+   },
+   "public.config_sistema.ins_time": {
+    "dev": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c",
+    "producao": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c"
+   },
+   "public.config_sistema.sel_config_sistema": {
+    "dev": "b0a0a8d6a3ee415d83f76e26313d5551f517d532e3207307bfdf159c100a2291",
+    "producao": "b0a0a8d6a3ee415d83f76e26313d5551f517d532e3207307bfdf159c100a2291"
+   },
+   "public.config_sistema.upd_time": {
+    "dev": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db",
+    "producao": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db"
+   },
+   "public.confirmacao_presenca.del_time": {
+    "dev": "a6229537c9e9660d8a9e3b1df432eb1673f094a1acb43d481f8509354f677c88",
+    "producao": "a6229537c9e9660d8a9e3b1df432eb1673f094a1acb43d481f8509354f677c88"
+   },
+   "public.confirmacao_presenca.ins_time": {
+    "dev": "8cee8be6b3f049f6cb9822169a3ba42552ac7ac48c8e0854c8078db63edbdd93",
+    "producao": "8cee8be6b3f049f6cb9822169a3ba42552ac7ac48c8e0854c8078db63edbdd93"
+   },
+   "public.confirmacao_presenca.sel_modulo": {
+    "dev": "6ed6bafce866cc5c0f30ae16d197a4e9eecfea1d70ddc39240c702a03c9a028a",
+    "producao": "6ed6bafce866cc5c0f30ae16d197a4e9eecfea1d70ddc39240c702a03c9a028a"
+   },
+   "public.confirmacao_presenca.upd_time": {
+    "dev": "dd21739ad467a2a3f6cf9ddc315b97b858133f20c3214743756486b3c487edda",
+    "producao": "dd21739ad467a2a3f6cf9ddc315b97b858133f20c3214743756486b3c487edda"
+   },
+   "public.encontro.del_time": {
+    "dev": "27b6b048163aa5bd1e2cc82f95a828640f27b4b990d27a4d403dc68342407ed6",
+    "producao": "27b6b048163aa5bd1e2cc82f95a828640f27b4b990d27a4d403dc68342407ed6"
+   },
+   "public.encontro.ins_time": {
+    "dev": "051ca114aae542d9408f41e5054ee39efc2caf0d9af5cd26ef3e790b5f169431",
+    "producao": "051ca114aae542d9408f41e5054ee39efc2caf0d9af5cd26ef3e790b5f169431"
+   },
+   "public.encontro.sel_encontro_pub": {
+    "dev": "d9c79372c1320804bead94ffef472a8a58ce1e13b9c8623cfa31af4e7cdc70db",
+    "producao": "d9c79372c1320804bead94ffef472a8a58ce1e13b9c8623cfa31af4e7cdc70db"
+   },
+   "public.encontro.upd_time": {
+    "dev": "553381cc87c16db6b44512670e0362b51c42e67eb0fd49dd335eeecc1909cf14",
+    "producao": "553381cc87c16db6b44512670e0362b51c42e67eb0fd49dd335eeecc1909cf14"
+   },
+   "public.encontro_jogo.del_time": {
+    "dev": "135a74484348c532d5cc2f4ebc7becfb2c9513b632bdc61e1df9da45e64c5adf",
+    "producao": "135a74484348c532d5cc2f4ebc7becfb2c9513b632bdc61e1df9da45e64c5adf"
+   },
+   "public.encontro_jogo.ins_time": {
+    "dev": "0ccddc02028e01934469ad4349705ab3392eb639c27defbc8c9384927d68c781",
+    "producao": "0ccddc02028e01934469ad4349705ab3392eb639c27defbc8c9384927d68c781"
+   },
+   "public.encontro_jogo.sel_encontro_jogo_pub": {
+    "dev": "f402f5df4223025c1824e1150cccde7b2c8724f7fc5b815f30871f451eeb104f",
+    "producao": "f402f5df4223025c1824e1150cccde7b2c8724f7fc5b815f30871f451eeb104f"
+   },
+   "public.encontro_jogo.upd_time": {
+    "dev": "1bf6f2044b6b4df2685d6463316c63f7287f8c6e68f22e3ee7f7309dab34ee3e",
+    "producao": "1bf6f2044b6b4df2685d6463316c63f7287f8c6e68f22e3ee7f7309dab34ee3e"
+   },
+   "public.encontro_participacao.del_time": {
+    "dev": "135a74484348c532d5cc2f4ebc7becfb2c9513b632bdc61e1df9da45e64c5adf",
+    "producao": "135a74484348c532d5cc2f4ebc7becfb2c9513b632bdc61e1df9da45e64c5adf"
+   },
+   "public.encontro_participacao.ins_time": {
+    "dev": "0ccddc02028e01934469ad4349705ab3392eb639c27defbc8c9384927d68c781",
+    "producao": "0ccddc02028e01934469ad4349705ab3392eb639c27defbc8c9384927d68c781"
+   },
+   "public.encontro_participacao.sel_encontro_part_pub": {
+    "dev": "f402f5df4223025c1824e1150cccde7b2c8724f7fc5b815f30871f451eeb104f",
+    "producao": "f402f5df4223025c1824e1150cccde7b2c8724f7fc5b815f30871f451eeb104f"
+   },
+   "public.encontro_participacao.upd_time": {
+    "dev": "1bf6f2044b6b4df2685d6463316c63f7287f8c6e68f22e3ee7f7309dab34ee3e",
+    "producao": "1bf6f2044b6b4df2685d6463316c63f7287f8c6e68f22e3ee7f7309dab34ee3e"
+   },
+   "public.evento.del_time": {
+    "dev": "5bf524872c882bfa4044848d14a7090b4aaa384cc6fda50e2fe4fd4fd4f3b4e0",
+    "producao": "5bf524872c882bfa4044848d14a7090b4aaa384cc6fda50e2fe4fd4fd4f3b4e0"
+   },
+   "public.evento.ins_time": {
+    "dev": "5debd958acca14abe10b4e0966b6041d7bb829af9910cd6241a56f9f88b4c929",
+    "producao": "5debd958acca14abe10b4e0966b6041d7bb829af9910cd6241a56f9f88b4c929"
+   },
+   "public.evento.sel_modulo": {
+    "dev": "e7fadde757585d4d95af64b6da894d36208c459aaa292956e2bca8c46be4d671",
+    "producao": "e7fadde757585d4d95af64b6da894d36208c459aaa292956e2bca8c46be4d671"
+   },
+   "public.evento.upd_time": {
+    "dev": "b8ba3543ebfe1f7b017e8480111d1a064aba927c1b0735139e96f58e4b0159b0",
+    "producao": "b8ba3543ebfe1f7b017e8480111d1a064aba927c1b0735139e96f58e4b0159b0"
+   },
+   "public.evento_vendedor.del_time": {
+    "dev": "5bf524872c882bfa4044848d14a7090b4aaa384cc6fda50e2fe4fd4fd4f3b4e0",
+    "producao": "5bf524872c882bfa4044848d14a7090b4aaa384cc6fda50e2fe4fd4fd4f3b4e0"
+   },
+   "public.evento_vendedor.ins_time": {
+    "dev": "5debd958acca14abe10b4e0966b6041d7bb829af9910cd6241a56f9f88b4c929",
+    "producao": "5debd958acca14abe10b4e0966b6041d7bb829af9910cd6241a56f9f88b4c929"
+   },
+   "public.evento_vendedor.sel_modulo": {
+    "dev": "e7fadde757585d4d95af64b6da894d36208c459aaa292956e2bca8c46be4d671",
+    "producao": "e7fadde757585d4d95af64b6da894d36208c459aaa292956e2bca8c46be4d671"
+   },
+   "public.evento_vendedor.upd_time": {
+    "dev": "b8ba3543ebfe1f7b017e8480111d1a064aba927c1b0735139e96f58e4b0159b0",
+    "producao": "b8ba3543ebfe1f7b017e8480111d1a064aba927c1b0735139e96f58e4b0159b0"
+   },
+   "public.gol.del_time": {
+    "dev": "2721614f862111a8ddfe2d31766a3025366606558cc23d0000835e5fd9cbe07b",
+    "producao": "2721614f862111a8ddfe2d31766a3025366606558cc23d0000835e5fd9cbe07b"
+   },
+   "public.gol.ins_time": {
+    "dev": "a5f5aee8f5d913d5d4ae3bc982044a0a5b9e87f18a527771048335d32febbf5e",
+    "producao": "a5f5aee8f5d913d5d4ae3bc982044a0a5b9e87f18a527771048335d32febbf5e"
+   },
+   "public.gol.sel_gol_pub": {
+    "dev": "62fb32afbd399bb7e7b697be747f393d5e2df73393e4f247624a684547b17263",
+    "producao": "62fb32afbd399bb7e7b697be747f393d5e2df73393e4f247624a684547b17263"
+   },
+   "public.gol.upd_time": {
+    "dev": "3530c6941e398d8f46364243620341a98b801c64e62e1a40a7d1d8d68945cd76",
+    "producao": "3530c6941e398d8f46364243620341a98b801c64e62e1a40a7d1d8d68945cd76"
+   },
+   "public.jogador.del_time": {
+    "dev": "ff8b67150a87bed3d1012d00e274bd68fa8189b994350b932ff4044706f17e76",
+    "producao": "ff8b67150a87bed3d1012d00e274bd68fa8189b994350b932ff4044706f17e76"
+   },
+   "public.jogador.ins_time": {
+    "dev": "b596ab85fdbcbffff4643376c30c28a942e5f2d071ae428c621f17c9728f7251",
+    "producao": "b596ab85fdbcbffff4643376c30c28a942e5f2d071ae428c621f17c9728f7251"
+   },
+   "public.jogador.sel_jogador_pub": {
+    "dev": "c5c50b9090a574733d35661dcd0c3beeb762ba75d7d03a3733cdd4e6114d4b67",
+    "producao": "c5c50b9090a574733d35661dcd0c3beeb762ba75d7d03a3733cdd4e6114d4b67"
+   },
+   "public.jogador.upd_time": {
+    "dev": "48ee5b499e5f183d6330d8d59c791d602afd0b537d05255d12038178eb917aaf",
+    "producao": "48ee5b499e5f183d6330d8d59c791d602afd0b537d05255d12038178eb917aaf"
+   },
+   "public.jogador_contato.del_jogador_contato": {
+    "dev": "442c4f67fa565227774ac664b2cd2eeec9290dae96dfa0de017d47f6ceaf7c6d",
+    "producao": "442c4f67fa565227774ac664b2cd2eeec9290dae96dfa0de017d47f6ceaf7c6d"
+   },
+   "public.jogador_contato.ins_jogador_contato": {
+    "dev": "664e5be0edaf141a2aa9f702d0b029e55436e9f56d9abfdde75d41cd2b3f842f",
+    "producao": "664e5be0edaf141a2aa9f702d0b029e55436e9f56d9abfdde75d41cd2b3f842f"
+   },
+   "public.jogador_contato.sel_jogador_contato": {
+    "dev": "7c22bc31c638068bd03fb65eb7e36d13d384a3eac06baf648f57673329ec1e67",
+    "producao": "7c22bc31c638068bd03fb65eb7e36d13d384a3eac06baf648f57673329ec1e67"
+   },
+   "public.jogador_contato.upd_jogador_contato": {
+    "dev": "bb86f423b2d9b8a4f800db7911fc98162deb1deac24b2e7a907ae16e02970bcb",
+    "producao": "bb86f423b2d9b8a4f800db7911fc98162deb1deac24b2e7a907ae16e02970bcb"
+   },
+   "public.jogador_dados_privados.del_jogador_dados_privados": {
+    "dev": "442c4f67fa565227774ac664b2cd2eeec9290dae96dfa0de017d47f6ceaf7c6d",
+    "producao": "442c4f67fa565227774ac664b2cd2eeec9290dae96dfa0de017d47f6ceaf7c6d"
+   },
+   "public.jogador_dados_privados.ins_jogador_dados_privados": {
+    "dev": "788c860bde7bcbc54c56aac6e9060cdf2be8a848ef0f320587c1c9dc79d3bcfa",
+    "producao": "788c860bde7bcbc54c56aac6e9060cdf2be8a848ef0f320587c1c9dc79d3bcfa"
+   },
+   "public.jogador_dados_privados.sel_jogador_dados_privados": {
+    "dev": "2294a0d128b6127deed9842b32145ad68b369901c389a3f002597aced4f1c616",
+    "producao": "2294a0d128b6127deed9842b32145ad68b369901c389a3f002597aced4f1c616"
+   },
+   "public.jogador_dados_privados.upd_jogador_dados_privados": {
+    "dev": "d0538b78c73fbe4bf1786a92d210b4ee286c3fbff7454c082c7025877641d348",
+    "producao": "d0538b78c73fbe4bf1786a92d210b4ee286c3fbff7454c082c7025877641d348"
+   },
+   "public.jogador_forca_modulo.sel_modulo": {
+    "dev": "e1ce33d2c5b484b64c38b9172f1e9299a5517585eb6d6fbf0e9fea20dbfa6ee1",
+    "producao": "e1ce33d2c5b484b64c38b9172f1e9299a5517585eb6d6fbf0e9fea20dbfa6ee1"
+   },
+   "public.jogador_mensalidade_vigencia.del_time": {
+    "dev": "ff8b67150a87bed3d1012d00e274bd68fa8189b994350b932ff4044706f17e76",
+    "producao": "ff8b67150a87bed3d1012d00e274bd68fa8189b994350b932ff4044706f17e76"
+   },
+   "public.jogador_mensalidade_vigencia.ins_time": {
+    "dev": "b596ab85fdbcbffff4643376c30c28a942e5f2d071ae428c621f17c9728f7251",
+    "producao": "b596ab85fdbcbffff4643376c30c28a942e5f2d071ae428c621f17c9728f7251"
+   },
+   "public.jogador_mensalidade_vigencia.sel_modulo": {
+    "dev": "178434ea3fd3d773bcd90545ed7d8999ee5ccd535cb7e0139cca9bbb716f57e0",
+    "producao": "178434ea3fd3d773bcd90545ed7d8999ee5ccd535cb7e0139cca9bbb716f57e0"
+   },
+   "public.jogador_mensalidade_vigencia.upd_time": {
+    "dev": "48ee5b499e5f183d6330d8d59c791d602afd0b537d05255d12038178eb917aaf",
+    "producao": "48ee5b499e5f183d6330d8d59c791d602afd0b537d05255d12038178eb917aaf"
+   },
+   "public.link_confirmacao.del_time": {
+    "dev": "d85ef0ba4570dffa04616120c363bf03bd4d10824c5d0e648ccb08eb65a8e7d6",
+    "producao": "d85ef0ba4570dffa04616120c363bf03bd4d10824c5d0e648ccb08eb65a8e7d6"
+   },
+   "public.link_confirmacao.ins_time": {
+    "dev": "66291950d7ada87923dd0eaf1ee0332d474696b75b24c410c54924ea19549cfa",
+    "producao": "66291950d7ada87923dd0eaf1ee0332d474696b75b24c410c54924ea19549cfa"
+   },
+   "public.link_confirmacao.sel_editor": {
+    "dev": "7d71d17ebec5d038def7abccdebab1255dfd868b048313df9df4b32c1c4ab473",
+    "producao": "7d71d17ebec5d038def7abccdebab1255dfd868b048313df9df4b32c1c4ab473"
+   },
+   "public.link_confirmacao.upd_time": {
+    "dev": "6f11113bdb79fa024329c6c744d2ae38cf93f2441fd38b8596f6235f8436aa77",
+    "producao": "6f11113bdb79fa024329c6c744d2ae38cf93f2441fd38b8596f6235f8436aa77"
+   },
+   "public.link_craque.del_time": {
+    "dev": "431fdb81766551e6d888dd4844f6127bdb355442464e3aed955dd6e05ba71bac",
+    "producao": "431fdb81766551e6d888dd4844f6127bdb355442464e3aed955dd6e05ba71bac"
+   },
+   "public.link_craque.ins_time": {
+    "dev": "77421cd9209b6dec0e7baa3905106203092990d7acf9b57cb5419c81afe5ac33",
+    "producao": "77421cd9209b6dec0e7baa3905106203092990d7acf9b57cb5419c81afe5ac33"
+   },
+   "public.link_craque.sel_editor": {
+    "dev": "8d8f1182fed0c0119f84037e03e319b0f9fffb33f92628a199e759fff76ac9d2",
+    "producao": "8d8f1182fed0c0119f84037e03e319b0f9fffb33f92628a199e759fff76ac9d2"
+   },
+   "public.link_craque.upd_time": {
+    "dev": "50dc52c5af4ab2dabeb0f3094cf9179f2b7d5dd64b2d1abf2f5c6fcea8c9a72b",
+    "producao": "50dc52c5af4ab2dabeb0f3094cf9179f2b7d5dd64b2d1abf2f5c6fcea8c9a72b"
+   },
+   "public.log_acao.sel_log_acao_super": {
+    "dev": "f6325342d4d59a83b9a7651ce45ebbc6ac67526280bf6ed700be6515eb64ac53",
+    "producao": "f6325342d4d59a83b9a7651ce45ebbc6ac67526280bf6ed700be6515eb64ac53"
+   },
+   "public.log_erro.log_erro_delete": {
+    "dev": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e",
+    "producao": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e"
+   },
+   "public.log_erro.log_erro_insert": {
+    "dev": "99045a59bcbbbdfd2bd5d487c16321f9c4f779c09c6f9a10f1f15323f4924ac8",
+    "producao": "99045a59bcbbbdfd2bd5d487c16321f9c4f779c09c6f9a10f1f15323f4924ac8"
+   },
+   "public.log_erro.log_erro_select": {
+    "dev": "aac3526abef3391d34a7078eef88a0abb477bc6de0e892249d8fa3353539d9aa",
+    "producao": "aac3526abef3391d34a7078eef88a0abb477bc6de0e892249d8fa3353539d9aa"
+   },
+   "public.log_erro.log_erro_update": {
+    "dev": "572b06d764c19f5dc6f96d54bf1fcced4f30a8f3f260857ca2b00be03db79e70",
+    "producao": "572b06d764c19f5dc6f96d54bf1fcced4f30a8f3f260857ca2b00be03db79e70"
+   },
+   "public.mensalidade.del_time": {
+    "dev": "73060707cf661f54fa0f882c21879142f266d493de44772ae450a5157a7debec",
+    "producao": "73060707cf661f54fa0f882c21879142f266d493de44772ae450a5157a7debec"
+   },
+   "public.mensalidade.ins_time": {
+    "dev": "39f15a0ad48b9cf1c273c3f9b697ee168920ec19ed765bf1f1aea272bd693c84",
+    "producao": "39f15a0ad48b9cf1c273c3f9b697ee168920ec19ed765bf1f1aea272bd693c84"
+   },
+   "public.mensalidade.sel_modulo": {
+    "dev": "e51649942e31758c1011d87f381084aeefce9f096546f58da3072df6e2059bae",
+    "producao": "e51649942e31758c1011d87f381084aeefce9f096546f58da3072df6e2059bae"
+   },
+   "public.mensalidade.upd_time": {
+    "dev": "c2b18cd9e4e1162ea77f0582900fe18f2673d9c3bf3012daa5c3095157f5dc4e",
+    "producao": "c2b18cd9e4e1162ea77f0582900fe18f2673d9c3bf3012daa5c3095157f5dc4e"
+   },
+   "public.mensalidade_time.del_time": {
+    "dev": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e",
+    "producao": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e"
+   },
+   "public.mensalidade_time.ins_time": {
+    "dev": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c",
+    "producao": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c"
+   },
+   "public.mensalidade_time.sel_super": {
+    "dev": "aac3526abef3391d34a7078eef88a0abb477bc6de0e892249d8fa3353539d9aa",
+    "producao": "aac3526abef3391d34a7078eef88a0abb477bc6de0e892249d8fa3353539d9aa"
+   },
+   "public.mensalidade_time.upd_time": {
+    "dev": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db",
+    "producao": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db"
+   },
+   "public.mensalidade_vigencia.del_time": {
+    "dev": "75626d9b2c66f717eee7519c3dfd94670b5ce9ef9e302c30d58e03868a203815",
+    "producao": "75626d9b2c66f717eee7519c3dfd94670b5ce9ef9e302c30d58e03868a203815"
+   },
+   "public.mensalidade_vigencia.ins_time": {
+    "dev": "f8300884703244cff12deef18424da81b2f39bbf5a67533d6faeb83b1eac84cc",
+    "producao": "f8300884703244cff12deef18424da81b2f39bbf5a67533d6faeb83b1eac84cc"
+   },
+   "public.mensalidade_vigencia.sel_modulo": {
+    "dev": "98b18acfcaf3b73b00a95c26f480eb7cadab8b4125c642795cd68138b0c2a366",
+    "producao": "98b18acfcaf3b73b00a95c26f480eb7cadab8b4125c642795cd68138b0c2a366"
+   },
+   "public.mensalidade_vigencia.upd_time": {
+    "dev": "5b15c5e9f9f2fe2dfdd90e6a421593d4c379dbe1c873d96d810ead0dc739aa64",
+    "producao": "5b15c5e9f9f2fe2dfdd90e6a421593d4c379dbe1c873d96d810ead0dc739aa64"
+   },
+   "public.movimento_caixa.del_time": {
+    "dev": "230039366f85e034dea5f7f26261c491b21153bf122d054d77f90e5d4b12c153",
+    "producao": "230039366f85e034dea5f7f26261c491b21153bf122d054d77f90e5d4b12c153"
+   },
+   "public.movimento_caixa.ins_time": {
+    "dev": "6ca6c573715b54c2f60145140a0c8eb9d0b12b32fa7d0aad6059dd7f14696f81",
+    "producao": "6ca6c573715b54c2f60145140a0c8eb9d0b12b32fa7d0aad6059dd7f14696f81"
+   },
+   "public.movimento_caixa.sel_modulo": {
+    "dev": "f68dd783b0e480c69962c8f7afc47eb276921d98d136bf3a054f12a05906ea37",
+    "producao": "f68dd783b0e480c69962c8f7afc47eb276921d98d136bf3a054f12a05906ea37"
+   },
+   "public.movimento_caixa.upd_time": {
+    "dev": "1396f26b773a5f5b7aa2a206408cc87a1b31d71e14f40be661e4d1427eba558a",
+    "producao": "1396f26b773a5f5b7aa2a206408cc87a1b31d71e14f40be661e4d1427eba558a"
+   },
+   "public.participacao.del_time": {
+    "dev": "e5aa297408cd99621985ae8e813d6aa5a549dd0349ad657e83cb5b6def6bdbbe",
+    "producao": "e5aa297408cd99621985ae8e813d6aa5a549dd0349ad657e83cb5b6def6bdbbe"
+   },
+   "public.participacao.ins_time": {
+    "dev": "1e495970a5fedb4fbd1aae2865abfee7f017416405052d8a3df30c2eb0a020f7",
+    "producao": "1e495970a5fedb4fbd1aae2865abfee7f017416405052d8a3df30c2eb0a020f7"
+   },
+   "public.participacao.sel_participacao_pub": {
+    "dev": "f1f3f89adb0ccbf1ac5680621d93ad5586d5d6e32526e70060f74276291ed4c5",
+    "producao": "f1f3f89adb0ccbf1ac5680621d93ad5586d5d6e32526e70060f74276291ed4c5"
+   },
+   "public.participacao.upd_time": {
+    "dev": "65b4a5328ce4aeab7e6c3b83f5e4246d78b50314671113400b925434e3de0f2e",
+    "producao": "65b4a5328ce4aeab7e6c3b83f5e4246d78b50314671113400b925434e3de0f2e"
+   },
+   "public.partida.del_time": {
+    "dev": "27b6b048163aa5bd1e2cc82f95a828640f27b4b990d27a4d403dc68342407ed6",
+    "producao": "27b6b048163aa5bd1e2cc82f95a828640f27b4b990d27a4d403dc68342407ed6"
+   },
+   "public.partida.ins_time": {
+    "dev": "051ca114aae542d9408f41e5054ee39efc2caf0d9af5cd26ef3e790b5f169431",
+    "producao": "051ca114aae542d9408f41e5054ee39efc2caf0d9af5cd26ef3e790b5f169431"
+   },
+   "public.partida.sel_partida_pub": {
+    "dev": "d9c79372c1320804bead94ffef472a8a58ce1e13b9c8623cfa31af4e7cdc70db",
+    "producao": "d9c79372c1320804bead94ffef472a8a58ce1e13b9c8623cfa31af4e7cdc70db"
+   },
+   "public.partida.upd_time": {
+    "dev": "553381cc87c16db6b44512670e0362b51c42e67eb0fd49dd335eeecc1909cf14",
+    "producao": "553381cc87c16db6b44512670e0362b51c42e67eb0fd49dd335eeecc1909cf14"
+   },
+   "public.posicao.del_super": {
+    "dev": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e",
+    "producao": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e"
+   },
+   "public.posicao.ins_super": {
+    "dev": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c",
+    "producao": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c"
+   },
+   "public.posicao.sel_publico": {
+    "dev": "5bae44aaf2a264de84499fc6b6fc8430ca75936452c2403eef956a19ef94b826",
+    "producao": "5bae44aaf2a264de84499fc6b6fc8430ca75936452c2403eef956a19ef94b826"
+   },
+   "public.posicao.upd_super": {
+    "dev": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db",
+    "producao": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db"
+   },
+   "public.premiacao_config.del_time": {
+    "dev": "8f1c8af80ee4b9cbf0c45b4be2e7c10bf991d7c04f587e113e4ace7cd6acdfbf",
+    "producao": "8f1c8af80ee4b9cbf0c45b4be2e7c10bf991d7c04f587e113e4ace7cd6acdfbf"
+   },
+   "public.premiacao_config.ins_time": {
+    "dev": "3cf76880b39947daa79c7d90bb8729880432c44d61878730a6834d46969b1788",
+    "producao": "3cf76880b39947daa79c7d90bb8729880432c44d61878730a6834d46969b1788"
+   },
+   "public.premiacao_config.sel_modulo": {
+    "dev": "f0b482ddd6eda1d43bf7423edc5c3cd3b6ac4c3b55e5ebc7d1dc9d0f406804bc",
+    "producao": "f0b482ddd6eda1d43bf7423edc5c3cd3b6ac4c3b55e5ebc7d1dc9d0f406804bc"
+   },
+   "public.premiacao_config.upd_time": {
+    "dev": "0a45c641cfdbb615f5d4e6f4b5a13ac549a7777c859389abf623c2fc8f4235f0",
+    "producao": "0a45c641cfdbb615f5d4e6f4b5a13ac549a7777c859389abf623c2fc8f4235f0"
+   },
+   "public.solicitacao_admin.solic_admin_delete": {
+    "dev": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e",
+    "producao": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e"
+   },
+   "public.solicitacao_admin.solic_admin_insert": {
+    "dev": "a0659f7796ddf26fa6e60c6ea360eed577005bdc3ebd6cf3fc65dbd7e8be9d8b",
+    "producao": "a0659f7796ddf26fa6e60c6ea360eed577005bdc3ebd6cf3fc65dbd7e8be9d8b"
+   },
+   "public.solicitacao_admin.solic_admin_select": {
+    "dev": "37d6e669ff8b6bacc2aa37855d3387c808cdc4772faadec8d15c39875cb636b6",
+    "producao": "37d6e669ff8b6bacc2aa37855d3387c808cdc4772faadec8d15c39875cb636b6"
+   },
+   "public.solicitacao_admin.solic_admin_update": {
+    "dev": "582bddd1bb1b48c8ca33bdfa365d13037a325fe3a5c7e59deae4130f8eab7a63",
+    "producao": "582bddd1bb1b48c8ca33bdfa365d13037a325fe3a5c7e59deae4130f8eab7a63"
+   },
+   "public.solicitacao_time.del_time": {
+    "dev": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e",
+    "producao": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e"
+   },
+   "public.solicitacao_time.ins_time": {
+    "dev": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c",
+    "producao": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c"
+   },
+   "public.solicitacao_time.sel_publico": {
+    "dev": "aac3526abef3391d34a7078eef88a0abb477bc6de0e892249d8fa3353539d9aa",
+    "producao": "aac3526abef3391d34a7078eef88a0abb477bc6de0e892249d8fa3353539d9aa"
+   },
+   "public.solicitacao_time.upd_time": {
+    "dev": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db",
+    "producao": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db"
+   },
+   "public.temporada.del_time": {
+    "dev": "3e4045488e584ada4e4deeaf09db84e26adab8cd34067ead7bc1679e1fe67781",
+    "producao": "3e4045488e584ada4e4deeaf09db84e26adab8cd34067ead7bc1679e1fe67781"
+   },
+   "public.temporada.ins_time": {
+    "dev": "1a83d2cb0bef956db5af13b776bd82654ad4f52e57d47ec3f4f8c28e345fec23",
+    "producao": "1a83d2cb0bef956db5af13b776bd82654ad4f52e57d47ec3f4f8c28e345fec23"
+   },
+   "public.temporada.sel_temporada_pub": {
+    "dev": "c066777e4e33cc369db1f70bb10f35fcf2f47ce11d75314d0b382750bfab7b6f",
+    "producao": "c066777e4e33cc369db1f70bb10f35fcf2f47ce11d75314d0b382750bfab7b6f"
+   },
+   "public.temporada.upd_time": {
+    "dev": "dd6c9eaa90d973f0e0b1e3258300879e82cfd8418cb92e4adc269409d353fc8a",
+    "producao": "dd6c9eaa90d973f0e0b1e3258300879e82cfd8418cb92e4adc269409d353fc8a"
+   },
+   "public.temporada_dados_modulo.sel_modulo": {
+    "dev": "0a6d2a209bf51b857875f87fede69e37fc9e47b6a1d94bf78affdffbc58c5c37",
+    "producao": "0a6d2a209bf51b857875f87fede69e37fc9e47b6a1d94bf78affdffbc58c5c37"
+   },
+   "public.time.del_time": {
+    "dev": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e",
+    "producao": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e"
+   },
+   "public.time.ins_time": {
+    "dev": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c",
+    "producao": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c"
+   },
+   "public.time.sel_time_pub": {
+    "dev": "3609bcb86236792a931d11272186d961301c45c2b79c9aa42ac074fc3b0bc74e",
+    "producao": "3609bcb86236792a931d11272186d961301c45c2b79c9aa42ac074fc3b0bc74e"
+   },
+   "public.time.upd_time": {
+    "dev": "fc2d2ffb41c0699349cbb0e17e15f860669b0dcc9e58d2707fa1cb5ee4b540bf",
+    "producao": "fc2d2ffb41c0699349cbb0e17e15f860669b0dcc9e58d2707fa1cb5ee4b540bf"
+   },
+   "public.time_contato_modulo.sel_modulo": {
+    "dev": "e1c10e0b290f61127fae2f42dd1c0e4684d4b9c3ed9a755747f407359d56b29d",
+    "producao": "e1c10e0b290f61127fae2f42dd1c0e4684d4b9c3ed9a755747f407359d56b29d"
+   },
+   "public.time_financeiro_modulo.sel_modulo": {
+    "dev": "46185cd0fd1909eafbdf20983f03d969a78731fa4b95904d5809386fc88e08ce",
+    "producao": "46185cd0fd1909eafbdf20983f03d969a78731fa4b95904d5809386fc88e08ce"
+   },
+   "public.time_interno.del_time": {
+    "dev": "337fa53af61d3570840b2286f7335add776e6b7ecd914cd8a702f970dfc6a3fa",
+    "producao": "337fa53af61d3570840b2286f7335add776e6b7ecd914cd8a702f970dfc6a3fa"
+   },
+   "public.time_interno.ins_time": {
+    "dev": "7663687f4e3ad9d0ee39551e8def1d892a3b4faad39831f97d10c6b207504b27",
+    "producao": "7663687f4e3ad9d0ee39551e8def1d892a3b4faad39831f97d10c6b207504b27"
+   },
+   "public.time_interno.sel_time_interno_pub": {
+    "dev": "284b19297d1f4958395b9fdc104a57506dac9ecf5ef921813987c7c5d2c936e2",
+    "producao": "284b19297d1f4958395b9fdc104a57506dac9ecf5ef921813987c7c5d2c936e2"
+   },
+   "public.time_interno.upd_time": {
+    "dev": "7811c3674ca5727e7887bc711f53a5053c11f0c50576d1d1e943dc83392e3501",
+    "producao": "7811c3674ca5727e7887bc711f53a5053c11f0c50576d1d1e943dc83392e3501"
+   },
+   "public.time_observacao_super.del_time_observacao_super": {
+    "dev": "8d52534b3da9ddf080cc81db1717fa25497142b3136407c7fca2a957f08f7797",
+    "producao": "8d52534b3da9ddf080cc81db1717fa25497142b3136407c7fca2a957f08f7797"
+   },
+   "public.time_observacao_super.ins_time_observacao_super": {
+    "dev": "eec4564690aa6ffe98fdcdfdf99c6d4b340050ffbe24db48029e9c139b5f67d5",
+    "producao": "eec4564690aa6ffe98fdcdfdf99c6d4b340050ffbe24db48029e9c139b5f67d5"
+   },
+   "public.time_observacao_super.sel_time_observacao_super": {
+    "dev": "f6325342d4d59a83b9a7651ce45ebbc6ac67526280bf6ed700be6515eb64ac53",
+    "producao": "f6325342d4d59a83b9a7651ce45ebbc6ac67526280bf6ed700be6515eb64ac53"
+   },
+   "public.time_observacao_super.upd_time_observacao_super": {
+    "dev": "8e94cfbad5648e7c87e5003feb060e4b307a39b0ea62e115fdbc3577a26b5f27",
+    "producao": "8e94cfbad5648e7c87e5003feb060e4b307a39b0ea62e115fdbc3577a26b5f27"
+   },
+   "public.tipo_movimento.del_time": {
+    "dev": "454db1d96e5dd4072466c2f1e382b53a3748c50b739b6ea6fe97d05483454e40",
+    "producao": "454db1d96e5dd4072466c2f1e382b53a3748c50b739b6ea6fe97d05483454e40"
+   },
+   "public.tipo_movimento.ins_time": {
+    "dev": "b4557c01a52b374e0acfb4247c18fcd66ecd4fdf77247a103dfc7de666966bfe",
+    "producao": "b4557c01a52b374e0acfb4247c18fcd66ecd4fdf77247a103dfc7de666966bfe"
+   },
+   "public.tipo_movimento.sel_modulo": {
+    "dev": "0a5151bcd10bfc96d9e7a9b688ae18763495bd379f35b9493914db929f6e8c82",
+    "producao": "0a5151bcd10bfc96d9e7a9b688ae18763495bd379f35b9493914db929f6e8c82"
+   },
+   "public.tipo_movimento.upd_time": {
+    "dev": "80d6be703ddae7c79a25bbd99a90839d27ec60f4e0db402dec34511478c1cb1e",
+    "producao": "80d6be703ddae7c79a25bbd99a90839d27ec60f4e0db402dec34511478c1cb1e"
+   },
+   "public.tipo_time.del_time": {
+    "dev": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e",
+    "producao": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e"
+   },
+   "public.tipo_time.ins_time": {
+    "dev": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c",
+    "producao": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c"
+   },
+   "public.tipo_time.sel_publico": {
+    "dev": "5bae44aaf2a264de84499fc6b6fc8430ca75936452c2403eef956a19ef94b826",
+    "producao": "5bae44aaf2a264de84499fc6b6fc8430ca75936452c2403eef956a19ef94b826"
+   },
+   "public.tipo_time.upd_time": {
+    "dev": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db",
+    "producao": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db"
+   },
+   "public.usuario_permissao.del_time": {
+    "dev": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e",
+    "producao": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e"
+   },
+   "public.usuario_permissao.ins_time": {
+    "dev": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c",
+    "producao": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c"
+   },
+   "public.usuario_permissao.sel_modulo": {
+    "dev": "a32553db4b132fca6cec0b5f89acd37ac5c7a3ddcddfde8365f84442040869e6",
+    "producao": "a32553db4b132fca6cec0b5f89acd37ac5c7a3ddcddfde8365f84442040869e6"
+   },
+   "public.usuario_permissao.upd_time": {
+    "dev": "572b06d764c19f5dc6f96d54bf1fcced4f30a8f3f260857ca2b00be03db79e70",
+    "producao": "572b06d764c19f5dc6f96d54bf1fcced4f30a8f3f260857ca2b00be03db79e70"
+   },
+   "public.usuario_time.del_time": {
+    "dev": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e",
+    "producao": "5f37c6973604bfdb80e4d8cd5d07cf86dccb52b72dd2f6437eb59ca0c6b1777e"
+   },
+   "public.usuario_time.ins_time": {
+    "dev": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c",
+    "producao": "f3f5cf03a1c500d681a370f73b1fa9992e0ee898439f35b47e3d57e6d161243c"
+   },
+   "public.usuario_time.sel_usuario_time": {
+    "dev": "a32553db4b132fca6cec0b5f89acd37ac5c7a3ddcddfde8365f84442040869e6",
+    "producao": "a32553db4b132fca6cec0b5f89acd37ac5c7a3ddcddfde8365f84442040869e6"
+   },
+   "public.usuario_time.upd_time": {
+    "dev": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db",
+    "producao": "5a2aaa84bc5f94fd8a1587880f88fae424fc11989ead0cf53b4fc6aa9f8cc2db"
+   },
+   "storage.objects.comprovantes_delete": {
+    "dev": "0da2eee171722f18ada43bd0f4768ec13e019d7cad496fdb5993fd648e60c3d3",
+    "producao": "0da2eee171722f18ada43bd0f4768ec13e019d7cad496fdb5993fd648e60c3d3"
+   },
+   "storage.objects.comprovantes_insert": {
+    "dev": "fd9fd0229cb0af165bb4fa3caf8365a1d9e1fc481f7154434462dc5af23fdf17",
+    "producao": "fd9fd0229cb0af165bb4fa3caf8365a1d9e1fc481f7154434462dc5af23fdf17"
+   },
+   "storage.objects.comprovantes_select": {
+    "dev": "1af7b3174b1e6a4d81262f64e8610e6405694aa89bf49eaf9ad88ee20d281bdc",
+    "producao": "1af7b3174b1e6a4d81262f64e8610e6405694aa89bf49eaf9ad88ee20d281bdc"
+   },
+   "storage.objects.comprovantes_update": {
+    "dev": "c36578297c54ec320d9eac1b30bf26f53467c42055bc04f2d74a10abd5ea924e",
+    "producao": "c36578297c54ec320d9eac1b30bf26f53467c42055bc04f2d74a10abd5ea924e"
+   },
+   "storage.objects.cota_storage_insert": {
+    "dev": "0e83452abe19e6e753e14c1eb390bbbfb4eb37de59394cf1fdc69473c051a7fa",
+    "producao": "0e83452abe19e6e753e14c1eb390bbbfb4eb37de59394cf1fdc69473c051a7fa"
+   },
+   "storage.objects.time delete escudos": {
+    "dev": "13fb769e3151d69af8447d87415e361321d714e6026c91baecad83649973bdb7",
+    "producao": "13fb769e3151d69af8447d87415e361321d714e6026c91baecad83649973bdb7"
+   },
+   "storage.objects.time delete jogadores": {
+    "dev": "97f689cc2b23120e2b55531957253871327c030559d5c0c732b1a9eafd09d81d",
+    "producao": "97f689cc2b23120e2b55531957253871327c030559d5c0c732b1a9eafd09d81d"
+   },
+   "storage.objects.time delete uniformes": {
+    "dev": "45a3f8112fee657eed715ad422c6c66a2389ad6e01b22a846886190279a783b7",
+    "producao": "45a3f8112fee657eed715ad422c6c66a2389ad6e01b22a846886190279a783b7"
+   },
+   "storage.objects.time insert escudos": {
+    "dev": "e7791edd681df803079a13502980a19b29ad22dac32a9a17ce7fa63d8a63adb9",
+    "producao": "e7791edd681df803079a13502980a19b29ad22dac32a9a17ce7fa63d8a63adb9"
+   },
+   "storage.objects.time insert jogadores": {
+    "dev": "81891756574f4b4c8ce96ee00ca2be4f196d995b830e6bc7c4518a6396d2e35a",
+    "producao": "81891756574f4b4c8ce96ee00ca2be4f196d995b830e6bc7c4518a6396d2e35a"
+   },
+   "storage.objects.time insert uniformes": {
+    "dev": "32a46a569dd6e9239ebb216af1ea76cd444211c4d5ccf2a6a2efd9f60a7320bb",
+    "producao": "32a46a569dd6e9239ebb216af1ea76cd444211c4d5ccf2a6a2efd9f60a7320bb"
+   },
+   "storage.objects.time select escudos": {
+    "dev": "89b19cc0468d2586e10b0fb5404f570a83eb5b0e181b109ab15e171b1e2188d4",
+    "producao": "89b19cc0468d2586e10b0fb5404f570a83eb5b0e181b109ab15e171b1e2188d4"
+   },
+   "storage.objects.time select jogadores": {
+    "dev": "2b89160e5bbc61ecfb0bad84f1313d34b2b567c626032c65a66587807a0de970",
+    "producao": "2b89160e5bbc61ecfb0bad84f1313d34b2b567c626032c65a66587807a0de970"
+   },
+   "storage.objects.time select uniformes": {
+    "dev": "75ad016b72b6f105ed2e20e010255960800d85e6ba215d719238d68db275eeeb",
+    "producao": "75ad016b72b6f105ed2e20e010255960800d85e6ba215d719238d68db275eeeb"
+   },
+   "storage.objects.time update escudos": {
+    "dev": "94831703e10f067adb9adeb0ca5d4ae0193b19919a83becc3181f37713a5db17",
+    "producao": "94831703e10f067adb9adeb0ca5d4ae0193b19919a83becc3181f37713a5db17"
+   },
+   "storage.objects.time update jogadores": {
+    "dev": "8f99166eb885db4f3cc0870f23c953d5b0db6098d08b352dca558413389d0c67",
+    "producao": "8f99166eb885db4f3cc0870f23c953d5b0db6098d08b352dca558413389d0c67"
+   },
+   "storage.objects.time update uniformes": {
+    "dev": "87ccf8306fbcbcd760721f575f4ffad0a206845e0c8579e6d547dbaf8b24de13",
+    "producao": "87ccf8306fbcbcd760721f575f4ffad0a206845e0c8579e6d547dbaf8b24de13"
+   }
+  },
+  "triggers": {
+   "adversario.trg_tenant_adversario": {
+    "dev": "6dc032b229c0f6a955476edbeca505661aa1eb05a105f9cb89bc01e92607ce9a",
+    "producao": "6dc032b229c0f6a955476edbeca505661aa1eb05a105f9cb89bc01e92607ce9a"
+   },
+   "adversario.zz_trg_adversario_dados": {
+    "dev": "0fcad542ab5a776b1c39d62dca93f98dcbd6825ffefec24477db9141c8312dbf",
+    "producao": "0fcad542ab5a776b1c39d62dca93f98dcbd6825ffefec24477db9141c8312dbf"
+   },
+   "adversario.zz_trg_cota_time": {
+    "dev": "f86fe75d5b3a1ad02213324daaa6d0bc670db5a0647acdb19d2b908eb68c4a70",
+    "producao": "f86fe75d5b3a1ad02213324daaa6d0bc670db5a0647acdb19d2b908eb68c4a70"
+   },
+   "avaliacao.trg_freio_avaliacao": {
+    "dev": "947f62ea936f5134ab81abaae3d51e0592575511f34e1322da6ca1cf292edbb9",
+    "producao": "947f62ea936f5134ab81abaae3d51e0592575511f34e1322da6ca1cf292edbb9"
+   },
+   "campo.zz_trg_cota_time": {
+    "dev": "5eb8feb638541f5d007dc3f0bfe77be5379e900fbe577b824ce04d29ee0991c6",
+    "producao": "5eb8feb638541f5d007dc3f0bfe77be5379e900fbe577b824ce04d29ee0991c6"
+   },
+   "config_sistema.trg_log_acao": {
+    "dev": "528fbd9229c67ee64cd2ca58bb7acf0057743657f3986008fb7cbfc3c0e75424",
+    "producao": "528fbd9229c67ee64cd2ca58bb7acf0057743657f3986008fb7cbfc3c0e75424"
+   },
+   "confirmacao_presenca.trg_confirmacao_demo": {
+    "dev": "9ba0216d3c8b3e48fa1f1b0624067d7db4a9ebfcdd2af60ece57d8104c768659",
+    "producao": "9ba0216d3c8b3e48fa1f1b0624067d7db4a9ebfcdd2af60ece57d8104c768659"
+   },
+   "confirmacao_presenca.trg_tenant_confirmacao_presenca": {
+    "dev": "46c857c74d6b1797ae341ec576438b95573c32ceefe81f03ab73bfb78025991b",
+    "producao": "46c857c74d6b1797ae341ec576438b95573c32ceefe81f03ab73bfb78025991b"
+   },
+   "confirmacao_presenca.zz_trg_cota_time": {
+    "dev": "b6cfd807376a105d1c0b17d548b782281ea0487ade7cd2e991086af4f6492d07",
+    "producao": "b6cfd807376a105d1c0b17d548b782281ea0487ade7cd2e991086af4f6492d07"
+   },
+   "encontro.trg_encontro_craque_tenant": {
+    "dev": "8a967cf63695734c24080c903749fa07e80fc1733a071d53d2b7a0f299cf602e",
+    "producao": "8a967cf63695734c24080c903749fa07e80fc1733a071d53d2b7a0f299cf602e"
+   },
+   "encontro.trg_encontro_limpa_links": {
+    "dev": "83cad4dceb3f79f638990a3296e41a855a8580126cd876d5f7a50ea413a6f2be",
+    "producao": "83cad4dceb3f79f638990a3296e41a855a8580126cd876d5f7a50ea413a6f2be"
+   },
+   "encontro.trg_tenant_encontro": {
+    "dev": "15c3bb7b7996d23b9b81efba1de73000cabd30a95d94c16fb40fa2948cc7eac5",
+    "producao": "15c3bb7b7996d23b9b81efba1de73000cabd30a95d94c16fb40fa2948cc7eac5"
+   },
+   "encontro.zz_trg_cota_time": {
+    "dev": "86065e8370de44b91137fa092c614269a974f01fe49dab7e28fb1d8363e76a05",
+    "producao": "86065e8370de44b91137fa092c614269a974f01fe49dab7e28fb1d8363e76a05"
+   },
+   "encontro_jogo.trg_tenant_encontro_jogo": {
+    "dev": "fa79e85f7ca380671826f85bf4fb5e6eb08a16baeaaf0d58a0e517e2b1add421",
+    "producao": "fa79e85f7ca380671826f85bf4fb5e6eb08a16baeaaf0d58a0e517e2b1add421"
+   },
+   "encontro_participacao.trg_tenant_encontro_participacao": {
+    "dev": "9c977a630a0575dd5fa6216cf8b5f1707d6f6f2ed2f2a3eddc1e3b5b6fd65774",
+    "producao": "9c977a630a0575dd5fa6216cf8b5f1707d6f6f2ed2f2a3eddc1e3b5b6fd65774"
+   },
+   "encontro_participacao.zz_trg_cota_time": {
+    "dev": "d4a8e7c1dbc820fe61f338380086d15d8bb8c73b07892ae75cec5a26e2eb8cf0",
+    "producao": "d4a8e7c1dbc820fe61f338380086d15d8bb8c73b07892ae75cec5a26e2eb8cf0"
+   },
+   "evento.evento_encerrado_trava": {
+    "dev": "0b113d5fd134e7742ee149b60cda30f4efd76dd9b03077a789f220a3ee311366",
+    "producao": "0b113d5fd134e7742ee149b60cda30f4efd76dd9b03077a789f220a3ee311366"
+   },
+   "evento.trg_limpar_link_evento": {
+    "dev": "cfef2a2cacf7181c65f42c395cb24a85f727f8a7cdcbb4603f14e2f5a9ea64cc",
+    "producao": "cfef2a2cacf7181c65f42c395cb24a85f727f8a7cdcbb4603f14e2f5a9ea64cc"
+   },
+   "evento.trg_log_acao": {
+    "dev": "a2b3858903f8b53a207a641b7365e49049fff96fa9c87b1fcd672667d48e6641",
+    "producao": "a2b3858903f8b53a207a641b7365e49049fff96fa9c87b1fcd672667d48e6641"
+   },
+   "evento.trg_tenant_evento": {
+    "dev": "ed6a265bd1f8a3c05c166a8e84932a731bfe2a9c567cb643ce994a59a407e2e0",
+    "producao": "ed6a265bd1f8a3c05c166a8e84932a731bfe2a9c567cb643ce994a59a407e2e0"
+   },
+   "evento.zz_trg_cota_time": {
+    "dev": "b90cde806df9294f6343ad821c7e9de5f1c508a214f4afc61f5b23518f3cf502",
+    "producao": "b90cde806df9294f6343ad821c7e9de5f1c508a214f4afc61f5b23518f3cf502"
+   },
+   "evento_vendedor.trg_tenant_evento_vendedor": {
+    "dev": "60f3444ffa54041b7732186f7856b4a0544f6136bd6c2b95ea284a81a47a9f8e",
+    "producao": "60f3444ffa54041b7732186f7856b4a0544f6136bd6c2b95ea284a81a47a9f8e"
+   },
+   "evento_vendedor.vendedor_evento_encerrado_trava": {
+    "dev": "caf1eff874a8b02edbbe3d6c6b5dd3ba552d19b2e2ce1640fc093d7651ed9621",
+    "producao": "caf1eff874a8b02edbbe3d6c6b5dd3ba552d19b2e2ce1640fc093d7651ed9621"
+   },
+   "evento_vendedor.zz_trg_cota_time": {
+    "dev": "72ca899aad088add5f0a412eb6088a0dc95ae073bda4233c764981099b160591",
+    "producao": "72ca899aad088add5f0a412eb6088a0dc95ae073bda4233c764981099b160591"
+   },
+   "gol.trg_tenant_gol": {
+    "dev": "ae0e62c141051a49bb737e6e41dd474c58e42361c6add0b4f7510a0148137911",
+    "producao": "ae0e62c141051a49bb737e6e41dd474c58e42361c6add0b4f7510a0148137911"
+   },
+   "gol.trg_validar_gol_duplicado": {
+    "legado_conhecido": true,
+    "producao": "a280bca5a87fd3f3dded0fadece5dc167babe669a380b77f886e4337d5af49c4"
+   },
+   "gol.trg_validar_periodo_gol": {
+    "legado_conhecido": true,
+    "producao": "3e2d05fb21fd02dc51ef7b9bbac4f184f8ec4415f357b2f50ef6820e588d2a98"
+   },
+   "gol.zz_trg_cota_time": {
+    "dev": "bc4a7e95f192f28825a8483bb2443c7812299654a4b9034e138aea5e94283079",
+    "producao": "bc4a7e95f192f28825a8483bb2443c7812299654a4b9034e138aea5e94283079"
+   },
+   "jogador.trg_log_acao": {
+    "dev": "3a5054d338bc900bd0592d94146fa1b4ba83ad22e62cf9738f7ad01e33b7e57a",
+    "producao": "3a5054d338bc900bd0592d94146fa1b4ba83ad22e62cf9738f7ad01e33b7e57a"
+   },
+   "jogador.zz_trg_cota_time": {
+    "dev": "758872bffba88f9b03fbc2c88b9ff052ecb98742d5ab680db05f9e30dc7b0bac",
+    "producao": "758872bffba88f9b03fbc2c88b9ff052ecb98742d5ab680db05f9e30dc7b0bac"
+   },
+   "jogador.zz_trg_jogador_forca": {
+    "dev": "3f4aa1692d5de5d848d71a28e9b7f5a7f02cf94a6a8ed4929b548cd926a571ac",
+    "producao": "3f4aa1692d5de5d848d71a28e9b7f5a7f02cf94a6a8ed4929b548cd926a571ac"
+   },
+   "jogador_contato.trg_tenant_jogador_contato": {
+    "dev": "8199f14ecbc0412e7e40d901763143cc1a43c1857569ec2b5b0f1e2736be2dde",
+    "producao": "8199f14ecbc0412e7e40d901763143cc1a43c1857569ec2b5b0f1e2736be2dde"
+   },
+   "jogador_dados_privados.trg_tenant_jogador_dados_privados": {
+    "dev": "f94f3f9a27898632e2ff55605c575a6d2f1d2c6e409f30df5bf26d2bc807a995",
+    "producao": "f94f3f9a27898632e2ff55605c575a6d2f1d2c6e409f30df5bf26d2bc807a995"
+   },
+   "jogador_mensalidade_vigencia.trg_tenant_jogador_mensalidade_vigencia": {
+    "dev": "5c7b1210d4a8f7bf1d4539e13f5d51c0ed299d8660142a060935866c3a2ad45d",
+    "producao": "5c7b1210d4a8f7bf1d4539e13f5d51c0ed299d8660142a060935866c3a2ad45d"
+   },
+   "link_confirmacao.trg_link_tenant": {
+    "dev": "eeb698da286f0e6e2822ef82831a22002e30c749cf96023790ae78aa8acf084b",
+    "producao": "eeb698da286f0e6e2822ef82831a22002e30c749cf96023790ae78aa8acf084b"
+   },
+   "link_confirmacao.zz_trg_cota_time": {
+    "dev": "cc20d4c8697263aa04655eba21afd4e359d8bf6f7a09eb60816fe218ab32cf87",
+    "producao": "cc20d4c8697263aa04655eba21afd4e359d8bf6f7a09eb60816fe218ab32cf87"
+   },
+   "link_craque.trg_link_tenant": {
+    "dev": "f47202414146c307f442ac6c32d3347814b6cae14804dfbdfb4a5bb1cdd8ffb8",
+    "producao": "f47202414146c307f442ac6c32d3347814b6cae14804dfbdfb4a5bb1cdd8ffb8"
+   },
+   "link_craque.zz_trg_cota_time": {
+    "dev": "03fc8014789674ce0118006b105adc9db7544d1981beabe38a10a5aac2e56a38",
+    "producao": "03fc8014789674ce0118006b105adc9db7544d1981beabe38a10a5aac2e56a38"
+   },
+   "log_erro.trg_freio_log_erro": {
+    "dev": "14aacbd596b0800bf32d713baf7384e3436aba204ea89bf49dc2d65f08bc8c4f",
+    "producao": "14aacbd596b0800bf32d713baf7384e3436aba204ea89bf49dc2d65f08bc8c4f"
+   },
+   "mensalidade.trg_log_acao": {
+    "dev": "d509c2444846f50dbfab982d85180ef67cdc477b8118ab19665a2e1e752a7930",
+    "producao": "d509c2444846f50dbfab982d85180ef67cdc477b8118ab19665a2e1e752a7930"
+   },
+   "mensalidade.trg_tenant_mensalidade": {
+    "dev": "f83da8d8e50f1a416c7a2b9309e4dbf4f8f890e3472bbfc78800cc1b8fc1e424",
+    "producao": "f83da8d8e50f1a416c7a2b9309e4dbf4f8f890e3472bbfc78800cc1b8fc1e424"
+   },
+   "mensalidade.zz_trg_cota_time": {
+    "dev": "349f817deae13ef7677df8daa88e0a16df72b35fd5820a05c9cd333154f404b3",
+    "producao": "349f817deae13ef7677df8daa88e0a16df72b35fd5820a05c9cd333154f404b3"
+   },
+   "movimento_caixa.mov_evento_encerrado_trava": {
+    "dev": "b2cdcf18d7f670748960a7c1af977b0a68ebe726357d58e24ad75c1c70b99494",
+    "producao": "b2cdcf18d7f670748960a7c1af977b0a68ebe726357d58e24ad75c1c70b99494"
+   },
+   "movimento_caixa.trg_log_acao": {
+    "dev": "af5bd3df032128c5975340b8806f581bd4fd4c0c6fc00039823715b51f1eb09a",
+    "producao": "af5bd3df032128c5975340b8806f581bd4fd4c0c6fc00039823715b51f1eb09a"
+   },
+   "movimento_caixa.trg_tenant_movimento_caixa": {
+    "dev": "87fa996c5b0d10d605b14925b44053824dbed6b7ec103db7e2ba4a1821e5bfdf",
+    "producao": "87fa996c5b0d10d605b14925b44053824dbed6b7ec103db7e2ba4a1821e5bfdf"
+   },
+   "movimento_caixa.zz_trg_cota_time": {
+    "dev": "3183cd320763728cff78acd124f9a523ad9cf4224a51abbc89f70882eb393d7c",
+    "producao": "3183cd320763728cff78acd124f9a523ad9cf4224a51abbc89f70882eb393d7c"
+   },
+   "participacao.trg_tenant_participacao": {
+    "dev": "0336d0b08dc9b55bfa0ef171c0aa2f4678e5277f22b2ce7aaf6c052266faacff",
+    "producao": "0336d0b08dc9b55bfa0ef171c0aa2f4678e5277f22b2ce7aaf6c052266faacff"
+   },
+   "participacao.trg_validar_camisa_partida": {
+    "legado_conhecido": true,
+    "producao": "a8096c62de0f0df09355db842bbe3b8fda686d8eab3a51ff66e19727883275ea"
+   },
+   "participacao.trg_validar_participacao_cancelada": {
+    "legado_conhecido": true,
+    "producao": "4ed3e61b85017047215fbb04c7621882bd80e0235be7c0934d2ee8193489ab94"
+   },
+   "participacao.zz_trg_cota_time": {
+    "dev": "1f7cc2f52f825f24e948b6129b1120b3dcb308b2d863e09c9bddab360e204a19",
+    "producao": "1f7cc2f52f825f24e948b6129b1120b3dcb308b2d863e09c9bddab360e204a19"
+   },
+   "partida.trg_partida_craque_tenant": {
+    "dev": "749f4015ad0a05b9d75e7c64c5e294e87c6194d70839d0ae8c8f1ac9a6cdbb18",
+    "producao": "749f4015ad0a05b9d75e7c64c5e294e87c6194d70839d0ae8c8f1ac9a6cdbb18"
+   },
+   "partida.trg_partida_cria_jogador_zero": {
+    "dev": "977a989a24ecd9d6ea23a23161836068a5cf673a7425af0661a66726c509c0e2",
+    "producao": "977a989a24ecd9d6ea23a23161836068a5cf673a7425af0661a66726c509c0e2"
+   },
+   "partida.trg_partida_limpa_links": {
+    "dev": "1877697501a99fc044eccfe1897660f31ca7f7406cb9c76f51af6b68d71dd274",
+    "producao": "1877697501a99fc044eccfe1897660f31ca7f7406cb9c76f51af6b68d71dd274"
+   },
+   "partida.trg_partida_uma_por_data_time": {
+    "dev": "ae38a98e7bd0db24396fa1f84716bd2feae7245f51de1ebc2ea48a42ebc0861a",
+    "producao": "ae38a98e7bd0db24396fa1f84716bd2feae7245f51de1ebc2ea48a42ebc0861a"
+   },
+   "partida.trg_tenant_partida": {
+    "dev": "d0d9ba8bad072944f9cbfa34f42fe79174b458b2abd9ef7cc0fe183e2f7fec45",
+    "producao": "d0d9ba8bad072944f9cbfa34f42fe79174b458b2abd9ef7cc0fe183e2f7fec45"
+   },
+   "partida.trg_validar_data_partida": {
+    "legado_conhecido": true,
+    "producao": "3fa29b20f428ea9b16788b653e8b185bfe5e01db36d3ca8d71650be5830d360f"
+   },
+   "partida.zz_trg_cota_time": {
+    "dev": "199e54b717976e36f4f32783998f55896eb339929ef54b8deb5ca526aa7c198a",
+    "producao": "199e54b717976e36f4f32783998f55896eb339929ef54b8deb5ca526aa7c198a"
+   },
+   "solicitacao_admin.trg_log_acao": {
+    "dev": "cd3348064653449523e7727d6fc1884d95a4172cbbb68c9f4aee30fe93b259bc",
+    "producao": "cd3348064653449523e7727d6fc1884d95a4172cbbb68c9f4aee30fe93b259bc"
+   },
+   "solicitacao_admin.trg_proteger_solicitacao_admin": {
+    "dev": "73ac25c016bcc6a7a6cb85b474ea625ff777fb4334d22c8bb78d0a0ad4efb78f",
+    "producao": "73ac25c016bcc6a7a6cb85b474ea625ff777fb4334d22c8bb78d0a0ad4efb78f"
+   },
+   "solicitacao_time.nova-solicitacao": {
+    "dev": "0fd20ff83873c1892ce738e92f30423c24594de7c5737c60a15e4ddecd98ed62",
+    "producao": "0fd20ff83873c1892ce738e92f30423c24594de7c5737c60a15e4ddecd98ed62"
+   },
+   "solicitacao_time.trg_log_acao": {
+    "dev": "99a3268c49130262e6320296ad4b6bb4d9293b98c13c8b1ad363d93e785e5554",
+    "producao": "99a3268c49130262e6320296ad4b6bb4d9293b98c13c8b1ad363d93e785e5554"
+   },
+   "temporada.trg_log_acao": {
+    "dev": "f2576cd7981b8f798ba9c11a5f9eedfc7b834400dfdf6df31155c833c1e4bfa6",
+    "producao": "f2576cd7981b8f798ba9c11a5f9eedfc7b834400dfdf6df31155c833c1e4bfa6"
+   },
+   "temporada.trg_temporada_dados_modulo": {
+    "dev": "b0cbf9d53a2c23297c71e66abb6a31357b2d71599685199a812a126f37c9abc2",
+    "producao": "b0cbf9d53a2c23297c71e66abb6a31357b2d71599685199a812a126f37c9abc2"
+   },
+   "temporada.zz_trg_cota_time": {
+    "dev": "3b18629e10cbd0c5af8c245ed769f4c9614e9c5e7511211ee17d1d5ce21b21d9",
+    "producao": "3b18629e10cbd0c5af8c245ed769f4c9614e9c5e7511211ee17d1d5ce21b21d9"
+   },
+   "time.trg_log_acao": {
+    "dev": "7b2d100e6b9ca4dd05b307f01a504c6ab0f9ccc3a535f294fbc2e162d847032f",
+    "producao": "7b2d100e6b9ca4dd05b307f01a504c6ab0f9ccc3a535f294fbc2e162d847032f"
+   },
+   "time.trg_proteger_time_modulo": {
+    "dev": "3f9d07b8442cbb69ab4059566bb6a4d687f49c01701256f502b5844c44fd432f",
+    "producao": "3f9d07b8442cbb69ab4059566bb6a4d687f49c01701256f502b5844c44fd432f"
+   },
+   "time.trg_tenant_time": {
+    "dev": "42d1793874fb50a4c4fc5c5998c4e5ddcaad4a4c34200a2996f06fbd685bdb2c",
+    "producao": "42d1793874fb50a4c4fc5c5998c4e5ddcaad4a4c34200a2996f06fbd685bdb2c"
+   },
+   "time.trg_tipos_padrao_time": {
+    "dev": "a3b29e9ab5854187d9e5056f5b5ab0e312cbc0da47e38bf5585b2069e3c1531b",
+    "producao": "a3b29e9ab5854187d9e5056f5b5ab0e312cbc0da47e38bf5585b2069e3c1531b"
+   },
+   "time.zz_trg_time_dados_modulo": {
+    "dev": "1748a8b85291b1acf8ac8eb1f3ab22858af683dcc5a24a495c1adb65508ad57a",
+    "producao": "1748a8b85291b1acf8ac8eb1f3ab22858af683dcc5a24a495c1adb65508ad57a"
+   },
+   "tipo_movimento.trg_log_acao": {
+    "dev": "ba8520777e2d70a6f08ecbe43e2da2486dda750e51d492bbf120e5fd6ccfcc50",
+    "producao": "ba8520777e2d70a6f08ecbe43e2da2486dda750e51d492bbf120e5fd6ccfcc50"
+   },
+   "usuario_permissao.trg_log_acao": {
+    "dev": "26a7e02f08f247ca60533e061bf443b8c0b631becc56cb53a49be118998b6476",
+    "producao": "26a7e02f08f247ca60533e061bf443b8c0b631becc56cb53a49be118998b6476"
+   },
+   "usuario_time.trg_log_acao": {
+    "dev": "edeb24e4809ca95b6ea35dd995129699b4058a47a0917c7d1805d1c4854a012a",
+    "producao": "edeb24e4809ca95b6ea35dd995129699b4058a47a0917c7d1805d1c4854a012a"
+   },
+   "usuario_time.trg_usuario_time_demo": {
+    "dev": "87c8ed695ff42855a7cb30c8ea85e4c16f1b9fd0b17d060ace3659febf881123",
+    "producao": "87c8ed695ff42855a7cb30c8ea85e4c16f1b9fd0b17d060ace3659febf881123"
+   },
+   "usuario_time.zz_trg_cota_time": {
+    "dev": "07e6aab87a68891975a51dd83fa405ab17fffffa8cf4a3fe531690f939137efa",
+    "producao": "07e6aab87a68891975a51dd83fa405ab17fffffa8cf4a3fe531690f939137efa"
+   },
+   "voto_craque.trg_tenant_voto_craque": {
+    "dev": "d3974748a2003a59ecda4b6d31822daedcf4bfd4029b7e0a83e6f296905e97c6",
+    "producao": "d3974748a2003a59ecda4b6d31822daedcf4bfd4029b7e0a83e6f296905e97c6"
+   },
+   "voto_craque.trg_voto_craque_demo": {
+    "dev": "abadea24c335d0cad5b33df992739ca2aaee93c60fa5a8ff7317de835d6d0295",
+    "producao": "abadea24c335d0cad5b33df992739ca2aaee93c60fa5a8ff7317de835d6d0295"
+   },
+   "voto_craque.zz_trg_cota_time": {
+    "dev": "6dc81e67e2f1b79b1970ed5f3631955e50fe6fc3a28fd493b75a2dd31362e185",
+    "producao": "6dc81e67e2f1b79b1970ed5f3631955e50fe6fc3a28fd493b75a2dd31362e185"
+   }
+  },
+  "views": {
+   "avaliacao_publica": {
+    "dev": "3e8f607be5724543e2a36ea32b36e5efce593c7b740e2026be94f9fb7007ef8e",
+    "producao": "3e8f607be5724543e2a36ea32b36e5efce593c7b740e2026be94f9fb7007ef8e"
+   },
+   "avaliacao_resumo": {
+    "dev": "731464344b74a6f7c29786c21fecaf41d945cb1086c40ba65c076743124f55f8",
+    "producao": "731464344b74a6f7c29786c21fecaf41d945cb1086c40ba65c076743124f55f8"
+   },
+   "vw_calendario": {
+    "legado_conhecido": true,
+    "producao": "4bd52d2cfd1c3ffb9929cd5d44c7cfa44c152979ad470c3a64e17bc96ec2eae8"
+   },
+   "vw_craque_ano": {
+    "dev": "6182db83990a6856782a8b5c3c134c82d9e46ac1b8592c1681053cfd02f5f13f",
+    "producao": "6182db83990a6856782a8b5c3c134c82d9e46ac1b8592c1681053cfd02f5f13f"
+   },
+   "vw_craque_ano_base": {
+    "dev": "72ee2eeeb8b479392222d50035dd0c4ae91e0a908b2e8fabb9ad3432c0cd0822",
+    "producao": "72ee2eeeb8b479392222d50035dd0c4ae91e0a908b2e8fabb9ad3432c0cd0822"
+   },
+   "vw_estatisticas_jogadores": {
+    "dev": "3e26167e5bdfa553136c64ccec401092a15b51376678e127bb90c970e8477de3",
+    "producao": "3e26167e5bdfa553136c64ccec401092a15b51376678e127bb90c970e8477de3"
+   },
+   "vw_estatisticas_jogadores_base": {
+    "dev": "e060978301d8e3e2d2a9b7413f7f70d937e68e139877aa932e57f963337b4aa5",
+    "producao": "e060978301d8e3e2d2a9b7413f7f70d937e68e139877aa932e57f963337b4aa5"
+   },
+   "vw_estatisticas_jogadores_publica_base": {
+    "dev": "a7b9f1b2097634cb129c1dab84a11a5835b13fbd79ed5f8562e76f4afcac1ca3",
+    "producao": "a7b9f1b2097634cb129c1dab84a11a5835b13fbd79ed5f8562e76f4afcac1ca3"
+   },
+   "vw_gols_partida": {
+    "dev": "21cb4bf2a091a14edd257d4f5c82160d2495034e858e4ddcb27524a2d0f87cf9",
+    "producao": "21cb4bf2a091a14edd257d4f5c82160d2495034e858e4ddcb27524a2d0f87cf9"
+   },
+   "vw_gols_partida_base": {
+    "dev": "e4cc0279534185986924d54d51656ca2cd9ff530e3df3927f29e71a07f2a50ce",
+    "producao": "e4cc0279534185986924d54d51656ca2cd9ff530e3df3927f29e71a07f2a50ce"
+   },
+   "vw_premiacao_base": {
+    "dev": "6299a3115f41594d54bb7dc1d9501d299735884c9a7b1b545dbe3a6acbca4a4f",
+    "producao": "6299a3115f41594d54bb7dc1d9501d299735884c9a7b1b545dbe3a6acbca4a4f"
+   },
+   "vw_premiacao_base_base": {
+    "dev": "505c2212fced4b5816fc3c603f892312a8b941ca15d1390ba6f1ffb2050c176c",
+    "producao": "505c2212fced4b5816fc3c603f892312a8b941ca15d1390ba6f1ffb2050c176c"
+   },
+   "vw_premiacao_lavagem": {
+    "dev": "e9e24c0bb12be84b40b3ae4c5e1bfef3d40f1d8427906a4dc7aac2e6362ad727",
+    "producao": "e9e24c0bb12be84b40b3ae4c5e1bfef3d40f1d8427906a4dc7aac2e6362ad727"
+   },
+   "vw_premiacao_lavagem_base": {
+    "dev": "a46ffb01f3d4d649c081d83e874f12aff599926c6d6aa0085216e077550760bd",
+    "producao": "a46ffb01f3d4d649c081d83e874f12aff599926c6d6aa0085216e077550760bd"
+   },
+   "vw_premiacao_rodizio": {
+    "dev": "443c671d6cb46a7725cf52c01465eb3dfd17bb64d176bddd71f39ccdd4448d20",
+    "producao": "443c671d6cb46a7725cf52c01465eb3dfd17bb64d176bddd71f39ccdd4448d20"
+   },
+   "vw_premiacao_rodizio_base": {
+    "dev": "070f9c25c09f9685caf731bf60c3aa4de528b8ab91a2c5107f9648cf34153aaa",
+    "producao": "070f9c25c09f9685caf731bf60c3aa4de528b8ab91a2c5107f9648cf34153aaa"
+   },
+   "vw_stats_temporada": {
+    "dev": "d3503c1dd2461e0f387cdae4d4b4f7551cbdd8c2e961bc07d1c9a36aa1fc70d7",
+    "producao": "d3503c1dd2461e0f387cdae4d4b4f7551cbdd8c2e961bc07d1c9a36aa1fc70d7"
+   },
+   "vw_stats_temporada_base": {
+    "dev": "87a2708fa1058c991caf1429b8045e9f038028f0492f3b07c881c402276636fa",
+    "producao": "87a2708fa1058c991caf1429b8045e9f038028f0492f3b07c881c402276636fa"
+   },
+   "vw_turma_aproveitamento": {
+    "dev": "d33c6a375059565f188e0511dfda7f22ead0320336098f6b4985ad9369477378",
+    "producao": "d33c6a375059565f188e0511dfda7f22ead0320336098f6b4985ad9369477378"
+   },
+   "vw_turma_aproveitamento_base": {
+    "dev": "17d0f34c0c1c13b3827b272213a19595d63217dd0d0ede927094b27d7c008894",
+    "producao": "17d0f34c0c1c13b3827b272213a19595d63217dd0d0ede927094b27d7c008894"
+   },
+   "vw_turma_goleadas": {
+    "dev": "470bc6f010260ba867f5267beb182c88ceccdf9304f4d248375c9cae3f2b6d50",
+    "producao": "470bc6f010260ba867f5267beb182c88ceccdf9304f4d248375c9cae3f2b6d50"
+   },
+   "vw_turma_goleadas_base": {
+    "dev": "0c743c468dfb90c38755886c9f89529431e5e13392f70911dc726ba787a6b2c6",
+    "producao": "0c743c468dfb90c38755886c9f89529431e5e13392f70911dc726ba787a6b2c6"
+   },
+   "vw_turma_jogador": {
+    "dev": "e4be6f240a178c4b6e846ab12ca9f0b2c10e6fb5b159c9f3510f356797889d22",
+    "producao": "e4be6f240a178c4b6e846ab12ca9f0b2c10e6fb5b159c9f3510f356797889d22"
+   },
+   "vw_turma_jogador_base": {
+    "dev": "7692e68c855b7aef7e3e824df1ffd484792dd01fd9f547c5e82784b8c5e3cabf",
+    "producao": "7692e68c855b7aef7e3e824df1ffd484792dd01fd9f547c5e82784b8c5e3cabf"
+   },
+   "vw_turma_lavagens": {
+    "dev": "4a4520a1df16f86111c2fa550a69e5eac174880f17a18668d34864f48858d30f",
+    "producao": "4a4520a1df16f86111c2fa550a69e5eac174880f17a18668d34864f48858d30f"
+   },
+   "vw_turma_lavagens_base": {
+    "dev": "fcd6991220e98c509974e1fc95d439954002831ff8c887f522de4bfdb6a210c6",
+    "producao": "fcd6991220e98c509974e1fc95d439954002831ff8c887f522de4bfdb6a210c6"
+   },
+   "vw_usuarios_time": {
+    "dev": "0a120fefee3b9560e1bf18eddbde568f59e6b7fec4f0d1284b57d0bdd8890d81",
+    "producao": "0a120fefee3b9560e1bf18eddbde568f59e6b7fec4f0d1284b57d0bdd8890d81"
+   }
+  }
+ }
+}

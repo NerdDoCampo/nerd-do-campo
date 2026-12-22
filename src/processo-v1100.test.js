@@ -121,6 +121,6 @@ describe("M1/M3/M4 cruzamento: processo", () => {
     const bk = ler("scripts/backup_semanal.py");
     expect(bk).toContain("pg_current_snapshot");
     expect(bk).toContain("cms");
-    expect(bk).toContain("podar_retencao()  # so depois do ensaio verde");
+    expect(bk).toContain("podar_retencao()  # so depois dos ensaios verdes");
   });
 });
