@@ -3,9 +3,10 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } from "../i18n";
 import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina, criarErroBanco, ehErroRede, chaveErroAuth, linkWhatsApp, chaveErroContato } from "../regras";
 import { useModalAcessivel } from "../modalAcessivel";
+import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.103.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.104.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -362,15 +363,23 @@ export function achatarPrivado(linhas, chave) {
 // destino via RPC (opt-in + admin logado + teto diario no banco) e
 // abre o wa.me com mensagem pronta. Erro vira chave i18n, nunca cru.
 export async function chamarAdminNoZap(idTimeDestino, mensagem, t) {
+  // v1.104 (auditoria v1.103 A2): aba em branco aberta no clique, antes
+  // da RPC que consome o teto diario. Bloqueada pelo navegador = erro
+  // visivel e nenhuma chamada ao banco (teto intacto).
+  const aba = abrirAbaContato();
+  if (!aba) throw new Error(t("contato.erro_popup"));
   let r;
   try {
     r = await api.post("rpc/contato_admin_time", { p_id_time: Number(idTimeDestino) });
   } catch (e) {
+    fecharAbaContato(aba);
     throw new Error(t(chaveErroContato(e?.message || e)));
   }
   const link = linkWhatsApp(r?.telefone, mensagem);
-  if (!link) throw new Error(t("contato.erro_indisponivel"));
-  window.open(link, "_blank", "noopener,noreferrer");
+  if (!link || !navegarAbaContato(aba, link)) {
+    fecharAbaContato(aba);
+    throw new Error(t("contato.erro_indisponivel"));
+  }
   return true;
 }
 export const timeAdmin = (idTime) => api.post("rpc/time_admin", { p_id_time: idTime }).then(r => r ? [r] : []);

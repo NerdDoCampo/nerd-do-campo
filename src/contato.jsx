@@ -30,6 +30,26 @@ export async function canalContatoTime(idTime, token) {
   } catch (e) { return null; }
 }
 
+// v1.104 (auditoria v1.103 A2): a aba do zap abre em branco NO CLIQUE,
+// antes da RPC que consome o teto diario. Se o navegador bloquear
+// (window.open = null), quem chama nem chama a RPC: nada acontece e o
+// teto nao e gasto. Com a aba aberta, basta navegar nela quando a RPC
+// voltar com o telefone; em erro, fecha a aba.
+export function abrirAbaContato() {
+  try {
+    const aba = window.open("", "_blank");
+    if (aba) { try { aba.opener = null; } catch (e) {} }
+    return aba || null;
+  } catch (e) { return null; }
+}
+export function navegarAbaContato(aba, link) {
+  if (!aba || !link) return false;
+  try { aba.location = link; return true; } catch (e) { return false; }
+}
+export function fecharAbaContato(aba) {
+  try { if (aba) aba.close(); } catch (e) {}
+}
+
 // Envia pela Edge Function com o token do admin logado. Erro vira
 // Error(codigo) p/ a tela traduzir via chaveErroContato (nunca cru).
 export async function enviarContatoEmail(idTimeDestino, mensagem, token) {
@@ -66,10 +86,12 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
       onSucesso?.();
       onFechar();
     } catch (e) {
-      // Modal fica aberto com a mensagem (tentar de novo sem redigitar);
-      // quem chamou mostra o toast traduzido.
+      // v1.104 (auditoria v1.103 A1): o erro aparece DENTRO do formulario
+      // (role=alert), nunca so no toast de quem chamou -- no perfil
+      // publico o toast fica atras do modal e expira invisivel. Modal
+      // fica aberto com a mensagem p/ tentar de novo sem redigitar.
+      setErroLocal(t(chaveErroContato(e?.message || e)));
       if (onErro) onErro(e);
-      else setErroLocal(t(chaveErroContato(e?.message || e)));
     } finally { setEnviando(false); }
   }
 

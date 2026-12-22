@@ -2031,6 +2031,7 @@ export default {
     "contato.erro_telefone": "Informe um telefone válido com DDD para receber chamadas no WhatsApp.",
     "contato.erro_sem_permissao": "Entre como admin de um time para chamar outro admin.",
     "contato.erro_generico": "Não consegui abrir o contato agora. Tente de novo.",
+    "contato.erro_popup": "O navegador bloqueou a abertura do WhatsApp. Permita pop-ups para este site e tente de novo.",
     "contato.precisa_login": "Entre como admin do seu time para chamar este admin no zap.",
     "contato.chamar_email": "Enviar e-mail",
     "contato.email_titulo": "Mensagem para o admin do {time}",

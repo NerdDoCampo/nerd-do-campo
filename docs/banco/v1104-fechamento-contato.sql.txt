@@ -1,0 +1,168 @@
+-- v1.104.0 fechamento dos altos da auditoria v1.103 (aprovado pelo dono
+-- em 2026-12-21). Alto de banco (A1): o teto anti-abuso do contato era
+-- contagem-depois-insercao sem trava; rajada paralela furava os limites
+-- de 10/24h por chamador e 3/24h por destino e colhia telefones /
+-- disparava e-mails sem limite. Correcao: pg_advisory_xact_lock por
+-- chamador antes da contagem nas duas RPCs (mesma chave nos dois canais,
+-- porque o teto e compartilhado). Mesmo padrao da cota por time (v1.100).
+-- Idempotente: pode rodar de novo sem quebrar nem duplicar.
+-- Ordem: depois de v1103-contato-email.
+
+begin;
+
+-- ============ zap: teto atomico ============
+create or replace function public.contato_admin_time(p_id_time integer)
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_telefone text;
+  v_dia integer;
+  v_dia_destino integer;
+begin
+  if v_uid is null or not public.eh_admin_de_algum_time() then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  -- Nao chama o proprio time (membro ja ve o contato pelos canais internos).
+  if exists (select 1 from public.usuario_time
+             where user_id = v_uid and id_time = p_id_time) then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  select ut.telefone into v_telefone
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  where ut.id_time = p_id_time
+    and ut.role = 'admin'
+    and ut.aceita_contato is true
+    and ut.canal_contato = 'whatsapp'
+    and ut.telefone is not null
+    and length(regexp_replace(ut.telefone, '\D', '', 'g')) >= 10
+    and t.publico is true
+    and coalesce(t.interno, false) is false
+    and t.status is distinct from 'Inativo'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+  if v_telefone is null then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  -- v1.104 (auditoria v1.103 A1): trava por chamador ANTES de contar --
+  -- rajada paralela serializa aqui e o teto vale tambem sob concorrencia
+  -- (mesmo padrao da cota por time). A chave e a mesma do e-mail: os dois
+  -- canais compartilham o teto, entao compartilham a trava.
+  perform pg_advisory_xact_lock(hashtext('contato:' || v_uid::text));
+
+  -- Anti-abuso: teto diario por chamador e por destino.
+  select count(*) into v_dia from public.contato_admin_log
+   where user_id = v_uid and criado_em > now() - interval '24 hours';
+  select count(*) into v_dia_destino from public.contato_admin_log
+   where user_id = v_uid and id_time_destino = p_id_time
+     and criado_em > now() - interval '24 hours';
+  if v_dia >= 10 or v_dia_destino >= 3 then
+    raise exception 'limite_contato' using errcode = 'P0001';
+  end if;
+
+  insert into public.contato_admin_log (user_id, id_time_destino)
+  values (v_uid, p_id_time);
+  -- Poda barata do log do proprio chamador (sem cron novo).
+  delete from public.contato_admin_log
+   where user_id = v_uid and criado_em < now() - interval '90 days';
+
+  return json_build_object('ok', true, 'canal', 'whatsapp',
+    'telefone', regexp_replace(v_telefone, '\D', '', 'g'));
+end $$;
+revoke all on function public.contato_admin_time(integer) from public, anon;
+grant execute on function public.contato_admin_time(integer) to authenticated, service_role;
+
+-- ============ e-mail: teto atomico ============
+create or replace function public.registrar_contato_email(p_user_id uuid, p_id_time integer)
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_email_destino text;
+  v_nome_destino text;
+  v_email_chamador text;
+  v_nome_chamador text;
+  v_dia integer;
+  v_dia_destino integer;
+begin
+  if p_user_id is null or p_id_time is null then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+
+  -- Chamador: admin de algum time (demo e viewer; e-mail da demo tambem
+  -- barrado por cinto extra) e com e-mail na conta (vira o reply-to).
+  select u.email into v_email_chamador
+  from auth.users u where u.id = p_user_id;
+  if v_email_chamador is null
+     or lower(v_email_chamador) = 'vemtestar@nerddocampo.com.br'
+     or not exists (select 1 from public.usuario_time
+                    where user_id = p_user_id and role = 'admin'
+                      and id_time is not null) then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+
+  -- Nao chama o proprio time (membro ja ve o contato pelos canais internos).
+  if exists (select 1 from public.usuario_time
+             where user_id = p_user_id and id_time = p_id_time) then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  -- Destino: admin com opt-in canal email, time publico/ativo; dono
+  -- primeiro. O e-mail sai daqui so p/ a Edge (service_role).
+  select u.email, t.nome into v_email_destino, v_nome_destino
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  join auth.users u on u.id = ut.user_id
+  where ut.id_time = p_id_time
+    and ut.role = 'admin'
+    and ut.aceita_contato is true
+    and ut.canal_contato = 'email'
+    and u.email is not null
+    and length(trim(u.email)) > 0
+    and t.publico is true
+    and coalesce(t.interno, false) is false
+    and t.status is distinct from 'Inativo'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+  if v_email_destino is null then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  -- Nome de um time do chamador (assunto/corpo do e-mail); dono primeiro.
+  select t.nome into v_nome_chamador
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  where ut.user_id = p_user_id and ut.role = 'admin'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+
+  -- v1.104 (auditoria v1.103 A1): trava por chamador ANTES de contar,
+  -- mesma chave do zap (teto compartilhado entre canais).
+  perform pg_advisory_xact_lock(hashtext('contato:' || p_user_id::text));
+
+  -- Anti-abuso: mesmo log e mesmos tetos do zap (total dos canais).
+  select count(*) into v_dia from public.contato_admin_log
+   where user_id = p_user_id and criado_em > now() - interval '24 hours';
+  select count(*) into v_dia_destino from public.contato_admin_log
+   where user_id = p_user_id and id_time_destino = p_id_time
+     and criado_em > now() - interval '24 hours';
+  if v_dia >= 10 or v_dia_destino >= 3 then
+    raise exception 'limite_contato' using errcode = 'P0001';
+  end if;
+
+  insert into public.contato_admin_log (user_id, id_time_destino, canal)
+  values (p_user_id, p_id_time, 'email');
+  -- Poda barata do log do proprio chamador (sem cron novo).
+  delete from public.contato_admin_log
+   where user_id = p_user_id and criado_em < now() - interval '90 days';
+
+  return json_build_object('ok', true, 'canal', 'email',
+    'email_destino', v_email_destino,
+    'nome_time_destino', v_nome_destino,
+    'email_chamador', v_email_chamador,
+    'nome_time_chamador', v_nome_chamador);
+end $$;
+revoke all on function public.registrar_contato_email(uuid, integer) from public, anon, authenticated;
+grant execute on function public.registrar_contato_email(uuid, integer) to service_role;
+
+commit;

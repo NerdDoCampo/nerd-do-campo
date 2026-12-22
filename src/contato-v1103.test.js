@@ -126,6 +126,8 @@ describe("FormularioContatoEmail", () => {
     await act(async () => { m.botaoEnviar().click(); });
     await esperarAte(() => m.onErro.mock.calls.length > 0, { descricao: "onErro chamado" });
     expect(chaveErroContato(m.onErro.mock.calls[0][0].message)).toBe("contato.erro_limite");
+    // v1.104: e o erro aparece dentro do formulario, nao so no toast.
+    expect(m.container.textContent).toContain(PT["contato.erro_limite"]);
     expect(m.onFechar).not.toHaveBeenCalled();
     expect(m.container.querySelector("textarea").value).toBe("Olá! Bora marcar um jogo?");
     m.desmontar();
@@ -148,7 +150,8 @@ describe("BotaoContatoAdversario (buscar adversario)", () => {
       if (u.includes("functions/v1/contato-email")) return respostaJson({ ok: true });
       return respostaJson([]);
     });
-    window.open = jest.fn();
+    // v1.104: a aba abre em branco no clique e navega apos a RPC.
+    window.open = jest.fn(() => ({ location: null, close: jest.fn() }));
     const { BotaoContatoAdversario } = require("./admin/jogos");
     const container = document.createElement("div");
     document.body.appendChild(container);
@@ -191,8 +194,12 @@ describe("BotaoContatoAdversario (buscar adversario)", () => {
       .find(b => b.textContent.includes(PT["contato.chamar_zap"]));
     expect(botao).toBeTruthy();
     await act(async () => { botao.click(); });
-    await esperarAte(() => window.open.mock.calls.length > 0, { descricao: "wa.me abriu" });
-    expect(window.open.mock.calls[0][0]).toContain("https://wa.me/5551999998888");
+    await esperarAte(
+      () => window.open.mock.results[0]?.value?.location,
+      { descricao: "wa.me abriu" });
+    expect(window.open.mock.calls[0][0]).toBe("");
+    expect(window.open.mock.results[0].value.location)
+      .toContain("https://wa.me/5551999998888");
     m.desmontar();
   });
 

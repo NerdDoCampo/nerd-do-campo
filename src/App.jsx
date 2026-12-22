@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react"
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
 import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede, linkWhatsApp, chaveErroContato } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
-import { canalContatoTime, FormularioContatoEmail } from "./contato";
+import { canalContatoTime, FormularioContatoEmail, abrirAbaContato, navegarAbaContato, fecharAbaContato } from "./contato";
 import { urlComParams, aplicarHistorico, ABAS_PUBLICAS, abaPublicaValida } from "./navegacao";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
@@ -114,13 +114,22 @@ function BotaoContatoAdmin({ time, mostrarToast }) {
       return;
     }
     if (!token) { mostrarToast(t("contato.precisa_login")); return; }
+    // v1.104: aba em branco no clique, antes da RPC que gasta o teto;
+    // bloqueada = aviso e nenhuma chamada (teto intacto).
+    const aba = abrirAbaContato();
+    if (!aba) { mostrarToast(t("contato.erro_popup")); return; }
     setChamando(true);
     try {
       const r = await sbRpc("contato_admin_time", { p_id_time: time.id_time }, token);
       const link = linkWhatsApp(r?.telefone, t("contato.msg_perfil", { time: time.nome }));
-      if (!link) { mostrarToast(t("contato.erro_indisponivel")); return; }
-      window.open(link, "_blank", "noopener,noreferrer");
-    } catch (e) { mostrarToast(t(chaveErroContato(e?.message || e))); }
+      if (!link || !navegarAbaContato(aba, link)) {
+        fecharAbaContato(aba);
+        mostrarToast(t("contato.erro_indisponivel"));
+      }
+    } catch (e) {
+      fecharAbaContato(aba);
+      mostrarToast(t(chaveErroContato(e?.message || e)));
+    }
     finally { setChamando(false); }
   }
   return (
@@ -133,8 +142,7 @@ function BotaoContatoAdmin({ time, mostrarToast }) {
         <FormularioContatoEmail idTimeDestino={time.id_time} nomeTime={time.nome}
           mensagemInicial={t("contato.msg_perfil", { time: time.nome })} token={tokenEmail}
           onFechar={() => setFormEmail(false)}
-          onSucesso={() => mostrarToast(t("contato.email_enviado"))}
-          onErro={(e) => mostrarToast(t(chaveErroContato(e?.message || e)))} />
+          onSucesso={() => mostrarToast(t("contato.email_enviado"))} />
       )}
     </div>
   );
