@@ -207,7 +207,7 @@ export function ContatoAdmins({ idTime, show, readOnly = false, onAlterado }) {
   );
 }
 
-export function ConfigTime({ idTime, show, readOnly }) {
+export function ConfigTime({ idTime, show, readOnly, onContatoPendente }) {
   const { t } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const { data: times, loading, reload } = useQuery(() => idTime ? timeAdmin(idTime) : Promise.resolve([]), [idTime]);
@@ -602,7 +602,8 @@ export function ConfigTime({ idTime, show, readOnly }) {
           </div>
         </Modal>
       )}
-      <ContatoAdmins idTime={idTime} show={show} readOnly={readOnly} onAlterado={setContatoPendente}/>
+      <ContatoAdmins idTime={idTime} show={show} readOnly={readOnly}
+        onAlterado={(pendente) => { setContatoPendente(pendente); if (onContatoPendente) onContatoPendente(pendente); }}/>
       {!readOnly && (
         <div style={{ marginTop:24, paddingTop:20, borderTop:`1px solid ${C.border}` }}>
           <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.admins_time")}</div>

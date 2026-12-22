@@ -6,7 +6,7 @@ import { useModalAcessivel } from "../modalAcessivel";
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.107.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.108.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -215,24 +215,24 @@ export async function fetchComTimeoutECorpo(url, opts = {}, ler, ms = 30000) {
 }
 
 export async function sbAuth(path, body) {
-  const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/${path}`, {
+  // v1.108: corpo com teto.
+  return fetchComTimeoutECorpo(`${SUPABASE_URL}/auth/v1/${path}`, {
     method: "POST",
     headers: { apikey: ANON, "Content-Type": "application/json" },
     body: JSON.stringify(body),
+  }, async (res) => {
+    const dados = await res.json().catch(() => ({}));
+    return { ...dados, _status: res.status, _ok: res.ok };
   });
-  const dados = await res.json().catch(() => ({}));
-  return { ...dados, _status: res.status, _ok: res.ok };
 }
 
 // Busca o usuário atual a partir do access_token (usado ao reidratar após refresh da página).
 export async function buscarUsuarioAtual() {
   if (!SESSION_TOKEN) return null;
   try {
-    const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/user`, {
+    return await fetchComTimeoutECorpo(`${SUPABASE_URL}/auth/v1/user`, {
       headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}` },
-    });
-    if (!res.ok) return null;
-    return await res.json(); // { id, email, ... }
+    }, async (res) => (res.ok ? res.json() : null)); // { id, email, ... }
   } catch (e) { return null; }
 }
 
@@ -490,7 +490,7 @@ export async function uploadImagem(bucket, file, nomeArquivo) {
   const base = String(nomeArquivo || "imagem").replace(/[^a-zA-Z0-9_-]/g, "_");
   const nome = `${base}_${gerarTokenSeguro()}`;
   const path = `${_idTimeAtivo}/${nome}.${ext}`;
-  const res = await fetchComTimeout(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
+  const res = await fetchComTimeoutECorpo(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
     method: "POST",
     headers: {
       apikey: ANON,
@@ -499,7 +499,7 @@ export async function uploadImagem(bucket, file, nomeArquivo) {
       "x-upsert": "true",
     },
     body: file,
-  });
+  }, async (r) => { if (r.text) await r.text().catch(() => ""); return r; });
   if (!res.ok) throw new Error(traduzirSalvo("comum.erro_upload_imagem"));
   // Cache-bust na URL para garantir que o browser carregue a imagem nova
   return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${path}?t=${Date.now()}`;
@@ -517,11 +517,10 @@ export async function apagarObjetoImagem(bucket, url) {
     if (i < 0) return false;
     const path = decodeURIComponent(String(url).slice(i + marca.length).split("?")[0]);
     if (!path.startsWith(`${_idTimeAtivo}/`)) return false;
-    const res = await fetchComTimeout(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
+    return await fetchComTimeoutECorpo(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
       method: "DELETE",
       headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}` },
-    });
-    return res.ok;
+    }, async (res) => { if (res.text) await res.text().catch(() => ""); return res.ok; });
   } catch (e) { return false; }
 }
 
@@ -564,13 +563,14 @@ export function agendarApagarImagem(bucket, url) {
 
 export async function processarFilaImagens(deps = {}) {
   const contarReferencias = deps.contarReferencias || (async (url) => {
-    const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/imagem_referencias`, {
+    return fetchComTimeoutECorpo(`${SUPABASE_URL}/rest/v1/rpc/imagem_referencias`, {
       method: "POST",
       headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify({ p_url: url }),
+    }, async (res) => {
+      if (!res.ok) throw new Error("imagem_referencias indisponivel");
+      return res.json();
     });
-    if (!res.ok) throw new Error("imagem_referencias indisponivel");
-    return res.json();
   });
   const apagar = deps.apagar || apagarObjetoImagem;
   const agora = deps.agora || Date.now();
@@ -1863,12 +1863,12 @@ export function TrocarSenhaProvisoria({ onDone, onSair }) {
     let aceita = senhaAceita;
     try {
       if (!aceita) {
-        const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/user`, {
+        const okTroca = await fetchComTimeoutECorpo(`${SUPABASE_URL}/auth/v1/user`, {
           method: "PUT",
           headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
           body: JSON.stringify({ password: nova }),
-        });
-        if (!res.ok) throw new Error(t("login.troca_erro"));
+        }, async (r) => { if (r.text) await r.text().catch(() => ""); return r.ok; });
+        if (!okTroca) throw new Error(t("login.troca_erro"));
         aceita = true; setSenhaAceita(true);
       }
       await api.post("rpc/senha_provisoria_trocada", {});

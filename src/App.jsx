@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
-import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, fetchComTimeoutECorpo, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede, linkWhatsApp, chaveErroContato } from "./regras";
+import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeoutECorpo, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede, linkWhatsApp, chaveErroContato } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 import { canalContatoTime, FormularioContatoEmail, abrirAbaContato, navegarAbaContato, fecharAbaContato } from "./contato";
 import { urlComParams, aplicarHistorico, ABAS_PUBLICAS, abaPublicaValida } from "./navegacao";
@@ -60,20 +60,16 @@ async function sb(path) {
       if (lote.length < pagina) return todos;
     }
   }
-  // v1.86: entrada pública com teto de espera (rede pendurada não
-  // trava a home/deep link para sempre).
-  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
-  let res;
+  // v1.86/v1.108: entrada pública com teto de espera cobrindo
+  // tambem o corpo (rede pendurada não trava a home/deep link).
+  let pacote;
   try {
-    res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    pacote = await fetchComTimeoutECorpo(`${SUPABASE_URL}/rest/v1/${path}`, {
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-      signal: ctrl?.signal,
-    });
+    }, async (res) => ({ ok: res.ok, status: res.status, txt: await res.text() }));
   } catch (e) { throw criarErroBanco(String(e?.message || e), 0, traduzirSalvo); } // v1.92 rede nunca cru (igual sb do admin)
-  finally { if (timer) clearTimeout(timer); }
-  if (!res.ok) throw criarErroBanco(await res.text(), res.status, traduzirSalvo);
-  return res.json();
+  if (!pacote.ok) throw criarErroBanco(pacote.txt, pacote.status, traduzirSalvo);
+  return pacote.txt ? JSON.parse(pacote.txt) : null;
 }
 
 // v1.102/v1.103 contato entre admins no perfil publico: canal sem dado
@@ -1794,7 +1790,7 @@ function ModalSolicitacao({ onClose }) {
       const cidadeTexto = cidadeSel ? `${cidadeSel.nome} - ${cidadeSel.estado}` : null;
       const email = form.email_responsavel.trim().toLowerCase();
       // Autocadastro: a Edge Function valida e cria conta + time + permissões de uma vez.
-      const res = await fetchComTimeout(`${SUPABASE_URL}/functions/v1/criar-time-self`, {
+      const { data, status: statusCadastro } = await fetchComTimeoutECorpo(`${SUPABASE_URL}/functions/v1/criar-time-self`, {
         method:"POST",
         headers:{ apikey:SUPABASE_KEY, Authorization:`Bearer ${SUPABASE_KEY}`, "Content-Type":"application/json" },
         body: JSON.stringify({
@@ -1811,16 +1807,15 @@ function ModalSolicitacao({ onClose }) {
           hp:               form.hp,          // honeypot (humano não preenche)
           t0:               tsAbertura,       // anti-bot: tempo mínimo de preenchimento
         }),
-      });
-      const data = await res.json().catch(() => ({}));
+      }, async (res) => ({ data: await res.json().catch(() => ({})), status: res.status })); // v1.108 corpo com teto
       if (data.success && !data.fallback) {
         // Time criado! Faz o login automático e entra no painel.
         setEntrando(true);
         try {
-          const tk = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+          const tk = await fetchComTimeoutECorpo(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
             method:"POST", headers:{ apikey:SUPABASE_KEY, "Content-Type":"application/json" },
             body: JSON.stringify({ email, password: form.senha }),
-          }).then(r => r.json());
+          }, async (r) => r.json());
           if (tk.access_token) {
             sessionStorage.setItem("ndc_token", tk.access_token);
             if (tk.refresh_token) sessionStorage.setItem("ndc_refresh", tk.refresh_token);
@@ -1839,7 +1834,7 @@ function ModalSolicitacao({ onClose }) {
         // Fluxo antigo assumiu (limite/kill-switch): solicitação registrada como pendente.
         setEnviado(true);
       } else {
-        throw new Error(t(chaveErroAuth(data.error, res.status))); // v1.89 erro da Edge nunca cru na tela
+        throw new Error(t(chaveErroAuth(data.error, statusCadastro))); // v1.89 erro da Edge nunca cru na tela
       }
     } catch(e) { setErro(ehErroRede(e) ? t(chaveErroAuth(e.message, 0)) : e.message); }
     finally { setSaving(false); }

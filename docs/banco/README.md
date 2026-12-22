@@ -337,6 +337,14 @@ de 10/24h e 3/24h por destino. Cadeia: snapshot v1.74 → … → v1.103 →
 **v1.104**.
 
 **Atualização v1.105 (2026-12-21):** delta
+[`v1108-medios-auditoria.sql.txt`](v1108-medios-auditoria.sql.txt)
+depois do v1.105 — médios da auditoria v1.107 no contato: pendente
+órfão expira em 15 min (reaper + mesma chave reativa), zap com teto
+global por destino (10 revelações/24h/time + lock `contato-destino:`)
+e `definir_contato_admin` serializando no lock do destino. Ordem em
+produção: delta v1.108 → deploy Edge `contato-email` → código →
+regerar a base de conteúdo (abaixo). Cadeia: … → v1.105 → **v1.108**.
+
 [`v1105-medios-contato.sql.txt`](v1105-medios-contato.sql.txt) depois do
 v1.104 — médios do contato da auditoria v1.104: teto de e-mail por
 destino (10 recebidos/24h/time, lock `contato-destino:` além do lock do
@@ -360,19 +368,28 @@ Processo ao redor do banco (v1.100):
   (nerddocampo10@gmail.com, assunto `[BACKUP-NERD]`, retenção de 8 na
   caixa) e ensaia a restauração baixando essa cópia externa antes de
   podar qualquer retenção. A chave privada nunca vai nesse e-mail:
-  **a cópia dela fora da máquina é passo do dono, em lugar separado
-  da caixa** (gerenciador de senhas/pen drive); sem ela, o anexo não
-  abre. Limites: storage só inventário, auth sem senha.
+  **a cópia dela já está com o dono, fora da máquina e separada da
+  caixa** (2026-12-22); sem ela, o anexo não abre. **v1.108:** o
+  ensaio externo baixa o arquivo recém-enviado (nome exato + sha256
+  conferido), manifesto/assinatura são obrigatórios (fail-closed;
+  backup em claro só com `--permitir-claro`) e há teste automatizado
+  (`scripts/backup_semanal.test.py`, no CI). Limites: storage só
+  inventário, auth sem senha.
 - **Banco vivo × cadeia**: `python3 scripts/conferir-banco-vivo.py`
   (somente leitura, máquina do dono com o conector Supabase) compara
   dev × produção × cadeia e sai com código 2 se houver divergência.
   Roda junto do cron semanal do backup; **não bloqueia deploy**.
   **v1.107:** compara também o conteúdo (hash normalizado de funções,
   views, policies e triggers) dev × produção e vivo ×
-  `conteudo-conhecido.json` (base versionada, 377 objetos). Legado
-  conhecido fica rotulado sem alarme; mudança de conteúdo, objeto
-  novo ou sumido alarma. Depois de um delta aceito, regerar a base
-  com `--gerar-base` e commitar junto.
+  `conteudo-conhecido.json` (base versionada). Legado conhecido fica
+  rotulado sem alarme; mudança de conteúdo, objeto novo ou sumido
+  alarma. **v1.108:** a normalização preserva literal (`'Ativo'` ≠
+  `'ativo'`) e o conteúdo cobre também colunas/constraints/índices/
+  flag RLS/dono das tabelas, grants (ACL), `permissive` da policy,
+  `tgenabled` do trigger e opções da view. Depois de um delta aceito,
+  regerar a base com `--gerar-base --confirmar-divergencia-conferida`
+  (sem a flag de confirmação, o script só lista o que mudaria e sai
+  2 sem gravar) e commitar junto.
 - **Deploy que pula não é mais silencioso**: trava com poll de 30s,
   espera de 22min, token opcional `GITHUB_TOKEN_READONLY` nas envs da
   Vercel e ALERTA destacado no log; workflow `conferir-deploy.yml`

@@ -8,11 +8,20 @@ e com o esperado da cadeia versionada em docs/banco (snapshot + deltas).
 Uso (na maquina do dono, com o conector custom.supabase conectado):
   python3 scripts/conferir-banco-vivo.py [--json]
   python3 scripts/conferir-banco-vivo.py --gerar-base
+      (NAO grava: lista o que mudaria na base e sai 2; v1.108)
+  python3 scripts/conferir-banco-vivo.py --gerar-base \
+      --confirmar-divergencia-conferida
       (regrava docs/banco/conteudo-conhecido.json a partir do vivo;
-       so depois de conferir a divergencia e aceitar o novo estado)
+       a flag e a confirmacao explicita de que a divergencia foi
+       conferida e o novo estado -- inclusive legado so-de-um-lado --
+       e aceito; sem ela nada e abencoado em silencio)
 
 v1.107: alem dos nomes, compara o CONTEUDO normalizado (hash) de
-funcoes, views, policies e triggers: dev x producao e vivo x base
+funcoes, views, policies e triggers. v1.108: tambem tabelas
+(colunas/tipos/defaults/constraints/indices/flag RLS/dono), grants
+(ACL de tabela/view/funcao), permissive da policy, tgenabled do
+trigger e opcoes da view (security_invoker); a normalizacao preserva
+caixa/espaco DENTRO de literal ('Ativo' != 'ativo'): dev x producao e vivo x base
 conhecida versionada no repo. Legado conhecido (so-producao, storage,
 trigger de notificacao) fica rotulado na base e NAO gera alarme;
 mudanca de conteudo num objeto conhecido, objeto novo ou sumido gera
@@ -50,16 +59,30 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Objetos do delta mais novo ainda nao aplicados em producao entram
 # aqui p/ o relatorio rotular "pendente conhecido" (continua exit 2).
 PENDENTE_CONHECIDO = {
-    "funcoes:imagem_referencias",
-    "triggers:participacao.zz_trg_cota_time",
-    "triggers:gol.zz_trg_cota_time",
-    "triggers:encontro_participacao.zz_trg_cota_time",
-    "triggers:mensalidade.zz_trg_cota_time",
-    "triggers:movimento_caixa.zz_trg_cota_time",
-    "triggers:evento_vendedor.zz_trg_cota_time",
-    "triggers:confirmacao_presenca.zz_trg_cota_time",
-    "triggers:voto_craque.zz_trg_cota_time",
+    # v1.108 no dev aguardando producao (funcoes ja existem dos dois
+    # lados; o rotulo cobre o alarme de conteudo dev x producao).
+    "funcoes:contato_admin_time(p_id_time integer)",
+    "funcoes:registrar_contato_email(p_user_id uuid, p_id_time integer, p_idempotencia text)",
+    "funcoes:definir_contato_admin(p_id_time integer, p_aceita boolean, p_canal text, p_telefone text)",
 }
+
+# Mesma ordem de scripts/validar-contrato.mjs (CADEIA_BANCO) e do
+# ensaio SQL. Delta novo entra aqui, la e no ensaiar-sql.sh juntos.
+CADEIA_BANCO = [
+    "schema-producao.sql.txt", "v175-integridade.sql.txt",
+    "v176-transacoes.sql.txt", "v178-performance.sql.txt",
+    "v180-negociados.sql.txt", "v181-seguranca.sql.txt",
+    "v1811-p0-vitrine.sql.txt", "v182-numero-nao-mente.sql.txt",
+    "v184-banco-reproduzivel.sql.txt", "v185-autocadastro-freio.sql.txt",
+    "v186-leitura-modulo.sql.txt", "v1861-fechamento-fino.sql.txt",
+    "v187-porta-entrada.sql.txt", "v1871-bateria-dev.sql.txt",
+    "v188-fechamento.sql.txt", "v189-fechamento.sql.txt",
+    "v190-fechamento.sql.txt", "v198-bordas.sql.txt",
+    "v199-medios.sql.txt", "v1100-processo.sql.txt",
+    "v1102-contato-admins.sql.txt", "v1103-contato-email.sql.txt",
+    "v1104-fechamento-contato.sql.txt", "v1105-medios-contato.sql.txt",
+    "v1108-medios-auditoria.sql.txt",
+]
 
 CATALOGO_SQL = """
 select jsonb_build_object(
@@ -102,8 +125,10 @@ def esperado_da_cadeia():
     """Nomes de objetos criados pela cadeia docs/banco (snapshot+deltas),
     ja descontando os DROP posteriores da propria cadeia."""
     pasta = os.path.join(RAIZ, "docs", "banco")
-    arquivos = ["schema-producao.sql.txt"] + sorted(
-        f for f in os.listdir(pasta) if re.match(r"v\d+.*\.sql\.txt$", f))
+    # v1.108 (cruzamento M4): ordem EXPLICITA da cadeia (a mesma de
+    # validar-contrato.mjs/ensaiar-sql.sh). Ordenar por nome punha
+    # v11xx antes de v18x e incluia v173/v1731 (pre-snapshot).
+    arquivos = list(CADEIA_BANCO)
     esp = {"tabelas": set(), "views": set(), "funcoes": set(),
            "policies": set(), "triggers": set()}
     cria = [
@@ -172,6 +197,13 @@ LEGADO_CONHECIDO = {
 }
 
 
+# v1.108 (banco M3/cruzamento M2): conteudo = corpo de funcao/view/
+# policy/trigger E o estado de seguranca em volta: colunas/tipos/
+# defaults/constraints/indices/flag RLS/dono da tabela, ACL (grants)
+# de tabela/view/funcao, permissive da policy, tgenabled do trigger
+# (desabilitado nao passa mais como igual) e opcoes da view.
+CATEGORIAS_CONTEUDO = ("funcoes", "views", "policies", "triggers",
+                       "tabelas", "grants")
 CONTEUDO_SQL = """
 select jsonb_build_object(
  'funcoes', (select coalesce(jsonb_object_agg(
@@ -179,36 +211,119 @@ select jsonb_build_object(
    pg_get_functiondef(p.oid)),'{}')
    from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public'),
- 'views', (select coalesce(jsonb_object_agg(viewname,
-   pg_get_viewdef(('public.'||quote_ident(viewname))::regclass,true)),'{}')
-   from pg_views where schemaname='public'),
+ 'views', (select coalesce(jsonb_object_agg(c.relname,
+   jsonb_build_object(
+     'definicao', pg_get_viewdef(c.oid,true),
+     'opcoes', coalesce(c.reloptions,'{}'),
+     'dono', pg_get_userbyid(c.relowner))),'{}')
+   from pg_class c join pg_namespace n on n.oid=c.relnamespace
+  where n.nspname='public' and c.relkind='v'),
  'policies', (select coalesce(jsonb_object_agg(
    schemaname||'.'||tablename||'.'||policyname,
    jsonb_build_object('cmd',cmd,'roles',roles,'qual',qual,
-                      'with_check',with_check)),'{}')
+                      'with_check',with_check,
+                      'permissive',permissive)),'{}')
    from pg_policies where schemaname in ('public','storage')),
  'triggers', (select coalesce(jsonb_object_agg(
-   c.relname||'.'||t.tgname, pg_get_triggerdef(t.oid,true)),'{}')
+   c.relname||'.'||t.tgname,
+   jsonb_build_object('definicao', pg_get_triggerdef(t.oid,true),
+                      'tgenabled', t.tgenabled)),'{}')
    from pg_trigger t join pg_class c on c.oid=t.tgrelid
    join pg_namespace n on n.oid=c.relnamespace
-  where n.nspname='public' and not t.tgisinternal)
+  where n.nspname='public' and not t.tgisinternal),
+ 'tabelas', (select coalesce(jsonb_object_agg(c.relname,
+   jsonb_build_object(
+     'rls', c.relrowsecurity, 'rls_forcada', c.relforcerowsecurity,
+     'dono', pg_get_userbyid(c.relowner),
+     'colunas', (select coalesce(jsonb_agg(jsonb_build_object(
+        'nome', a.attname,
+        'tipo', format_type(a.atttypid, a.atttypmod),
+        'notnull', a.attnotnull,
+        'default', pg_get_expr(d.adbin, d.adrelid),
+        'identidade', a.attidentity, 'gerada', a.attgenerated)
+        order by a.attnum),'[]')
+       from pg_attribute a
+       left join pg_attrdef d on d.adrelid=a.attrelid and d.adnum=a.attnum
+      where a.attrelid=c.oid and a.attnum>0 and not a.attisdropped),
+     'constraints', (select coalesce(jsonb_agg(jsonb_build_object(
+        'nome', con.conname, 'tipo', con.contype,
+        'definicao', pg_get_constraintdef(con.oid),
+        'validada', con.convalidated) order by con.conname),'[]')
+       from pg_constraint con where con.conrelid=c.oid),
+     'indices', (select coalesce(jsonb_agg(jsonb_build_object(
+        'nome', i.relname, 'definicao', pg_get_indexdef(i.oid),
+        'unico', ix.indisunique, 'valido', ix.indisvalid)
+        order by i.relname),'[]')
+       from pg_index ix join pg_class i on i.oid=ix.indexrelid
+      where ix.indrelid=c.oid))),'{}')
+   from pg_class c join pg_namespace n on n.oid=c.relnamespace
+  where n.nspname='public' and c.relkind='r'),
+ 'grants', (select coalesce(jsonb_object_agg(chave, acl),'{}') from (
+   select 'tabela:'||c.relname as chave,
+          coalesce((select jsonb_agg(x::text order by x::text)
+                      from unnest(c.relacl) x),'[]'::jsonb) as acl
+     from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relkind in ('r','v')
+   union all
+   select 'funcao:'||p.proname||'('
+          ||pg_get_function_identity_arguments(p.oid)||')',
+          coalesce((select jsonb_agg(x::text order by x::text)
+                      from unnest(p.proacl) x),'[]'::jsonb)
+     from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public') g)
 ) as conteudo;
 """
 
 BASE_CONTEUDO = os.path.join(RAIZ, "docs", "banco", "conteudo-conhecido.json")
 
 
-def normalizar(valor):
-    """Hash estavel do conteudo: espacos, caixa, cast redundante e
-    segredo/URL de projeto (trigger de notificacao) fora da conta."""
-    texto = valor if isinstance(valor, str) else json.dumps(
-        valor, sort_keys=True, ensure_ascii=False)
+_LITERAL_OU_IDENT = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"")
+
+
+def _normalizar_fora_de_literal(trecho):
+    trecho = re.sub(r"::(integer|bigint|text|boolean)\b", "", trecho)
+    trecho = re.sub(r"\(([a-z_][a-z0-9_]*)\)", r"\1", trecho)
+    trecho = re.sub(r"\s+", " ", trecho).lower()
+    return re.sub(r"\s*([=<>(),])\s*", r"\1", trecho)
+
+
+def _normalizar_texto(texto):
     texto = re.sub(r"https://[a-z0-9]+\.supabase\.co", "https://<projeto>", texto)
-    texto = re.sub(r'("x-notificacao-secret"\s*:\s*")[^"]*(")',
+    # Segredo do trigger de notificacao fora da conta (tambem com
+    # aspas escapadas, quando o valor vem dentro de um dict/JSON).
+    texto = re.sub(r'(x-notificacao-secret\\?"\s*:\s*\\?")[^"\\]*(\\?")',
                    r"\1<segredo>\2", texto)
-    texto = re.sub(r"::(integer|bigint|text|boolean)\b", "", texto)
-    texto = re.sub(r"\(([a-z_][a-z0-9_]*)\)", r"\1", texto)
-    texto = re.sub(r"\s+", " ", texto).strip().lower().rstrip(";")
+    partes, pos = [], 0
+    for m in _LITERAL_OU_IDENT.finditer(texto):
+        partes.append(_normalizar_fora_de_literal(texto[pos:m.start()]))
+        partes.append(m.group(0))  # literal/ident: byte a byte
+        pos = m.end()
+    partes.append(_normalizar_fora_de_literal(texto[pos:]))
+    return "".join(partes).strip().rstrip(";")
+
+
+def _normalizar_valor(valor):
+    if isinstance(valor, str):
+        return _normalizar_texto(valor)
+    if isinstance(valor, dict):
+        return {k: _normalizar_valor(v) for k, v in valor.items()}
+    if isinstance(valor, list):
+        return [_normalizar_valor(v) for v in valor]
+    return valor
+
+
+def normalizar(valor):
+    """Hash estavel do conteudo (v1.108): caixa/espaco/cast redundante
+    so FORA de literal e de identificador entre aspas -- 'Ativo' e
+    'ativo' sao valores diferentes e NAO podem dar o mesmo hash
+    (auditoria v1.107 banco M3/cruzamento M1), idem 'a  b' x 'a b'.
+    Dict/lista normaliza cada string (policy/trigger/tabela), nao o
+    JSON escapado. Segredo/URL de projeto fora da conta."""
+    if isinstance(valor, str):
+        texto = _normalizar_texto(valor)
+    else:
+        texto = json.dumps(_normalizar_valor(valor), sort_keys=True,
+                           ensure_ascii=False)
     return hashlib.sha256(texto.encode()).hexdigest()
 
 
@@ -220,18 +335,28 @@ def conteudo(ref):
 
 def gerar_base(dev_c, prod_c):
     base = {"_nota": "hashes normalizados do conteudo vivo aceito "
-                      "(v1.107); regerar so apos conferir divergencia",
+                      "(v1.108); regerar so com "
+                      "--confirmar-divergencia-conferida",
             "objetos": {}}
-    for chave in ("funcoes", "views", "policies", "triggers"):
+    for chave in CATEGORIAS_CONTEUDO:
         base["objetos"][chave] = {}
-        for obj in sorted(set(dev_c[chave]) | set(prod_c[chave])):
+        dev_ch, prod_ch = dev_c.get(chave, {}), prod_c.get(chave, {})
+        for obj in sorted(set(dev_ch) | set(prod_ch)):
             entrada = {}
-            if obj in dev_c[chave]:
-                entrada["dev"] = dev_c[chave][obj]
-            if obj in prod_c[chave]:
-                entrada["producao"] = prod_c[chave][obj]
-            if obj not in dev_c[chave] or obj not in prod_c[chave]:
+            if obj in dev_ch:
+                entrada["dev"] = dev_ch[obj]
+            if obj in prod_ch:
+                entrada["producao"] = prod_ch[obj]
+            if obj not in dev_ch or obj not in prod_ch:
                 entrada["legado_conhecido"] = True
+            elif dev_ch[obj] != prod_ch[obj] and \
+                    f"{chave}:{obj}" not in PENDENTE_CONHECIDO:
+                # Divergencia dev x producao conferida e aceita na
+                # regeracao (ex.: nome de indice legado): rotulada,
+                # sem alarme permanente; mudanca nova vs base alarma.
+                # Pendente conhecido NAO rotula: segue alarmando ate
+                # a producao receber o delta.
+                entrada["divergencia_conhecida"] = True
             base["objetos"][chave][obj] = entrada
     with open(BASE_CONTEUDO, "w", encoding="utf-8") as f:
         json.dump(base, f, ensure_ascii=False, indent=1, sort_keys=True)
@@ -247,18 +372,23 @@ def conferir_conteudo(dev_c, prod_c):
         return ["conteudo: base conhecida ausente (rodar --gerar-base)"], []
     with open(BASE_CONTEUDO, encoding="utf-8") as f:
         base = json.load(f)["objetos"]
-    for chave in ("funcoes", "views", "policies", "triggers"):
+    for chave in CATEGORIAS_CONTEUDO:
         esperado = base.get(chave, {})
-        for obj in sorted(set(dev_c[chave]) & set(prod_c[chave])):
-            if dev_c[chave][obj] != prod_c[chave][obj]:
+        dev_ch, prod_ch = dev_c.get(chave, {}), prod_c.get(chave, {})
+        for obj in sorted(set(dev_ch) & set(prod_ch)):
+            if dev_ch[obj] != prod_ch[obj]:
+                if esperado.get(obj, {}).get("divergencia_conhecida"):
+                    conhecidos.append(f"{chave}:{obj} (divergencia conhecida)")
+                    continue
+                rotulo = " (pendente conhecido)" if f"{chave}:{obj}" in PENDENTE_CONHECIDO else ""
                 divergencias.append(
-                    f"conteudo {chave}:{obj} difere dev x producao")
-        for obj in sorted(set(esperado) | set(dev_c[chave]) | set(prod_c[chave])):
+                    f"conteudo {chave}:{obj} difere dev x producao{rotulo}")
+        for obj in sorted(set(esperado) | set(dev_ch) | set(prod_ch)):
             esp = esperado.get(obj)
             if esp is None:
                 divergencias.append(f"conteudo {chave}:{obj} NOVO fora da base")
                 continue
-            for amb, vivo in (("dev", dev_c[chave]), ("producao", prod_c[chave])):
+            for amb, vivo in (("dev", dev_ch), ("producao", prod_ch)):
                 if amb in esp and vivo.get(obj) != esp[amb]:
                     divergencias.append(
                         f"conteudo {chave}:{obj} mudou em {amb} vs base")
@@ -275,6 +405,22 @@ def main():
     dev, prod = catalogo(DEV), catalogo(PROD)
     dev_c, prod_c = conteudo(DEV), conteudo(PROD)
     if "--gerar-base" in sys.argv:
+        # v1.108 (banco M3): regerar rotula legado so-de-um-lado e
+        # abencoa o estado vivo -- so com confirmacao explicita, e
+        # mostrando antes o que mudaria em relacao a base atual.
+        div, _ = conferir_conteudo(dev_c, prod_c)
+        so_um_lado = [f"{c}:{o}" for c in CATEGORIAS_CONTEUDO
+                      for o in sorted(set(dev_c.get(c, {}))
+                                      ^ set(prod_c.get(c, {})))]
+        print(f"--gerar-base: {len(div)} divergencia(s) vs base atual; "
+              f"{len(so_um_lado)} objeto(s) so de um lado virariam "
+              f"legado_conhecido: {', '.join(so_um_lado) or 'nenhum'}")
+        for d in div:
+            print(f"  - {d}")
+        if "--confirmar-divergencia-conferida" not in sys.argv:
+            print("NAO GRAVADO: confira a lista acima e repita com "
+                  "--confirmar-divergencia-conferida para aceitar.")
+            return 2
         gerar_base(dev_c, prod_c)
         return 0
     esperado = esperado_da_cadeia()

@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import React, { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { useModalAcessivel } from "./modalAcessivel";
-import { montarCsv, planoPaginacao, caminhoPagina, fetchComTimeout, criarErroSuper } from "./regras";
+import { montarCsv, planoPaginacao, caminhoPagina, fetchComTimeoutECorpo, criarErroSuper } from "./regras";
 import { urlComParams, aplicarHistorico, abaSuperValida } from "./navegacao";
 
 // Formatação regional usada nos painéis do Super.
@@ -57,18 +57,19 @@ const MSG_SENHA_FRACA = "Senha provisória fraca: use o botão Gerar (mínimo 12
 
 // v1.91: toda chamada de rede do Super passa por aqui — falha de rede
 // (Safari: "Load failed") vira PT amigavel com o detalhe preservado.
-async function fetchSuper(url, opts) {
-  try { return await fetchComTimeout(url, opts); }
+// v1.108: idem cobrindo a leitura do corpo (ler roda com o timer
+// armado; cabecalho entregue + corpo pendurado nao prende a tela).
+async function fetchSuperECorpo(url, opts, ler) {
+  try { return await fetchComTimeoutECorpo(url, opts, ler); }
   catch (e) { throw criarErroSuper(e, 0); }
 }
 
 async function sbAuth(path, body) {
-  const res = await fetchSuper(`${SUPABASE_URL}/auth/v1/${path}`, {
+  return fetchSuperECorpo(`${SUPABASE_URL}/auth/v1/${path}`, {
     method: "POST",
     headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
     body: JSON.stringify(body),
-  });
-  return res.json();
+  }, async (res) => res.json());
 }
 
 // Renova o access_token usando o refresh_token. Retorna true se renovou.
@@ -134,17 +135,17 @@ async function sb(path, opts = {}, _jaTentou = false) {
     Prefer: opts.prefer || "return=representation",
     ...opts.headers,
   };
-  const res = await fetchSuper(`${SUPABASE_URL}/rest/v1/${path}`, { ...opts, headers });
+  const pacote = await fetchSuperECorpo(`${SUPABASE_URL}/rest/v1/${path}`, { ...opts, headers },
+    async (res) => ({ status: res.status, ok: res.ok, txt: await res.text() }));
   // Token expirado: tenta renovar UMA vez e repete a chamada.
-  if (res.status === 401 && !_jaTentou && SESSION_TOKEN) {
+  if (pacote.status === 401 && !_jaTentou && SESSION_TOKEN) {
     const renovou = await renovarToken();
     if (renovou) return sb(path, opts, true);
     encerrarSessao();
     throw new Error("Sua sessão expirou. Faça login novamente.");
   }
-  if (!res.ok) { const e = await res.text(); throw criarErroSuper(e, res.status); }
-  const txt = await res.text();
-  return txt ? JSON.parse(txt) : null;
+  if (!pacote.ok) throw criarErroSuper(pacote.txt, pacote.status);
+  return pacote.txt ? JSON.parse(pacote.txt) : null;
 }
 
 async function _escrita(p, opts, permitirZero) {
@@ -1214,7 +1215,7 @@ function FormNovoAdmin({ time, onSalvo, show }) {
     if (!email) { show("E-mail obrigatório.", "error"); return; }
     setSaving(true);
     try {
-      const res = await fetchSuper(`${SUPABASE_URL}/rest/v1/rpc/vincular_admin_time`, {
+      const result = await fetchSuperECorpo(`${SUPABASE_URL}/rest/v1/rpc/vincular_admin_time`, {
         method: "POST",
         headers: {
           apikey: SUPABASE_KEY,
@@ -1222,8 +1223,7 @@ function FormNovoAdmin({ time, onSalvo, show }) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ p_email: email, p_id_time: time.id_time, p_role: "admin" }),
-      });
-      const result = await res.json();
+      }, async (res) => res.json());
       if (result.success) {
         // grava o telefone (só dígitos) no vínculo do admin, se informado
         const telNorm = telefone.replace(/\D/g, "");
@@ -1714,21 +1714,20 @@ function CrudSolicitacoesAdmin({ show, onMudou }) {
 
       // 1. Criar o usuário no Auth (Edge Function). Best-effort: se o e-mail já existe,
       //    o passo de vínculo resolve pelo e-mail (o usuário já tem senha própria).
-      const efRes = await fetchSuper(`${SUPABASE_URL}/functions/v1/criar-usuario-time`, {
+      const efDataBruto = await fetchSuperECorpo(`${SUPABASE_URL}/functions/v1/criar-usuario-time`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ email, senha: senhaInicial }),
-      });
-      let efData = {}; try { efData = await efRes.json(); } catch { /* best-effort: falha aqui não deve travar o fluxo */ }
+      }, async (res) => res.json().catch(() => ({}))); // corpo ilegivel = {} (best-effort)
+      const efData = efDataBruto || {};
       const usuarioNovo = !!(efData && efData.user_id && !efData.ja_existia);
 
       // 2. Vincular ao time (role admin). O user_id do vínculo é a fonte da verdade.
-      const vincRes = await fetchSuper(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
+      const vincData = await fetchSuperECorpo(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ p_email: email, p_id_time: id_time, p_role: "admin" }),
-      });
-      const vincData = await vincRes.json();
+      }, async (res) => res.json());
       if (!vincData || vincData.success === false || !vincData.user_id) {
         throw new Error(`Não foi possível vincular o admin ao time: ${vincData?.error || efData?.error || "erro"}`);
       }
@@ -1994,12 +1993,12 @@ function CrudSolicitacoes({ show, onMudou }) {
       // 3. Criar o USUÁRIO no Auth com a senha definida (via Edge Function segura).
       //    A Edge Function usa a service_role no servidor — cria o usuário já
       //    confirmado com a senha escolhida e retorna o user_id.
-      const efRes = await fetchSuper(`${SUPABASE_URL}/functions/v1/criar-usuario-time`, {
+      const efDataBruto = await fetchSuperECorpo(`${SUPABASE_URL}/functions/v1/criar-usuario-time`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ email: modalSol.email_responsavel, senha: senhaInicial }),
-      });
-      const efData = await efRes.json();
+      }, async (res) => res.json());
+      const efData = efDataBruto;
       if (!efData || efData.success === false || !efData.user_id) {
         const motivo = efData?.error || "não foi possível criar o usuário.";
         throw new Error(`Time criado, mas o acesso do admin não foi criado: ${motivo}`);
@@ -2008,12 +2007,11 @@ function CrudSolicitacoes({ show, onMudou }) {
       const usuarioNovoTime = !efData.ja_existia;
 
       // 3b. Vincular o usuário ao time (role admin) via RPC existente.
-      const vincRes = await fetchSuper(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
+      const vincData = await fetchSuperECorpo(`${SUPABASE_URL}/rest/v1/rpc/criar_admin_time`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ p_email: modalSol.email_responsavel, p_id_time: id_time, p_role: "admin" }),
-      });
-      const vincData = await vincRes.json();
+      }, async (res) => res.json());
       if (!vincData || vincData.success === false || !vincData.user_id) {
         const motivo = vincData?.error || "não foi possível vincular o usuário ao time.";
         throw new Error(`Usuário criado, mas o vínculo com o time falhou: ${motivo}`);
@@ -2870,17 +2868,16 @@ function CrudMensalidadeTimes({ show }) {
   async function abrirComprovante(valor) {
     const caminho = caminhoComprovante(valor);
     if (!caminho) return;
-    const w = window.open("", "_blank");
+    const w = window.open("", "_blank"); if (w) w.opener = null; // v1.108 B-5
     try {
-      const res = await fetchSuper(`${SUPABASE_URL}/storage/v1/object/sign/comprovantes/${caminho}`, {
+      const { ok, data } = await fetchSuperECorpo(`${SUPABASE_URL}/storage/v1/object/sign/comprovantes/${caminho}`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ expiresIn: 300 }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.signedURL) throw new Error("Não foi possível abrir o comprovante.");
+      }, async (res) => ({ ok: res.ok, data: await res.json().catch(() => null) }));
+      if (!ok || !data?.signedURL) throw new Error("Não foi possível abrir o comprovante.");
       const url = `${SUPABASE_URL}/storage/v1${data.signedURL}`;
-      if (w) { w.opener = null; w.location = url; } else window.open(url, "_blank", "noopener");
+      if (w) { w.location = url; } else window.open(url, "_blank", "noopener");
     } catch (e) { if (w) w.close(); show("Erro: " + e.message, "error"); }
   }
 
@@ -2893,7 +2890,7 @@ function CrudMensalidadeTimes({ show }) {
     try {
       // Nome aleatório, sem time/mês previsível; guarda só o caminho.
       const nome = `comp_${window.crypto.randomUUID()}.${tipos[file.type]}`;
-      const res = await fetchSuper(`${SUPABASE_URL}/storage/v1/object/comprovantes/${nome}`, {
+      const res = await fetchSuperECorpo(`${SUPABASE_URL}/storage/v1/object/comprovantes/${nome}`, {
         method: "POST",
         headers: {
           apikey: SUPABASE_KEY,
@@ -2901,7 +2898,7 @@ function CrudMensalidadeTimes({ show }) {
           "Content-Type": file.type,
         },
         body: file,
-      });
+      }, async (r) => { await r.text().catch(() => ""); return r; });
       if (!res.ok) throw new Error("Falha no upload do comprovante.");
       setF("comprovante_url", nome);
       show("Comprovante anexado!");
@@ -3386,11 +3383,12 @@ function AjudaSuper() {
   async function abrirManual() {
     setBaixando(true); setErroManual("");
     try {
-      const r = await fetchSuper(`${SUPABASE_URL}/functions/v1/manual-super`, {
+      const blob = await fetchSuperECorpo(`${SUPABASE_URL}/functions/v1/manual-super`, {
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SESSION_TOKEN}` },
+      }, async (r) => {
+        if (!r.ok) throw new Error("manual indisponível (" + r.status + ")");
+        return r.blob();
       });
-      if (!r.ok) throw new Error("manual indisponível (" + r.status + ")");
-      const blob = await r.blob();
       window.open(URL.createObjectURL(blob), "_blank", "noopener");
     } catch (e) { setErroManual("Não foi possível abrir o manual: " + e.message); }
     finally { setBaixando(false); }
@@ -3804,7 +3802,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.107.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.108.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
