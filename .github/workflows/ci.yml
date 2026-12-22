@@ -61,7 +61,7 @@ jobs:
       - name: Edge Functions (lint + tipos + recusas)
         run: |
           deno lint supabase/functions
-          deno check --config supabase/functions/deno.json supabase/functions/criar-time-self/index.ts supabase/functions/criar-usuario-time/index.ts supabase/functions/manual-super/index.ts supabase/functions/notificar-solicitacao/index.ts
+          deno check --config supabase/functions/deno.json supabase/functions/criar-time-self/index.ts supabase/functions/criar-usuario-time/index.ts supabase/functions/manual-super/index.ts supabase/functions/notificar-solicitacao/index.ts supabase/functions/contato-email/index.ts
           deno test --config supabase/functions/deno.json --allow-env supabase/functions/recusas.test.ts
       - name: Auditoria de dependencias (critical bloqueia, high avisa)
         # v1.90: critical novo trava o CI. High segue aviso (CRA

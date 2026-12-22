@@ -1,0 +1,163 @@
+-- v1.103.0 contato por e-mail pelo sistema entre admins (plano aprovado
+-- pelo dono em 2026-12-21, versao 2 de 2; a v1.102 trouxe opt-in +
+-- "Chamar no zap").
+-- Idempotente: pode rodar de novo sem quebrar nem duplicar.
+-- Ordem: depois de v1102-contato-admins.
+--
+-- Desenho de privacidade:
+-- - Quem escolhe canal 'email' no opt-in recebe a mensagem pelo sistema
+--   (Edge Function contato-email via Resend); o endereco do admin
+--   destino NUNCA e revelado ao chamador (nem na tela, nem na resposta
+--   da Edge). Responder o e-mail vai direto ao chamador (reply-to).
+-- - contato_canal_disponivel(time): so diz QUAL canal existe
+--   ('whatsapp'|'email'|null) p/ a tela mostrar o botao certo; nenhum
+--   dado pessoal. Anon pode chamar. WhatsApp valido tem prioridade
+--   (comportamento da v1.102 preservado quando os dois existem).
+-- - registrar_contato_email(user, time): SO service_role executa (a
+--   Edge Function, depois de validar o token do chamador). Valida
+--   chamador admin de algum time (demo e viewer, barrada), fora do
+--   time destino, destino com opt-in canal email e time publico/ativo,
+--   tetos reaproveitando contato_admin_log (10/24h por chamador no
+--   total dos canais, 3/24h p/ o mesmo destino), registra canal='email'
+--   e devolve p/ a Edge (nunca p/ o navegador) os e-mails envolvidos.
+-- - contato_admin_log ganha a coluna canal (default 'whatsapp', p/ a
+--   RPC da v1.102 seguir inserindo sem mudar).
+
+begin;
+
+-- ============ canal no registro anti-abuso ============
+alter table public.contato_admin_log
+  add column if not exists canal text not null default 'whatsapp';
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'ck_contato_admin_log_canal') then
+    alter table public.contato_admin_log add constraint ck_contato_admin_log_canal
+      check (canal in ('whatsapp','email'));
+  end if;
+end $$;
+
+-- ============ canal disponivel (sem dado pessoal) ============
+create or replace function public.contato_canal_disponivel(p_id_time integer)
+returns text language sql stable security definer set search_path to 'public' as $$
+  select case
+    when exists (
+      select 1
+      from public.usuario_time ut
+      join public."time" t on t.id_time = ut.id_time
+      where ut.id_time = p_id_time
+        and ut.role = 'admin'
+        and ut.aceita_contato is true
+        and ut.canal_contato = 'whatsapp'
+        and ut.telefone is not null
+        and length(regexp_replace(ut.telefone, '\D', '', 'g')) >= 10
+        and t.publico is true
+        and coalesce(t.interno, false) is false
+        and t.status is distinct from 'Inativo'
+    ) then 'whatsapp'
+    when exists (
+      select 1
+      from public.usuario_time ut
+      join public."time" t on t.id_time = ut.id_time
+      where ut.id_time = p_id_time
+        and ut.role = 'admin'
+        and ut.aceita_contato is true
+        and ut.canal_contato = 'email'
+        and t.publico is true
+        and coalesce(t.interno, false) is false
+        and t.status is distinct from 'Inativo'
+    ) then 'email'
+    else null
+  end;
+$$;
+revoke all on function public.contato_canal_disponivel(integer) from public;
+grant execute on function public.contato_canal_disponivel(integer) to anon, authenticated, service_role;
+
+-- ============ registrar contato por e-mail (so a Edge, service_role) ============
+create or replace function public.registrar_contato_email(p_user_id uuid, p_id_time integer)
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_email_destino text;
+  v_nome_destino text;
+  v_email_chamador text;
+  v_nome_chamador text;
+  v_dia integer;
+  v_dia_destino integer;
+begin
+  if p_user_id is null or p_id_time is null then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+
+  -- Chamador: admin de algum time (demo e viewer; e-mail da demo tambem
+  -- barrado por cinto extra) e com e-mail na conta (vira o reply-to).
+  select u.email into v_email_chamador
+  from auth.users u where u.id = p_user_id;
+  if v_email_chamador is null
+     or lower(v_email_chamador) = 'vemtestar@nerddocampo.com.br'
+     or not exists (select 1 from public.usuario_time
+                    where user_id = p_user_id and role = 'admin'
+                      and id_time is not null) then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+
+  -- Nao chama o proprio time (membro ja ve o contato pelos canais internos).
+  if exists (select 1 from public.usuario_time
+             where user_id = p_user_id and id_time = p_id_time) then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  -- Destino: admin com opt-in canal email, time publico/ativo; dono
+  -- primeiro. O e-mail sai daqui so p/ a Edge (service_role).
+  select u.email, t.nome into v_email_destino, v_nome_destino
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  join auth.users u on u.id = ut.user_id
+  where ut.id_time = p_id_time
+    and ut.role = 'admin'
+    and ut.aceita_contato is true
+    and ut.canal_contato = 'email'
+    and u.email is not null
+    and length(trim(u.email)) > 0
+    and t.publico is true
+    and coalesce(t.interno, false) is false
+    and t.status is distinct from 'Inativo'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+  if v_email_destino is null then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  -- Nome de um time do chamador (assunto/corpo do e-mail); dono primeiro.
+  select t.nome into v_nome_chamador
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  where ut.user_id = p_user_id and ut.role = 'admin'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+
+  -- Anti-abuso: mesmo log e mesmos tetos do zap (total dos canais).
+  select count(*) into v_dia from public.contato_admin_log
+   where user_id = p_user_id and criado_em > now() - interval '24 hours';
+  select count(*) into v_dia_destino from public.contato_admin_log
+   where user_id = p_user_id and id_time_destino = p_id_time
+     and criado_em > now() - interval '24 hours';
+  if v_dia >= 10 or v_dia_destino >= 3 then
+    raise exception 'limite_contato' using errcode = 'P0001';
+  end if;
+
+  insert into public.contato_admin_log (user_id, id_time_destino, canal)
+  values (p_user_id, p_id_time, 'email');
+  -- Poda barata do log do proprio chamador (sem cron novo).
+  delete from public.contato_admin_log
+   where user_id = p_user_id and criado_em < now() - interval '90 days';
+
+  return json_build_object('ok', true, 'canal', 'email',
+    'email_destino', v_email_destino,
+    'nome_time_destino', v_nome_destino,
+    'email_chamador', v_email_chamador,
+    'nome_time_chamador', v_nome_chamador);
+end $$;
+revoke all on function public.registrar_contato_email(uuid, integer) from public, anon, authenticated;
+grant execute on function public.registrar_contato_email(uuid, integer) to service_role;
+
+commit;

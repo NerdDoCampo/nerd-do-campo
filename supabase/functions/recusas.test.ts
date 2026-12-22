@@ -5,6 +5,7 @@ import { handler as notificar, segredoConfere } from "./notificar-solicitacao/in
 import { handler as manualSuper, corsHeaders } from "./manual-super/index.ts";
 import { validarEntradasAutocadastro, ipCliente } from "./criar-time-self/index.ts";
 import { handler as criarUsuario } from "./criar-usuario-time/index.ts";
+import { handler as contatoEmail, type EmailContato } from "./contato-email/index.ts";
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error(msg);
@@ -79,4 +80,68 @@ Deno.test("ipCliente: cf-connecting-ip vence; x-forwarded-for usa o ultimo (v1.9
   const forjado = req("http://x/", { headers: { "x-forwarded-for": "1.1.1.1, 198.51.100.2" } });
   assert(ipCliente(forjado) === "198.51.100.2", "ultimo da lista, nao o forjado");
   assert(ipCliente(req("http://x/")) === "desconhecido", "sem header");
+});
+
+Deno.test("contato-email: sem token 401, mensagem curta 400, demo 403, sem secret 500 sem registrar", async () => {
+  const corpo = JSON.stringify({ id_time: 7, mensagem: "Olá! Bora marcar um jogo amistoso?" });
+  const semToken = await contatoEmail(req("http://x/contato-email", { method: "POST", body: corpo }));
+  assert(semToken.status === 401, `sem token: ${semToken.status}`);
+  let registrou = false;
+  const deps = (email: string, resendApiKey = "chave-teste") => ({
+    getUser: () => Promise.resolve({ email, id: "u1" }),
+    registrar: () => { registrou = true; return Promise.reject(new Error("nao devia registrar")); },
+    enviar: () => Promise.reject(new Error("nao devia enviar")),
+    resendApiKey,
+  });
+  const auth = { Authorization: "Bearer token", "Content-Type": "application/json" };
+  const curta = await contatoEmail(req("http://x/contato-email", {
+    method: "POST", headers: auth, body: JSON.stringify({ id_time: 7, mensagem: "oi" }),
+  }), deps("gestor@exemplo.com"));
+  assert(curta.status === 400, `mensagem curta: ${curta.status}`);
+  assert((await curta.json()).erro === "mensagem_invalida", "codigo mensagem_invalida");
+  const demo = await contatoEmail(req("http://x/contato-email", {
+    method: "POST", headers: auth, body: corpo,
+  }), deps("vemtestar@nerddocampo.com.br"));
+  assert(demo.status === 403, `demo: ${demo.status}`);
+  const semSecret = await contatoEmail(req("http://x/contato-email", {
+    method: "POST", headers: auth, body: corpo,
+  }), deps("gestor@exemplo.com", ""));
+  assert(semSecret.status === 500, `sem secret: ${semSecret.status}`);
+  assert(!registrou, "nenhuma recusa pode registrar/consumir teto");
+});
+
+Deno.test("contato-email: sucesso envia com reply-to do chamador e nao expoe destino; limite vira 429", async () => {
+  const enviados: EmailContato[] = [];
+  const deps = (registrar: () => Promise<never> | Promise<{
+    email_destino: string; nome_time_destino: string;
+    email_chamador: string; nome_time_chamador: string;
+  }>) => ({
+    getUser: () => Promise.resolve({ email: "chamador@exemplo.com", id: "u1" }),
+    registrar,
+    enviar: (email: EmailContato) => { enviados.push(email); return Promise.resolve(); },
+    resendApiKey: "chave-teste",
+  });
+  const auth = { Authorization: "Bearer token", "Content-Type": "application/json" };
+  const corpo = JSON.stringify({ id_time: 7, mensagem: "Olá! <b>Bora</b> marcar um jogo?" });
+  const ok = await contatoEmail(req("http://x/contato-email", { method: "POST", headers: auth, body: corpo }),
+    deps(() => Promise.resolve({
+      email_destino: "destino@exemplo.com", nome_time_destino: "Time Destino",
+      email_chamador: "chamador@exemplo.com", nome_time_chamador: "Time Chamador",
+    })));
+  assert(ok.status === 200, `sucesso: ${ok.status}`);
+  const textoOk = await ok.text();
+  assert(!textoOk.includes("destino@exemplo.com"), "resposta nunca expoe o e-mail destino");
+  assert(enviados.length === 1, "um e-mail enviado");
+  assert(enviados[0].to === "destino@exemplo.com", "destino resolvido pela RPC");
+  assert(enviados[0].replyTo === "chamador@exemplo.com", "reply-to e o chamador");
+  assert(enviados[0].subject.includes("Time Chamador"), "assunto identifica o time chamador");
+  assert(enviados[0].html.includes("&lt;b&gt;Bora&lt;/b&gt;"), "mensagem escapada no HTML");
+  assert(enviados[0].html.includes("não foi exposto"), "aviso de endereco nao exposto");
+  const limite = await contatoEmail(req("http://x/contato-email", { method: "POST", headers: auth, body: corpo }),
+    deps(() => Promise.reject(new Error("limite_contato"))));
+  assert(limite.status === 429, `limite: ${limite.status}`);
+  assert((await limite.json()).erro === "limite_contato", "codigo limite_contato");
+  const semPermissao = await contatoEmail(req("http://x/contato-email", { method: "POST", headers: auth, body: corpo }),
+    deps(() => Promise.reject(new Error("sem_permissao"))));
+  assert(semPermissao.status === 403, `sem permissao: ${semPermissao.status}`);
 });

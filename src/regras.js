@@ -821,6 +821,7 @@ export function chaveErroContato(bruto) {
   if (/limite_contato/.test(txt)) return "contato.erro_limite";
   if (/contato_indisponivel/.test(txt)) return "contato.erro_indisponivel";
   if (/telefone_invalido/.test(txt)) return "contato.erro_telefone";
+  if (/mensagem_invalida/.test(txt)) return "contato.erro_mensagem";
   if (/sem_permissao/.test(txt)) return "contato.erro_sem_permissao";
   return "contato.erro_generico";
 }

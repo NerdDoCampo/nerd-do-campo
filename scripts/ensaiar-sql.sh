@@ -29,11 +29,11 @@ for d in v175-integridade v176-transacoes v178-performance v180-negociados \
          v184-banco-reproduzivel v185-autocadastro-freio v186-leitura-modulo \
          v1861-fechamento-fino v187-porta-entrada v1871-bateria-dev \
          v188-fechamento v189-fechamento v190-fechamento v198-bordas v199-medios \
-         v1100-processo v1102-contato-admins; do
+         v1100-processo v1102-contato-admins v1103-contato-email; do
   rodar "docs/banco/$d.sql.txt"
 done
 # Idempotencia do delta novo: reaplicar nao pode quebrar.
-rodar docs/banco/v1102-contato-admins.sql.txt
+rodar docs/banco/v1103-contato-email.sql.txt
 # v1.90 asserts que FALHAM (antes era so impressao): contagens, RLS,
 # policy/funcao com interno, e filtro das views wrapper anon
 # (toda view legivel por anon filtra publico/aprovado; _base sem anon).
@@ -105,6 +105,20 @@ begin
   end if;
   if pg_get_functiondef('public.proteger_time_modulo()'::regprocedure) not ilike '%session_user%' then
     raise exception 'proteger_time_modulo sem excecao session_user (v1.100)';
+  end if;
+  -- v1.103 asserts: canal no log, RPCs presentes e registrar so service_role
+  select count(*) into n from information_schema.columns
+   where table_schema='public' and table_name='contato_admin_log' and column_name='canal';
+  if n <> 1 then raise exception 'coluna_canal_log=% (esperado 1)', n; end if;
+  if to_regprocedure('public.contato_canal_disponivel(integer)') is null then
+    raise exception 'contato_canal_disponivel ausente';
+  end if;
+  if to_regprocedure('public.registrar_contato_email(uuid,integer)') is null then
+    raise exception 'registrar_contato_email ausente';
+  end if;
+  if has_function_privilege('anon', 'public.registrar_contato_email(uuid,integer)', 'execute')
+     or has_function_privilege('authenticated', 'public.registrar_contato_email(uuid,integer)', 'execute') then
+    raise exception 'registrar_contato_email executavel fora do service_role';
   end if;
   raise notice 'asserts ensaio ok';
 end $$;

@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react"
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
 import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede, linkWhatsApp, chaveErroContato } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
+import { canalContatoTime, FormularioContatoEmail } from "./contato";
 import { urlComParams, aplicarHistorico, ABAS_PUBLICAS, abaPublicaValida } from "./navegacao";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
@@ -75,8 +76,9 @@ async function sb(path) {
   return res.json();
 }
 
-// v1.102 contato entre admins no perfil publico: disponibilidade sem
-// telefone (anon) e revelacao so com token de admin logado no navegador.
+// v1.102/v1.103 contato entre admins no perfil publico: canal sem dado
+// pessoal (anon); zap revela telefone e e-mail vai pela Edge, os dois so
+// com token de admin logado no navegador.
 async function sbRpc(nome, params, token) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${nome}`, {
     method: "POST",
@@ -87,21 +89,30 @@ async function sbRpc(nome, params, token) {
   if (!res.ok) throw new Error(txt || String(res.status));
   return txt ? JSON.parse(txt) : null;
 }
-function BotaoChamarZap({ time, mostrarToast }) {
+function BotaoContatoAdmin({ time, mostrarToast }) {
   const { t } = useIdioma();
-  const [disponivel, setDisponivel] = useState(false);
+  const [canal, setCanal] = useState(null);
   const [chamando, setChamando] = useState(false);
+  const [formEmail, setFormEmail] = useState(false);
+  const [tokenEmail, setTokenEmail] = useState(null);
   useEffect(() => {
     let vivo = true;
-    sbRpc("contato_disponivel", { p_id_time: time.id_time })
-      .then(r => { if (vivo) setDisponivel(r === true); })
-      .catch(() => { if (vivo) setDisponivel(false); });
+    canalContatoTime(time.id_time)
+      .then(c => { if (vivo) setCanal(c); });
     return () => { vivo = false; };
   }, [time.id_time]);
-  if (!disponivel) return null;
+  if (!canal) return null;
+  function tokenSessao() {
+    try { return sessionStorage.getItem("ndc_token"); } catch (e) { return null; }
+  }
   async function chamar() {
-    let token = null;
-    try { token = sessionStorage.getItem("ndc_token"); } catch (e) { /* sem sessao */ }
+    const token = tokenSessao();
+    if (canal === "email") {
+      if (!token) { mostrarToast(t("contato.precisa_login_email")); return; }
+      setTokenEmail(token);
+      setFormEmail(true);
+      return;
+    }
     if (!token) { mostrarToast(t("contato.precisa_login")); return; }
     setChamando(true);
     try {
@@ -116,8 +127,15 @@ function BotaoChamarZap({ time, mostrarToast }) {
     <div style={{ textAlign:"center", marginBottom:14 }}>
       <button onClick={chamar} disabled={chamando}
         style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, fontFamily:"inherit", fontWeight:800, fontSize:14, padding:"12px 22px", minHeight:44, cursor:"pointer", textTransform:"uppercase", letterSpacing:"0.04em" }}>
-        {t("contato.chamar_zap")}
+        {t(canal === "email" ? "contato.chamar_email" : "contato.chamar_zap")}
       </button>
+      {formEmail && (
+        <FormularioContatoEmail idTimeDestino={time.id_time} nomeTime={time.nome}
+          mensagemInicial={t("contato.msg_perfil", { time: time.nome })} token={tokenEmail}
+          onFechar={() => setFormEmail(false)}
+          onSucesso={() => mostrarToast(t("contato.email_enviado"))}
+          onErro={(e) => mostrarToast(t(chaveErroContato(e?.message || e)))} />
+      )}
     </div>
   );
 }
@@ -1541,7 +1559,7 @@ function TimeApp({ time, onVoltar }) {
 
       {/* Conteúdo */}
       <main id="conteudo" style={{ maxWidth:1200, margin:"0 auto", padding:"12px 10px 20px" }}>
-        <BotaoChamarZap time={time} mostrarToast={mostrarToast}/>
+        <BotaoContatoAdmin time={time} mostrarToast={mostrarToast}/>
         {screens[tab]}
         {/* Assinatura */}
         <div style={{ textAlign:"center", padding:"24px 12px 8px", marginTop:16, borderTop:`1px solid ${C.border}` }}>

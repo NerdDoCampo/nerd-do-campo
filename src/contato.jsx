@@ -1,0 +1,115 @@
+// v1.103 contato por e-mail pelo sistema entre admins: formulario
+// compartilhado pelo perfil publico (App.jsx) e pelo buscar adversario
+// (admin/jogos.jsx). O endereco do admin destino nunca chega aqui: a
+// mensagem vai p/ a Edge Function contato-email, que resolve o destino
+// no banco (RPC so service_role) e envia com reply-to do chamador.
+import React, { useRef, useState } from "react";
+import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
+import { useIdioma } from "./i18n";
+import { chaveErroContato } from "./regras";
+import { useModalAcessivel } from "./modalAcessivel";
+
+// Mesma paleta do App/admin (identidade do sistema).
+const C = {
+  bg: "#0B3D2E", surface: "#103D2A", surf2: "#14422E",
+  border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0", dim: "#A8C3B2",
+};
+
+// Canal que o time destino aceitou ('whatsapp'|'email'|null), sem dado
+// pessoal. Erro de rede/RPC = sem botao (nunca inventa canal).
+export async function canalContatoTime(idTime, token) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/contato_canal_disponivel`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token || SUPABASE_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_id_time: Number(idTime) }),
+    });
+    if (!res.ok) return null;
+    const canal = await res.json().catch(() => null);
+    return canal === "whatsapp" || canal === "email" ? canal : null;
+  } catch (e) { return null; }
+}
+
+// Envia pela Edge Function com o token do admin logado. Erro vira
+// Error(codigo) p/ a tela traduzir via chaveErroContato (nunca cru).
+export async function enviarContatoEmail(idTimeDestino, mensagem, token) {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/contato-email`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ id_time: Number(idTimeDestino), mensagem: String(mensagem || "").trim() }),
+  });
+  const dados = await res.json().catch(() => null);
+  if (!res.ok || dados?.ok !== true) throw new Error(dados?.erro || String(res.status));
+  return true;
+}
+
+export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicial = "", token, onFechar, onSucesso, onErro }) {
+  const { t } = useIdioma();
+  const [mensagem, setMensagem] = useState(mensagemInicial);
+  const [enviando, setEnviando] = useState(false);
+  const [erroLocal, setErroLocal] = useState("");
+  const ref = useRef(null);
+  const tituloId = React.useId();
+  const campoId = React.useId();
+  useModalAcessivel(ref, enviando ? null : onFechar);
+
+  async function enviar() {
+    const texto = mensagem.trim();
+    if (texto.length < 10 || texto.length > 1000) {
+      setErroLocal(t("contato.erro_mensagem"));
+      return;
+    }
+    setErroLocal("");
+    setEnviando(true);
+    try {
+      await enviarContatoEmail(idTimeDestino, texto, token);
+      onSucesso?.();
+      onFechar();
+    } catch (e) {
+      // Modal fica aberto com a mensagem (tentar de novo sem redigitar);
+      // quem chamou mostra o toast traduzido.
+      if (onErro) onErro(e);
+      else setErroLocal(t(chaveErroContato(e?.message || e)));
+    } finally { setEnviando(false); }
+  }
+
+  const botao = {
+    border: "none", borderRadius: 10, fontFamily: "inherit", fontWeight: 800,
+    fontSize: 14, padding: "12px 22px", minHeight: 44, cursor: "pointer",
+    textTransform: "uppercase", letterSpacing: "0.04em",
+  };
+  return (
+    <div onClick={(e) => { if (e.target === e.currentTarget && !enviando) onFechar(); }}
+      style={{ position: "fixed", inset: 0, background: "#00000088", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 600, padding: 16 }}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={tituloId}
+        style={{ background: C.surface, borderRadius: 16, padding: 24, maxWidth: 520, width: "100%", maxHeight: "90dvh", overflowY: "auto", border: `1px solid ${C.border}`, outline: "none", boxSizing: "border-box" }}>
+        <div id={tituloId} style={{ fontSize: 17, fontWeight: 800, color: C.cream, marginBottom: 8 }}>
+          {t("contato.email_titulo", { time: nomeTime || "" })}
+        </div>
+        <div style={{ fontSize: 13, color: C.dim, lineHeight: 1.5, marginBottom: 14 }}>
+          {t("contato.email_desc")}
+        </div>
+        <label htmlFor={campoId} style={{ display: "block", fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, marginBottom: 6 }}>
+          {t("contato.email_mensagem")}
+        </label>
+        <textarea id={campoId} value={mensagem} maxLength={1000} rows={5} disabled={enviando}
+          onChange={(e) => setMensagem(e.target.value)}
+          style={{ width: "100%", boxSizing: "border-box", background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 12px", color: C.cream, fontFamily: "inherit", fontSize: 14, lineHeight: 1.5, resize: "vertical" }} />
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 6, minHeight: 18 }}>
+          <span role={erroLocal ? "alert" : undefined} style={{ fontSize: 12, color: "#FF9E94" }}>{erroLocal}</span>
+          <span style={{ fontSize: 12, color: C.dim, flexShrink: 0 }}>{mensagem.trim().length}/1000</span>
+        </div>
+        <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap", marginTop: 12 }}>
+          <button type="button" onClick={onFechar} disabled={enviando}
+            style={{ ...botao, background: C.surf2, color: C.cream }}>
+            {t("comum.cancelar")}
+          </button>
+          <button type="button" onClick={enviar} disabled={enviando}
+            style={{ ...botao, background: enviando ? C.surf2 : C.gold, color: enviando ? C.dim : "#0B3D2E" }}>
+            {enviando ? t("login.enviando") : t("contato.email_enviar")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

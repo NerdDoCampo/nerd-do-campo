@@ -13,6 +13,7 @@ versionado em `supabase/config.toml`, espelhando a tabela abaixo
 | `criar-usuario-time` | `src/Super.jsx` (token do superadmin) | **true** (padrão) | injetados |
 | `notificar-solicitacao` | trigger `nova-solicitacao` do banco (sem JWT desde a v1.87) | **false** (desde a v1.87) | `NOTIFICACAO_SECRET` (obrigatório, fail-closed), `RESEND_API_KEY`, injetados |
 | `manual-super` | `src/Super.jsx` (Ajuda, token do superadmin) | **true** (padrão) | injetados; só superadmin, demo recusada |
+| `contato-email` | `src/contato.jsx` (perfil público e buscar adversário, token do admin logado) | **true** (padrão) | `RESEND_API_KEY` (obrigatório, sem secret responde 500 e não envia nem registra), injetados; demo recusada |
 
 ## Por que `notificar-solicitacao` é `verify_jwt=false`
 
@@ -43,6 +44,7 @@ supabase functions deploy criar-time-self
 supabase functions deploy criar-usuario-time
 supabase functions deploy notificar-solicitacao --no-verify-jwt
 supabase functions deploy manual-super
+supabase functions deploy contato-email
 ```
 
 Deploy em produção só com o sim do dono. Sem a flag
@@ -53,7 +55,7 @@ painel depois de qualquer deploy dela.
 ## Restauração (projeto novo)
 
 Pré-requisito: banco restaurado pela cadeia de `docs/banco/README.md`
-(snapshot + deltas até a v1.100; v1.91–v1.97 sem delta SQL) e Auth configurado à parte. As Edge
+(snapshot + deltas até a v1.103; v1.91–v1.97 e v1.101 sem delta SQL) e Auth configurado à parte. As Edge
 Functions não moram no banco; numa restauração:
 
 1. **Secrets primeiro** (painel: Edge Functions → Secrets, ou
@@ -62,7 +64,7 @@ Functions não moram no banco; numa restauração:
    `SUPABASE_URL`/`SUPABASE_ANON_KEY`/`SUPABASE_SERVICE_ROLE_KEY` são
    injetados pelo Supabase, não cadastrar à mão. Nenhum valor mora
    neste repo.
-2. **Deploy das 4 funções** com os comandos acima — a
+2. **Deploy das 5 funções** com os comandos acima — a
    `notificar-solicitacao` com `--no-verify-jwt`, as demais no padrão
    `true`. Se o banco restaurado ainda estiver antes da v1.87 (trigger
    com Bearer), deployar a `notificar-solicitacao` sem JWT **antes** de
@@ -77,12 +79,28 @@ Functions não moram no banco; numa restauração:
    tudo com 401 e nenhum e-mail sai (fail-closed de propósito).
 4. **Smoke**: inserir uma solicitação de teste e conferir o e-mail;
    autocadastro de teste (`criar-time-self`); no Super, criar usuário
-   de teste e abrir a Ajuda (`manual-super`). Apagar os dados de teste
-   depois.
+   de teste e abrir a Ajuda (`manual-super`); contato por e-mail entre
+   dois times de teste com opt-in canal e-mail (`contato-email`, exige o
+   delta v1.103 aplicado). Apagar os dados de teste depois.
+
+## Contato por e-mail (v1.103)
+
+`contato-email/index.ts` recebe `{id_time, mensagem}` com o token do
+admin logado, valida a mensagem (10–1.000 caracteres), recusa demo e
+chama a RPC `registrar_contato_email` com `service_role` (único papel
+com execute): é a RPC que valida opt-in canal e-mail, time
+público/ativo e os tetos 10/24h + 3/24h por destino no
+`contato_admin_log`, devolvendo os e-mails só para a função. O envio
+sai de `naoresponda@nerddocampo.com.br` com `reply_to` do chamador; a
+resposta HTTP nunca contém o endereço do destino. Ordem de deploy:
+delta `docs/banco/v1103-contato-email.sql.txt` **antes** da função e do
+código (sem a RPC, a função responde erro genérico; sem a função, o
+botão de e-mail falha no envio).
 
 ## Chave do Resend (v1.88)
 
-`notificar-solicitacao/index.ts` lê a chave só do secret
+`notificar-solicitacao/index.ts` (e `contato-email/index.ts` desde a
+v1.103) lê a chave só do secret
 `RESEND_API_KEY`, sem fallback embutido (removido na v1.88; a chave
 antiga circulou no bundle, foi rotacionada e apagada — não reintroduzir
 valor no código, teste de integridade barra). Sem secret, a função
