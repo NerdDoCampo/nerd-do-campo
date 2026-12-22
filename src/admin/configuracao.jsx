@@ -104,7 +104,11 @@ export function ModalSolicitarAdmin({ idTime, onClose, show }) {
 // v1.102: opt-in pessoal do admin p/ ser chamado por admins de outros
 // times. Fica no vinculo (usuario_time), nao no time: cada admin decide
 // por si. Demo/viewer nao ve a secao (RPC tambem barra no banco).
-export function ContatoAdmins({ idTime, show, readOnly = false, onAlterado }) {
+// v1.109 (telas M-1): consentimento pessoal NAO depende da permissao de
+// editar Meu Time -- a secao e sempre editavel pelo proprio admin (a RPC
+// definir_contato_admin so exige vinculo admin proprio, sem pode_modulo).
+// So a demo continua barrada.
+export function ContatoAdmins({ idTime, show, onAlterado }) {
   const { t } = useIdioma();
   const uid = idUsuarioLogado();
   const { data: vinculos, reload } = useQuery(
@@ -135,15 +139,15 @@ export function ContatoAdmins({ idTime, show, readOnly = false, onAlterado }) {
   const contatoAlterado = !!vinculo && (aceitaAtual !== !!vinculo.aceita_contato
     || canalAtual !== (vinculo.canal_contato || "whatsapp")
     || telefoneAtual.replace(/\D/g, "") !== String(vinculo.telefone || "").replace(/\D/g, ""));
-  useEffect(() => { if (onAlterado) onAlterado(contatoAlterado && !readOnly); },
-    [contatoAlterado, readOnly, onAlterado]);
+  useEffect(() => { if (onAlterado) onAlterado(contatoAlterado); },
+    [contatoAlterado, onAlterado]);
   useEffect(() => {
-    if (!contatoAlterado || readOnly) return undefined;
+    if (!contatoAlterado) return undefined;
     const avisar = (e) => { e.preventDefault(); e.returnValue = ""; };
     window.addEventListener("beforeunload", avisar);
     return () => window.removeEventListener("beforeunload", avisar);
-  }, [contatoAlterado, readOnly]);
-  if (!vinculo || vinculo.role !== "admin") return null;
+  }, [contatoAlterado]);
+  if (ehDemoLogado() || !vinculo || vinculo.role !== "admin") return null;
   async function salvarContato(aceitaOverride) {
     const aceitaSalvar = aceitaOverride === undefined ? aceitaAtual : aceitaOverride;
     if (aceitaSalvar && canalAtual === "whatsapp" && (!telefoneAtual.trim() || !telefoneValido(telefoneAtual))) {
@@ -169,7 +173,7 @@ export function ContatoAdmins({ idTime, show, readOnly = false, onAlterado }) {
   // Ligar segue manual: escolher canal/telefone e tocar Salvar contato
   // (antes disso ninguem e exposto).
   async function alternarAceita() {
-    if (readOnly || salvando) return;
+    if (salvando) return;
     if (!aceitaAtual) { setAceita(true); return; }
     setAceita(false);
     const ok = await salvarContato(false);
@@ -181,7 +185,7 @@ export function ContatoAdmins({ idTime, show, readOnly = false, onAlterado }) {
       <div style={{ fontSize:13, color:C.dim, lineHeight:1.5, marginBottom:12 }}>{t("contato.desc")}</div>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:16, marginBottom:12 }}>
         <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>{t("contato.aceito")}</div>
-        <button type="button" role="switch" aria-checked={aceitaAtual} aria-label={t("contato.aceito")} disabled={readOnly}
+        <button type="button" role="switch" aria-checked={aceitaAtual} aria-label={t("contato.aceito")}
           onClick={alternarAceita}
           style={{ flexShrink:0, width:52, height:28, borderRadius:14, border:"none", cursor:"pointer", position:"relative", background: aceitaAtual ? C.win : C.dim, transition:"background 0.2s" }}>
           <span style={{ position:"absolute", top:3, left: aceitaAtual ? 26 : 3, width:22, height:22, borderRadius:"50%", background:"white", transition:"left 0.2s", display:"block" }}/>
@@ -189,25 +193,25 @@ export function ContatoAdmins({ idTime, show, readOnly = false, onAlterado }) {
       </div>
       {aceitaAtual && (
         <div className="cfg-grid-2" style={{ marginBottom:12 }}>
-          <Select label={t("contato.canal")} value={canalAtual} disabled={readOnly} onChange={e => setCanal(e.target.value)}>
+          <Select label={t("contato.canal")} value={canalAtual} onChange={e => setCanal(e.target.value)}>
             <option value="whatsapp">{t("contato.canal_whatsapp")}</option>
             <option value="email">{t("contato.canal_email")}</option>
           </Select>
           {canalAtual === "whatsapp"
-            ? <Input label={t("contato.meu_telefone")} value={telefoneAtual} inputMode="tel" autoComplete="tel" disabled={readOnly}
+            ? <Input label={t("contato.meu_telefone")} value={telefoneAtual} inputMode="tel" autoComplete="tel"
                 onChange={e => setTelefone(e.target.value.replace(/[^\d()\s-]/g, ""))}/>
             : <div style={{ fontSize:12, color:C.dim, lineHeight:1.5, alignSelf:"end", paddingBottom:4 }}>{t("contato.canal_email_desc")}</div>}
         </div>
       )}
-      {contatoAlterado && !readOnly && (
+      {contatoAlterado && (
         <div role="alert" style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>{t("contato.nao_salvo")}</div>
       )}
-      {!readOnly && <Btn onClick={() => salvarContato()} disabled={salvando}>{salvando ? t("comum.salvando") : t("contato.salvar")}</Btn>}
+      <Btn onClick={() => salvarContato()} disabled={salvando}>{salvando ? t("comum.salvando") : t("contato.salvar")}</Btn>
     </div>
   );
 }
 
-export function ConfigTime({ idTime, show, readOnly, onContatoPendente }) {
+export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
   const { t } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const { data: times, loading, reload } = useQuery(() => idTime ? timeAdmin(idTime) : Promise.resolve([]), [idTime]);
@@ -226,6 +230,21 @@ export function ConfigTime({ idTime, show, readOnly, onContatoPendente }) {
   const [textoConfirma, setTextoConfirma] = useState("");
   const [dirty, setDirty] = useState(false); // há alterações não salvas?
   const [contatoPendente, setContatoPendente] = useState(false); // v1.106 opt-in alterado sem salvar
+  // v1.109 (telas M-2/M-3): guarda unica -- config dirty OU contato
+  // pendente sobem p/ o Admin (irPara/trocarTime/Voltar/Sair) e o
+  // beforeunload cobre fechar/recarregar a aba.
+  const pendenteCbRef = React.useRef(onPendenteSemSalvar);
+  pendenteCbRef.current = onPendenteSemSalvar;
+  useEffect(() => {
+    if (pendenteCbRef.current) pendenteCbRef.current({ config: dirty && !readOnly, contato: contatoPendente });
+  }, [dirty, readOnly, contatoPendente]);
+  useEffect(() => () => { if (pendenteCbRef.current) pendenteCbRef.current({ config: false, contato: false }); }, []);
+  useEffect(() => {
+    if (!((dirty && !readOnly) || contatoPendente)) return undefined;
+    const avisar = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", avisar);
+    return () => window.removeEventListener("beforeunload", avisar);
+  }, [dirty, readOnly, contatoPendente]);
   const [pedirAdmin, setPedirAdmin] = useState(false); // modal de solicitar novo admin
   const [mensalidadeTocada, setMensalidadeTocada] = useState(false);
   const _proxMes = anoMesDeNumero(mesNumero(new Date().getFullYear(), new Date().getMonth()+1)+1);
@@ -405,6 +424,7 @@ export function ConfigTime({ idTime, show, readOnly, onContatoPendente }) {
         } catch(e) {
           show(t("config.erro_limpar_posicoes"), "error");
         }
+        setDirty(false); // v1.109: config salva nao fica "dirty" p/ sempre
       } else {
         // v1.106: salvar o time NAO salva o contato; se ele ficou
         // pendente, o aviso substitui o sucesso p/ ninguem sair
@@ -558,17 +578,7 @@ export function ConfigTime({ idTime, show, readOnly, onContatoPendente }) {
             <span style={{ position:"absolute", top:3, left: form.publico !== false ? 26 : 3, width:22, height:22, borderRadius:"50%", background:"white", transition:"left 0.2s", display:"block" }}/>
           </button>
         </div>
-
-        {/* Barra de salvar: fica visível (sticky) assim que houver alteração — sem precisar rolar até o fim */}
-        {(dirty || saving || contatoPendente) && !readOnly ? (
-          <div style={{ position:"sticky", bottom:0, background:"#091F15ee", backdropFilter:"blur(4px)",
-            borderTop:`1px solid ${C.gold}`, borderRadius:"0 0 12px 12px", padding:"12px 16px",
-            display:"flex", alignItems:"center", justifyContent:"flex-end", gap:10, zIndex:50,
-            margin:"8px -24px -24px -24px" }}>
-            <span style={{ marginRight:"auto", fontSize:12, color:C.gold, fontWeight:700 }}>{contatoPendente ? t("contato.nao_salvo") : t("config.alteracoes_nao_salvas")}</span>
-            <Btn onClick={salvar} disabled={saving}>{saving ? t("comum.salvando") : t("config.salvar_config")}</Btn>
-          </div>
-        ) : (
+        {!dirty && !saving && !contatoPendente && (
           <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8 }}>
             <Btn onClick={salvar} disabled={saving || readOnly}>{readOnly ? t("comum.somente_leitura") : t("config.salvar_config")}</Btn>
           </div>
@@ -602,8 +612,21 @@ export function ConfigTime({ idTime, show, readOnly, onContatoPendente }) {
           </div>
         </Modal>
       )}
-      <ContatoAdmins idTime={idTime} show={show} readOnly={readOnly}
-        onAlterado={(pendente) => { setContatoPendente(pendente); if (onContatoPendente) onContatoPendente(pendente); }}/>
+      <ContatoAdmins idTime={idTime} show={show}
+        onAlterado={(pendente) => setContatoPendente(pendente)}/>
+        {/* Barra de salvar (v1.109 M-3): depois da secao de contato no
+            DOM p/ acompanhar a rolagem ate la; aparece tambem com a
+            config em somente leitura quando so o contato esta pendente. */}
+        {(dirty || saving || contatoPendente) && (!readOnly || contatoPendente) ? (
+          <div style={{ position:"sticky", bottom:0, background:"#091F15ee", backdropFilter:"blur(4px)",
+            borderTop:`1px solid ${C.gold}`, borderRadius:"0 0 12px 12px", padding:"12px 16px",
+            display:"flex", alignItems:"center", justifyContent:"flex-end", gap:10, zIndex:50,
+            margin:"16px -24px 0 -24px" }}>
+            <span style={{ marginRight:"auto", fontSize:12, color:C.gold, fontWeight:700 }}>{contatoPendente ? t("contato.nao_salvo") : t("config.alteracoes_nao_salvas")}</span>
+            {!readOnly && <Btn onClick={salvar} disabled={saving}>{saving ? t("comum.salvando") : t("config.salvar_config")}</Btn>}
+          </div>
+        ) : null}
+
       {!readOnly && (
         <div style={{ marginTop:24, paddingTop:20, borderTop:`1px solid ${C.border}` }}>
           <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.admins_time")}</div>

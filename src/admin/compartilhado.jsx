@@ -6,7 +6,7 @@ import { useModalAcessivel } from "../modalAcessivel";
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.108.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.109.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 

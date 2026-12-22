@@ -311,7 +311,7 @@ describe("bateria dev (v1.87.1)", () => {
   test("demo sem flash de sem acesso enquanto permissoes carregam", () => {
     const adm = ler("src/Admin.jsx");
     expect(adm).toContain("permissoesCarregando");
-    expect(adm).toContain("ehDemo || MODULOS_ABERTOS.includes(permDoModulo(menu))");
+    expect(adm).toContain("ehDemo || menu === \"contato\" || MODULOS_ABERTOS.includes(permDoModulo(menu))"); // v1.109 contato pessoal
     expect(adm).toContain("!menuLiberado && !permissoesCarregando");
   });
 });

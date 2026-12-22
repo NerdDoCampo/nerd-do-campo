@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
-import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, ehDemoLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, timeAdmin, temporadasAdmin, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
+import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, ehDemoLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, timeAdmin, temporadasAdmin, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, useConfirm, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
 import { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./admin/menu";
 import { resolverPermissoes } from "./regras";
 import { urlComParams, aplicarHistorico } from "./navegacao";
@@ -32,6 +32,7 @@ const CrudTimesInternos = lazyNomeado(() => import(/* webpackChunkName: "admin-c
 const CrudPosicoes = lazyNomeado(() => import(/* webpackChunkName: "admin-cadastros" */ "./admin/cadastros"), "CrudPosicoes");
 const CrudTemporadas = lazyNomeado(() => import(/* webpackChunkName: "admin-cadastros" */ "./admin/cadastros"), "CrudTemporadas");
 const ConfigTime = lazyNomeado(() => import(/* webpackChunkName: "admin-configuracao" */ "./admin/configuracao"), "ConfigTime");
+const ContatoAdmins = lazyNomeado(() => import(/* webpackChunkName: "admin-configuracao" */ "./admin/configuracao"), "ContatoAdmins");
 
 export default function AdminAppCompleto() {
   return (
@@ -65,7 +66,29 @@ function AdminAppConteudo() {
     setSessaoExpirou(false);
     try { sessionStorage.removeItem("ndc_id_time"); } catch (e) { /* best-effort */ }
   }
+  // v1.109 (telas M-2/M-3): guarda unica de sair sem salvar -- config
+  // do time dirty OU contato pendente. Vale p/ irPara, trocarTime,
+  // Voltar do navegador (popstate) e Sair, sempre no useConfirm
+  // estilizado (v1.108 usava o confirm nativo).
+  const { confirmar: confirmarSaida, dialogo: dialogoSaida } = useConfirm();
+  const pendenteRef = useRef({ config: false, contato: false });
+  const menuRef = useRef("inicio");
+  async function podeSairSemSalvar(destino) {
+    const pend = pendenteRef.current;
+    if (!pend.config && !pend.contato) return true;
+    const atual = menuRef.current;
+    if (destino && destino === atual) return true;
+    if (destino && atual !== "time" && atual !== "contato") return true;
+    const ok = await confirmarSaida(
+      pend.config ? t("config.sair_sem_salvar") : t("contato.sair_sem_salvar"),
+      { perigoso: true, textoOk: t("menu.sair") });
+    if (ok) pendenteRef.current = { config: false, contato: false };
+    return ok;
+  }
+  const guardaRef = useRef(podeSairSemSalvar);
+  guardaRef.current = podeSairSemSalvar;
   async function sair() {
+    if (!(await podeSairSemSalvar(null))) return; // v1.109 logout tambem pergunta
     await revogarSessaoAtual();
     limparTokensSessao();
     sessionStorage.removeItem("ndc_token");
@@ -98,7 +121,7 @@ function AdminAppConteudo() {
     try {
       const q = new URLSearchParams(window.location.search);
       const m = q.get("modulo");
-      const validos = [...MENU_BASE.map(x => x.id), "times_internos"];
+      const validos = [...MENU_BASE.map(x => x.id), "times_internos", "contato"];
       if (validos.includes(m)) return m;
       // v1.101 (T-2): link so com ?partida=/?nova= abre em Partidas.
       if (q.get("partida") || q.get("nova") === "1") return "partidas";
@@ -106,7 +129,7 @@ function AdminAppConteudo() {
     } catch (e) { return "inicio"; }
   });
   const [menuAberto, setMenuAberto] = useState(false); // gaveta do menu no mobile
-  const contatoPendenteRef = useRef(false); // v1.108 troca de canal sem salvar
+  menuRef.current = menu; // v1.109 guarda/popstate leem o modulo atual
   // v1.69 gaveta acessível: fechada no mobile sai da tabulação e do
   // leitor de tela (inert + visibility + aria-hidden); Escape fecha e o
   // foco volta para o botão que abriu (☰ ou "Mais" da barra inferior).
@@ -194,13 +217,26 @@ function AdminAppConteudo() {
   const partidaCacheRef = useRef({});
   const empurrouFichaRef = useRef(false);
   useEffect(() => {
-    const onPop = () => {
+    const onPop = async () => {
       try {
         empurrouFichaRef.current = false;
         const q = new URLSearchParams(window.location.search);
         const m = q.get("modulo");
-        const validos = [...MENU_BASE.map(x => x.id), "times_internos"];
-        setMenu(validos.includes(m) ? m : (q.get("partida") || q.get("nova") === "1" ? "partidas" : "inicio"));
+        const validos = [...MENU_BASE.map(x => x.id), "times_internos", "contato"];
+        const destino = validos.includes(m) ? m : (q.get("partida") || q.get("nova") === "1" ? "partidas" : "inicio");
+        // v1.109 (M-2): Voltar do navegador saindo de Meu Time/contato
+        // com pendencia pergunta; cancelar reverte a URL p/ o modulo
+        // atual e nada se perde.
+        const atual = menuRef.current;
+        if ((atual === "time" || atual === "contato") && destino !== atual
+            && (pendenteRef.current.config || pendenteRef.current.contato)) {
+          const ok = await guardaRef.current(destino);
+          if (!ok) {
+            try { aplicarHistorico("push", urlComParams(window.location.href, { modulo: atual, partida: null, nova: null })); } catch (e) { /* best-effort */ }
+            return;
+          }
+        }
+        setMenu(destino);
         setMenuAberto(false);
         if (q.get("nova") === "1") { setNovaPartida(true); setPartida(null); setPartidaUrlId(null); return; }
         setNovaPartida(false);
@@ -353,7 +389,12 @@ function AdminAppConteudo() {
   // (banco também barra via pode_modulo; aqui a tela já nasce honesta).
   const ehDemo = ehDemoLogado();
   const permDoModulo = (id) => id === "relatorio" ? "caixa" : id;
-  function canVer(modulo)  { return ehDemo || MODULOS_ABERTOS.includes(modulo) || perms[modulo]?.ver    === true; }
+  function canVer(modulo)  {
+    // v1.109 (M-1): contato e consentimento pessoal -- admin do time
+    // sempre alcanca a secao, mesmo sem ver Meu Time. Demo nao.
+    if (modulo === "contato") return !ehDemo && vinculoAtual?.role === "admin";
+    return ehDemo || MODULOS_ABERTOS.includes(modulo) || perms[modulo]?.ver    === true;
+  }
   function canEdit(modulo) { return !ehDemo && (MODULOS_ABERTOS.includes(modulo) || perms[modulo]?.editar === true); }
 
   // Redirecionar para o primeiro menu permitido após carregar permissões
@@ -520,21 +561,14 @@ function AdminAppConteudo() {
   // replace = troca de time/redirect (URL bate com a tela sem
   // empilhar). Clicar no modulo atual nao empilha duplicado
   // (aplicarHistorico ignora URL identica e aqui nem reabre).
-  // v1.108 (telas M-2): trocar canal/telefone do contato sem salvar
-  // e navegar de modulo perdia a edicao em silencio -- o admin seguia
-  // exposto no canal antigo achando que trocou. Sair de Meu Time com
-  // pendencia pede confirmacao (descartar e escolha, nao acidente).
-  function podeSairDoContato(destino) {
-    if (menu !== "time" || destino === "time" || !contatoPendenteRef.current) return true;
-    const sair = window.confirm(t("contato.sair_sem_salvar"));
-    if (sair) contatoPendenteRef.current = false;
-    return sair;
-  }
-  function irPara(id, { modo = "push" } = {}) {
+  // v1.108/v1.109 (telas M-2/M-3): sair de Meu Time/contato com
+  // config dirty ou contato pendente pede confirmacao (descartar e
+  // escolha, nao acidente) -- guarda unica em podeSairSemSalvar.
+  async function irPara(id, { modo = "push" } = {}) {
     // v1.87 gate: navegacao interna tambem respeita permissao (menu
     // filtrado nao basta; onNavegar/onIr passam por aqui).
     if (permissoesRaw && !canVer(permDoModulo(id))) return false;
-    if (!podeSairDoContato(id)) { setMenuAberto(false); return false; }
+    if (!(await podeSairSemSalvar(id))) { setMenuAberto(false); return false; }
     if (modo === "push" && id === menu && !partida && !novaPartida) { setMenuAberto(false); return true; }
     if (menuAberto) { try { mainRef.current?.focus({ preventScroll: true }); } catch (e) { /* best-effort */ } }
     setMenu(id); setPartida(null); setPartidaUrlId(null); setNovaPartida(false); setMenuAberto(false);
@@ -569,8 +603,8 @@ function AdminAppConteudo() {
     setPartida(null); setPartidaUrlId(null); setNovaPartida(false);
     try { aplicarHistorico("replace", urlComParams(window.location.href, { partida: null, nova: null })); } catch (e) { /* best-effort */ }
   }
-  function trocarTime(v) {
-    if (!podeSairDoContato("inicio")) return; // v1.108 idem troca de time
+  async function trocarTime(v) {
+    if (!(await podeSairSemSalvar("inicio"))) return; // v1.109 idem troca de time
     setIdTime(v ? Number(v) : null); setTemporadaSel(null); setTemporadaManual(null);
     irPara("inicio", { modo: "replace" });
   }
@@ -589,7 +623,15 @@ function AdminAppConteudo() {
       })()
     : MENU_BASE;
   // o Relatório Financeiro herda a permissão do Caixa (permDoModulo acima)
-  const MENU = MENU_COM_TURMA.filter(m => canVer(permDoModulo(m.id)));
+  const MENU = (() => {
+    const base = MENU_COM_TURMA.filter(m => canVer(permDoModulo(m.id)));
+    // v1.109 (M-1): sem ver Meu Time, o admin ganha item proprio p/
+    // alcancar o opt-in pessoal (revogar consentimento sempre pode).
+    if (canVer("contato") && !canVer("time")) {
+      base.splice(1, 0, { id:"contato", label:"Contato de outros admins", icon:"📞", grupo:"Configurar", hint:"" });
+    }
+    return base;
+  })();
 
   const secTitle = (label) => (
     <h2 style={{ fontSize:18, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.06em", margin:"0 0 20px", display:"flex", alignItems:"center", gap:10 }}>
@@ -605,10 +647,11 @@ function AdminAppConteudo() {
   // carrega, tela de carregando, nunca "Sem acesso" (so apos carregar
   // e negar, ou erro de leitura: fail-closed).
   const menuLiberado = canVer(permDoModulo(menu))
-    && (!!permissoesRaw || ehDemo || MODULOS_ABERTOS.includes(permDoModulo(menu)));
+    && (!!permissoesRaw || ehDemo || menu === "contato" || MODULOS_ABERTOS.includes(permDoModulo(menu)));
   const permissoesCarregando = !permissoesRaw && !permissoesErro && !menuLiberado;
   return (
     <div style={{ minHeight:"100dvh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream, display:"flex", flexDirection:"column", overflowX:"clip", maxWidth:"100vw" }}>
+      {dialogoSaida}
       <style>{`
         /* Nada rola a página inteira de lado. 'clip' (não 'hidden') impede a rolagem lateral
            SEM criar container de rolagem — assim o header 'sticky' continua fixo no topo. */
@@ -864,7 +907,7 @@ function AdminAppConteudo() {
             </div>
           )}
           {/* Badge somente leitura */}
-          {menu !== "inicio" && menu !== "app" && menu !== "dicas" && menu !== "ajuda" && menu !== "indique" && !canEdit(permDoModulo(menu)) && (
+          {menu !== "inicio" && menu !== "app" && menu !== "dicas" && menu !== "ajuda" && menu !== "indique" && menu !== "contato" && !canEdit(permDoModulo(menu)) && (
             <div style={{ background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:8,
               padding:"8px 16px", marginBottom:16, display:"flex", alignItems:"center", gap:8, fontSize:12 }}>
               <span style={{ fontSize:16 }}>👁️</span>
@@ -955,7 +998,8 @@ function AdminAppConteudo() {
           {menuLiberado && menu === "indique"       && (<PaginaIndique show={show}/>)}
           {menuLiberado && menu === "avaliar"       && (<PaginaAvaliar idTime={idTime} meusTimes={meusTimes} session={session} show={show} onEnviado={() => {}} readOnly={!canEdit("avaliar")}/>)}
           {menuLiberado && menu === "ajuda"         && (<PaginaAjuda/>)}
-          {menuLiberado && menu === "time"        && (<>{secTitle(t("tela.config_time"))}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} onContatoPendente={(p) => { contatoPendenteRef.current = p; }} /></>)}
+          {menuLiberado && menu === "time"        && (<>{secTitle(t("tela.config_time"))}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} onPendenteSemSalvar={(pend) => { pendenteRef.current = pend; }} /></>)}
+          {menuLiberado && menu === "contato"     && (<>{secTitle(t("contato.titulo"))}<Card style={{ padding:24 }}><ContatoAdmins idTime={idTime} show={show} onAlterado={(pendente) => { pendenteRef.current = { config: false, contato: pendente }; }} /></Card></>)}
           </>)}
           </Suspense>
         </main>

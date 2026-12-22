@@ -37,9 +37,9 @@ describe("timeout de corpo nas copias restantes (v1.108)", () => {
 
   test("guarda de navegacao do contato pendente existe e e i18n", () => {
     const admin = ler("src/Admin.jsx");
-    expect(admin).toContain("podeSairDoContato");
+    expect(admin).toContain("podeSairSemSalvar"); // v1.109 guarda unica
     expect(admin).toContain('t("contato.sair_sem_salvar")');
-    expect(admin).toContain("onContatoPendente");
+    expect(admin).toContain("onPendenteSemSalvar"); // v1.109
     for (const dic of [PT, EN, ES]) {
       expect(dic["contato.sair_sem_salvar"]).toBeTruthy();
     }
