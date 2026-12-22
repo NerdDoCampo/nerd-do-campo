@@ -33,7 +33,7 @@ export const MENU_LABEL_KEY = {
   jogadores:"menu.jogadores", premiacao:"menu.premiacao", partidas:"menu.partidas",
   tiposmov:"menu.tiposmov", mensalidades:"menu.mensalidades", caixa:"menu.caixa",
   eventos:"menu.eventos", relatorio:"menu.relatorio", app:"menu.visaoapp",
-  dicas:"menu.dicas", indique:"menu.indique", avaliar:"menu.avaliar", ajuda:"menu.ajuda", times_internos:"menu.times_internos",
+  dicas:"menu.dicas", indique:"menu.indique", avaliar:"menu.avaliar", ajuda:"menu.ajuda", times_internos:"menu.times_internos", contato:"contato.titulo",
 };
 // Grupo (português, chave interna — usada em comparação de lógica) → chave de tradução
 export const MENU_GRUPO_KEY = {
