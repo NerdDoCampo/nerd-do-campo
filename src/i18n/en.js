@@ -2042,6 +2042,7 @@ export default {
     "contato.nao_salvo": "Contact change not saved yet: tap Save contact to apply it.",
     "contato.sair_sem_salvar": "You changed the contact from other admins and have not saved yet. Leaving now discards the change and the old channel stays. Leave anyway?",
     "config.sair_sem_salvar": "You changed the team settings and have not saved yet. Leaving now discards the changes. Leave anyway?",
+    "jogos.sair_sem_salvar": "You started creating a match and have not saved yet. Leaving now discards what you typed. Leave anyway?",
     "contato.erro_envio": "I could not send the message right now. Try again in a moment.",
     "config.admins_time": "Team administrators",
     "config.admins_desc": "Need someone else helping manage the team? Request a new administrator and choose what they can view and edit in each module. Access is granted after our team approves it.",

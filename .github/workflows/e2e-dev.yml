@@ -1,10 +1,12 @@
-name: E2E RLS dev (manual)
+name: E2E RLS dev
 
 # v1.110 (auditoria v1.108 cruzamento M1): teste ponta-a-ponta real de
 # RLS contra o banco DEV via REST/Auth (scripts/e2e-rls-dev.py).
-# Manual de proposito (workflow_dispatch): exige secrets do dev e
-# banco vivo, entao nao entra no push nem trava merge. Limite honesto:
-# regressao de RLS so aparece na proxima rodada manual/local.
+# v1.111: agendado semanal (segunda de madrugada BRT) + manual.
+# Nao entra no push nem trava merge, mas regressao de RLS aparece em
+# no maximo 7 dias e o GitHub avisa o dono por e-mail se a rodada
+# agendada falhar. Schedule roda a partir da branch padrao (main);
+# o teste e sempre contra o banco DEV (script recusa producao).
 #
 # Secrets necessarios (Settings > Secrets and variables > Actions),
 # TODOS do ambiente dev, nenhum de producao:
@@ -17,6 +19,8 @@ name: E2E RLS dev (manual)
 # silencio). O script recusa o ref de producao.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "41 7 * * 1" 
 
 permissions:
   contents: read

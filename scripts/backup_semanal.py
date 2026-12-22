@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Backup semanal do Nerd do Campo (producao) + ensaio de restauracao no dev.
+"""Backup diario do Nerd do Campo (v1.111; era semanal, RPO de ate 7 dias) (producao) + ensaio de restauracao no dev.
 
 v1.100 (auditoria v1.99 banco M1): exportacao atomica, arquivo
 criptografado, permissoes fechadas, retencao so apos ensaio verde,
@@ -33,7 +33,7 @@ Como funciona:
   backups, em .backup-chaves/privada.pem com permissao 600, e so e
   usada no ensaio/assinatura. O dono ja pegou a copia da chave
   privada p/ fora desta maquina (2026-12-22); a copia local segue
-  p/ o ensaio semanal automatico.
+  p/ o ensaio diario automatico.
 - Manifesto externo: <arquivo>.manifest.json (contagens, sha256 do
   arquivo criptografado, snapshot) + <arquivo>.manifest.sig (assinatura
   RSA da chave privada; ensaio verifica com a publica).
@@ -46,10 +46,10 @@ Como funciona:
   baixa a mensagem do arquivo recem-enviado (nome exato no assunto,
   nao "a mais nova"), confere o sha256 baixado contra o enviado e
   exige manifesto+assinatura ao lado (fail-closed: sem eles, ou com
-  hash divergente, nao ensaia nem poda). Retencao externa: 8
-  mensagens, as mais velhas vao para a lixeira do Gmail
-  (recuperavel 30 dias), relistando ate caber em 8.
-- Retencao: 8 mais novos, podada SOMENTE depois de ensaio verde do
+  hash divergente, nao ensaia nem poda). Retencao externa: 14
+  mensagens (2 semanas de backup diario), as mais velhas vao para
+  a lixeira do Gmail (recuperavel 30 dias), relistando ate caber.
+- Retencao: 14 mais novos (backup diario = 2 semanas), podada SOMENTE depois de ensaio verde do
   backup recem-gerado E da copia externa (modo tudo).
 - Ensaio: descriptografa, verifica manifesto/assinatura/hash, confere
   FK orfa dentro do pacote (falha se FK validada tiver orfao), restaura
@@ -81,7 +81,7 @@ DIR = os.path.join(BASE, "backups")
 DIR_CHAVES = os.path.join(BASE, ".backup-chaves")
 CHAVE_PRIVADA = os.path.join(DIR_CHAVES, "privada.pem")
 CERT_PUBLICO = os.path.join(DIR_CHAVES, "publica-cert.pem")
-RETENCAO = 8
+RETENCAO = 14  # v1.111 diario: 14 copias = 2 semanas
 GMAIL_CLI = "/opt/hatch/bin/hatch_gws_cli"
 GMAIL_CONTA = "3415a06600064e018129a6f7033a52e3"  # nerddocampo10@gmail.com
 GMAIL_DESTINO = "nerddocampo10@gmail.com"
@@ -475,7 +475,7 @@ def enviar_externo(caminho=None):
         raise SystemExit("copia externa recusada: manifesto nao bate com o arquivo")
     assunto = f"{ASSUNTO_EXTERNO} {nome}"
     corpo = (
-        "Copia externa do backup semanal do Nerd do Campo (criptografado, "
+        "Copia externa do backup diario do Nerd do Campo (criptografado, "
         "AES-256 + RSA-3072).\n"
         f"Arquivo: {nome}\nGerado em: {manifesto['gerado_em']}\n"
         f"Tabelas: {manifesto['tabelas']}  Linhas: {manifesto['linhas']}  "
@@ -483,7 +483,7 @@ def enviar_externo(caminho=None):
         f"SHA-256 do arquivo: {sha}\n"
         f"Impressao digital da chave publica: {impressao_digital_chave()}\n"
         "A chave privada NAO esta neste e-mail (fica separada, com o dono). "
-        "Sem ela este anexo nao abre. Retencao: 8 copias nesta caixa.")
+        f"Sem ela este anexo nao abre. Retencao: {RETENCAO} copias nesta caixa.")
     gmail("+send", "--to", GMAIL_DESTINO, "--subject", assunto,
           "--body", corpo, "--attach", caminho,
           "--attach", caminho + ".manifest.json",
@@ -511,7 +511,7 @@ def listar_externos():
 
 
 def podar_externo():
-    """Retencao externa: 8 mais novas; velhas para a lixeira.
+    """Retencao externa: RETENCAO mais novas; velhas para a lixeira.
     Relista apos podar (teto da listagem nao deixa resto p/ tras)."""
     for _ in range(10):
         mensagens = listar_externos()
@@ -523,7 +523,7 @@ def podar_externo():
             if mid:
                 gmail("+trash", "--message-id", str(mid))
                 print(f"RETENCAO EXTERNA lixeira: {velha.get('subject')}")
-    raise SystemExit("ERRO retencao externa nao convergiu p/ 8 mensagens")
+    raise SystemExit(f"ERRO retencao externa nao convergiu p/ {RETENCAO} mensagens")
 
 
 def ensaio_externo(nome=None, sha256_esperado=None):

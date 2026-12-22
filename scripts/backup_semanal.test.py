@@ -94,10 +94,12 @@ class ExternoTest(unittest.TestCase):
             self.mensagens(), "backup-inexistente.json.gz.cms"))
 
     def test_poda_seleciona_alem_da_retencao(self):
-        msgs = [{"id": str(i)} for i in range(11)]
+        # v1.111 backup diario: retencao 14 (2 semanas)
+        self.assertEqual(bs.RETENCAO, 14)
+        msgs = [{"id": str(i)} for i in range(17)]
         self.assertEqual([m["id"] for m in bs.selecionar_poda_externa(msgs)],
-                         ["8", "9", "10"])
-        self.assertEqual(bs.selecionar_poda_externa(msgs[:8]), [])
+                         ["14", "15", "16"])
+        self.assertEqual(bs.selecionar_poda_externa(msgs[:14]), [])
 
     def _ensaio_externo_falso(self, conteudo, com_manifesto=True):
         """ensaio_externo com gmail/ensaio falsos; devolve capturas."""

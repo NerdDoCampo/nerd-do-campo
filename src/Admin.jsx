@@ -71,18 +71,21 @@ function AdminAppConteudo() {
   // Voltar do navegador (popstate) e Sair, sempre no useConfirm
   // estilizado (v1.108 usava o confirm nativo).
   const { confirmar: confirmarSaida, dialogo: dialogoSaida } = useConfirm();
-  const pendenteRef = useRef({ config: false, contato: false });
+  const pendenteRef = useRef({ config: false, contato: false, partida: false });
   const menuRef = useRef("inicio");
   async function podeSairSemSalvar(destino) {
     const pend = pendenteRef.current;
-    if (!pend.config && !pend.contato) return true;
+    if (!pend.config && !pend.contato && !pend.partida) return true;
     const atual = menuRef.current;
-    if (destino && destino === atual) return true;
-    if (destino && atual !== "time" && atual !== "contato") return true;
+    // v1.111: Nova Partida aberta com digitacao tambem guarda --
+    // inclusive clicando no proprio modulo Partidas (fecha o form).
+    if (destino && destino === atual && !pend.partida) return true;
+    if (destino && atual !== "time" && atual !== "contato" && !pend.partida) return true;
     const ok = await confirmarSaida(
-      pend.config ? t("config.sair_sem_salvar") : t("contato.sair_sem_salvar"),
+      pend.config ? t("config.sair_sem_salvar")
+        : pend.partida ? t("jogos.sair_sem_salvar") : t("contato.sair_sem_salvar"),
       { perigoso: true, textoOk: t("menu.sair") });
-    if (ok) pendenteRef.current = { config: false, contato: false };
+    if (ok) pendenteRef.current = { config: false, contato: false, partida: false };
     return ok;
   }
   const guardaRef = useRef(podeSairSemSalvar);
@@ -228,11 +231,14 @@ function AdminAppConteudo() {
         // com pendencia pergunta; cancelar reverte a URL p/ o modulo
         // atual e nada se perde.
         const atual = menuRef.current;
-        if ((atual === "time" || atual === "contato") && destino !== atual
-            && (pendenteRef.current.config || pendenteRef.current.contato)) {
+        const saindoNova = pendenteRef.current.partida && q.get("nova") !== "1";
+        if (((atual === "time" || atual === "contato") && destino !== atual
+            && (pendenteRef.current.config || pendenteRef.current.contato)) || saindoNova) {
           const ok = await guardaRef.current(destino);
           if (!ok) {
-            try { aplicarHistorico("push", urlComParams(window.location.href, { modulo: atual, partida: null, nova: null })); } catch (e) { /* best-effort */ }
+            try { aplicarHistorico("push", urlComParams(window.location.href, saindoNova
+              ? { modulo: "partidas", partida: null, nova: 1 }
+              : { modulo: atual, partida: null, nova: null })); } catch (e) { /* best-effort */ }
             return;
           }
         }
@@ -598,7 +604,11 @@ function AdminAppConteudo() {
       empurrouFichaRef.current = aplicarHistorico("push", urlComParams(window.location.href, { modulo: "partidas", partida: null, nova: 1 }));
     } catch (e) { empurrouFichaRef.current = false; }
   }
-  function fecharFicha() {
+  async function fecharFicha() {
+    // v1.111: Voltar/Cancelar da Nova Partida com digitacao pergunta
+    // (o Cancelar do proprio form confirma la dentro e limpa a
+    // pendencia antes de chamar aqui; este cobre o botao do topo).
+    if (novaPartida && pendenteRef.current.partida && !(await podeSairSemSalvar("partidas"))) return;
     if (empurrouFichaRef.current) { empurrouFichaRef.current = false; window.history.back(); return; }
     setPartida(null); setPartidaUrlId(null); setNovaPartida(false);
     try { aplicarHistorico("replace", urlComParams(window.location.href, { partida: null, nova: null })); } catch (e) { /* best-effort */ }
@@ -970,7 +980,7 @@ function AdminAppConteudo() {
               <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={fecharFicha}>{t("comum.voltar")}</Btn>
             </div>
             <Card style={{ padding:24 }}>
-              <FormNovaPartida temporada={temporadaSel} onSalvo={fecharFicha} onCancelar={fecharFicha} readOnly={!canEdit("partidas")} />
+              <FormNovaPartida temporada={temporadaSel} onSalvo={fecharFicha} onCancelar={fecharFicha} readOnly={!canEdit("partidas")} onPendenteSemSalvar={(pend) => { pendenteRef.current = { ...pendenteRef.current, partida: pend }; }} />
             </Card>
           </>)}
 
@@ -998,8 +1008,8 @@ function AdminAppConteudo() {
           {menuLiberado && menu === "indique"       && (<PaginaIndique show={show}/>)}
           {menuLiberado && menu === "avaliar"       && (<PaginaAvaliar idTime={idTime} meusTimes={meusTimes} session={session} show={show} onEnviado={() => {}} readOnly={!canEdit("avaliar")}/>)}
           {menuLiberado && menu === "ajuda"         && (<PaginaAjuda/>)}
-          {menuLiberado && menu === "time"        && (<>{secTitle(t("tela.config_time"))}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} onPendenteSemSalvar={(pend) => { pendenteRef.current = pend; }} /></>)}
-          {menuLiberado && menu === "contato"     && (<>{secTitle(t("contato.titulo"))}<Card style={{ padding:24 }}><ContatoAdmins idTime={idTime} show={show} onAlterado={(pendente) => { pendenteRef.current = { config: false, contato: pendente }; }} /></Card></>)}
+          {menuLiberado && menu === "time"        && (<>{secTitle(t("tela.config_time"))}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} onPendenteSemSalvar={(pend) => { pendenteRef.current = { ...pendenteRef.current, ...pend }; }} /></>)}
+          {menuLiberado && menu === "contato"     && (<>{secTitle(t("contato.titulo"))}<Card style={{ padding:24 }}><ContatoAdmins idTime={idTime} show={show} onAlterado={(pendente) => { pendenteRef.current = { ...pendenteRef.current, contato: pendente }; }} /></Card></>)}
           </>)}
           </Suspense>
         </main>

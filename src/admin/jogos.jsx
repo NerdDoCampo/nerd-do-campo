@@ -329,7 +329,7 @@ export function ListaPartidasWrapper({ temporada, onSelect, onNova, show, readOn
 }
 
 // ── FORM NOVA PARTIDA ─────────────────────────────────────────
-export function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false }) {
+export function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = false, onPendenteSemSalvar }) {
   const { t: tr } = useIdioma();
   const { data: adversarios } = useQuery(() => temporada?.id_time ? api.get(`adversario?id_time=eq.${temporada.id_time}&select=id_adversario,nome,id_campo,id_cidade,data_fim,contato,observacoes,id_time&order=nome.asc`) : Promise.resolve([]), [temporada]);
   const { data: campos }      = useQuery(() => temporada?.id_time ? api.get(`campo?id_time=eq.${temporada.id_time}&select=id_campo,nome,endereco,id_cidade,data_fim,observacoes,id_time,link_local&order=nome.asc`) : Promise.resolve([]), [temporada]);
@@ -338,6 +338,26 @@ export function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = fal
   const [form, setForm] = useState({ data: "", horario: "14:00", id_adversario: "", em_casa: "S", id_campo: "", observacoes: "", link_local: "" });
   const [saving, setSaving] = useState(false);
   const { toast, show, close } = useToast();
+  const { confirmar: confirmarDescarte, dialogo: dialogoDescarte } = useConfirm();
+  // v1.111: digitou algo = pendencia p/ guarda do Admin (modulo,
+  // time, Voltar, Sair) + beforeunload (fechar/recarregar aba).
+  // Preenchimento automatico de campo nao marca: so acao do usuario.
+  const [mexeu, setMexeu] = useState(false);
+  const pendenteCbRef = useRef(onPendenteSemSalvar);
+  pendenteCbRef.current = onPendenteSemSalvar;
+  useEffect(() => {
+    pendenteCbRef.current && pendenteCbRef.current(mexeu);
+    if (!mexeu) return undefined;
+    const aviso = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", aviso);
+    return () => { window.removeEventListener("beforeunload", aviso); pendenteCbRef.current && pendenteCbRef.current(false); };
+  }, [mexeu]);
+  async function cancelar() {
+    if (mexeu && !(await confirmarDescarte(tr("jogos.sair_sem_salvar"), { perigoso: true, textoOk: tr("comum.descartar") }))) return;
+    setMexeu(false);
+    pendenteCbRef.current && pendenteCbRef.current(false);
+    onCancelar();
+  }
 
   // REGRA 1: auto-preenche campo conforme casa/fora (em casa = campo
   // principal do time, fora = campo do adversário; select permite neutro)
@@ -378,16 +398,18 @@ export function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = fal
         data: dataTs, em_casa: form.em_casa, id_campo: Number(form.id_campo),
         observacoes: form.observacoes, link_local: normalizarLink(form.link_local),
       }});
+      setMexeu(false);
       show(form.id_adversario ? tr("jogos.partida_criada") : tr("jogos.partida_criada_procurando"));
       setTimeout(onSalvo, 800);
     } catch (e) { show(e.message, "error"); }
     finally { setSaving(false); }
   }
 
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k, v) => { setMexeu(true); setForm(f => ({ ...f, [k]: v })); };
 
   // Ao escolher/trocar o campo, traz o link de localização do campo (trocar campo sobrescreve o link).
   function selecionarCampo(idc) {
+    setMexeu(true);
     const c = (campos || []).find(x => String(x.id_campo) === String(idc));
     setForm(f => ({ ...f, id_campo: idc, link_local: c?.link_local || "" }));
   }
@@ -395,6 +417,7 @@ export function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = fal
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <Toast {...(toast || { msg: null })} onClose={close} />
+      {dialogoDescarte}
       <div className="form-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Input label={tr("jogos.data_obrigatoria_label")} type="date" disabled={readOnly} value={form.data} onChange={e => set("data", e.target.value)} />
         <Input label={tr("jogos.horario_obrigatorio_label")} type="time" disabled={readOnly} value={form.horario} onChange={e => set("horario", e.target.value)} />
@@ -414,7 +437,7 @@ export function FormNovaPartida({ temporada, onSalvo, onCancelar, readOnly = fal
       <Input label={tr("comum.observacoes")} disabled={readOnly} value={form.observacoes} onChange={e => set("observacoes", e.target.value)} placeholder={tr("jogos.obs_placeholder")} />
       <Input label={tr("comum.link_local_opcional")} disabled={readOnly} value={form.link_local} onChange={e => set("link_local", e.target.value)} placeholder="https://maps.google.com/..." />
       <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 8 }}>
-        <Btn variant="secondary" onClick={onCancelar}>{tr("comum.cancelar")}</Btn>
+        <Btn variant="secondary" onClick={cancelar}>{tr("comum.cancelar")}</Btn>
         <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? tr("comum.salvando") : readOnly ? tr("comum.somente_leitura") : tr("jogos.criar_partida")}</Btn>
       </div>
     </div>
