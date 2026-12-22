@@ -39,7 +39,10 @@ Nao imprime dado pessoal: so nomes de objetos e contagens.
 import hashlib, json, os, re, sys, urllib.request, urllib.error
 
 sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
-from dynamic_credentials import add_surrogate_to_request, read_json_response
+try:
+    from dynamic_credentials import add_surrogate_to_request, read_json_response
+except ImportError:  # CI sem conector: testes de logica pura rodam
+    add_surrogate_to_request = read_json_response = None
 
 PROD = "nxztffulmvohduvudbhg"
 DEV = "rvkzzmguvooeqjossjzb"

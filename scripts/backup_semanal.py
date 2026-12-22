@@ -61,7 +61,10 @@ import gzip, hashlib, io, json, os, re, subprocess, sys, tempfile, urllib.reques
 from datetime import datetime, timezone
 
 sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
-from dynamic_credentials import add_surrogate_to_request, read_json_response
+try:
+    from dynamic_credentials import add_surrogate_to_request, read_json_response
+except ImportError:  # CI sem conector: testes de logica pura rodam
+    add_surrogate_to_request = read_json_response = None
 
 PROD = "nxztffulmvohduvudbhg"
 DEV = "rvkzzmguvooeqjossjzb"
