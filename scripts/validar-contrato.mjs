@@ -95,12 +95,12 @@ export const ALLOWLIST_DINAMICOS = [
   din("src/Super.jsx", "encaminhamento", "sb(caminhoPagina(path, offset, pagina))", 1, "paginacao do sb()"),
   din("src/Super.jsx", "encaminhamento", "sb(p)", 3, "api.get/post e _escrita repassam p"),
   din("src/Super.jsx", "encaminhamento", "sb(path)", 1, "retry de sessao do sb()"),
-  din("src/admin/compartilhado.jsx", "encaminhamento", "fetch(url)", 1, "fetchComTimeout repassa url literal do chamador"),
+  din("src/admin/compartilhado.jsx", "encaminhamento", "fetch(url)", 2, "fetchComTimeout/ECorpo repassam url literal do chamador (v1.106)"),
   din("src/admin/compartilhado.jsx", "encaminhamento", "path", 1, "sb() monta /rest/v1/${path}"),
   din("src/admin/compartilhado.jsx", "encaminhamento", "rpc/${nome}", 1, "rpcTransacional; nomes literais validados"),
   din("src/admin/compartilhado.jsx", "encaminhamento", "sb(caminhoPagina(path, offset, pagina))", 2, "paginacao do sb()/api.getAll"),
   din("src/admin/compartilhado.jsx", "encaminhamento", "sb(path)", 4, "retry/_escrita/api.get/api.post repassam path"),
-  din("src/regras.js", "encaminhamento", "fetch(url)", 1, "fetchComTimeout repassa url literal do chamador"),
+  din("src/regras.js", "encaminhamento", "fetch(url)", 2, "fetchComTimeout/ECorpo repassam url literal do chamador (v1.106)"),
   // Fragmentos estruturais resolvidos e validados em validarDinamicosResolvidos.
   din("src/Super.jsx", "estrutural", "cidadeEmbed", 1, "embed cidade validado nos extras"),
   din("src/Super.jsx", "estrutural", "filtroAtivQ", 1, 'fragmento "" conferido nos extras'),
@@ -1372,7 +1372,7 @@ function validarEscrita(schema, recurso, chaves, ctx) {
 }
 
 // ------------------------------------------------------------ chamadas
-const RE_CHAMADA = /\b(api\.(get|getAll|post|patch|delete)|sb|sbRpc|rpc|rpcTransacional|fetch|fetchSuper|fetchComTimeout)\s*\(/g;
+const RE_CHAMADA = /\b(api\.(get|getAll|post|patch|delete)|sb|sbRpc|rpc|rpcTransacional|fetch|fetchSuper|fetchComTimeoutECorpo|fetchComTimeout)\s*\(/g;
 
 function linhaDe(t, indice) {
   return t.slice(0, indice).split("\n").length;

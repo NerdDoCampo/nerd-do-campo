@@ -27,7 +27,7 @@ export function idiomaSalvo() {
 }
 export function localeSalvo() { return localeAtual(idiomaSalvo()); }
 // Manual do usuário por idioma (v1.70): EN/ES têm PDF próprio.
-export function manualDoIdioma(codigo, versao = process.env.REACT_APP_VERSION || "1.105.0") {
+export function manualDoIdioma(codigo, versao = process.env.REACT_APP_VERSION || "1.106.0") {
   const arquivo = codigo === "en" ? "manual-en.pdf" : codigo === "es" ? "manual-es.pdf" : "manual.pdf";
   return `/${arquivo}?v=${versao}`;
 }

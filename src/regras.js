@@ -12,6 +12,20 @@ export async function fetchComTimeout(url, opts = {}, ms = 15000) {
   finally { clearTimeout(timer); }
 }
 
+// v1.106 (auditoria v1.105 M-2): o teto cobre tambem a LEITURA DO
+// CORPO. fetchComTimeout limpa o timer quando os cabecalhos chegam;
+// rede que entrega cabecalho e pendura o corpo prendia o modal em
+// "Enviando...". Aqui ler(res) roda com o timer ainda armado: o abort
+// derruba res.json()/res.text() pendurado.
+export async function fetchComTimeoutECorpo(url, opts = {}, ler, ms = 15000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { ...opts, signal: ctrl.signal });
+    return await ler(res);
+  } finally { clearTimeout(timer); }
+}
+
 // Limite de titulares: só inteiro positivo vale; resto é "sem limite".
 export function limiteTitularesValido(v){ const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; }
 

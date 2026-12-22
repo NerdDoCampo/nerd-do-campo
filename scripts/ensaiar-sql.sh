@@ -135,13 +135,27 @@ begin
    where table_schema='public' and table_name='contato_admin_log'
      and column_name in ('estado','idempotencia');
   if n <> 2 then raise exception 'colunas estado/idempotencia=% (esperado 2)', n; end if;
+  -- v1.106: trava COMPLETA dos locks (auditoria v1.105 cruzamento
+  -- M1): padroes separados chamador x destino, com a chave de cada
+  -- lock. Remover so o lock do chamador (ou so o do destino) quebra;
+  -- contagem >= 2 em registrar impede um padrao satisfazer os dois.
   if pg_get_functiondef('public.contato_admin_time(integer)'::regprocedure)
-       not ilike '%pg_advisory_xact_lock%' then
-    raise exception 'contato_admin_time sem lock atomico';
+       not ilike '%pg_advisory_xact_lock%contato:%' then
+    raise exception 'contato_admin_time sem lock do chamador (contato:)';
   end if;
   if pg_get_functiondef('public.registrar_contato_email(uuid,integer,text)'::regprocedure)
-       not ilike '%pg_advisory_xact_lock%contato-destino%' then
-    raise exception 'registrar_contato_email sem locks chamador+destino';
+       not ilike '%pg_advisory_xact_lock%contato:%' then
+    raise exception 'registrar_contato_email sem lock do chamador (contato:)';
+  end if;
+  if pg_get_functiondef('public.registrar_contato_email(uuid,integer,text)'::regprocedure)
+       not ilike '%pg_advisory_xact_lock%contato-destino:%' then
+    raise exception 'registrar_contato_email sem lock do destino (contato-destino:)';
+  end if;
+  select count(*) into n from regexp_matches(
+    pg_get_functiondef('public.registrar_contato_email(uuid,integer,text)'::regprocedure),
+    'pg_advisory_xact_lock', 'g');
+  if n < 2 then
+    raise exception 'registrar_contato_email locks=% (esperado >= 2)', n;
   end if;
   if to_regprocedure('public.contato_disponivel(integer)') is not null then
     raise exception 'contato_disponivel orfa ainda existe';
