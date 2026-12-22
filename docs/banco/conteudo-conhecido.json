@@ -44,7 +44,7 @@
    },
    "contato_admin_time(p_id_time integer)": {
     "dev": "ad867152733522277eb00c1dc3108d1e2c0af1e132a6df37b59d9b9a7647a130",
-    "producao": "8f2f64bdd787af90997a6120b3f0e457fb17861f2f858edc7b0f5df031622489"
+    "producao": "ad867152733522277eb00c1dc3108d1e2c0af1e132a6df37b59d9b9a7647a130"
    },
    "contato_canal_disponivel(p_id_time integer)": {
     "dev": "0b70b29fb59528d8de3831b76786f3060b9dcbc293403f8cfa5b688608484dbd",
@@ -80,7 +80,7 @@
    },
    "definir_contato_admin(p_id_time integer, p_aceita boolean, p_canal text, p_telefone text)": {
     "dev": "747cd22b285bbab67d9b8966176d72c058aa5b341235dc58b51596f01e364a32",
-    "producao": "c885784b7c9e3be886c72c8cef219c5aa4e036855f34e98d2c39d087dfabf4fa"
+    "producao": "747cd22b285bbab67d9b8966176d72c058aa5b341235dc58b51596f01e364a32"
    },
    "eh_admin_de_algum_time()": {
     "dev": "0a2df68f16c6aabca4e54f15d8f19624d4eefa910c237d1d1e74bf86dba6e6ec",
@@ -292,7 +292,7 @@
    },
    "registrar_contato_email(p_user_id uuid, p_id_time integer, p_idempotencia text)": {
     "dev": "26fa0839a906e37d3ab51fb1ed4ed39fd8aa3afd003b8684888cd7999e7cae0e",
-    "producao": "3f9a0a3c3728655424bb6fd1618264d060fbf267676c5f73781aa82c7b4683de"
+    "producao": "26fa0839a906e37d3ab51fb1ed4ed39fd8aa3afd003b8684888cd7999e7cae0e"
    },
    "registrar_tentativa_autocadastro(p_email text, p_ip text)": {
     "dev": "23ba57eba0f841f473364e76b1b42c01583f309dd1e0e703612a79710868790c",
