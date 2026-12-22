@@ -1,13 +1,13 @@
 {
-  "versao": "1.104.0",
+  "versao": "1.105.0",
   "arquivos": {
-    "docs/manuais/manual-usuario.html": "2a1d6ee9843eb2985116438b4223f4a42910e6fd7d82daf4621e9e6335a1fb6f",
-    "docs/manuais/manual-usuario-en.html": "2f6e73b342b49824889e59cd58b66455d815271357f4e64100db4fc62455f7d5",
-    "docs/manuais/manual-usuario-es.html": "f28aab335df509ff89bc20147345cd825f7db258294f0162e3d962a197046ced",
-    "docs/manuais/manual-super.html": "badfe24bfabd8e88f929e4cf76c2a2c183721dded6ee483010fd937530e58b45",
-    "public/manual.pdf": "dd260c6d77e3f5c37381b67e5f86f979907701090a8f831955c304e368318d10",
-    "public/manual-en.pdf": "c9cae3cffcf3509f27dd6b7b2f24d58c521e3817a60c5efce6773500a486c25c",
-    "public/manual-es.pdf": "c23503face9b1cddef2bac31871ad4497537e04c6c3a7815349ff86787ed64ef",
-    "supabase/functions/manual-super/manual.ts": "fe9332c1209425b753f801700bf35b0a3fc8e8e1ce084e839daca6d87f032818"
+    "docs/manuais/manual-usuario.html": "09b1726182957a61461464f46550ffe351be8b7d1a8d474940648867e9bbce95",
+    "docs/manuais/manual-usuario-en.html": "1f50814925a90663a2cbd79985dba7b524b9e45c944e0e3c807c75526b242962",
+    "docs/manuais/manual-usuario-es.html": "c21ba83ff1ae5673d2b09e2bb1d9cd409f4d77ddab9b8636da57292212eb8cc5",
+    "docs/manuais/manual-super.html": "cb9d8fe4f5705fc536b0b3bd6eec49f225095445237a52ee2d03d5d7324dec6e",
+    "public/manual.pdf": "de654ab4e76a92cbba722ee9300446163a9bb493c9ac3ed15ed08d7544b4c218",
+    "public/manual-en.pdf": "f24ee826259beb174607f3748859bccc3baeb43c850661534b32df4bb1d20d59",
+    "public/manual-es.pdf": "20ee2c7be1fcbb6d04fb0d48033a0f9164b295ad0bd8c26af4793c7c217a8f4a",
+    "supabase/functions/manual-super/manual.ts": "28d2a560c414d529d8deaea5a04f1d1e569a8a096af43a16252a2f5f33cc3802"
   }
 }

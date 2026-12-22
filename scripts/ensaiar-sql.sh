@@ -30,11 +30,11 @@ for d in v175-integridade v176-transacoes v178-performance v180-negociados \
          v1861-fechamento-fino v187-porta-entrada v1871-bateria-dev \
          v188-fechamento v189-fechamento v190-fechamento v198-bordas v199-medios \
          v1100-processo v1102-contato-admins v1103-contato-email \
-         v1104-fechamento-contato; do
+         v1104-fechamento-contato v1105-medios-contato; do
   rodar "docs/banco/$d.sql.txt"
 done
 # Idempotencia do delta novo: reaplicar nao pode quebrar.
-rodar docs/banco/v1104-fechamento-contato.sql.txt
+rodar docs/banco/v1105-medios-contato.sql.txt
 # v1.90 asserts que FALHAM (antes era so impressao): contagens, RLS,
 # policy/funcao com interno, e filtro das views wrapper anon
 # (toda view legivel por anon filtra publico/aprovado; _base sem anon).
@@ -114,12 +114,37 @@ begin
   if to_regprocedure('public.contato_canal_disponivel(integer)') is null then
     raise exception 'contato_canal_disponivel ausente';
   end if;
-  if to_regprocedure('public.registrar_contato_email(uuid,integer)') is null then
-    raise exception 'registrar_contato_email ausente';
+  -- v1.105: registrar ganhou p_idempotencia; estado/idempotencia no
+  -- log, finalizar so service_role, orfa contato_disponivel fora e
+  -- TRAVA dos locks atomicos (remover pg_advisory_xact_lock quebra).
+  if to_regprocedure('public.registrar_contato_email(uuid,integer,text)') is null then
+    raise exception 'registrar_contato_email(uuid,integer,text) ausente';
   end if;
-  if has_function_privilege('anon', 'public.registrar_contato_email(uuid,integer)', 'execute')
-     or has_function_privilege('authenticated', 'public.registrar_contato_email(uuid,integer)', 'execute') then
+  if has_function_privilege('anon', 'public.registrar_contato_email(uuid,integer,text)', 'execute')
+     or has_function_privilege('authenticated', 'public.registrar_contato_email(uuid,integer,text)', 'execute') then
     raise exception 'registrar_contato_email executavel fora do service_role';
+  end if;
+  if has_function_privilege('anon', 'public.finalizar_contato_email(uuid,bigint,boolean)', 'execute')
+     or has_function_privilege('authenticated', 'public.finalizar_contato_email(uuid,bigint,boolean)', 'execute') then
+    raise exception 'finalizar_contato_email executavel fora do service_role';
+  end if;
+  if has_function_privilege('anon', 'public.contato_admin_time(integer)', 'execute') then
+    raise exception 'contato_admin_time executavel por anon';
+  end if;
+  select count(*) into n from information_schema.columns
+   where table_schema='public' and table_name='contato_admin_log'
+     and column_name in ('estado','idempotencia');
+  if n <> 2 then raise exception 'colunas estado/idempotencia=% (esperado 2)', n; end if;
+  if pg_get_functiondef('public.contato_admin_time(integer)'::regprocedure)
+       not ilike '%pg_advisory_xact_lock%' then
+    raise exception 'contato_admin_time sem lock atomico';
+  end if;
+  if pg_get_functiondef('public.registrar_contato_email(uuid,integer,text)'::regprocedure)
+       not ilike '%pg_advisory_xact_lock%contato-destino%' then
+    raise exception 'registrar_contato_email sem locks chamador+destino';
+  end if;
+  if to_regprocedure('public.contato_disponivel(integer)') is not null then
+    raise exception 'contato_disponivel orfa ainda existe';
   end if;
   raise notice 'asserts ensaio ok';
 end $$;

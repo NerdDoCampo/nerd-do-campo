@@ -73,6 +73,12 @@ test("NEGATIVO rename de argumento RPC: arg antigo quebra", () => {
     /RPC 'salvar_time': argumento\(s\) desconhecido\(s\): p_nome; argumento\(s\) obrigatorio\(s\) ausente\(s\): p_nome_time/);
   ok(s, "rpcTransacional(\"salvar_time\", { p_id_time: 1, p_nome_time: \"x\" })");
   ok(s, "api.post(\"rpc/salvar_time\", { p_id_time: 1, p_nome_time: \"x\", p_obs: \"y\" })");
+  // v1.105: sbRpc literal do perfil publico valida igual (M1 cruzamento)
+  quebra(s, "sbRpc(\"salvar_time\", { p_id_time: 1, p_nome: \"x\" }, token)",
+    /argumento\(s\) desconhecido\(s\): p_nome/);
+  quebra(s, "sbRpc(\"salvar_inexistente\", { p_id_time: 1 }, token)",
+    /RPC 'salvar_inexistente'/);
+  ok(s, "sbRpc(\"salvar_time\", { p_id_time: 1, p_nome_time: \"x\" }, token)");
 });
 
 test("RPC: obrigatorio ausente, desconhecido e default dispensado", () => {

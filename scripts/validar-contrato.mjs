@@ -64,6 +64,7 @@ export const CADEIA_BANCO = [
   "v1102-contato-admins.sql.txt",
   "v1103-contato-email.sql.txt",
   "v1104-fechamento-contato.sql.txt",
+  "v1105-medios-contato.sql.txt",
 ];
 // Arquivos de docs/banco fora da cadeia, contados: delta novo fora
 // da cadeia quebra o CI ate entrar na lista acima (na ordem certa).
@@ -84,7 +85,7 @@ export const ALLOWLIST_DINAMICOS = [
   // Helpers que repassam caminho/corpo: o literal e validado no chamador.
   din("src/App.jsx", "encaminhamento", "path", 1, "sb() monta /rest/v1/${path}"),
   din("src/App.jsx", "encaminhamento", "sb(caminhoPagina(path, offset, pagina))", 1, "paginacao do sb()"),
-  din("src/App.jsx", "encaminhamento", "rpc/${nome}", 1, "sbRpc contato v1.102; nomes literais validados"),
+  din("src/App.jsx", "encaminhamento", "rpc/${nome}", 1, "sbRpc contato; chamadores literais validados como rpc (v1.105)"),
   din("src/Conheca.jsx", "encaminhamento", "path", 1, "sb() monta /rest/v1/${path}"),
   din("src/Confirmar.jsx", "encaminhamento", "rpc/${fn}", 1, "helper rpc(); nomes literais validados"),
   din("src/Craque.jsx", "encaminhamento", "rpc/${fn}", 1, "helper rpc(); nomes literais validados"),
@@ -1371,7 +1372,7 @@ function validarEscrita(schema, recurso, chaves, ctx) {
 }
 
 // ------------------------------------------------------------ chamadas
-const RE_CHAMADA = /\b(api\.(get|getAll|post|patch|delete)|sb|rpc|rpcTransacional|fetch|fetchSuper|fetchComTimeout)\s*\(/g;
+const RE_CHAMADA = /\b(api\.(get|getAll|post|patch|delete)|sb|sbRpc|rpc|rpcTransacional|fetch|fetchSuper|fetchComTimeout)\s*\(/g;
 
 function linhaDe(t, indice) {
   return t.slice(0, indice).split("\n").length;
@@ -1577,7 +1578,7 @@ export function validarFontes(schema, fontes) {
         return { chaves, resolvido };
       };
 
-      if (chamada === "rpc" || chamada === "rpcTransacional") {
+      if (chamada === "rpc" || chamada === "rpcTransacional" || chamada === "sbRpc") {
         if (arg1.tipo !== "literal") {
           ctx.dinamico("encaminhamento",
             `${chamada}(${arg1.nome || arg1.trecho || arg1.tipo})`);

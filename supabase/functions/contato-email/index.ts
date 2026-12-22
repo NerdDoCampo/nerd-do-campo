@@ -1,4 +1,4 @@
-// NERD DO CAMPO — Edge Function: contato-email (v1.103)
+// NERD DO CAMPO — Edge Function: contato-email (v1.103; v1.105 estado/idempotencia)
 // Contato por e-mail pelo sistema entre admins (versao 2 do plano de
 // 2026-12-21). Admin logado manda mensagem p/ admin de outro time que
 // aceitou o canal e-mail; o endereco do destino NUNCA volta p/ o
@@ -39,6 +39,8 @@ const esc = (v: unknown) => String(v ?? "").replace(/[<>&"']/g, (c: string) => (
 const nomeSeguro = (v: unknown) => String(v ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 80);
 
 export type RegistroContato = {
+  id_log?: number;
+  ja_enviado?: boolean;
   email_destino: string;
   nome_time_destino: string;
   email_chamador: string;
@@ -47,7 +49,8 @@ export type RegistroContato = {
 export type EmailContato = { to: string; replyTo: string; subject: string; html: string };
 type Deps = {
   getUser: (token: string) => Promise<{ email?: string; id?: string } | null>;
-  registrar: (userId: string, idTime: number) => Promise<RegistroContato>;
+  registrar: (userId: string, idTime: number, idempotencia: string) => Promise<RegistroContato>;
+  finalizar: (userId: string, idLog: number, enviado: boolean) => Promise<void>;
   enviar: (email: EmailContato, resendApiKey: string) => Promise<void>;
   resendApiKey: string;
 };
@@ -64,20 +67,39 @@ function depsReais(): Deps {
       const { data, error } = await asUser.auth.getUser();
       return error || !data?.user ? null : { email: data.user.email, id: data.user.id };
     },
-    registrar: async (userId, idTime) => {
+    registrar: async (userId, idTime, idempotencia) => {
       const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
         auth: { persistSession: false },
       });
       const { data, error } = await admin.rpc("registrar_contato_email", {
         p_user_id: userId,
         p_id_time: idTime,
+        p_idempotencia: idempotencia || null,
       });
       if (error) throw new Error(error.message || "erro_registro");
       return data as RegistroContato;
     },
+    // v1.105 (M2): confirma (enviado) ou estorna (falhou) o registro
+    // pendente. Falha aqui nao muda a resposta ao usuario: pendente
+    // conta no teto ate expirar da janela, nunca duplica sozinho.
+    finalizar: async (userId, idLog, enviado) => {
+      const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
+        auth: { persistSession: false },
+      });
+      await admin.rpc("finalizar_contato_email", {
+        p_user_id: userId,
+        p_id_log: idLog,
+        p_enviado: enviado,
+      });
+    },
     enviar: async (email, resendApiKey) => {
-      const res = await fetch("https://api.resend.com/emails", {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 15000);
+      let res: Response;
+      try {
+        res = await fetch("https://api.resend.com/emails", {
         method: "POST",
+        signal: ctrl.signal,
         headers: {
           Authorization: `Bearer ${resendApiKey}`,
           "Content-Type": "application/json",
@@ -89,7 +111,8 @@ function depsReais(): Deps {
           subject: email.subject,
           html: email.html,
         }),
-      });
+        });
+      } finally { clearTimeout(timer); }
       // Corpo do erro do Resend nao ecoa (pode citar o destino).
       if (!res.ok) throw new Error("envio_falhou");
     },
@@ -100,6 +123,7 @@ const STATUS_ERRO: Record<string, number> = {
   sem_permissao: 403,
   contato_indisponivel: 404,
   limite_contato: 429,
+  envio_em_curso: 409,
 };
 export async function handler(req: Request, deps?: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
@@ -114,7 +138,9 @@ export async function handler(req: Request, deps?: Deps): Promise<Response> {
   }
   const idTime = Number(body.id_time);
   const mensagem = String(body.mensagem ?? "").trim();
-  if (!Number.isInteger(idTime) || idTime <= 0) {
+  // v1.105: chave de idempotencia do formulario (retry nao duplica).
+  const idempotencia = String(body.idempotencia ?? "").trim().slice(0, 80);
+  if (!Number.isInteger(idTime) || idTime <= 0 || idTime > 2147483647) {
     return json(req, { ok: false, erro: "pedido_invalido" }, 400);
   }
   if (mensagem.length < 10 || mensagem.length > 1000) {
@@ -131,13 +157,15 @@ export async function handler(req: Request, deps?: Deps): Promise<Response> {
   if (!d.resendApiKey) return json(req, { ok: false, erro: "envio_indisponivel" }, 500);
   let registro: RegistroContato;
   try {
-    registro = await d.registrar(user.id, idTime);
+    registro = await d.registrar(user.id, idTime, idempotencia);
   } catch (e) {
     const bruto = String((e as Error)?.message || e);
     const codigo = Object.keys(STATUS_ERRO).find((c) => bruto.includes(c));
     if (codigo) return json(req, { ok: false, erro: codigo }, STATUS_ERRO[codigo]);
     return json(req, { ok: false, erro: "erro_generico" }, 500);
   }
+  // Retry de envio ja confirmado: sucesso sem reenviar nem cobrar.
+  if (registro.ja_enviado) return json(req, { ok: true });
   const timeChamador = nomeSeguro(registro.nome_time_chamador) || "outro time";
   const timeDestino = nomeSeguro(registro.nome_time_destino);
   const html = `
@@ -146,6 +174,7 @@ export async function handler(req: Request, deps?: Deps): Promise<Response> {
       <p style="color:#F0E8D0;font-size:14px;line-height:1.6;">O admin do <b>${esc(timeChamador)}</b> mandou esta mensagem pelo Nerd do Campo:</p>
       <div style="background:#103D2A;border-left:4px solid #E8A020;border-radius:6px;padding:16px;color:#F0E8D0;font-size:14px;line-height:1.6;">${esc(mensagem).replace(/\n/g, "<br>")}</div>
       <p style="color:#A8C3B2;font-size:12.5px;line-height:1.6;margin-top:20px;">Seu endereço de e-mail <b>não foi exposto</b> para quem mandou: a mensagem chegou pelo sistema porque você aceitou contato por e-mail em Meu Time. Para responder, é só responder este e-mail — a resposta vai direto para o admin do ${esc(timeChamador)}. Se não quiser mais receber, desligue o contato de outros admins em Meu Time.</p>
+      <p style="color:#A8C3B2;font-size:12.5px;line-height:1.6;">⚠️ Links dentro da mensagem são de quem mandou, não do Nerd do Campo: confira antes de clicar e nunca informe senha por link recebido assim.</p>
       <p style="color:#A8C3B2;font-size:11px;margin-top:24px;">Nerd do Campo · contato entre admins</p>
     </div>`;
   try {
@@ -156,8 +185,11 @@ export async function handler(req: Request, deps?: Deps): Promise<Response> {
       html,
     }, d.resendApiKey);
   } catch {
+    // Estorna o teto: log vira falhou e nao conta (M2).
+    if (registro.id_log) await d.finalizar(user.id, registro.id_log, false).catch(() => {});
     return json(req, { ok: false, erro: "envio_falhou" }, 502);
   }
+  if (registro.id_log) await d.finalizar(user.id, registro.id_log, true).catch(() => {});
   return json(req, { ok: true });
 }
 if (import.meta.main) Deno.serve((req) => handler(req));
