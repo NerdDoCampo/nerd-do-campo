@@ -6,8 +6,13 @@ criptografado, permissoes fechadas, retencao so apos ensaio verde,
 ensaio com FK/sequences/hash e manifesto externo assinado.
 
 Uso:
-  python3 backup_semanal.py tudo     # backup criptografado + ensaio +
-                                     # retencao (so poda se ensaio verde)
+  python3 backup_semanal.py tudo     # backup + ensaio local + copia
+                                     # externa (Gmail do sistema) +
+                                     # ensaio da copia externa + retencao
+                                     # (so poda se tudo verde)
+  python3 backup_semanal.py externo [arquivo]  # envia copia externa
+  python3 backup_semanal.py ensaio-externo     # baixa a mais nova do
+                                     # Gmail e ensaia a restauracao
   python3 backup_semanal.py backup   # so exporta (NAO poda retencao)
   python3 backup_semanal.py ensaio [arquivo]  # ensaia o mais novo (ou o dado);
                                      # le tambem backup antigo em claro
@@ -32,9 +37,15 @@ Como funciona:
   arquivo criptografado, snapshot) + <arquivo>.manifest.sig (assinatura
   RSA da chave privada; ensaio verifica com a publica).
 - Permissoes: diretorio de backups 700, arquivos 600.
+- Copia externa (v1.107): o arquivo criptografado + manifesto +
+  assinatura vao por e-mail para a propria caixa do sistema
+  (nerddocampo10@gmail.com, Gmail conectado; ~264 KB, longe do teto
+  de 25 MB). A chave privada NUNCA vai nesse e-mail: ela fica nesta
+  maquina e a copia dela e passo do dono em lugar separado da caixa
+  (gerenciador de senhas/pen drive). Retencao externa: 8 mensagens,
+  as mais velhas vao para a lixeira do Gmail (recuperavel 30 dias).
 - Retencao: 8 mais novos, podada SOMENTE depois de ensaio verde do
-  backup recem-gerado (modo tudo). Backup antigo em claro entra na
-  contagem e e podado na mesma regra.
+  backup recem-gerado E da copia externa (modo tudo).
 - Ensaio: descriptografa, verifica manifesto/assinatura/hash, confere
   FK orfa dentro do pacote (falha se FK validada tiver orfao), restaura
   num schema isolado e unico do dev (ensaio_backup_<pid>), confere
@@ -46,7 +57,7 @@ Como funciona:
 - Nao exporta senha/hash de auth; storage e inventario (nao os arquivos).
   DDL continua versionado no repo (docs/banco).
 """
-import gzip, hashlib, io, json, os, subprocess, sys, urllib.request, urllib.error
+import gzip, hashlib, io, json, os, re, subprocess, sys, tempfile, urllib.request, urllib.error
 from datetime import datetime, timezone
 
 sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
@@ -63,6 +74,10 @@ DIR_CHAVES = os.path.join(BASE, ".backup-chaves")
 CHAVE_PRIVADA = os.path.join(DIR_CHAVES, "privada.pem")
 CERT_PUBLICO = os.path.join(DIR_CHAVES, "publica-cert.pem")
 RETENCAO = 8
+GMAIL_CLI = "/opt/hatch/bin/hatch_gws_cli"
+GMAIL_CONTA = "3415a06600064e018129a6f7033a52e3"  # nerddocampo10@gmail.com
+GMAIL_DESTINO = "nerddocampo10@gmail.com"
+ASSUNTO_EXTERNO = "[BACKUP-NERD]"
 
 
 def query(ref, sql):
@@ -381,16 +396,128 @@ def ensaio(caminho=None):
           f"schema de ensaio apagado do dev")
 
 
+
+def gmail(*args):
+    r = subprocess.run([GMAIL_CLI, "gmail", *args, "--account", GMAIL_CONTA],
+                       capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        raise SystemExit(f"ERRO gmail {args[0]}: {(r.stderr or r.stdout)[:400]}")
+    return r.stdout
+
+
+def impressao_digital_chave():
+    r = subprocess.run(["openssl", "x509", "-in", CERT_PUBLICO, "-noout",
+                        "-fingerprint", "-sha256"], capture_output=True, text=True)
+    return r.stdout.strip().split("=", 1)[-1] if r.returncode == 0 else "?"
+
+
+def enviar_externo(caminho=None):
+    """Copia criptografada para fora da maquina (Gmail do sistema).
+    A chave privada NAO vai junto: separacao arquivo x chave."""
+    garantir_diretorios()
+    if not caminho:
+        arquivos = arquivos_backup()
+        if not arquivos:
+            raise SystemExit("sem backup para enviar")
+        caminho = os.path.join(DIR, arquivos[-1])
+    nome = os.path.basename(caminho)
+    if not nome.endswith(".cms"):
+        raise SystemExit("copia externa so de arquivo criptografado (.cms)")
+    manifesto = json.load(open(caminho + ".manifest.json", encoding="utf-8"))
+    assunto = f"{ASSUNTO_EXTERNO} {nome}"
+    corpo = (
+        "Copia externa do backup semanal do Nerd do Campo (criptografado, "
+        "AES-256 + RSA-3072).\n"
+        f"Arquivo: {nome}\nGerado em: {manifesto['gerado_em']}\n"
+        f"Tabelas: {manifesto['tabelas']}  Linhas: {manifesto['linhas']}  "
+        f"Bytes: {manifesto['bytes']}\n"
+        f"SHA-256 do arquivo: {manifesto['sha256_arquivo']}\n"
+        f"Impressao digital da chave publica: {impressao_digital_chave()}\n"
+        "A chave privada NAO esta neste e-mail (fica separada, com o dono). "
+        "Sem ela este anexo nao abre. Retencao: 8 copias nesta caixa.")
+    gmail("+send", "--to", GMAIL_DESTINO, "--subject", assunto,
+          "--body", corpo, "--attach", caminho,
+          "--attach", caminho + ".manifest.json",
+          "--attach", caminho + ".manifest.sig")
+    # confirma que a mensagem existe na caixa (nao confia so no envio)
+    achados = listar_externos()
+    if not any(nome in (m.get("subject") or "") for m in achados):
+        raise SystemExit("ERRO copia externa nao encontrada na caixa apos envio")
+    print(f"EXTERNO OK {nome} enviado para {GMAIL_DESTINO} e confirmado na caixa")
+    return nome
+
+
+def listar_externos():
+    saida = gmail("+triage", "--query",
+                  f"subject:{ASSUNTO_EXTERNO} has:attachment",
+                  "--max", "30", "--format", "json")
+    try:
+        dados = json.loads(saida)
+    except json.JSONDecodeError:
+        return []
+    if isinstance(dados, dict):
+        dados = dados.get("messages") or dados.get("results") or []
+    return dados if isinstance(dados, list) else []
+
+
+def podar_externo():
+    """Retencao externa: 8 mais novas; velhas para a lixeira."""
+    mensagens = listar_externos()
+    # +triage devolve da mais nova para a mais velha
+    for velha in mensagens[RETENCAO:]:
+        mid = velha.get("id") or velha.get("message_id")
+        if mid:
+            gmail("+trash", "--message-id", str(mid))
+            print(f"RETENCAO EXTERNA lixeira: {velha.get('subject')}")
+
+
+def ensaio_externo():
+    """Baixa a copia externa mais nova do Gmail e ensaia dela."""
+    mensagens = listar_externos()
+    if not mensagens:
+        raise SystemExit("sem copia externa na caixa para ensaiar")
+    mid = mensagens[0].get("id") or mensagens[0].get("message_id")
+    leitura = gmail("+read", "--id", str(mid), "--format", "json")
+    # referencias de download dos anexos vem no texto do +read
+    refs = re.findall(r"([0-9a-f]{10,}/\d+)", leitura)
+    if not refs:
+        raise SystemExit("ERRO anexos da copia externa sem referencia de download")
+    destino = tempfile.mkdtemp(prefix="ensaio-externo-tmp-", dir=BASE)
+    args = []
+    for ref in dict.fromkeys(refs):
+        args += ["--ref", ref]
+    gmail("+save-attachment", *args, "--dir", destino)
+    baixados = [f for f in os.listdir(destino) if f.endswith(".cms")]
+    if not baixados:
+        raise SystemExit("ERRO copia externa baixada sem arquivo .cms")
+    caminho = os.path.join(destino, sorted(baixados)[-1])
+    print(f"copia externa baixada: {os.path.basename(caminho)}")
+    try:
+        ensaio(caminho)
+    finally:
+        for f in os.listdir(destino):
+            os.remove(os.path.join(destino, f))
+        os.rmdir(destino)
+    print("ENSAIO EXTERNO OK restauracao a partir da copia fora da maquina")
+
+
 if __name__ == "__main__":
     modo = sys.argv[1] if len(sys.argv) > 1 else "tudo"
     if modo == "backup":
         backup()
     elif modo == "ensaio":
         ensaio(sys.argv[2] if len(sys.argv) > 2 else None)
+    elif modo == "externo":
+        enviar_externo(sys.argv[2] if len(sys.argv) > 2 else None)
+    elif modo == "ensaio-externo":
+        ensaio_externo()
     elif modo == "gerar-chaves":
         gerar_chaves()
     else:
         caminho = backup()
         ensaio(caminho)
-        podar_retencao()  # so depois do ensaio verde
-        print("RETENCAO OK (podada apos ensaio verde)")
+        enviar_externo(caminho)
+        ensaio_externo()
+        podar_retencao()  # so depois dos ensaios verdes
+        podar_externo()
+        print("RETENCAO OK local+externa (podada apos ensaios verdes)")

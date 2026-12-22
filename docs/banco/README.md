@@ -355,15 +355,24 @@ Processo ao redor do banco (v1.100):
   `.json.gz.cms` (AES-256 + chave pública RSA), manifesto externo
   assinado, permissões 700/600, retenção de 8 podada só depois de
   ensaio verde, ensaio no dev com contagem/hash/FK órfã/sequences e
-  schema sempre apagado. Limites: storage só inventário, auth sem
-  senha, **cópia fora da máquina e chave privada fora da máquina
-  seguem pendentes do dono** (sem isso, perder a máquina perde tudo).
+  schema sempre apagado. **v1.107:** o modo `tudo` também envia a
+  cópia criptografada+manifesto+assinatura para a caixa do sistema
+  (nerddocampo10@gmail.com, assunto `[BACKUP-NERD]`, retenção de 8 na
+  caixa) e ensaia a restauração baixando essa cópia externa antes de
+  podar qualquer retenção. A chave privada nunca vai nesse e-mail:
+  **a cópia dela fora da máquina é passo do dono, em lugar separado
+  da caixa** (gerenciador de senhas/pen drive); sem ela, o anexo não
+  abre. Limites: storage só inventário, auth sem senha.
 - **Banco vivo × cadeia**: `python3 scripts/conferir-banco-vivo.py`
   (somente leitura, máquina do dono com o conector Supabase) compara
   dev × produção × cadeia e sai com código 2 se houver divergência.
   Roda junto do cron semanal do backup; **não bloqueia deploy**.
-  Divergências rotuladas no script: delta pendente de produção e
-  legado só-de-produção (ver `diff-dev-prod.md`, fotografia vencida).
+  **v1.107:** compara também o conteúdo (hash normalizado de funções,
+  views, policies e triggers) dev × produção e vivo ×
+  `conteudo-conhecido.json` (base versionada, 377 objetos). Legado
+  conhecido fica rotulado sem alarme; mudança de conteúdo, objeto
+  novo ou sumido alarma. Depois de um delta aceito, regerar a base
+  com `--gerar-base` e commitar junto.
 - **Deploy que pula não é mais silencioso**: trava com poll de 30s,
   espera de 22min, token opcional `GITHUB_TOKEN_READONLY` nas envs da
   Vercel e ALERTA destacado no log; workflow `conferir-deploy.yml`
