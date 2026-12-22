@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Testes de logica do E2E RLS (v1.110), sem rede: transporte mockado
+prova que cenario barrado/permitido e julgado certo e que producao e
+recusada. O E2E de verdade roda contra o dev (workflow manual)."""
+import importlib.util, json, os, unittest
+
+spec = importlib.util.spec_from_file_location(
+    "e2e", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "e2e-rls-dev.py"))
+e2e = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(e2e)
+
+CFG = {"url": "https://devref.supabase.co", "anon": "anon",
+       "email": "teste@example.com", "password": "x",
+       "id_time": 59, "id_time_outro": 60,
+       "demo_email": "vemtestar@nerddocampo.com.br",
+       "demo_password": "teste2026"}
+
+
+def transporte_saudavel(metodo, url, cabecalhos, corpo):
+    """Banco dev saudavel simulado: RLS barrando o que deve barrar."""
+    token = cabecalhos["Authorization"]
+    dados = json.loads(corpo) if corpo else {}
+    if "/auth/v1/token" in url:
+        uid = "uid-demo" if "vemtestar" in dados["email"] else "uid-1"
+        return 200, json.dumps({"access_token": "tok-" + uid,
+                                "user": {"id": uid}})
+    if "tipo_time" in url:
+        return 200, json.dumps([{"id_tipo_time": 2}])
+    if "vw_estatisticas_jogadores" in url:
+        return 200, json.dumps([{"id_jogador": 1}])
+    if metodo == "GET" and "/rest/v1/time?" in url and "limit=200" in url:
+        return 200, json.dumps([{"id_time": 10, "publico": True,
+                                 "status": "Ativo"}])
+    if "usuario_time" in url:
+        if token == "Bearer anon":
+            return 401, json.dumps({"code": "42501"})
+        uid = "uid-demo" if "tok-uid-demo" in token else "uid-1"
+        return 200, json.dumps([{"user_id": uid, "id_time": 59,
+                                 "role": "admin"}])
+    if metodo == "POST" and url.endswith("/rest/v1/jogador"):
+        if token == "Bearer tok-uid-1" and dados.get("id_time") == 59:
+            return 201, json.dumps([{"id_jogador": 999}])
+        return 403, json.dumps({"code": "42501"})
+    if metodo == "DELETE" and "jogador" in url:
+        return 200, json.dumps([{"id_jogador": 999}])
+    if metodo == "GET" and "jogador?id_jogador=eq.999" in url:
+        return 200, "[]"
+    if metodo == "PATCH" and "/rest/v1/time" in url:
+        return 200, "[]"
+    if "mensalidade" in url:
+        return 200, "[]"
+    if metodo == "GET" and "/rest/v1/time?" in url:
+        return 200, json.dumps([{"id_time": 59, "nome": "[DEMO] X"}])
+    if "rpc/definir_contato_admin" in url:
+        return 403, json.dumps({"code": "42501"})
+    return 500, "{}"
+
+
+class E2ETest(unittest.TestCase):
+    def test_banco_saudavel_tudo_pass(self):
+        cliente = e2e.Cliente(CFG["url"], CFG["anon"],
+                              transporte_saudavel)
+        resultados = e2e.rodar(cliente, CFG)
+        falhas = [n for n, ok, _ in resultados if ok is not True]
+        self.assertEqual(falhas, [])
+        self.assertGreaterEqual(len(resultados), 15)
+
+    def test_rls_aberta_falha(self):
+        # Se anon conseguir inserir, o cenario tem que FAIL (nao PASS).
+        def aberto(metodo, url, cabecalhos, corpo):
+            if metodo == "POST" and url.endswith("/rest/v1/jogador") \
+                    and cabecalhos["Authorization"] == "Bearer anon":
+                return 201, json.dumps([{"id_jogador": 1}])
+            return transporte_saudavel(metodo, url, cabecalhos, corpo)
+        cliente = e2e.Cliente(CFG["url"], CFG["anon"], aberto)
+        resultados = dict((n, ok) for n, ok, _ in e2e.rodar(cliente, CFG))
+        self.assertFalse(resultados["anon_nao_insere_jogador"])
+
+    def test_producao_recusada_e_config_faltando(self):
+        env = {"E2E_SUPABASE_URL":
+               f"https://{e2e.REF_PRODUCAO}.supabase.co",
+               "E2E_SUPABASE_ANON_KEY": "a", "E2E_EMAIL": "e",
+               "E2E_PASSWORD": "p", "E2E_ID_TIME": "59",
+               "E2E_ID_TIME_OUTRO": "60"}
+        cfg, erro = e2e.config_do_ambiente(env)
+        self.assertIsNone(cfg)
+        self.assertIn("PRODUCAO", erro)
+        cfg, erro = e2e.config_do_ambiente({})
+        self.assertIsNone(cfg)
+        self.assertIn("faltando", erro)
+        env["E2E_SUPABASE_URL"] = "https://devref.supabase.co"
+        cfg, erro = e2e.config_do_ambiente(env)
+        self.assertIsNone(erro)
+        self.assertEqual(cfg["id_time"], 59)
+
+
+if __name__ == "__main__":
+    unittest.main()

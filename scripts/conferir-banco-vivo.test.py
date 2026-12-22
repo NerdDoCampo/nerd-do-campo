@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Testes da conferencia por conteudo (v1.107; v1.108 literal/cobertura), sem rede."""
+"""Testes da conferencia por conteudo (v1.107; v1.108 literal;
+v1.110 cobertura completa), sem rede."""
 import importlib.util, json, os, tempfile, unittest
 
 spec = importlib.util.spec_from_file_location(
@@ -17,10 +18,13 @@ class ConteudoTest(unittest.TestCase):
         cbv.BASE_CONTEUDO = caminho
         self.addCleanup(os.remove, caminho)
 
-    def test_normalizar_ignora_cast_paren_e_segredo(self):
+    def test_normalizar_cast_nao_mascara_e_segredo_fora(self):
+        # v1.110: cast fora de literal NAO e removido (x::text != x).
         a = cbv.normalizar("pode_modulo((id_time)::integer, 'time'::text)")
         b = cbv.normalizar("pode_modulo(id_time, 'time')")
-        self.assertEqual(a, b)
+        self.assertNotEqual(a, b)
+        self.assertNotEqual(cbv.normalizar("x::boolean"),
+                            cbv.normalizar("x"))
         t1 = cbv.normalizar('https://aaa.supabase.co {"x-notificacao-secret":"segredo1"}')
         t2 = cbv.normalizar('https://bbb.supabase.co {"x-notificacao-secret":"segredo2"}')
         self.assertEqual(t1, t2)
@@ -51,11 +55,11 @@ class ConteudoTest(unittest.TestCase):
                             for d in div))
 
     def test_dict_normaliza_string_e_redige_segredo(self):
-        # Policy/trigger vem dict: cast cosmetico nao alarma, literal
+        # Policy/trigger vem dict: cast alarma (v1.110), literal
         # alarma, segredo/URL do trigger fora do hash.
         a = cbv.normalizar({"qual": "pode_modulo((id_time)::integer, 'time'::text)"})
         b = cbv.normalizar({"qual": "pode_modulo(id_time, 'time')"})
-        self.assertEqual(a, b)
+        self.assertNotEqual(a, b)
         self.assertNotEqual(cbv.normalizar({"qual": "status='Ativo'"}),
                             cbv.normalizar({"qual": "status='ativo'"}))
         t1 = cbv.normalizar({"definicao": "http_request('https://aaa.supabase.co/x', "
@@ -108,6 +112,111 @@ class ConteudoTest(unittest.TestCase):
         div, _ = cbv.conferir_conteudo(dev, prod)
         self.assertTrue(any("NOVO" in d for d in div))
         self.assertTrue(any("difere dev x producao" in d for d in div))
+
+
+    def test_acl_nula_difere_de_vazia(self):
+        # v1.110 (banco M1): ACL nula = default do Postgres (funcao:
+        # EXECUTE p/ PUBLIC); vazia = ninguem. Hashes diferentes.
+        self.assertNotEqual(cbv.normalizar({"acl_nula": True}),
+                            cbv.normalizar([]))
+        self.assertIn("grants_coluna", cbv.CATEGORIAS_CONTEUDO)
+        for cat in ("buckets", "default_acl", "event_triggers",
+                    "extensoes", "realtime", "auth_config",
+                    "edge_functions"):
+            self.assertIn(cat, cbv.CATEGORIAS_CONTEUDO)
+        # O SQL distingue nula de vazia e le attacl/buckets/default_acl.
+        for trecho in ("acl_nula", "attacl", "storage.buckets",
+                       "pg_default_acl", "pg_event_trigger",
+                       "pg_extension", "pg_publication_tables"):
+            self.assertIn(trecho, cbv.CONTEUDO_SQL)
+
+    def test_categorias_v1110_alarmam(self):
+        # Grant de coluna novo, bucket publico virando, default_acl e
+        # auth mudando: tudo alarma contra a base.
+        h = cbv.normalizar(["anon=r/postgres"])
+        self.base_tmp({
+            "grants_coluna": {"time.nome": {"dev": h, "producao": h}},
+            "buckets": {"escudos": {"dev": h, "producao": h}},
+            "default_acl": {"postgres|public|r": {"dev": h,
+                                                   "producao": h}},
+            "auth_config": {"config": {"dev": h, "producao": h}},
+        })
+        dev = {"grants_coluna": {"time.nome": h,
+                                 "time.telefone": h},
+               "buckets": {"escudos": h},
+               "default_acl": {"postgres|public|r": h},
+               "auth_config": {"config": h}}
+        prod = {"grants_coluna": {"time.nome": h},
+                "buckets": {"escudos": cbv.normalizar({"publico": False})},
+                "default_acl": {"postgres|public|r":
+                                cbv.normalizar(["anon=arwd/postgres"])},
+                "auth_config": {"config": cbv.normalizar({"x": 1})}}
+        div, _ = cbv.conferir_conteudo(dev, prod)
+        self.assertTrue(any("grants_coluna:time.telefone NOVO" in d
+                            for d in div))
+        self.assertTrue(any("buckets:escudos mudou em producao" in d
+                            for d in div))
+        self.assertTrue(any("default_acl" in d for d in div))
+        self.assertTrue(any("auth_config:config mudou" in d for d in div))
+
+    def test_auth_saneada_sem_segredo(self):
+        bruta = {"smtp_pass": "segredo-real", "site_url": "https://x",
+                 "external_google_secret": None,
+                 "external_google_enabled": False, "jwt_exp": 3600}
+        saneada = cbv.auth_config_saneada(bruta)
+        self.assertEqual(saneada["smtp_pass"], {"configurado": True})
+        self.assertEqual(saneada["external_google_secret"],
+                         {"configurado": False})
+        self.assertNotIn("segredo-real", json.dumps(saneada))
+        # Trocar so o segredo nao muda o hash; ligar o provedor muda.
+        outra = dict(bruta, smtp_pass="outro-segredo")
+        self.assertEqual(cbv.normalizar(saneada),
+                         cbv.normalizar(cbv.auth_config_saneada(outra)))
+        ligada = dict(bruta, external_google_enabled=True,
+                      external_google_secret="abc")
+        self.assertNotEqual(
+            cbv.normalizar(saneada),
+            cbv.normalizar(cbv.auth_config_saneada(ligada)))
+
+    def test_extrair_fontes_edge_do_sourcemap(self):
+        mapa = {"version": 3, "sources": ["source/index.ts",
+                                          "source/manual.ts",
+                                          "npm:foo"],
+                "sourcesContent": ["export const a=1;\n", "<html>",
+                                   "dependencia"]}
+        bundle = (b"ESZIP2.3 lixo " + json.dumps(mapa).encode()
+                  + b" resto")
+        fontes = cbv.extrair_fontes_edge(bundle)
+        self.assertEqual(fontes, {"index.ts": "export const a=1;\n",
+                                  "manual.ts": "<html>"})
+        with self.assertRaises(SystemExit):
+            cbv.extrair_fontes_edge(b"bundle sem sourcemap")
+
+    def test_edge_repo_defasagem_conhecida_e_alarme(self):
+        h_vivo = cbv.normalizar({"verify_jwt": True})
+        repo = {"manual-super": "hash-repo"}
+        self.base_tmp({"edge_functions": {"manual-super": {
+            "dev": h_vivo, "producao": h_vivo, "repo": "hash-repo",
+            "repo_divergencia_conhecida": ["producao"]}}})
+        dev = {"edge_functions": {"manual-super": h_vivo}}
+        prod = {"edge_functions": {"manual-super": h_vivo}}
+        # Producao defasada conhecida: sem alarme. Dev defasado novo:
+        # alarma. Repo mudado desde a base: alarma.
+        div, conhecidos = cbv.conferir_conteudo(
+            dev, prod, repo, {"manual-super": "hash-repo"},
+            {"manual-super": "hash-antigo"})
+        self.assertEqual(div, [])
+        self.assertTrue(any("defasada do repo em producao" in c
+                            for c in conhecidos))
+        div, _ = cbv.conferir_conteudo(
+            dev, prod, repo, {"manual-super": "hash-antigo"},
+            {"manual-super": "hash-repo"})
+        self.assertTrue(any("difere do repo em dev" in d for d in div))
+        div, _ = cbv.conferir_conteudo(
+            dev, prod, {"manual-super": "hash-novo"},
+            {"manual-super": "hash-novo"},
+            {"manual-super": "hash-novo"})
+        self.assertTrue(any("repo mudou desde a base" in d for d in div))
 
 
 if __name__ == "__main__":

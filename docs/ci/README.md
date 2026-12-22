@@ -18,15 +18,19 @@ mesma branch/PR. `permissions: contents: read`.
   manuais (`scripts/validar-manuais.mjs`, sem `--atualizar`: o manifest
   só é gerado por `docs/manuais/gerar_manuais.py` junto com os PDFs).
 - Parse (pglast pinado) de todos os SQL versionados.
-- Edge Functions: `deno lint` + `deno check` nas 4 funções + `deno test`
+- Edge Functions: `deno lint` + `deno check` nas 5 funções + `deno test`
   das recusas (`supabase/functions/recusas.test.ts`).
+- Testes de lógica sem rede dos scripts de processo:
+  `conferir-banco-vivo.test.py` (conferência por conteúdo completa,
+  v1.110), `backup_semanal.test.py` e `e2e-rls-dev.test.py`.
 - `npm audit`: **critical bloqueia**; high é aviso no resumo (CRA
   encerrado, teto assumido do dono) + Dependabot.
 - Testes com **cobertura mínima travada** (threshold no `package.json`,
-  abaixo do medido; v1.97: medido 92,07/82,59/90,65/94,21
-  statements/branches/functions/lines, trava global 90/80/88/92 +
+  abaixo do medido; v1.109: medido 92,07/83,00/91,16/94,26
+  statements/branches/functions/lines, trava global 91/82/90/93 +
   trava por arquivo nos fracos históricos: configuracao, Confirmar,
-  Craque, Admin, publico) e build com warning virando erro.
+  Craque, Admin, publico, Conheca, acompanhar, modalAcessivel) e
+  build com warning virando erro.
 - Contrato também cobre as Edge Functions (cadeias supabase-js
   `.from()`/`.rpc()` + fetch REST) e, parcial, as chaves jsonb de
   `p_dados`/`p_linhas` contra as chaves lidas no corpo SQL (v1.97).
@@ -53,3 +57,17 @@ falham: contagens mínimas de tabelas/policies/funções, RLS ligado em
 todas as tabelas públicas, coluna/constraint do delta atual, policy
 pública com filtro `interno` e views wrapper legíveis por `anon`
 filtrando público/aprovado (views `_base` sem leitura anon).
+
+## Workflow manual `e2e-dev` (v1.110)
+
+`.github/workflows/e2e-dev.yml` (`workflow_dispatch`, não roda no
+push): E2E real de RLS contra o banco **dev** via REST/Auth
+(`scripts/e2e-rls-dev.py`, 17 cenários anon/authenticated/demo).
+Exige secrets `E2E_*` só do dev no GitHub (lista no arquivo do
+workflow); sem eles o job falha dizendo o que falta, e o script
+recusa o ref de produção. Limite honesto: não é trava de merge —
+regressão de RLS aparece na próxima rodada manual ou local. A
+conferência banco vivo completa (grants de coluna, buckets, default
+ACL, Auth, Edge × repo) roda no cron semanal da máquina do dono
+(`scripts/conferir-banco-vivo.py`), também fora do CI por exigir o
+conector Supabase.

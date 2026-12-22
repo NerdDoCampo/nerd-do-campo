@@ -1,0 +1,38 @@
+name: E2E RLS dev (manual)
+
+# v1.110 (auditoria v1.108 cruzamento M1): teste ponta-a-ponta real de
+# RLS contra o banco DEV via REST/Auth (scripts/e2e-rls-dev.py).
+# Manual de proposito (workflow_dispatch): exige secrets do dev e
+# banco vivo, entao nao entra no push nem trava merge. Limite honesto:
+# regressao de RLS so aparece na proxima rodada manual/local.
+#
+# Secrets necessarios (Settings > Secrets and variables > Actions),
+# TODOS do ambiente dev, nenhum de producao:
+#   E2E_SUPABASE_URL        https://<ref-dev>.supabase.co
+#   E2E_SUPABASE_ANON_KEY   anon key do dev (publica no site dev)
+#   E2E_EMAIL/E2E_PASSWORD  conta teste do dev (admin de um time)
+#   E2E_ID_TIME             time da conta teste
+#   E2E_ID_TIME_OUTRO       time de outro admin (isolamento)
+# Sem os secrets o job falha com a lista do que falta (nao passa em
+# silencio). O script recusa o ref de producao.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-rls-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: E2E RLS contra o dev (anon/authenticated/demo)
+        env:
+          E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          E2E_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_ID_TIME: ${{ secrets.E2E_ID_TIME }}
+          E2E_ID_TIME_OUTRO: ${{ secrets.E2E_ID_TIME_OUTRO }}
+        run: python3 scripts/e2e-rls-dev.py

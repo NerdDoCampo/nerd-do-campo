@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""E2E real de RLS contra o banco DEV (v1.110, auditoria v1.108
+cruzamento M1): prova comportamento anon/authenticated/demo via
+REST (PostgREST) + Auth (GoTrue) de verdade -- nao e Jest mockado nem
+ensaio SQL com stubs.
+
+Cenarios: leitura publica anon (catalogo, view publica, time so
+publico/ativo), escrita anon barrada, tabela privada invisivel p/
+anon, admin le/escreve no proprio time (insert + delete de limpeza),
+isolamento entre times (insert/patch/leitura financeira do outro
+time barrados ou vazios) e demo somente leitura (le, nao escreve,
+RPC de contato recusada).
+
+Uso (somente DEV; o script recusa o ref de producao):
+  E2E_SUPABASE_URL=https://<ref-dev>.supabase.co \
+  E2E_SUPABASE_ANON_KEY=<anon do dev> \
+  E2E_EMAIL=<conta teste dev> E2E_PASSWORD=<senha> \
+  E2E_ID_TIME=<time da conta teste> \
+  E2E_ID_TIME_OUTRO=<time de outro admin> \
+  python3 scripts/e2e-rls-dev.py
+
+Pre-requisito da conta teste: admin do E2E_ID_TIME com eh_dono ou
+permissao de editar o modulo jogadores (pode_modulo), senao o cenario
+de escrita no proprio time falha com 403 -- que e o RLS funcionando,
+nao defeito do script (provado na rodada v1.110).
+
+Demo: E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD; sem eles usa a conta publica
+de demonstracao divulgada no login do app (src/admin/compartilhado
+DEMO_EMAIL/DEMO_SENHA) -- e publica por desenho, nao e segredo.
+
+CI: nao roda no push (exigiria segredo no GitHub e banco vivo no
+caminho de todo commit). Roda no workflow manual
+.github/workflows/e2e-dev.yml (workflow_dispatch) com secrets SO do
+dev (E2E_*), ou local na maquina do dono. Os testes de logica deste
+script (scripts/e2e-rls-dev.test.py, transporte mockado) rodam no CI
+de push. Limite honesto: entre rodadas manuais, regressao de RLS so
+aparece na proxima rodada -- nao e trava de merge.
+
+Saida: PASS/FAIL/SKIP por cenario; exit 1 se algum FAIL, 2 se falta
+configuracao. Nunca imprime token/senha/chave.
+"""
+import json, os, sys, urllib.request, urllib.error
+
+REF_PRODUCAO = "nxztffulmvohduvudbhg"
+
+
+class Cliente:
+    """REST/Auth minimo; transporte injetavel p/ teste offline."""
+
+    def __init__(self, base, anon, transporte=None):
+        self.base = base.rstrip("/")
+        self.anon = anon
+        self.transporte = transporte or self._urlopen
+
+    def _urlopen(self, metodo, url, cabecalhos, corpo):
+        req = urllib.request.Request(url, method=metodo, data=corpo)
+        for k, v in cabecalhos.items():
+            req.add_header(k, v)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.status, r.read().decode()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode()
+
+    def chamar(self, metodo, caminho, corpo=None, token=None,
+               prefer=None):
+        cabecalhos = {"apikey": self.anon,
+                      "Authorization": "Bearer " + (token or self.anon),
+                      "Content-Type": "application/json"}
+        if prefer:
+            cabecalhos["Prefer"] = prefer
+        dados = json.dumps(corpo).encode() if corpo is not None else None
+        status, texto = self.transporte(metodo, self.base + caminho,
+                                        cabecalhos, dados)
+        try:
+            return status, json.loads(texto) if texto else None
+        except ValueError:
+            return status, texto
+
+    def login(self, email, senha):
+        status, dados = self.chamar(
+            "POST", "/auth/v1/token?grant_type=password",
+            {"email": email, "password": senha})
+        if status != 200 or not isinstance(dados, dict) \
+                or not dados.get("access_token"):
+            return None, None
+        return dados["access_token"], (dados.get("user") or {}).get("id")
+
+
+def _barrado(status, dados):
+    """Escrita barrada: 401/403, ou 2xx com representacao vazia
+    (RLS filtrou todas as linhas -- nada foi alterado)."""
+    if status in (401, 403):
+        return True
+    return status in (200, 201, 204) and dados == []
+
+
+def rodar(cliente, cfg):
+    """Executa os cenarios; devolve lista (nome, ok|None, detalhe).
+    ok=None = SKIP declarado (nunca passa em silencio)."""
+    resultados = []
+
+    def registrar(nome, ok, detalhe=""):
+        resultados.append((nome, ok, detalhe))
+
+    id_time, id_outro = cfg["id_time"], cfg["id_time_outro"]
+
+    # --- anon: leitura publica -------------------------------------
+    st, dados = cliente.chamar("GET", "/rest/v1/tipo_time?select=*&limit=2")
+    registrar("anon_le_catalogo_publico",
+              st == 200 and isinstance(dados, list) and len(dados) > 0,
+              f"status={st}")
+    st, dados = cliente.chamar(
+        "GET", "/rest/v1/vw_estatisticas_jogadores?select=id_jogador&limit=1")
+    registrar("anon_le_view_publica", st == 200 and isinstance(dados, list),
+              f"status={st}")
+    st, dados = cliente.chamar(
+        "GET", "/rest/v1/time?select=id_time,publico,status&limit=200")
+    registrar("anon_time_so_publico_ativo",
+              st == 200 and isinstance(dados, list) and len(dados) > 0
+              and all(t.get("publico") and t.get("status") == "Ativo"
+                      for t in dados),
+              f"status={st} linhas={len(dados) if isinstance(dados, list) else '-'}")
+    st, dados = cliente.chamar(
+        "GET", "/rest/v1/usuario_time?select=id&limit=1")
+    registrar("anon_nao_le_usuario_time", st in (401, 403),
+              f"status={st}")
+    st, dados = cliente.chamar(
+        "POST", "/rest/v1/jogador",
+        {"nome": "E2E ANON NAO DEVE ENTRAR", "id_time": id_time},
+        prefer="return=representation")
+    registrar("anon_nao_insere_jogador", _barrado(st, dados),
+              f"status={st}")
+    st, dados = cliente.chamar(
+        "PATCH", f"/rest/v1/time?id_time=eq.{id_time}",
+        {"nome": "E2E ANON NAO DEVE"}, prefer="return=representation")
+    registrar("anon_nao_altera_time", _barrado(st, dados), f"status={st}")
+
+    # --- authenticated: proprio time x outro time -------------------
+    token, uid = cliente.login(cfg["email"], cfg["password"])
+    registrar("auth_login_conta_teste", token is not None)
+    if token is None:
+        for nome in ("auth_usuario_time_so_proprio",
+                     "auth_escreve_e_apaga_no_proprio_time",
+                     "auth_nao_insere_em_outro_time",
+                     "auth_nao_altera_outro_time",
+                     "auth_nao_le_financeiro_outro_time"):
+            registrar(nome, False, "sem login")
+    else:
+        st, dados = cliente.chamar(
+            "GET", "/rest/v1/usuario_time?select=user_id,id_time,role",
+            token=token)
+        registrar("auth_usuario_time_so_proprio",
+                  st == 200 and isinstance(dados, list) and len(dados) > 0
+                  and all(l.get("user_id") == uid for l in dados),
+                  f"status={st}")
+        st, dados = cliente.chamar(
+            "POST", "/rest/v1/jogador",
+            {"nome": "E2E RLS TEMPORARIO APAGAR", "id_time": id_time},
+            token=token, prefer="return=representation")
+        criado = dados[0].get("id_jogador") if st in (200, 201) \
+            and isinstance(dados, list) and dados else None
+        apagou = False
+        if criado is not None:
+            st_del, _ = cliente.chamar(
+                "DELETE", f"/rest/v1/jogador?id_jogador=eq.{criado}",
+                token=token, prefer="return=representation")
+            st_get, resto = cliente.chamar(
+                "GET", f"/rest/v1/jogador?id_jogador=eq.{criado}",
+                token=token)
+            apagou = st_del in (200, 204) and resto == []
+        registrar("auth_escreve_e_apaga_no_proprio_time",
+                  criado is not None and apagou, f"status_insert={st}")
+        st, dados = cliente.chamar(
+            "POST", "/rest/v1/jogador",
+            {"nome": "E2E OUTRO TIME NAO DEVE ENTRAR",
+             "id_time": id_outro},
+            token=token, prefer="return=representation")
+        registrar("auth_nao_insere_em_outro_time", _barrado(st, dados),
+                  f"status={st}")
+        st, dados = cliente.chamar(
+            "PATCH", f"/rest/v1/time?id_time=eq.{id_outro}",
+            {"nome": "E2E OUTRO TIME NAO DEVE"}, token=token,
+            prefer="return=representation")
+        registrar("auth_nao_altera_outro_time", _barrado(st, dados),
+                  f"status={st}")
+        st, dados = cliente.chamar(
+            "GET", f"/rest/v1/mensalidade?select=id_mensalidade"
+                   f"&id_time=eq.{id_outro}&limit=1", token=token)
+        registrar("auth_nao_le_financeiro_outro_time",
+                  st in (401, 403) or dados == [], f"status={st}")
+
+    # --- demo: somente leitura --------------------------------------
+    token_demo, _ = cliente.login(cfg["demo_email"], cfg["demo_password"])
+    registrar("demo_login", token_demo is not None)
+    if token_demo is None:
+        for nome in ("demo_le_time_demo", "demo_nao_insere_jogador",
+                     "demo_nao_altera_time", "demo_rpc_contato_recusada"):
+            registrar(nome, None, "login demo indisponivel")
+    else:
+        st, vinculos = cliente.chamar(
+            "GET", "/rest/v1/usuario_time?select=id_time,role&limit=1",
+            token=token_demo)
+        id_demo = vinculos[0].get("id_time") if st == 200 \
+            and isinstance(vinculos, list) and vinculos else None
+        st, dados = cliente.chamar(
+            "GET", f"/rest/v1/time?select=id_time,nome"
+                   f"&id_time=eq.{id_demo}", token=token_demo)
+        registrar("demo_le_time_demo",
+                  id_demo is not None and st == 200
+                  and isinstance(dados, list) and len(dados) == 1,
+                  f"status={st}")
+        st, dados = cliente.chamar(
+            "POST", "/rest/v1/jogador",
+            {"nome": "E2E DEMO NAO DEVE ENTRAR", "id_time": id_demo},
+            token=token_demo, prefer="return=representation")
+        registrar("demo_nao_insere_jogador", _barrado(st, dados),
+                  f"status={st}")
+        st, dados = cliente.chamar(
+            "PATCH", f"/rest/v1/time?id_time=eq.{id_demo}",
+            {"nome": "E2E DEMO NAO DEVE"}, token=token_demo,
+            prefer="return=representation")
+        registrar("demo_nao_altera_time", _barrado(st, dados),
+                  f"status={st}")
+        st, dados = cliente.chamar(
+            "POST", "/rest/v1/rpc/definir_contato_admin",
+            {"p_id_time": id_demo, "p_aceita": True, "p_canal": "email",
+             "p_telefone": None}, token=token_demo)
+        registrar("demo_rpc_contato_recusada", st >= 400, f"status={st}")
+    return resultados
+
+
+def config_do_ambiente(env):
+    cfg = {
+        "url": env.get("E2E_SUPABASE_URL", ""),
+        "anon": env.get("E2E_SUPABASE_ANON_KEY", ""),
+        "email": env.get("E2E_EMAIL", ""),
+        "password": env.get("E2E_PASSWORD", ""),
+        "id_time": env.get("E2E_ID_TIME", ""),
+        "id_time_outro": env.get("E2E_ID_TIME_OUTRO", ""),
+        # Conta demo publica divulgada no login (nao e segredo).
+        "demo_email": env.get("E2E_DEMO_EMAIL",
+                              "vemtestar@nerddocampo.com.br"),
+        "demo_password": env.get("E2E_DEMO_PASSWORD", "teste2026"),
+    }
+    faltando = [k for k in ("url", "anon", "email", "password",
+                            "id_time", "id_time_outro") if not cfg[k]]
+    if faltando:
+        return None, f"faltando configuracao E2E: {', '.join(faltando)}"
+    if REF_PRODUCAO in cfg["url"]:
+        return None, "RECUSADO: URL e do projeto de PRODUCAO; E2E so no dev"
+    if not cfg["url"].startswith("https://") \
+            or ".supabase.co" not in cfg["url"]:
+        return None, "RECUSADO: E2E_SUPABASE_URL nao parece projeto Supabase"
+    try:
+        cfg["id_time"] = int(cfg["id_time"])
+        cfg["id_time_outro"] = int(cfg["id_time_outro"])
+    except ValueError:
+        return None, "E2E_ID_TIME/E2E_ID_TIME_OUTRO devem ser inteiros"
+    if cfg["id_time"] == cfg["id_time_outro"]:
+        return None, "E2E_ID_TIME e E2E_ID_TIME_OUTRO devem diferir"
+    return cfg, None
+
+
+def main():
+    cfg, erro = config_do_ambiente(os.environ)
+    if erro:
+        print(f"E2E RLS dev: {erro}")
+        print("Ver cabecalho de scripts/e2e-rls-dev.py (variaveis E2E_*).")
+        return 2
+    resultados = rodar(Cliente(cfg["url"], cfg["anon"]), cfg)
+    falhas = 0
+    for nome, ok, detalhe in resultados:
+        rotulo = "PASS" if ok else ("SKIP" if ok is None else "FAIL")
+        falhas += ok is False
+        print(f"{rotulo} {nome}" + (f" ({detalhe})" if detalhe else ""))
+    total = len(resultados)
+    print(f"E2E RLS dev: {total - falhas}/{total} sem falha "
+          f"({falhas} FAIL)")
+    return 1 if falhas else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
