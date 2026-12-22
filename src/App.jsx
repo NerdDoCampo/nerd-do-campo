@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
-import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede } from "./regras";
+import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeout, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede, linkWhatsApp, chaveErroContato } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 import { urlComParams, aplicarHistorico, ABAS_PUBLICAS, abaPublicaValida } from "./navegacao";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
@@ -73,6 +73,53 @@ async function sb(path) {
   finally { if (timer) clearTimeout(timer); }
   if (!res.ok) throw criarErroBanco(await res.text(), res.status, traduzirSalvo);
   return res.json();
+}
+
+// v1.102 contato entre admins no perfil publico: disponibilidade sem
+// telefone (anon) e revelacao so com token de admin logado no navegador.
+async function sbRpc(nome, params, token) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${nome}`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token || SUPABASE_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(params || {}),
+  });
+  const txt = await res.text();
+  if (!res.ok) throw new Error(txt || String(res.status));
+  return txt ? JSON.parse(txt) : null;
+}
+function BotaoChamarZap({ time, mostrarToast }) {
+  const { t } = useIdioma();
+  const [disponivel, setDisponivel] = useState(false);
+  const [chamando, setChamando] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    sbRpc("contato_disponivel", { p_id_time: time.id_time })
+      .then(r => { if (vivo) setDisponivel(r === true); })
+      .catch(() => { if (vivo) setDisponivel(false); });
+    return () => { vivo = false; };
+  }, [time.id_time]);
+  if (!disponivel) return null;
+  async function chamar() {
+    let token = null;
+    try { token = sessionStorage.getItem("ndc_token"); } catch (e) { /* sem sessao */ }
+    if (!token) { mostrarToast(t("contato.precisa_login")); return; }
+    setChamando(true);
+    try {
+      const r = await sbRpc("contato_admin_time", { p_id_time: time.id_time }, token);
+      const link = linkWhatsApp(r?.telefone, t("contato.msg_perfil", { time: time.nome }));
+      if (!link) { mostrarToast(t("contato.erro_indisponivel")); return; }
+      window.open(link, "_blank", "noopener,noreferrer");
+    } catch (e) { mostrarToast(t(chaveErroContato(e?.message || e))); }
+    finally { setChamando(false); }
+  }
+  return (
+    <div style={{ textAlign:"center", marginBottom:14 }}>
+      <button onClick={chamar} disabled={chamando}
+        style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, fontFamily:"inherit", fontWeight:800, fontSize:14, padding:"12px 22px", minHeight:44, cursor:"pointer", textTransform:"uppercase", letterSpacing:"0.04em" }}>
+        {t("contato.chamar_zap")}
+      </button>
+    </div>
+  );
 }
 
 // ── Paleta ────────────────────────────────────────────────────
@@ -1494,6 +1541,7 @@ function TimeApp({ time, onVoltar }) {
 
       {/* Conteúdo */}
       <main id="conteudo" style={{ maxWidth:1200, margin:"0 auto", padding:"12px 10px 20px" }}>
+        <BotaoChamarZap time={time} mostrarToast={mostrarToast}/>
         {screens[tab]}
         {/* Assinatura */}
         <div style={{ textAlign:"center", padding:"24px 12px 8px", marginTop:16, borderTop:`1px solid ${C.border}` }}>

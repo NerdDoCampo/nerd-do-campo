@@ -301,6 +301,17 @@ imagem antiga sem referência (M2) e exceção de sessão SQL direta de
 volta no `proteger_time_modulo` (B2). Cadeia: snapshot v1.74 → … →
 v1.90 → v1.98 → v1.99 → **v1.100**.
 
+**Atualização v1.102 (2026-12-21):** delta
+[`v1102-contato-admins.sql.txt`](v1102-contato-admins.sql.txt) depois do
+v1.100 (v1.101 sem SQL) — contato entre admins, versão 1 do plano:
+opt-in por vínculo (`aceita_contato`/`canal_contato` em `usuario_time`,
+nasce desligado), RPC `contato_disponivel` (só disponibilidade, sem
+telefone), RPC `contato_admin_time` (revela telefone só p/ admin logado
+de outro time, time público/ativo, teto 10/dia e 3/dia por destino, log
+em `contato_admin_log` sem policy pública) e `definir_contato_admin`
+(o próprio admin grava opt-in/canal/telefone). Cadeia: snapshot v1.74 →
+… → v1.100 → **v1.102**.
+
 Processo ao redor do banco (v1.100):
 - **Backup semanal criptografado** (`scripts/backup_semanal.py`, cópia
   idêntica à que o cron roda em `~/workspace/nerd-do-campo/`):

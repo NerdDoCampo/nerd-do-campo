@@ -61,6 +61,7 @@ export const CADEIA_BANCO = [
   "v198-bordas.sql.txt",
   "v199-medios.sql.txt",
   "v1100-processo.sql.txt",
+  "v1102-contato-admins.sql.txt",
 ];
 // Arquivos de docs/banco fora da cadeia, contados: delta novo fora
 // da cadeia quebra o CI ate entrar na lista acima (na ordem certa).
@@ -81,6 +82,7 @@ export const ALLOWLIST_DINAMICOS = [
   // Helpers que repassam caminho/corpo: o literal e validado no chamador.
   din("src/App.jsx", "encaminhamento", "path", 1, "sb() monta /rest/v1/${path}"),
   din("src/App.jsx", "encaminhamento", "sb(caminhoPagina(path, offset, pagina))", 1, "paginacao do sb()"),
+  din("src/App.jsx", "encaminhamento", "rpc/${nome}", 1, "sbRpc contato v1.102; nomes literais validados"),
   din("src/Conheca.jsx", "encaminhamento", "path", 1, "sb() monta /rest/v1/${path}"),
   din("src/Confirmar.jsx", "encaminhamento", "rpc/${fn}", 1, "helper rpc(); nomes literais validados"),
   din("src/Craque.jsx", "encaminhamento", "rpc/${fn}", 1, "helper rpc(); nomes literais validados"),

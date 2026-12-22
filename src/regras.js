@@ -802,3 +802,25 @@ export function procurandoAdversario(partida, hojeYMD) {
   if (partida.gols_marcados !== null && partida.gols_marcados !== undefined) return false;
   return String(partida.data || "").slice(0, 10) >= String(hojeYMD || "");
 }
+
+// ── v1.102 contato entre admins: link wa.me a partir do telefone ──
+// Telefone do cadastro vem sem DDI (10/11 digitos) ou com 55 (12/13).
+// Fora disso nao inventa link: devolve null e a tela avisa.
+export function linkWhatsApp(telefone, mensagem) {
+  const d = String(telefone || "").replace(/\D/g, "");
+  let numero = null;
+  if (d.length === 10 || d.length === 11) numero = "55" + d;
+  else if ((d.length === 12 || d.length === 13) && d.startsWith("55")) numero = d;
+  if (!numero) return null;
+  const texto = String(mensagem || "").trim();
+  return "https://wa.me/" + numero + (texto ? "?text=" + encodeURIComponent(texto) : "");
+}
+// Erro da RPC de contato -> chave i18n (nunca cru na tela).
+export function chaveErroContato(bruto) {
+  const txt = String(bruto || "");
+  if (/limite_contato/.test(txt)) return "contato.erro_limite";
+  if (/contato_indisponivel/.test(txt)) return "contato.erro_indisponivel";
+  if (/telefone_invalido/.test(txt)) return "contato.erro_telefone";
+  if (/sem_permissao/.test(txt)) return "contato.erro_sem_permissao";
+  return "contato.erro_generico";
+}
