@@ -1,6 +1,6 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import React, { useState, useEffect } from "react";
-import { fetchComTimeout, criarErroBanco } from "./regras";
+import { fetchComTimeoutECorpo, criarErroBanco } from "./regras";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeSalvo, traduzirSalvo } from "./i18n";
 
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
@@ -13,16 +13,18 @@ const C = {
 };
 
 async function rpc(fn, body) {
-  let res;
+  // v1.108: teto cobre a leitura do corpo (cabecalho entregue e
+  // corpo pendurado nao prende a tela em carregando/enviando).
+  let pacote;
   try {
-    res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    pacote = await fetchComTimeoutECorpo(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
       method: "POST",
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    });
+    }, async (res) => ({ ok: res.ok, status: res.status, txt: await res.text() }));
   } catch (e) { throw criarErroBanco(String(e?.message || e), 0, traduzirSalvo); } // v1.92 rede nunca cru
-  if (!res.ok) throw criarErroBanco(await res.text(), res.status, traduzirSalvo);
-  return res.json();
+  if (!pacote.ok) throw criarErroBanco(pacote.txt, pacote.status, traduzirSalvo);
+  return pacote.txt ? JSON.parse(pacote.txt) : null;
 }
 
 export function ehLinkCraque() {

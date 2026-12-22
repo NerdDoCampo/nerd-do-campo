@@ -30,11 +30,12 @@ for d in v175-integridade v176-transacoes v178-performance v180-negociados \
          v1861-fechamento-fino v187-porta-entrada v1871-bateria-dev \
          v188-fechamento v189-fechamento v190-fechamento v198-bordas v199-medios \
          v1100-processo v1102-contato-admins v1103-contato-email \
-         v1104-fechamento-contato v1105-medios-contato; do
+         v1104-fechamento-contato v1105-medios-contato \
+         v1108-medios-auditoria; do
   rodar "docs/banco/$d.sql.txt"
 done
 # Idempotencia do delta novo: reaplicar nao pode quebrar.
-rodar docs/banco/v1105-medios-contato.sql.txt
+rodar docs/banco/v1108-medios-auditoria.sql.txt
 # v1.90 asserts que FALHAM (antes era so impressao): contagens, RLS,
 # policy/funcao com interno, e filtro das views wrapper anon
 # (toda view legivel por anon filtra publico/aprovado; _base sem anon).
@@ -159,6 +160,24 @@ begin
   end if;
   if to_regprocedure('public.contato_disponivel(integer)') is not null then
     raise exception 'contato_disponivel orfa ainda existe';
+  end if;
+  -- v1.108: pendente orfao expira (15 min), zap com teto global por
+  -- destino + lock do destino, definir serializa com o destino.
+  if pg_get_functiondef('public.registrar_contato_email(uuid,integer,text)'::regprocedure)
+       not ilike '%15 minutes%' then
+    raise exception 'registrar_contato_email sem expiracao do pendente (v1.108)';
+  end if;
+  if pg_get_functiondef('public.contato_admin_time(integer)'::regprocedure)
+       not ilike '%pg_advisory_xact_lock%contato-destino:%' then
+    raise exception 'contato_admin_time sem lock do destino (v1.108)';
+  end if;
+  if pg_get_functiondef('public.contato_admin_time(integer)'::regprocedure)
+       not ilike '%canal = ''whatsapp''%' then
+    raise exception 'contato_admin_time sem teto global whatsapp/destino (v1.108)';
+  end if;
+  if pg_get_functiondef('public.definir_contato_admin(integer,boolean,text,text)'::regprocedure)
+       not ilike '%pg_advisory_xact_lock%contato-destino:%' then
+    raise exception 'definir_contato_admin sem lock do destino (v1.108)';
   end if;
   raise notice 'asserts ensaio ok';
 end $$;

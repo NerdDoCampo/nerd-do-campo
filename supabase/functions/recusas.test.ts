@@ -113,6 +113,7 @@ Deno.test("contato-email: sem token 401, mensagem curta 400, demo 403, sem secre
 
 Deno.test("contato-email: sucesso envia com reply-to do chamador e nao expoe destino; limite vira 429", async () => {
   const enviados: EmailContato[] = [];
+  const chavesIdempotencia: Array<string | undefined> = [];
   const finalizados: Array<[number, boolean]> = [];
   const deps = (registrar: () => Promise<never> | Promise<{
     id_log?: number; ja_enviado?: boolean;
@@ -124,14 +125,15 @@ Deno.test("contato-email: sucesso envia com reply-to do chamador e nao expoe des
     finalizar: (_u: string, idLog: number, enviado: boolean) => {
       finalizados.push([idLog, enviado]); return Promise.resolve();
     },
-    enviar: (email: EmailContato) => {
+    enviar: (email: EmailContato, _chave: string, idempotencia?: string) => {
       if (!enviarOk) return Promise.reject(new Error("envio_falhou"));
-      enviados.push(email); return Promise.resolve();
+      enviados.push(email); chavesIdempotencia.push(idempotencia);
+      return Promise.resolve();
     },
     resendApiKey: "chave-teste",
   });
   const auth = { Authorization: "Bearer token", "Content-Type": "application/json" };
-  const corpo = JSON.stringify({ id_time: 7, mensagem: "Olá! <b>Bora</b> marcar um jogo?" });
+  const corpo = JSON.stringify({ id_time: 7, mensagem: "Olá! <b>Bora</b> marcar um jogo?", idempotencia: "form-123" });
   const ok = await contatoEmail(req("http://x/contato-email", { method: "POST", headers: auth, body: corpo }),
     deps(() => Promise.resolve({
       id_log: 42,
@@ -142,6 +144,7 @@ Deno.test("contato-email: sucesso envia com reply-to do chamador e nao expoe des
   const textoOk = await ok.text();
   assert(!textoOk.includes("destino@exemplo.com"), "resposta nunca expoe o e-mail destino");
   assert(enviados.length === 1, "um e-mail enviado");
+  assert(chavesIdempotencia[0] === "contato-u1-form-123", "chave de idempotencia repassada ao envio (v1.108)");
   assert(enviados[0].to === "destino@exemplo.com", "destino resolvido pela RPC");
   assert(enviados[0].replyTo === "chamador@exemplo.com", "reply-to e o chamador");
   assert(enviados[0].subject.includes("Time Chamador"), "assunto identifica o time chamador");

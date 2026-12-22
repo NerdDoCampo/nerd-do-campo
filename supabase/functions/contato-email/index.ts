@@ -1,4 +1,4 @@
-// NERD DO CAMPO — Edge Function: contato-email (v1.103; v1.105 estado/idempotencia)
+// NERD DO CAMPO — Edge Function: contato-email (v1.103; v1.105 estado/idempotencia; v1.108 chave no Resend)
 // Contato por e-mail pelo sistema entre admins (versao 2 do plano de
 // 2026-12-21). Admin logado manda mensagem p/ admin de outro time que
 // aceitou o canal e-mail; o endereco do destino NUNCA volta p/ o
@@ -51,7 +51,7 @@ type Deps = {
   getUser: (token: string) => Promise<{ email?: string; id?: string } | null>;
   registrar: (userId: string, idTime: number, idempotencia: string) => Promise<RegistroContato>;
   finalizar: (userId: string, idLog: number, enviado: boolean) => Promise<void>;
-  enviar: (email: EmailContato, resendApiKey: string) => Promise<void>;
+  enviar: (email: EmailContato, resendApiKey: string, idempotencia?: string) => Promise<void>;
   resendApiKey: string;
 };
 function depsReais(): Deps {
@@ -92,7 +92,7 @@ function depsReais(): Deps {
         p_enviado: enviado,
       });
     },
-    enviar: async (email, resendApiKey) => {
+    enviar: async (email, resendApiKey, idempotencia) => {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 15000);
       let res: Response;
@@ -103,6 +103,9 @@ function depsReais(): Deps {
         headers: {
           Authorization: `Bearer ${resendApiKey}`,
           "Content-Type": "application/json",
+          // v1.108 (banco M4): a chave do formulario vai ao Resend --
+          // timeout com e-mail ja aceito + retry nao duplica la.
+          ...(idempotencia ? { "Idempotency-Key": idempotencia } : {}),
         },
         body: JSON.stringify({
           from: REMETENTE,
@@ -112,8 +115,10 @@ function depsReais(): Deps {
           html: email.html,
         }),
         });
+        // v1.108: corpo lido com o timer armado (descarta sem ecoar:
+        // pode citar o destino).
+        await res.text().catch(() => "");
       } finally { clearTimeout(timer); }
-      // Corpo do erro do Resend nao ecoa (pode citar o destino).
       if (!res.ok) throw new Error("envio_falhou");
     },
   };
@@ -183,7 +188,7 @@ export async function handler(req: Request, deps?: Deps): Promise<Response> {
       replyTo: registro.email_chamador,
       subject: `⚽ Contato pelo Nerd do Campo: admin do ${timeChamador} quer falar com o ${timeDestino}`,
       html,
-    }, d.resendApiKey);
+    }, d.resendApiKey, idempotencia ? `contato-${user.id}-${idempotencia}` : undefined);
   } catch {
     // Estorna o teto: log vira falhou e nao conta (M2).
     if (registro.id_log) await d.finalizar(user.id, registro.id_log, false).catch(() => {});

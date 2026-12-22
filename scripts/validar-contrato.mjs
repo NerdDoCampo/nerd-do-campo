@@ -65,6 +65,7 @@ export const CADEIA_BANCO = [
   "v1103-contato-email.sql.txt",
   "v1104-fechamento-contato.sql.txt",
   "v1105-medios-contato.sql.txt",
+  "v1108-medios-auditoria.sql.txt",
 ];
 // Arquivos de docs/banco fora da cadeia, contados: delta novo fora
 // da cadeia quebra o CI ate entrar na lista acima (na ordem certa).
@@ -89,7 +90,7 @@ export const ALLOWLIST_DINAMICOS = [
   din("src/Conheca.jsx", "encaminhamento", "path", 1, "sb() monta /rest/v1/${path}"),
   din("src/Confirmar.jsx", "encaminhamento", "rpc/${fn}", 1, "helper rpc(); nomes literais validados"),
   din("src/Craque.jsx", "encaminhamento", "rpc/${fn}", 1, "helper rpc(); nomes literais validados"),
-  din("src/Super.jsx", "encaminhamento", "fetchComTimeout(url)", 1, "fetchSuper repassa url literal do chamador"),
+  din("src/Super.jsx", "encaminhamento", "fetchComTimeoutECorpo(url)", 1, "fetchSuperECorpo repassa url literal do chamador (v1.108)"),
   din("src/Super.jsx", "encaminhamento", "path", 1, "sb() monta /rest/v1/${path}"),
   din("src/Super.jsx", "encaminhamento", "sb(caminhoPagina(p, offset, pagina))", 1, "paginacao do api.getAll"),
   din("src/Super.jsx", "encaminhamento", "sb(caminhoPagina(path, offset, pagina))", 1, "paginacao do sb()"),
@@ -1372,7 +1373,7 @@ function validarEscrita(schema, recurso, chaves, ctx) {
 }
 
 // ------------------------------------------------------------ chamadas
-const RE_CHAMADA = /\b(api\.(get|getAll|post|patch|delete)|sb|sbRpc|rpc|rpcTransacional|fetch|fetchSuper|fetchComTimeoutECorpo|fetchComTimeout)\s*\(/g;
+const RE_CHAMADA = /\b(api\.(get|getAll|post|patch|delete)|sb|sbRpc|rpc|rpcTransacional|fetch|fetchSuperECorpo|fetchSuper|fetchComTimeoutECorpo|fetchComTimeout)\s*\(/g;
 
 function linhaDe(t, indice) {
   return t.slice(0, indice).split("\n").length;

@@ -2,19 +2,20 @@ import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 
 import { useState, useEffect } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeSalvo, manualDoIdioma, traduzirSalvo } from "./i18n";
-import { precoZeroPartes, fetchComTimeout, criarErroBanco } from "./regras";
+import { precoZeroPartes, fetchComTimeoutECorpo, criarErroBanco } from "./regras";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
 // ── Supabase (leitura pública: avaliações aprovadas) ──
 async function sb(path) {
-  let res;
+  // v1.108: teto cobrindo o corpo da resposta.
+  let pacote;
   try {
-    res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/${path}`, {
+    pacote = await fetchComTimeoutECorpo(`${SUPABASE_URL}/rest/v1/${path}`, {
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-    });
+    }, async (res) => ({ ok: res.ok, status: res.status, txt: await res.text() }));
   } catch (e) { throw criarErroBanco(String(e?.message || e), 0, traduzirSalvo); } // v1.92 rede nunca cru
-  if (!res.ok) throw criarErroBanco(await res.text(), res.status, traduzirSalvo);
-  return res.json();
+  if (!pacote.ok) throw criarErroBanco(pacote.txt, pacote.status, traduzirSalvo);
+  return pacote.txt ? JSON.parse(pacote.txt) : null;
 }
 
 // Conta pública de demonstração — divulgada no login, no /conheca e no app público.

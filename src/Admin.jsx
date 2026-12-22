@@ -106,6 +106,7 @@ function AdminAppConteudo() {
     } catch (e) { return "inicio"; }
   });
   const [menuAberto, setMenuAberto] = useState(false); // gaveta do menu no mobile
+  const contatoPendenteRef = useRef(false); // v1.108 troca de canal sem salvar
   // v1.69 gaveta acessível: fechada no mobile sai da tabulação e do
   // leitor de tela (inert + visibility + aria-hidden); Escape fecha e o
   // foco volta para o botão que abriu (☰ ou "Mais" da barra inferior).
@@ -519,11 +520,22 @@ function AdminAppConteudo() {
   // replace = troca de time/redirect (URL bate com a tela sem
   // empilhar). Clicar no modulo atual nao empilha duplicado
   // (aplicarHistorico ignora URL identica e aqui nem reabre).
+  // v1.108 (telas M-2): trocar canal/telefone do contato sem salvar
+  // e navegar de modulo perdia a edicao em silencio -- o admin seguia
+  // exposto no canal antigo achando que trocou. Sair de Meu Time com
+  // pendencia pede confirmacao (descartar e escolha, nao acidente).
+  function podeSairDoContato(destino) {
+    if (menu !== "time" || destino === "time" || !contatoPendenteRef.current) return true;
+    const sair = window.confirm(t("contato.sair_sem_salvar"));
+    if (sair) contatoPendenteRef.current = false;
+    return sair;
+  }
   function irPara(id, { modo = "push" } = {}) {
     // v1.87 gate: navegacao interna tambem respeita permissao (menu
     // filtrado nao basta; onNavegar/onIr passam por aqui).
-    if (permissoesRaw && !canVer(permDoModulo(id))) return;
-    if (modo === "push" && id === menu && !partida && !novaPartida) { setMenuAberto(false); return; }
+    if (permissoesRaw && !canVer(permDoModulo(id))) return false;
+    if (!podeSairDoContato(id)) { setMenuAberto(false); return false; }
+    if (modo === "push" && id === menu && !partida && !novaPartida) { setMenuAberto(false); return true; }
     if (menuAberto) { try { mainRef.current?.focus({ preventScroll: true }); } catch (e) { /* best-effort */ } }
     setMenu(id); setPartida(null); setPartidaUrlId(null); setNovaPartida(false); setMenuAberto(false);
     empurrouFichaRef.current = false;
@@ -533,6 +545,7 @@ function AdminAppConteudo() {
       }));
     } catch (e) { /* URL indisponivel: navegacao interna segue */ }
     if (modo === "push") { try { window.scrollTo({ top: 0 }); } catch (e) { /* sem janela: ignora */ } }
+    return true;
   }
   function navMenu(id) { irPara(id); }
   // Ficha/nova na URL: abrir empilha (Voltar fecha); botao Voltar da
@@ -557,6 +570,7 @@ function AdminAppConteudo() {
     try { aplicarHistorico("replace", urlComParams(window.location.href, { partida: null, nova: null })); } catch (e) { /* best-effort */ }
   }
   function trocarTime(v) {
+    if (!podeSairDoContato("inicio")) return; // v1.108 idem troca de time
     setIdTime(v ? Number(v) : null); setTemporadaSel(null); setTemporadaManual(null);
     irPara("inicio", { modo: "replace" });
   }
@@ -941,7 +955,7 @@ function AdminAppConteudo() {
           {menuLiberado && menu === "indique"       && (<PaginaIndique show={show}/>)}
           {menuLiberado && menu === "avaliar"       && (<PaginaAvaliar idTime={idTime} meusTimes={meusTimes} session={session} show={show} onEnviado={() => {}} readOnly={!canEdit("avaliar")}/>)}
           {menuLiberado && menu === "ajuda"         && (<PaginaAjuda/>)}
-          {menuLiberado && menu === "time"        && (<>{secTitle(t("tela.config_time"))}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} /></>)}
+          {menuLiberado && menu === "time"        && (<>{secTitle(t("tela.config_time"))}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} onContatoPendente={(p) => { contatoPendenteRef.current = p; }} /></>)}
           </>)}
           </Suspense>
         </main>

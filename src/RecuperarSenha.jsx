@@ -1,6 +1,6 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useState, useEffect } from "react";
-import { fetchComTimeout, chaveErroAuth, senhaAceitavel, ehErroRede } from "./regras";
+import { fetchComTimeoutECorpo, chaveErroAuth, senhaAceitavel, ehErroRede } from "./regras";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 
 
@@ -51,7 +51,8 @@ function RecuperarSenhaConteudo() {
     setSalvando(true);
     try {
       // Atualiza a senha do usuário usando o token de recuperação como autenticação.
-      const res = await fetchComTimeout(`${SUPABASE_URL}/auth/v1/user`, {
+      // v1.108: corpo lido com o timer armado (erro nao prende).
+      const res = await fetchComTimeoutECorpo(`${SUPABASE_URL}/auth/v1/user`, {
         method: "PUT",
         headers: {
           apikey: SUPABASE_KEY,
@@ -59,18 +60,17 @@ function RecuperarSenhaConteudo() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ password: senha }),
-      });
+      }, async (r) => ({ ok: r.ok, status: r.status, txt: await r.text() }));
       if (!res.ok) {
-        const txt = await res.text(); // cru so p/ classificar, nunca exibido
-        throw new Error(t(chaveErroAuth(txt, res.status)));
+        throw new Error(t(chaveErroAuth(res.txt, res.status))); // txt cru so p/ classificar
       }
       // Se era senha provisória, a redefinição também baixa a marca de troca.
       try {
-        await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/senha_provisoria_trocada`, {
+        await fetchComTimeoutECorpo(`${SUPABASE_URL}/rest/v1/rpc/senha_provisoria_trocada`, {
           method: "POST",
           headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
           body: "{}",
-        });
+        }, async (r) => { await r.text().catch(() => ""); });
       } catch { /* best-effort: o painel pede a troca de novo se a marca ficar */ }
       setSucesso(true);
       // Limpa o hash da URL (remove o token)

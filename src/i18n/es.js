@@ -2039,6 +2039,7 @@ export default {
     "contato.erro_consulta": "No pude verificar si este equipo acepta contacto ahora.",
     "contato.tentar_de_novo": "Intentar de nuevo",
     "contato.nao_salvo": "Cambio de contacto aún no guardado: tocá Guardar contacto para que valga.",
+    "contato.sair_sem_salvar": "Cambiaste el contacto de otros admins y aún no guardaste. Salir ahora descarta el cambio y sigue el canal anterior. ¿Salir igual?",
     "contato.erro_envio": "No pude enviar el mensaje ahora. Intentá de nuevo en un momento.",
     "config.admins_time": "Administradores del equipo",
     "config.admins_desc": "¿Necesitás a alguien más ayudando a gestionar el equipo? Solicitá un nuevo administrador y elegí qué podrá ver y editar en cada módulo. El acceso se libera tras la aprobación de nuestro equipo.",

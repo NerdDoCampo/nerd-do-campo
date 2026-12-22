@@ -2046,6 +2046,7 @@ export default {
     "contato.erro_consulta": "Não consegui verificar se este time aceita contato agora.",
     "contato.tentar_de_novo": "Tentar de novo",
     "contato.nao_salvo": "Alteração de contato ainda não salva: toque em Salvar contato para valer.",
+    "contato.sair_sem_salvar": "Você alterou o contato de outros admins e ainda não salvou. Sair agora descarta a alteração e vale o canal antigo. Sair mesmo assim?",
     "contato.erro_envio": "Não consegui enviar a mensagem agora. Tente de novo em instantes.",
     "config.admins_time": "Administradores do time",
     "config.admins_desc": "Precisa de mais alguém ajudando a gerir o time? Solicite um novo administrador e escolha o que ele poderá ver e editar em cada módulo. O acesso é liberado após aprovação da nossa equipe.",
