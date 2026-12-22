@@ -327,6 +327,15 @@ produção: delta v1.103 → deploy da Edge `contato-email`
 (`verify_jwt=true`, secret `RESEND_API_KEY` já existente) → código.
 Cadeia: snapshot v1.74 → … → v1.102 → **v1.103**.
 
+**Atualização v1.104 (2026-12-21):** delta
+[`v1104-fechamento-contato.sql.txt`](v1104-fechamento-contato.sql.txt)
+depois do v1.103 — fechamento dos altos da auditoria v1.103: teto
+anti-abuso do contato atômico (`pg_advisory_xact_lock` por chamador,
+mesma chave nos dois canais, antes da contagem em `contato_admin_time`
+e `registrar_contato_email`); rajada paralela não fura mais os limites
+de 10/24h e 3/24h por destino. Cadeia: snapshot v1.74 → … → v1.103 →
+**v1.104**.
+
 Processo ao redor do banco (v1.100):
 - **Backup semanal criptografado** (`scripts/backup_semanal.py`, cópia
   idêntica à que o cron roda em `~/workspace/nerd-do-campo/`):

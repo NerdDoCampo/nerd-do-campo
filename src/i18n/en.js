@@ -2024,6 +2024,7 @@ export default {
     "contato.erro_telefone": "Enter a valid phone with area code to receive WhatsApp messages.",
     "contato.erro_sem_permissao": "Sign in as a team admin to contact another admin.",
     "contato.erro_generico": "Could not open the contact right now. Try again.",
+    "contato.erro_popup": "Your browser blocked opening WhatsApp. Allow pop-ups for this site and try again.",
     "contato.precisa_login": "Sign in as your team admin to message this admin on WhatsApp.",
     "contato.chamar_email": "Send email",
     "contato.email_titulo": "Message to the {time} admin",

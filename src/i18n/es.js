@@ -2024,6 +2024,7 @@ export default {
     "contato.erro_telefone": "Ingresá un teléfono válido con código de área para recibir mensajes de WhatsApp.",
     "contato.erro_sem_permissao": "Ingresá como admin de un equipo para contactar a otro admin.",
     "contato.erro_generico": "No pude abrir el contacto ahora. Probá de nuevo.",
+    "contato.erro_popup": "El navegador bloqueó la apertura de WhatsApp. Permití las ventanas emergentes para este sitio y probá de nuevo.",
     "contato.precisa_login": "Ingresá como admin de tu equipo para escribirle a este admin por WhatsApp.",
     "contato.chamar_email": "Enviar correo",
     "contato.email_titulo": "Mensaje para el admin de {time}",

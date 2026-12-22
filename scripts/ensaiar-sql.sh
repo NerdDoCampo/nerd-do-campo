@@ -29,11 +29,12 @@ for d in v175-integridade v176-transacoes v178-performance v180-negociados \
          v184-banco-reproduzivel v185-autocadastro-freio v186-leitura-modulo \
          v1861-fechamento-fino v187-porta-entrada v1871-bateria-dev \
          v188-fechamento v189-fechamento v190-fechamento v198-bordas v199-medios \
-         v1100-processo v1102-contato-admins v1103-contato-email; do
+         v1100-processo v1102-contato-admins v1103-contato-email \
+         v1104-fechamento-contato; do
   rodar "docs/banco/$d.sql.txt"
 done
 # Idempotencia do delta novo: reaplicar nao pode quebrar.
-rodar docs/banco/v1103-contato-email.sql.txt
+rodar docs/banco/v1104-fechamento-contato.sql.txt
 # v1.90 asserts que FALHAM (antes era so impressao): contagens, RLS,
 # policy/funcao com interno, e filtro das views wrapper anon
 # (toda view legivel por anon filtra publico/aprovado; _base sem anon).
