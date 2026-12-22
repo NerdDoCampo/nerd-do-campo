@@ -80,7 +80,7 @@ async function sb(path) {
 // pessoal (anon); zap revela telefone e e-mail vai pela Edge, os dois so
 // com token de admin logado no navegador.
 async function sbRpc(nome, params, token) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${nome}`, {
+  const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/${nome}`, {
     method: "POST",
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token || SUPABASE_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify(params || {}),
@@ -89,38 +89,77 @@ async function sbRpc(nome, params, token) {
   if (!res.ok) throw new Error(txt || String(res.status));
   return txt ? JSON.parse(txt) : null;
 }
-function BotaoContatoAdmin({ time, mostrarToast }) {
+// Quem esta no navegador (so p/ UX: o banco continua barrando).
+// Le e-mail/sub do token da sessao sem confiar nele p/ seguranca.
+function sessaoContato() {
+  try {
+    const token = sessionStorage.getItem("ndc_token");
+    if (!token) return null;
+    const parte = token.split(".")[1];
+    if (!parte) return { token };
+    const json = JSON.parse(atob(parte.replace(/-/g, "+").replace(/_/g, "/")));
+    return { token, email: String(json.email || "").toLowerCase(), uid: json.sub || null };
+  } catch (e) { return null; }
+}
+export function BotaoContatoAdmin({ time, mostrarToast }) {
   const { t } = useIdioma();
   const [canal, setCanal] = useState(null);
+  const [erroCanal, setErroCanal] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [chamando, setChamando] = useState(false);
   const [formEmail, setFormEmail] = useState(false);
   const [tokenEmail, setTokenEmail] = useState(null);
+  const [aviso, setAviso] = useState("");
+  const [meuTime, setMeuTime] = useState(false);
+  const sessao = sessaoContato();
+  const ehDemo = sessao?.email === "vemtestar@nerddocampo.com.br";
   useEffect(() => {
     let vivo = true;
+    setErroCanal(false);
     canalContatoTime(time.id_time)
-      .then(c => { if (vivo) setCanal(c); });
+      .then(r => { if (vivo) { setCanal(r.canal); setErroCanal(!!r.erro); } });
     return () => { vivo = false; };
-  }, [time.id_time]);
-  if (!canal) return null;
-  function tokenSessao() {
-    try { return sessionStorage.getItem("ndc_token"); } catch (e) { return null; }
+  }, [time.id_time, tentativa]);
+  // Dono/membro do proprio time: sem botao nem recusa falsa (M3).
+  useEffect(() => {
+    let vivo = true;
+    if (!sessao?.uid || ehDemo) return undefined;
+    fetchComTimeout(`${SUPABASE_URL}/rest/v1/usuario_time?user_id=eq.${sessao.uid}&id_time=eq.${time.id_time}&select=id&limit=1`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${sessao.token}` },
+    }).then(r => r.ok ? r.json() : [])
+      .then(linhas => { if (vivo && Array.isArray(linhas) && linhas.length) setMeuTime(true); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [time.id_time, sessao?.uid, sessao?.token, ehDemo]);
+  if (meuTime) return null;
+  if (erroCanal && !canal) {
+    return (
+      <div style={{ textAlign:"center", marginBottom:14 }}>
+        <span style={{ fontSize:12.5, color:C.dim }}>{t("contato.erro_consulta")} </span>
+        <button onClick={() => setTentativa(n => n + 1)}
+          style={{ background:"none", border:"none", color:C.gold, fontFamily:"inherit", fontWeight:800, fontSize:12.5, cursor:"pointer", minHeight:44, textDecoration:"underline" }}>
+          {t("contato.tentar_de_novo")}
+        </button>
+      </div>
+    );
   }
+  if (!canal) return null;
   async function chamar() {
-    const token = tokenSessao();
+    // v1.105 (M3): estados certos antes de gastar qualquer teto --
+    // visitante ganha convite p/ entrar, demo e avisada cedo.
+    if (!sessao?.token) { setAviso("login"); return; }
+    if (ehDemo) { setAviso("demo"); return; }
+    setAviso("");
     if (canal === "email") {
-      if (!token) { mostrarToast(t("contato.precisa_login_email")); return; }
-      setTokenEmail(token);
+      setTokenEmail(sessao.token);
       setFormEmail(true);
       return;
     }
-    if (!token) { mostrarToast(t("contato.precisa_login")); return; }
-    // v1.104: aba em branco no clique, antes da RPC que gasta o teto;
-    // bloqueada = aviso e nenhuma chamada (teto intacto).
     const aba = abrirAbaContato();
     if (!aba) { mostrarToast(t("contato.erro_popup")); return; }
     setChamando(true);
     try {
-      const r = await sbRpc("contato_admin_time", { p_id_time: time.id_time }, token);
+      const r = await sbRpc("contato_admin_time", { p_id_time: time.id_time }, sessao.token);
       const link = linkWhatsApp(r?.telefone, t("contato.msg_perfil", { time: time.nome }));
       if (!link || !navegarAbaContato(aba, link)) {
         fecharAbaContato(aba);
@@ -134,10 +173,19 @@ function BotaoContatoAdmin({ time, mostrarToast }) {
   }
   return (
     <div style={{ textAlign:"center", marginBottom:14 }}>
-      <button onClick={chamar} disabled={chamando}
+      <button onClick={chamar} disabled={chamando} aria-label={t(canal === "email" ? "contato.chamar_email" : "contato.chamar_zap") + " — " + time.nome}
         style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, fontFamily:"inherit", fontWeight:800, fontSize:14, padding:"12px 22px", minHeight:44, cursor:"pointer", textTransform:"uppercase", letterSpacing:"0.04em" }}>
         {t(canal === "email" ? "contato.chamar_email" : "contato.chamar_zap")}
       </button>
+      {aviso === "login" && (
+        <div role="status" style={{ fontSize:12.5, color:C.dim, marginTop:8 }}>
+          {t(canal === "email" ? "contato.precisa_login_email" : "contato.precisa_login")}{" "}
+          <a href="/admin" style={{ color:C.gold, fontWeight:800 }}>{t("contato.entrar_admin")}</a>
+        </div>
+      )}
+      {aviso === "demo" && (
+        <div role="status" style={{ fontSize:12.5, color:C.dim, marginTop:8 }}>{t("contato.demo_nao_pode")}</div>
+      )}
       {formEmail && (
         <FormularioContatoEmail idTimeDestino={time.id_time} nomeTime={time.nome}
           mensagemInicial={t("contato.msg_perfil", { time: time.nome })} token={tokenEmail}

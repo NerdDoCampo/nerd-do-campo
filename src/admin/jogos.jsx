@@ -11,14 +11,28 @@ import { canalContatoTime, FormularioContatoEmail } from "../contato";
 export function BotaoContatoAdversario({ disp, mensagem, show }) {
   const { t: tr } = useIdioma();
   const [canal, setCanal] = useState(null);
+  const [erroCanal, setErroCanal] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [chamando, setChamando] = useState(false);
   const [formEmail, setFormEmail] = useState(false);
   useEffect(() => {
     let vivo = true;
+    setErroCanal(false);
     canalContatoTime(disp.id_time, obterSessionToken())
-      .then(c => { if (vivo) setCanal(c); });
+      .then(r => { if (vivo) { setCanal(r.canal); setErroCanal(!!r.erro); } });
     return () => { vivo = false; };
-  }, [disp.id_time]);
+  }, [disp.id_time, tentativa]);
+  if (erroCanal && !canal) {
+    return (
+      <div style={{ marginTop:10, fontSize:12 }}>
+        <span>{tr("contato.erro_consulta")} </span>
+        <button type="button" onClick={() => setTentativa(n => n + 1)}
+          style={{ background:"none", border:"none", color:"inherit", fontFamily:"inherit", fontWeight:800, cursor:"pointer", minHeight:44, textDecoration:"underline" }}>
+          {tr("contato.tentar_de_novo")}
+        </button>
+      </div>
+    );
+  }
   if (!canal) return null;
   return (
     <>
@@ -34,8 +48,7 @@ export function BotaoContatoAdversario({ disp, mensagem, show }) {
         <FormularioContatoEmail idTimeDestino={disp.id_time} nomeTime={disp.nome}
           mensagemInicial={mensagem} token={obterSessionToken()}
           onFechar={() => setFormEmail(false)}
-          onSucesso={() => show(tr("contato.email_enviado"))}
-          onErro={(e) => show(tr(chaveErroContato(e?.message || e)), "error")} />
+          onSucesso={() => show(tr("contato.email_enviado"))} />
       )}
     </>
   );

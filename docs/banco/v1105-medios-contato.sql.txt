@@ -1,0 +1,293 @@
+-- v1.105.0 medios do contato da auditoria v1.104 (aprovado pelo dono
+-- em 2026-12-21). Banco M1: teto de e-mail por DESTINO (10 recebidos/
+-- 24h por time, somando todos os chamadores) -- N contas nao inundam
+-- mais quem aceitou. Banco M2: registro com estado pendente/enviado/
+-- falhou + chave de idempotencia: falha do Resend estorna o teto
+-- (estado falhou nao conta), log so afirma contato enviado e retry
+-- com a mesma chave nao duplica. Baixos baratos na mesma passada:
+-- trava antes da leitura do destino (B7), canal NULL validado e
+-- telefone apagavel (B2), RPC orfa contato_disponivel removida (B3).
+-- Idempotente. Ordem: depois de v1104-fechamento-contato.
+
+begin;
+
+-- ============ estado + idempotencia no log ============
+alter table public.contato_admin_log
+  add column if not exists estado text not null default 'enviado';
+alter table public.contato_admin_log
+  add column if not exists idempotencia text;
+do $$
+begin
+  if not exists (select 1 from pg_constraint
+                 where conname = 'ck_contato_log_estado') then
+    alter table public.contato_admin_log
+      add constraint ck_contato_log_estado
+      check (estado in ('pendente', 'enviado', 'falhou'));
+  end if;
+end $$;
+create unique index if not exists uq_contato_log_idempotencia
+  on public.contato_admin_log (user_id, idempotencia)
+  where idempotencia is not null;
+grant update on table public.contato_admin_log to service_role;
+
+-- ============ zap: trava antes do destino, teto ignora falhou ============
+create or replace function public.contato_admin_time(p_id_time integer)
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_telefone text;
+  v_dia integer;
+  v_dia_destino integer;
+begin
+  if v_uid is null or not public.eh_admin_de_algum_time() then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.usuario_time
+             where user_id = v_uid and id_time = p_id_time) then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  -- v1.105 (B7): trava ANTES de ler o destino -- desligar o opt-in
+  -- enquanto espera na fila nao revela mais o telefone ja resolvido.
+  perform pg_advisory_xact_lock(hashtext('contato:' || v_uid::text));
+
+  select ut.telefone into v_telefone
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  where ut.id_time = p_id_time
+    and ut.role = 'admin'
+    and ut.aceita_contato is true
+    and ut.canal_contato = 'whatsapp'
+    and ut.telefone is not null
+    and length(regexp_replace(ut.telefone, '\D', '', 'g')) >= 10
+    and t.publico is true
+    and coalesce(t.interno, false) is false
+    and t.status is distinct from 'Inativo'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+  if v_telefone is null then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  select count(*) into v_dia from public.contato_admin_log
+   where user_id = v_uid and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  select count(*) into v_dia_destino from public.contato_admin_log
+   where user_id = v_uid and id_time_destino = p_id_time
+     and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  if v_dia >= 10 or v_dia_destino >= 3 then
+    raise exception 'limite_contato' using errcode = 'P0001';
+  end if;
+
+  insert into public.contato_admin_log (user_id, id_time_destino, canal, estado)
+  values (v_uid, p_id_time, 'whatsapp', 'enviado');
+  delete from public.contato_admin_log
+   where user_id = v_uid and criado_em < now() - interval '90 days';
+
+  return json_build_object('ok', true, 'canal', 'whatsapp',
+    'telefone', regexp_replace(v_telefone, '\D', '', 'g'));
+end $$;
+revoke all on function public.contato_admin_time(integer) from public, anon;
+grant execute on function public.contato_admin_time(integer) to authenticated, service_role;
+
+-- ============ e-mail: pendente + teto por destino + idempotencia ====
+-- Assinatura nova com p_idempotencia (default null): a antiga de 2
+-- args sai p/ nao ficar ambiguidade de overload no PostgREST.
+drop function if exists public.registrar_contato_email(uuid, integer);
+create or replace function public.registrar_contato_email(
+  p_user_id uuid, p_id_time integer, p_idempotencia text default null)
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_email_destino text;
+  v_nome_destino text;
+  v_email_chamador text;
+  v_nome_chamador text;
+  v_dia integer;
+  v_dia_destino integer;
+  v_recebidos integer;
+  v_log record;
+  v_id_log bigint;
+begin
+  if p_user_id is null or p_id_time is null then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+
+  select u.email into v_email_chamador
+  from auth.users u where u.id = p_user_id;
+  if v_email_chamador is null
+     or lower(v_email_chamador) = 'vemtestar@nerddocampo.com.br'
+     or not exists (select 1 from public.usuario_time
+                    where user_id = p_user_id and role = 'admin'
+                      and id_time is not null) then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.usuario_time
+             where user_id = p_user_id and id_time = p_id_time) then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  -- Travas antes de ler o destino e de contar (B7 + M1): chamador
+  -- primeiro, destino depois -- ordem fixa nos dois canais, sem
+  -- deadlock. A do destino serializa o teto global de recebidos.
+  perform pg_advisory_xact_lock(hashtext('contato:' || p_user_id::text));
+  perform pg_advisory_xact_lock(hashtext('contato-destino:' || p_id_time::text));
+
+  -- Idempotencia: mesma chave do mesmo chamador nao duplica. Ja
+  -- enviado = sucesso sem reenviar; pendente recente = outra
+  -- tentativa em curso (a Edge devolve envio_falhou e o front tenta
+  -- de novo com a mesma chave); falhou = reativa o mesmo registro.
+  if p_idempotencia is not null and length(trim(p_idempotencia)) > 0 then
+    select id, estado, id_time_destino into v_log
+    from public.contato_admin_log
+    where user_id = p_user_id and idempotencia = p_idempotencia
+    limit 1;
+    if found then
+      if v_log.id_time_destino <> p_id_time then
+        raise exception 'contato_indisponivel' using errcode = 'P0002';
+      end if;
+      if v_log.estado = 'enviado' then
+        return json_build_object('ok', true, 'canal', 'email',
+          'ja_enviado', true, 'id_log', v_log.id);
+      end if;
+      if v_log.estado = 'pendente' then
+        raise exception 'envio_em_curso' using errcode = 'P0001';
+      end if;
+      -- falhou: segue o fluxo e reativa abaixo (sem cobrar de novo
+      -- o que ja foi estornado).
+    end if;
+  end if;
+
+  select u.email, t.nome into v_email_destino, v_nome_destino
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  join auth.users u on u.id = ut.user_id
+  where ut.id_time = p_id_time
+    and ut.role = 'admin'
+    and ut.aceita_contato is true
+    and ut.canal_contato = 'email'
+    and u.email is not null
+    and length(trim(u.email)) > 0
+    and t.publico is true
+    and coalesce(t.interno, false) is false
+    and t.status is distinct from 'Inativo'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+  if v_email_destino is null then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  select t.nome into v_nome_chamador
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  where ut.user_id = p_user_id and ut.role = 'admin'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+
+  -- Tetos (pendente conta: segura a vaga ate confirmar/estornar;
+  -- falhou nao conta). Chamador 10/24h e 3/24h/destino somando os
+  -- canais; destino 10 e-mails recebidos/24h somando chamadores.
+  select count(*) into v_dia from public.contato_admin_log
+   where user_id = p_user_id and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  select count(*) into v_dia_destino from public.contato_admin_log
+   where user_id = p_user_id and id_time_destino = p_id_time
+     and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  select count(*) into v_recebidos from public.contato_admin_log
+   where id_time_destino = p_id_time and canal = 'email'
+     and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  if v_dia >= 10 or v_dia_destino >= 3 or v_recebidos >= 10 then
+    raise exception 'limite_contato' using errcode = 'P0001';
+  end if;
+
+  if v_log.id is not null then
+    update public.contato_admin_log
+       set estado = 'pendente', criado_em = now()
+     where id = v_log.id
+    returning id into v_id_log;
+  else
+    insert into public.contato_admin_log
+      (user_id, id_time_destino, canal, estado, idempotencia)
+    values (p_user_id, p_id_time, 'email', 'pendente',
+            nullif(trim(coalesce(p_idempotencia, '')), ''))
+    returning id into v_id_log;
+  end if;
+  delete from public.contato_admin_log
+   where user_id = p_user_id and criado_em < now() - interval '90 days';
+
+  return json_build_object('ok', true, 'canal', 'email',
+    'id_log', v_id_log,
+    'email_destino', v_email_destino,
+    'nome_time_destino', v_nome_destino,
+    'email_chamador', v_email_chamador,
+    'nome_time_chamador', v_nome_chamador);
+end $$;
+revoke all on function public.registrar_contato_email(uuid, integer, text)
+  from public, anon, authenticated;
+grant execute on function public.registrar_contato_email(uuid, integer, text)
+  to service_role;
+
+-- Confirmacao/estorno do envio (so a Edge, service_role). So mexe em
+-- registro pendente do proprio chamador: confirmar duas vezes ou
+-- estornar o ja enviado nao muda nada.
+create or replace function public.finalizar_contato_email(
+  p_user_id uuid, p_id_log bigint, p_enviado boolean)
+returns boolean language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_n integer;
+begin
+  update public.contato_admin_log
+     set estado = case when p_enviado then 'enviado' else 'falhou' end
+   where id = p_id_log and user_id = p_user_id and estado = 'pendente';
+  get diagnostics v_n = row_count;
+  return v_n > 0;
+end $$;
+revoke all on function public.finalizar_contato_email(uuid, bigint, boolean)
+  from public, anon, authenticated;
+grant execute on function public.finalizar_contato_email(uuid, bigint, boolean)
+  to service_role;
+
+-- ============ definir_contato_admin: canal NULL + apagar telefone ==
+create or replace function public.definir_contato_admin(
+  p_id_time integer, p_aceita boolean, p_canal text, p_telefone text)
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_tel text := nullif(regexp_replace(coalesce(p_telefone, ''), '\D', '', 'g'), '');
+begin
+  if v_uid is null then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  if p_canal is null or p_canal not in ('whatsapp', 'email') then
+    raise exception 'canal_invalido' using errcode = '22023';
+  end if;
+  if coalesce(p_aceita, false) and p_canal = 'whatsapp'
+     and (v_tel is null or length(v_tel) < 10 or length(v_tel) > 13) then
+    raise exception 'telefone_invalido' using errcode = '22023';
+  end if;
+  -- Telefone digitado sempre validado (mesmo fora do zap) e vazio
+  -- apaga de verdade (B2: antes coalesce impedia remover).
+  if v_tel is not null and (length(v_tel) < 10 or length(v_tel) > 13) then
+    raise exception 'telefone_invalido' using errcode = '22023';
+  end if;
+  update public.usuario_time
+     set aceita_contato = coalesce(p_aceita, false),
+         canal_contato = p_canal,
+         telefone = v_tel
+   where user_id = v_uid and id_time = p_id_time and role = 'admin';
+  if not found then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  return json_build_object('ok', true);
+end $$;
+revoke all on function public.definir_contato_admin(integer, boolean, text, text)
+  from public, anon;
+grant execute on function public.definir_contato_admin(integer, boolean, text, text)
+  to authenticated, service_role;
+
+-- ============ RPC orfa da v1.102 (sem chamador) sai ============
+drop function if exists public.contato_disponivel(integer);
+
+commit;

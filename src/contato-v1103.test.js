@@ -26,23 +26,23 @@ describe("canalContatoTime / enviarContatoEmail", () => {
   const fetchOriginal = global.fetch;
   afterEach(() => { global.fetch = fetchOriginal; });
 
-  test("canal vem da RPC contato_canal_disponivel; erro/desconhecido = null", async () => {
+  test("canal vem da RPC; sem opt-in = null sem erro; falha = erro visivel (v1.105)", async () => {
     const chamadas = [];
     global.fetch = jest.fn(async (url, opts = {}) => {
       chamadas.push({ url: String(url), corpo: JSON.parse(opts.body) });
       return respostaJson("email");
     });
-    await expect(canalContatoTime(7, "tok")).resolves.toBe("email");
+    await expect(canalContatoTime(7, "tok")).resolves.toEqual({ canal: "email", erro: false });
     expect(chamadas[0].url).toContain("rpc/contato_canal_disponivel");
     expect(chamadas[0].corpo).toEqual({ p_id_time: 7 });
     global.fetch = jest.fn(async () => respostaJson("whatsapp"));
-    await expect(canalContatoTime(7)).resolves.toBe("whatsapp");
+    await expect(canalContatoTime(7)).resolves.toEqual({ canal: "whatsapp", erro: false });
     global.fetch = jest.fn(async () => respostaJson(null));
-    await expect(canalContatoTime(7)).resolves.toBeNull();
+    await expect(canalContatoTime(7)).resolves.toEqual({ canal: null, erro: false });
     global.fetch = jest.fn(async () => respostaJson({ message: "boom" }, false, 500));
-    await expect(canalContatoTime(7)).resolves.toBeNull();
+    await expect(canalContatoTime(7)).resolves.toEqual({ canal: null, erro: true });
     global.fetch = jest.fn(async () => { throw new Error("rede"); });
-    await expect(canalContatoTime(7)).resolves.toBeNull();
+    await expect(canalContatoTime(7)).resolves.toEqual({ canal: null, erro: true });
   });
 
   test("envio chama a Edge com token e corpo {id_time, mensagem} aparada", async () => {
@@ -104,7 +104,8 @@ describe("FormularioContatoEmail", () => {
     await act(async () => { m.botaoEnviar().click(); });
     await esperarAte(() => m.onFechar.mock.calls.length > 0, { descricao: "formulario fechou" });
     const edge = m.chamadas.find(c => c.url.includes("functions/v1/contato-email"));
-    expect(edge.corpo).toEqual({ id_time: 7, mensagem: "Olá! Bora marcar um jogo?" });
+    expect(edge.corpo).toEqual(expect.objectContaining({ id_time: 7, mensagem: "Olá! Bora marcar um jogo?" }));
+    expect(edge.corpo.idempotencia).toBeTruthy();
     expect(m.onSucesso).toHaveBeenCalled();
     expect(m.onErro).not.toHaveBeenCalled();
     m.desmontar();
@@ -183,7 +184,7 @@ describe("BotaoContatoAdversario (buscar adversario)", () => {
     await act(async () => { enviar.click(); });
     await esperarAte(() => m.show.mock.calls.length > 0, { descricao: "toast de sucesso" });
     const edge = m.chamadas.find(c => c.url.includes("functions/v1/contato-email"));
-    expect(edge.corpo).toEqual({ id_time: 7, mensagem: "Olá! Sou do Meu Time, bora jogar sábado?" });
+    expect(edge.corpo).toEqual(expect.objectContaining({ id_time: 7, mensagem: "Olá! Sou do Meu Time, bora jogar sábado?" }));
     expect(m.show).toHaveBeenCalledWith(PT["contato.email_enviado"]);
     m.desmontar();
   });

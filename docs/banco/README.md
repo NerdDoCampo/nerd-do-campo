@@ -336,6 +336,18 @@ e `registrar_contato_email`); rajada paralela não fura mais os limites
 de 10/24h e 3/24h por destino. Cadeia: snapshot v1.74 → … → v1.103 →
 **v1.104**.
 
+**Atualização v1.105 (2026-12-21):** delta
+[`v1105-medios-contato.sql.txt`](v1105-medios-contato.sql.txt) depois do
+v1.104 — médios do contato da auditoria v1.104: teto de e-mail por
+destino (10 recebidos/24h/time, lock `contato-destino:` além do lock do
+chamador), log com `estado` pendente/enviado/falhou + `idempotencia`
+(falha do Resend estorna via `finalizar_contato_email` só
+`service_role`, retry com a mesma chave não duplica), trava antes da
+leitura do destino, canal NULL validado, telefone apagável e RPC órfã
+`contato_disponivel` removida. Ordem em produção: delta v1.105 →
+deploy das Edges `contato-email` + `manual-super` → código. Cadeia:
+snapshot v1.74 → … → v1.104 → **v1.105**.
+
 Processo ao redor do banco (v1.100):
 - **Backup semanal criptografado** (`scripts/backup_semanal.py`, cópia
   idêntica à que o cron roda em `~/workspace/nerd-do-campo/`):

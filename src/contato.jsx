@@ -6,7 +6,7 @@
 import React, { useRef, useState } from "react";
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useIdioma } from "./i18n";
-import { chaveErroContato } from "./regras";
+import { chaveErroContato, fetchComTimeout } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 
 // Mesma paleta do App/admin (identidade do sistema).
@@ -16,18 +16,21 @@ const C = {
 };
 
 // Canal que o time destino aceitou ('whatsapp'|'email'|null), sem dado
-// pessoal. Erro de rede/RPC = sem botao (nunca inventa canal).
+// pessoal. v1.105 (M4 telas): erro de rede/RPC NAO vira "sem opt-in" em
+// silencio -- devolve {canal:null, erro:true} p/ a tela mostrar aviso
+// com tentar de novo. Nunca inventa canal. Timeout (M2): rede
+// pendurada nao trava a consulta.
 export async function canalContatoTime(idTime, token) {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/contato_canal_disponivel`, {
+    const res = await fetchComTimeout(`${SUPABASE_URL}/rest/v1/rpc/contato_canal_disponivel`, {
       method: "POST",
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token || SUPABASE_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({ p_id_time: Number(idTime) }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return { canal: null, erro: true };
     const canal = await res.json().catch(() => null);
-    return canal === "whatsapp" || canal === "email" ? canal : null;
-  } catch (e) { return null; }
+    return { canal: canal === "whatsapp" || canal === "email" ? canal : null, erro: false };
+  } catch (e) { return { canal: null, erro: true }; }
 }
 
 // v1.104 (auditoria v1.103 A2): a aba do zap abre em branco NO CLIQUE,
@@ -43,7 +46,7 @@ export function abrirAbaContato() {
   } catch (e) { return null; }
 }
 export function navegarAbaContato(aba, link) {
-  if (!aba || !link) return false;
+  if (!aba || !link || aba.closed) return false;
   try { aba.location = link; return true; } catch (e) { return false; }
 }
 export function fecharAbaContato(aba) {
@@ -52,11 +55,14 @@ export function fecharAbaContato(aba) {
 
 // Envia pela Edge Function com o token do admin logado. Erro vira
 // Error(codigo) p/ a tela traduzir via chaveErroContato (nunca cru).
-export async function enviarContatoEmail(idTimeDestino, mensagem, token) {
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/contato-email`, {
+export async function enviarContatoEmail(idTimeDestino, mensagem, token, idempotencia) {
+  // v1.105: timeout (modal nao prende em "Enviando...") + chave de
+  // idempotencia do formulario (retry apos falha nao duplica e-mail
+  // nem cobra o teto duas vezes).
+  const res = await fetchComTimeout(`${SUPABASE_URL}/functions/v1/contato-email`, {
     method: "POST",
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ id_time: Number(idTimeDestino), mensagem: String(mensagem || "").trim() }),
+    body: JSON.stringify({ id_time: Number(idTimeDestino), mensagem: String(mensagem || "").trim(), idempotencia: idempotencia || undefined }),
   });
   const dados = await res.json().catch(() => null);
   if (!res.ok || dados?.ok !== true) throw new Error(dados?.erro || String(res.status));
@@ -68,6 +74,11 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
   const [mensagem, setMensagem] = useState(mensagemInicial);
   const [enviando, setEnviando] = useState(false);
   const [erroLocal, setErroLocal] = useState("");
+  const idempotenciaRef = useRef(null);
+  if (!idempotenciaRef.current) {
+    idempotenciaRef.current = (typeof crypto !== "undefined" && crypto.randomUUID)
+      ? crypto.randomUUID() : `contato-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
   const ref = useRef(null);
   const tituloId = React.useId();
   const campoId = React.useId();
@@ -82,7 +93,7 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
     setErroLocal("");
     setEnviando(true);
     try {
-      await enviarContatoEmail(idTimeDestino, texto, token);
+      await enviarContatoEmail(idTimeDestino, texto, token, idempotenciaRef.current);
       onSucesso?.();
       onFechar();
     } catch (e) {

@@ -104,7 +104,7 @@ export function ModalSolicitarAdmin({ idTime, onClose, show }) {
 // v1.102: opt-in pessoal do admin p/ ser chamado por admins de outros
 // times. Fica no vinculo (usuario_time), nao no time: cada admin decide
 // por si. Demo/viewer nao ve a secao (RPC tambem barra no banco).
-export function ContatoAdmins({ idTime, show }) {
+export function ContatoAdmins({ idTime, show, readOnly = false }) {
   const { t } = useIdioma();
   const uid = idUsuarioLogado();
   const { data: vinculos, reload } = useQuery(
@@ -129,6 +129,11 @@ export function ContatoAdmins({ idTime, show }) {
   const aceitaAtual = aceita ?? !!vinculo.aceita_contato;
   const canalAtual = canal ?? vinculo.canal_contato ?? "whatsapp";
   const telefoneAtual = telefone ?? vinculo.telefone ?? "";
+  // v1.105 (M1 telas): alteracao nao salva fica visivel -- desligar o
+  // switch e salvar so o time nao mantem o admin exposto sem aviso.
+  const contatoAlterado = aceitaAtual !== !!vinculo.aceita_contato
+    || canalAtual !== (vinculo.canal_contato || "whatsapp")
+    || telefoneAtual.replace(/\D/g, "") !== String(vinculo.telefone || "").replace(/\D/g, "");
   async function salvarContato() {
     if (aceitaAtual && canalAtual === "whatsapp" && (!telefoneAtual.trim() || !telefoneValido(telefoneAtual))) {
       show(t("contato.erro_telefone"), "error"); return;
@@ -150,7 +155,7 @@ export function ContatoAdmins({ idTime, show }) {
       <div style={{ fontSize:13, color:C.dim, lineHeight:1.5, marginBottom:12 }}>{t("contato.desc")}</div>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:16, marginBottom:12 }}>
         <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>{t("contato.aceito")}</div>
-        <button type="button" role="switch" aria-checked={aceitaAtual} aria-label={t("contato.aceito")}
+        <button type="button" role="switch" aria-checked={aceitaAtual} aria-label={t("contato.aceito")} disabled={readOnly}
           onClick={() => setAceita(!aceitaAtual)}
           style={{ flexShrink:0, width:52, height:28, borderRadius:14, border:"none", cursor:"pointer", position:"relative", background: aceitaAtual ? C.win : C.dim, transition:"background 0.2s" }}>
           <span style={{ position:"absolute", top:3, left: aceitaAtual ? 26 : 3, width:22, height:22, borderRadius:"50%", background:"white", transition:"left 0.2s", display:"block" }}/>
@@ -158,17 +163,20 @@ export function ContatoAdmins({ idTime, show }) {
       </div>
       {aceitaAtual && (
         <div className="cfg-grid-2" style={{ marginBottom:12 }}>
-          <Select label={t("contato.canal")} value={canalAtual} onChange={e => setCanal(e.target.value)}>
+          <Select label={t("contato.canal")} value={canalAtual} disabled={readOnly} onChange={e => setCanal(e.target.value)}>
             <option value="whatsapp">{t("contato.canal_whatsapp")}</option>
             <option value="email">{t("contato.canal_email")}</option>
           </Select>
           {canalAtual === "whatsapp"
-            ? <Input label={t("contato.meu_telefone")} value={telefoneAtual} inputMode="tel" autoComplete="tel"
+            ? <Input label={t("contato.meu_telefone")} value={telefoneAtual} inputMode="tel" autoComplete="tel" disabled={readOnly}
                 onChange={e => setTelefone(e.target.value.replace(/[^\d()\s-]/g, ""))}/>
             : <div style={{ fontSize:12, color:C.dim, lineHeight:1.5, alignSelf:"end", paddingBottom:4 }}>{t("contato.canal_email_desc")}</div>}
         </div>
       )}
-      <Btn onClick={salvarContato} disabled={salvando}>{salvando ? t("comum.salvando") : t("contato.salvar")}</Btn>
+      {contatoAlterado && !readOnly && (
+        <div role="alert" style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>{t("contato.nao_salvo")}</div>
+      )}
+      {!readOnly && <Btn onClick={salvarContato} disabled={salvando}>{salvando ? t("comum.salvando") : t("contato.salvar")}</Btn>}
     </div>
   );
 }
@@ -563,7 +571,7 @@ export function ConfigTime({ idTime, show, readOnly }) {
           </div>
         </Modal>
       )}
-      <ContatoAdmins idTime={idTime} show={show}/>
+      <ContatoAdmins idTime={idTime} show={show} readOnly={readOnly}/>
       {!readOnly && (
         <div style={{ marginTop:24, paddingTop:20, borderTop:`1px solid ${C.border}` }}>
           <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.admins_time")}</div>

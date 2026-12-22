@@ -90,6 +90,7 @@ Deno.test("contato-email: sem token 401, mensagem curta 400, demo 403, sem secre
   const deps = (email: string, resendApiKey = "chave-teste") => ({
     getUser: () => Promise.resolve({ email, id: "u1" }),
     registrar: () => { registrou = true; return Promise.reject(new Error("nao devia registrar")); },
+    finalizar: () => Promise.resolve(),
     enviar: () => Promise.reject(new Error("nao devia enviar")),
     resendApiKey,
   });
@@ -112,19 +113,28 @@ Deno.test("contato-email: sem token 401, mensagem curta 400, demo 403, sem secre
 
 Deno.test("contato-email: sucesso envia com reply-to do chamador e nao expoe destino; limite vira 429", async () => {
   const enviados: EmailContato[] = [];
+  const finalizados: Array<[number, boolean]> = [];
   const deps = (registrar: () => Promise<never> | Promise<{
+    id_log?: number; ja_enviado?: boolean;
     email_destino: string; nome_time_destino: string;
     email_chamador: string; nome_time_chamador: string;
-  }>) => ({
+  }>, enviarOk = true) => ({
     getUser: () => Promise.resolve({ email: "chamador@exemplo.com", id: "u1" }),
     registrar,
-    enviar: (email: EmailContato) => { enviados.push(email); return Promise.resolve(); },
+    finalizar: (_u: string, idLog: number, enviado: boolean) => {
+      finalizados.push([idLog, enviado]); return Promise.resolve();
+    },
+    enviar: (email: EmailContato) => {
+      if (!enviarOk) return Promise.reject(new Error("envio_falhou"));
+      enviados.push(email); return Promise.resolve();
+    },
     resendApiKey: "chave-teste",
   });
   const auth = { Authorization: "Bearer token", "Content-Type": "application/json" };
   const corpo = JSON.stringify({ id_time: 7, mensagem: "Olá! <b>Bora</b> marcar um jogo?" });
   const ok = await contatoEmail(req("http://x/contato-email", { method: "POST", headers: auth, body: corpo }),
     deps(() => Promise.resolve({
+      id_log: 42,
       email_destino: "destino@exemplo.com", nome_time_destino: "Time Destino",
       email_chamador: "chamador@exemplo.com", nome_time_chamador: "Time Chamador",
     })));
@@ -137,6 +147,8 @@ Deno.test("contato-email: sucesso envia com reply-to do chamador e nao expoe des
   assert(enviados[0].subject.includes("Time Chamador"), "assunto identifica o time chamador");
   assert(enviados[0].html.includes("&lt;b&gt;Bora&lt;/b&gt;"), "mensagem escapada no HTML");
   assert(enviados[0].html.includes("não foi exposto"), "aviso de endereco nao exposto");
+  assert(enviados[0].html.includes("Links dentro da mensagem"), "aviso anti-phishing de links");
+  assert(finalizados.some(([id, env]) => id === 42 && env), "sucesso confirma o registro");
   const limite = await contatoEmail(req("http://x/contato-email", { method: "POST", headers: auth, body: corpo }),
     deps(() => Promise.reject(new Error("limite_contato"))));
   assert(limite.status === 429, `limite: ${limite.status}`);
@@ -144,4 +156,23 @@ Deno.test("contato-email: sucesso envia com reply-to do chamador e nao expoe des
   const semPermissao = await contatoEmail(req("http://x/contato-email", { method: "POST", headers: auth, body: corpo }),
     deps(() => Promise.reject(new Error("sem_permissao"))));
   assert(semPermissao.status === 403, `sem permissao: ${semPermissao.status}`);
+  // v1.105: falha do Resend estorna (finalizar false) e retry ja
+  // enviado nao reenvia.
+  const falhou = await contatoEmail(req("http://x/contato-email", { method: "POST", headers: auth, body: corpo }),
+    deps(() => Promise.resolve({
+      id_log: 43,
+      email_destino: "destino@exemplo.com", nome_time_destino: "Time Destino",
+      email_chamador: "chamador@exemplo.com", nome_time_chamador: "Time Chamador",
+    }), false));
+  assert(falhou.status === 502, `falha envio: ${falhou.status}`);
+  assert(finalizados.some(([id, env]) => id === 43 && !env), "falha estorna o registro");
+  const antes = enviados.length;
+  const retry = await contatoEmail(req("http://x/contato-email", { method: "POST", headers: auth, body: corpo }),
+    deps(() => Promise.resolve({
+      id_log: 42, ja_enviado: true,
+      email_destino: "destino@exemplo.com", nome_time_destino: "Time Destino",
+      email_chamador: "chamador@exemplo.com", nome_time_chamador: "Time Chamador",
+    })));
+  assert(retry.status === 200, `retry ja enviado: ${retry.status}`);
+  assert(enviados.length === antes, "retry nao duplica e-mail");
 });
