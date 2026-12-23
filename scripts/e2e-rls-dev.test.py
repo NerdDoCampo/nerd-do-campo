@@ -107,7 +107,7 @@ class E2ETest(unittest.TestCase):
         resultados = dict((n, ok) for n, ok, _ in e2e.rodar(cliente, CFG))
         self.assertFalse(resultados["anon_token_confirmar_invalido_recusado"])
         self.assertTrue(resultados["anon_token_craque_invalido_recusado"])
-        self.assertFalse(resultados["auth_edge_contato_sem_optin_recusada"])
+        self.assertFalse(resultados["auth_edge_contato_recusada_sem_enviar"])
 
     def test_producao_recusada_e_config_faltando(self):
         env = {"E2E_SUPABASE_URL":

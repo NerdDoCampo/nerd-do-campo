@@ -195,7 +195,7 @@ def rodar(cliente, cfg):
                      "auth_nao_le_financeiro_outro_time",
                      "auth_rpc_financeira_outro_time_barrada",
                      "auth_rpc_time_admin_proprio_e_outro_negado",
-                     "auth_edge_contato_sem_optin_recusada"):
+                     "auth_edge_contato_recusada_sem_enviar"):
             registrar(nome, False, "sem login")
     else:
         st, dados = cliente.chamar(
@@ -247,16 +247,18 @@ def rodar(cliente, cfg):
                    f"&id_time=eq.{id_outro}&limit=1", token=token)
         registrar("auth_nao_le_financeiro_outro_time",
                   st in (401, 403) or dados == [], f"status={st}")
-        # delete em outro time: pega um jogador de la (leitura publica
-        # pode expor id) e tenta apagar -- tem que barrar/vazio
+        # delete em outro time: pega jogador publico de QUALQUER time
+        # que nao e o proprio (o outro time do E2E pode nao ter jogador
+        # publico -- rodada real v1.114) e tenta apagar: barrar/vazio
         st_pub, pub = cliente.chamar(
             "GET", "/rest/v1/vw_estatisticas_jogadores"
-                   f"?select=id_jogador&id_time=eq.{id_outro}&limit=1")
-        id_jog_outro = pub[0].get("id_jogador") if st_pub == 200 \
-            and isinstance(pub, list) and pub else None
+                   "?select=id_jogador,id_time&limit=50")
+        candidatos = [l for l in pub if l.get("id_time") != id_time] \
+            if st_pub == 200 and isinstance(pub, list) else []
+        id_jog_outro = candidatos[0].get("id_jogador") if candidatos else None
         if id_jog_outro is None:
             registrar("auth_nao_apaga_jogador_outro_time", False,
-                      "sem jogador publico no outro time p/ provar")
+                      "sem jogador publico de outro time p/ provar")
         else:
             st, dados = cliente.chamar(
                 "DELETE", f"/rest/v1/jogador?id_jogador=eq.{id_jog_outro}",
@@ -294,8 +296,10 @@ def rodar(cliente, cfg):
         registrar("auth_rpc_time_admin_proprio_e_outro_negado",
                   proprio_ok and outro_negado,
                   f"proprio={st_prop} outro={st_out}")
-        # Edge contato-email: destino sem opt-in (outro time do E2E nao
-        # tem aceite ligado) recusa sem enviar e-mail nenhum
+        # Edge contato-email: destino sem opt-in recusa sem enviar.
+        # No dev a Edge pode recusar antes (500 envio_indisponivel sem
+        # RESEND_API_KEY, rodada real v1.114): o que se prova aqui e
+        # recusa sem envio (ok != true), nunca sucesso silencioso.
         st, dados = cliente.chamar(
             "POST", "/functions/v1/contato-email",
             {"id_time": id_outro,
@@ -303,10 +307,12 @@ def rodar(cliente, cfg):
              "idempotencia": "e2e-sem-optin-000000000001"},
             token = token,
             prefer="return=representation")
-        registrar("auth_edge_contato_sem_optin_recusada",
-                  st >= 400 and not (isinstance(dados, dict)
-                                     and dados.get("ok") is True),
-                  f"status={st}")
+        erro_edge = dados.get("erro") if isinstance(dados, dict) else None
+        registrar("auth_edge_contato_recusada_sem_enviar",
+                  st >= 400 and erro_edge in (
+                      "sem_optin", "sem_permissao", "envio_indisponivel",
+                      "limite", "pedido_invalido"),
+                  f"status={st} erro={erro_edge}")
 
     # --- demo: somente leitura --------------------------------------
     token_demo, _ = cliente.login(cfg["demo_email"], cfg["demo_password"])
