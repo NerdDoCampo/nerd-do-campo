@@ -217,9 +217,12 @@ export async function handler(req: Request): Promise<Response> {
       try {
         if (usuarioNovo) await admin.auth.admin.deleteUser(user_id);
       } catch { /* best-effort */ }
+      // v1.116 (B4): detalhe do banco so no log interno; a resposta
+      // e generica (nao vaza estrutura/erro cru p/ quem chamou).
+      console.error(`criar-time-self rollback etapa=${etapa}: ${detalhe}`);
       return json(req, {
         success: false,
-        error: `falha ao criar o time (${etapa}): ${detalhe}`
+        error: "não foi possível concluir agora — tente novamente em alguns minutos"
       }, 500);
     };
     // ── Parâmetros do tipo + raio padrão (paridade com a aprovação manual) ──
@@ -300,9 +303,11 @@ export async function handler(req: Request): Promise<Response> {
       id_time
     });
   } catch (e) { const _e = e as Error;
+    // v1.116 (B4): erro cru so no log interno, resposta generica.
+    console.error("criar-time-self erro inesperado:", String(_e?.message || e));
     return json(req, {
       success: false,
-      error: "erro inesperado: " + String(_e?.message || e)
+      error: "não foi possível concluir agora — tente novamente em alguns minutos"
     }, 500);
   }
 }

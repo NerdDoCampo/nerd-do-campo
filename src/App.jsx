@@ -111,10 +111,12 @@ export function BotaoContatoAdmin({ time, mostrarToast }) {
   useEffect(() => {
     let vivo = true;
     setErroCanal(false);
-    canalContatoTime(time.id_time)
+    // v1.116 (M1): consulta logada (anon perdeu a RPC); visitante
+    // nao ve botao nem erro de consulta.
+    canalContatoTime(time.id_time, sessao?.token)
       .then(r => { if (vivo) { setCanal(r.canal); setErroCanal(!!r.erro); } });
     return () => { vivo = false; };
-  }, [time.id_time, tentativa]);
+  }, [time.id_time, tentativa, sessao?.token]);
   // Dono/membro do proprio time: sem botao nem recusa falsa (M3).
   useEffect(() => {
     let vivo = true;
@@ -1939,7 +1941,7 @@ function ModalSolicitacao({ onClose }) {
                     const ativo = modoJogo === op.id;
                     const desabilitado = op.id === "entre_si" && !tipoTurma;
                     return (
-                      <button key={op.id} type="button" disabled={desabilitado}
+                      <button key={op.id} type="button" disabled={desabilitado} aria-pressed={ativo}
                         onClick={() => {
                           setErro("");
                           setModoJogo(op.id);

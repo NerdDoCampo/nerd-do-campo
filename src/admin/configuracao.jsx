@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useIdioma } from "../i18n";
 import { telefoneValido, valorVigenteMensalidade, mesNumero, anoMesDeNumero, chaveErroContato } from "../regras";
-import { UFS_BR, C, emailUsuarioLogado, api, timeAdmin, sb, ImageUpload, hojeLocalYMD, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, tiposSemDuplicar, posicaoMesclada, fmtMoeda, limparCamposModulo, idUsuarioLogado, ehDemoLogado } from "./compartilhado";
+import { UFS_BR, C, emailUsuarioLogado, api, timeAdmin, sb, exigirLinhas, ImageUpload, hojeLocalYMD, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, tiposSemDuplicar, posicaoMesclada, fmtMoeda, limparCamposModulo, idUsuarioLogado, ehDemoLogado } from "./compartilhado";
 
 export const MODULOS_ADMIN = [
   { id:"inicio", ic:"🏠", chave:"menu.inicio" },
@@ -476,9 +476,9 @@ export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
             p_mes_inicio:Number(vigenciaForm.mes), p_valor:Number(form.valor_mensalidade) }) });
         } catch(e) {
           if (!/PGRST202|salvar_reajuste_mensalidade|schema cache|Could not find/i.test(e?.detalheCru || e?.message || "")) throw e;
-          await sb(`mensalidade_vigencia?on_conflict=id_time,ano_inicio,mes_inicio`, { method:"POST",
-            prefer:"resolution=merge-duplicates",
-            body: JSON.stringify({ id_time:Number(form.id_time), ano_inicio:Number(vigenciaForm.ano), mes_inicio:Number(vigenciaForm.mes), valor:Number(form.valor_mensalidade), origem:"reajuste" }) });
+          exigirLinhas(await sb(`mensalidade_vigencia?on_conflict=id_time,ano_inicio,mes_inicio`, { method:"POST",
+            prefer:"resolution=merge-duplicates,return=representation",
+            body: JSON.stringify({ id_time:Number(form.id_time), ano_inicio:Number(vigenciaForm.ano), mes_inicio:Number(vigenciaForm.mes), valor:Number(form.valor_mensalidade), origem:"reajuste" }) }), t("comum.nada_alterado"));
         }
         setMensalidadeTocada(false);
         reloadVigencias && reloadVigencias();

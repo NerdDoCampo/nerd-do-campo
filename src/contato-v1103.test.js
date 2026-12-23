@@ -36,13 +36,17 @@ describe("canalContatoTime / enviarContatoEmail", () => {
     expect(chamadas[0].url).toContain("rpc/contato_canal_disponivel");
     expect(chamadas[0].corpo).toEqual({ p_id_time: 7 });
     global.fetch = jest.fn(async () => respostaJson("whatsapp"));
-    await expect(canalContatoTime(7)).resolves.toEqual({ canal: "whatsapp", erro: false });
+    await expect(canalContatoTime(7, "tok")).resolves.toEqual({ canal: "whatsapp", erro: false });
     global.fetch = jest.fn(async () => respostaJson(null));
-    await expect(canalContatoTime(7)).resolves.toEqual({ canal: null, erro: false });
+    await expect(canalContatoTime(7, "tok")).resolves.toEqual({ canal: null, erro: false });
     global.fetch = jest.fn(async () => respostaJson({ message: "boom" }, false, 500));
-    await expect(canalContatoTime(7)).resolves.toEqual({ canal: null, erro: true });
+    await expect(canalContatoTime(7, "tok")).resolves.toEqual({ canal: null, erro: true });
     global.fetch = jest.fn(async () => { throw new Error("rede"); });
-    await expect(canalContatoTime(7)).resolves.toEqual({ canal: null, erro: true });
+    await expect(canalContatoTime(7, "tok")).resolves.toEqual({ canal: null, erro: true });
+    // v1.116 (M1): sem sessao nem consulta (anon perdeu a RPC no banco)
+    global.fetch = jest.fn(async () => { throw new Error("nao devia chamar"); });
+    await expect(canalContatoTime(7)).resolves.toEqual({ canal: null, erro: false });
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   test("envio chama a Edge com token e corpo {id_time, mensagem} aparada", async () => {

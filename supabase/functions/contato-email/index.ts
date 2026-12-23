@@ -1,4 +1,4 @@
-// NERD DO CAMPO — Edge Function: contato-email (v1.103; v1.105 estado/idempotencia; v1.108 chave no Resend)
+// NERD DO CAMPO — Edge Function: contato-email (v1.103; v1.105 estado/idempotencia; v1.108 chave no Resend; v1.116 hash da mensagem na idempotencia)
 // Contato por e-mail pelo sistema entre admins (versao 2 do plano de
 // 2026-12-21). Admin logado manda mensagem p/ admin de outro time que
 // aceitou o canal e-mail; o endereco do destino NUNCA volta p/ o
@@ -49,7 +49,7 @@ export type RegistroContato = {
 export type EmailContato = { to: string; replyTo: string; subject: string; html: string };
 type Deps = {
   getUser: (token: string) => Promise<{ email?: string; id?: string } | null>;
-  registrar: (userId: string, idTime: number, idempotencia: string) => Promise<RegistroContato>;
+  registrar: (userId: string, idTime: number, idempotencia: string, hashMensagem: string) => Promise<RegistroContato>;
   finalizar: (userId: string, idLog: number, enviado: boolean) => Promise<void>;
   enviar: (email: EmailContato, resendApiKey: string, idempotencia?: string) => Promise<void>;
   resendApiKey: string;
@@ -67,7 +67,7 @@ function depsReais(): Deps {
       const { data, error } = await asUser.auth.getUser();
       return error || !data?.user ? null : { email: data.user.email, id: data.user.id };
     },
-    registrar: async (userId, idTime, idempotencia) => {
+    registrar: async (userId, idTime, idempotencia, hashMensagem) => {
       const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
         auth: { persistSession: false },
       });
@@ -75,6 +75,9 @@ function depsReais(): Deps {
         p_user_id: userId,
         p_id_time: idTime,
         p_idempotencia: idempotencia || null,
+        // v1.116 (B5): hash sha256 da mensagem; a RPC recusa a mesma
+        // chave reusada com mensagem diferente.
+        p_hash_mensagem: hashMensagem || null,
       });
       if (error) throw new Error(error.message || "erro_registro");
       return data as RegistroContato;
@@ -129,7 +132,16 @@ const STATUS_ERRO: Record<string, number> = {
   contato_indisponivel: 404,
   limite_contato: 429,
   envio_em_curso: 409,
+  idempotencia_conflito: 409,
 };
+// v1.116 (B5): hash da mensagem p/ amarrar a chave de idempotencia
+// ao conteudo (mesma chave + outra mensagem = conflito na RPC).
+export async function hashMensagem(mensagem: string): Promise<string> {
+  const bytes = new TextEncoder().encode(mensagem);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 export async function handler(req: Request, deps?: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
   if (req.method !== "POST") return json(req, { ok: false, erro: "metodo_invalido" }, 405);
@@ -162,7 +174,9 @@ export async function handler(req: Request, deps?: Deps): Promise<Response> {
   if (!d.resendApiKey) return json(req, { ok: false, erro: "envio_indisponivel" }, 500);
   let registro: RegistroContato;
   try {
-    registro = await d.registrar(user.id, idTime, idempotencia);
+    registro = await d.registrar(
+      user.id, idTime, idempotencia,
+      idempotencia ? await hashMensagem(mensagem) : "");
   } catch (e) {
     const bruto = String((e as Error)?.message || e);
     const codigo = Object.keys(STATUS_ERRO).find((c) => bruto.includes(c));

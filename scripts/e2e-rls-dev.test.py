@@ -67,6 +67,14 @@ def transporte_saudavel(metodo, url, cabecalhos, corpo):
         if dados.get("p_id_time") == 59:
             return 200, json.dumps({"id_time": 59, "nome": "Teste"})
         return 200, "null"
+    if "rpc/contato_canal_disponivel" in url:
+        # v1.116 (M1): anon recusado, logado responde o canal
+        if token == "Bearer anon":
+            return 403, json.dumps({"code": "42501"})
+        return 200, json.dumps("email")
+    if "/rest/v1/avaliacao_resumo" in url:
+        # v1.116 (B1): nem anon nem logado leem
+        return 403, json.dumps({"code": "42501"})
     if "/functions/v1/contato-email" in url:
         return 403, json.dumps({"ok": False, "erro": "sem_optin"})
     if metodo == "DELETE" and "jogador" in url:

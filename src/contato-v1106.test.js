@@ -67,6 +67,7 @@ describe("BotaoContatoAdmin estados novos (v1.106)", () => {
   });
 
   test("tentar de novo refaz a consulta e o botao aparece", async () => {
+    sessionStorage.setItem("ndc_token", jwt("gestor@time.com", "u-1"));
     let consultas = 0;
     const { container } = await montar(async (u) => {
       if (u.includes("rpc/contato_canal_disponivel")) {

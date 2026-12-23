@@ -1,5 +1,5 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { fetchComTimeoutECorpo, criarErroBanco } from "./regras";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeSalvo, traduzirSalvo } from "./i18n";
 
@@ -46,6 +46,10 @@ function CraqueInner() {
   const [votado, setVotado] = useState(null); // em quem estou votando
   const [enviando, setEnviando] = useState(false);
   const [okMsg, setOkMsg] = useState("");
+  const tituloSucessoRef = useRef(null);
+  // v1.116 (B-T4): sucesso substitui o formulario; foco vai ao titulo
+  // novo em vez de cair no body.
+  useEffect(() => { if (okMsg) tituloSucessoRef.current?.focus(); }, [okMsg]);
 
   const token = new URLSearchParams(window.location.search).get("t") || "";
   const jaVotouLocal = () => { try { return localStorage.getItem("ndc_craque_" + token) === "1"; } catch { return false; } };
@@ -121,7 +125,7 @@ function CraqueInner() {
   if (okMsg) return (
     <main id="conteudo" style={wrap}><div style={{ marginBottom: 10 }}><SeletorIdioma C={C} /></div><div style={{ ...card, textAlign: "center", marginTop: 40 }}>
       <div style={{ fontSize: 48, marginBottom: 12 }}>🏆</div>
-      <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 8 }}>{okMsg}</div>
+      <div ref={tituloSucessoRef} tabIndex={-1} role="status" style={{ fontSize: 18, fontWeight: 800, marginBottom: 8 }}>{okMsg}</div>
       <div style={{ fontSize: 13, color: C.dim }}>{t("craque.resultado_depois")}</div>
     </div></main>
   );
@@ -164,6 +168,9 @@ function CraqueInner() {
                 </div>
               );
             })()}
+            {elegiveis.length === 0 && (
+              <div role="status" style={{ color: C.dim, fontSize: 14, lineHeight: 1.6, textAlign: "center", padding: "12px 4px" }}>{t("craque.sem_elegiveis")}</div>
+            )}
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {elegiveis.map(j => {
                 const souEu = euId === j.id_jogador;

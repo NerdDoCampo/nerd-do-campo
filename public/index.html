@@ -129,6 +129,11 @@
         button { min-width: 44px; }
         button[role="switch"] { min-height: 0 !important; min-width: 0 !important; }
         button[role="switch"]::after { content: ""; position: absolute; inset: -12px -6px; }
+        /* v1.116 (B-T7): stepper/toggle densos mantem o desenho;
+           a area de toque expande via ::after, como o switch. */
+        button.ndc-stepper-btn, button.ndc-toggle-denso { position: relative; min-height: 0 !important; min-width: 0 !important; }
+        button.ndc-stepper-btn::after { content: ""; position: absolute; inset: -7px; }
+        button.ndc-toggle-denso::after { content: ""; position: absolute; inset: -10px -2px; }
       }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {

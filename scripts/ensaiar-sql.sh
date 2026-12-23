@@ -130,11 +130,11 @@ begin
   -- v1.105: registrar ganhou p_idempotencia; estado/idempotencia no
   -- log, finalizar so service_role, orfa contato_disponivel fora e
   -- TRAVA dos locks atomicos (remover pg_advisory_xact_lock quebra).
-  if to_regprocedure('public.registrar_contato_email(uuid,integer,text)') is null then
-    raise exception 'registrar_contato_email(uuid,integer,text) ausente';
+  if to_regprocedure('public.registrar_contato_email(uuid,integer,text,text)') is null then
+    raise exception 'registrar_contato_email(uuid,integer,text,text) ausente';
   end if;
-  if has_function_privilege('anon', 'public.registrar_contato_email(uuid,integer,text)', 'execute')
-     or has_function_privilege('authenticated', 'public.registrar_contato_email(uuid,integer,text)', 'execute') then
+  if has_function_privilege('anon', 'public.registrar_contato_email(uuid,integer,text,text)', 'execute')
+     or has_function_privilege('authenticated', 'public.registrar_contato_email(uuid,integer,text,text)', 'execute') then
     raise exception 'registrar_contato_email executavel fora do service_role';
   end if;
   if has_function_privilege('anon', 'public.finalizar_contato_email(uuid,bigint,boolean)', 'execute')
@@ -156,16 +156,16 @@ begin
        not ilike '%pg_advisory_xact_lock%contato:%' then
     raise exception 'contato_admin_time sem lock do chamador (contato:)';
   end if;
-  if pg_get_functiondef('public.registrar_contato_email(uuid,integer,text)'::regprocedure)
+  if pg_get_functiondef('public.registrar_contato_email(uuid,integer,text,text)'::regprocedure)
        not ilike '%pg_advisory_xact_lock%contato:%' then
     raise exception 'registrar_contato_email sem lock do chamador (contato:)';
   end if;
-  if pg_get_functiondef('public.registrar_contato_email(uuid,integer,text)'::regprocedure)
+  if pg_get_functiondef('public.registrar_contato_email(uuid,integer,text,text)'::regprocedure)
        not ilike '%pg_advisory_xact_lock%contato-destino:%' then
     raise exception 'registrar_contato_email sem lock do destino (contato-destino:)';
   end if;
   select count(*) into n from regexp_matches(
-    pg_get_functiondef('public.registrar_contato_email(uuid,integer,text)'::regprocedure),
+    pg_get_functiondef('public.registrar_contato_email(uuid,integer,text,text)'::regprocedure),
     'pg_advisory_xact_lock', 'g');
   if n < 2 then
     raise exception 'registrar_contato_email locks=% (esperado >= 2)', n;
@@ -175,7 +175,7 @@ begin
   end if;
   -- v1.108: pendente orfao expira (15 min), zap com teto global por
   -- destino + lock do destino, definir serializa com o destino.
-  if pg_get_functiondef('public.registrar_contato_email(uuid,integer,text)'::regprocedure)
+  if pg_get_functiondef('public.registrar_contato_email(uuid,integer,text,text)'::regprocedure)
        not ilike '%15 minutes%' then
     raise exception 'registrar_contato_email sem expiracao do pendente (v1.108)';
   end if;
@@ -264,6 +264,40 @@ begin
   -- seguir nao validada ate corrigir as datas (ver delta v1112).
   if n <> 8 then
     raise exception 'constraints validadas v1.112=% (esperado 8)', n;
+  end if;
+  -- v1.116 barata (M1+B1+B5+B7): canal so logado, avaliacao_resumo
+  -- fechada, hash na idempotencia, definir com travas demo/senha,
+  -- storage com prefixo limitado (cast nao estoura).
+  if has_function_privilege('anon', 'public.contato_canal_disponivel(integer)', 'execute') then
+    raise exception 'contato_canal_disponivel executavel por anon (v1.116 M1)';
+  end if;
+  if not has_function_privilege('authenticated', 'public.contato_canal_disponivel(integer)', 'execute') then
+    raise exception 'contato_canal_disponivel nao executavel por authenticated (v1.116 M1)';
+  end if;
+  if has_table_privilege('anon', 'public.avaliacao_resumo', 'select')
+     or has_table_privilege('authenticated', 'public.avaliacao_resumo', 'select') then
+    raise exception 'avaliacao_resumo legivel fora do service_role (v1.116 B1)';
+  end if;
+  select count(*) into n from information_schema.columns
+   where table_schema='public' and table_name='contato_admin_log'
+     and column_name='hash_mensagem';
+  if n <> 1 then raise exception 'coluna hash_mensagem=% (esperado 1; v1.116 B5)', n; end if;
+  if to_regprocedure('public.registrar_contato_email(uuid,integer,text)') is not null then
+    raise exception 'registrar_contato_email de 3 args ainda existe (v1.116 B5)';
+  end if;
+  if pg_get_functiondef('public.registrar_contato_email(uuid,integer,text,text)'::regprocedure)
+       not ilike '%idempotencia_conflito%' then
+    raise exception 'registrar_contato_email sem conflito de hash (v1.116 B5)';
+  end if;
+  if pg_get_functiondef('public.definir_contato_admin(integer,boolean,text,text)'::regprocedure)
+       not ilike '%eh_conta_demo%'
+     or pg_get_functiondef('public.definir_contato_admin(integer,boolean,text,text)'::regprocedure)
+       not ilike '%senha_provisoria_pendente%' then
+    raise exception 'definir_contato_admin sem trava demo/senha (v1.116 M1)';
+  end if;
+  if pg_get_functiondef('public.storage_pode_escrever(text,text)'::regprocedure)
+       not ilike '%[0-9]{1,9}%' then
+    raise exception 'storage_pode_escrever sem limite de digitos (v1.116 B7)';
   end if;
   raise notice 'asserts ensaio ok';
 end $$;

@@ -74,10 +74,14 @@ export async function handler(req: Request): Promise<Response> {
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     // Confere na tabela usuario_time se o chamador é superadmin
     const { data: perm, error: permErr } = await admin.from("usuario_time").select("role").eq("user_id", callerId).eq("role", "superadmin").limit(1);
-    if (permErr) return json(req, {
-      success: false,
-      error: "Erro ao validar permissão: " + permErr.message
-    }, 500);
+    if (permErr) {
+      // v1.116 (B4): detalhe so no log interno, resposta generica.
+      console.error("criar-usuario-time permissao:", permErr.message);
+      return json(req, {
+        success: false,
+        error: "Não foi possível concluir agora — tente novamente."
+      }, 500);
+    }
     if (!perm || perm.length === 0) {
       return json(req, {
         success: false,
@@ -111,10 +115,13 @@ export async function handler(req: Request): Promise<Response> {
     let existente: { id: string; email?: string } | null = null;
     for (let page = 1; page <= 20 && !existente; page++) {
       const { data: listData, error: listErr } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-      if (listErr) return json(req, {
-        success: false,
-        error: "Erro ao listar usuários: " + listErr.message
-      }, 500);
+      if (listErr) {
+        console.error("criar-usuario-time listar:", listErr.message);
+        return json(req, {
+          success: false,
+          error: "Não foi possível concluir agora — tente novamente."
+        }, 500);
+      }
       existente = listData?.users?.find((u)=>(u.email || "").toLowerCase() === email) || null;
       if (!listData?.users?.length || listData.users.length < 1000) break;
     }
@@ -129,10 +136,13 @@ export async function handler(req: Request): Promise<Response> {
         password: senha,
         email_confirm: true
       });
-      if (createErr) return json(req, {
-        success: false,
-        error: "Erro ao criar usuário: " + createErr.message
-      }, 500);
+      if (createErr) {
+        console.error("criar-usuario-time criar:", createErr.message);
+        return json(req, {
+          success: false,
+          error: "Não foi possível concluir agora — tente novamente."
+        }, 500);
+      }
       user_id = created.user?.id ?? null;
     }
     if (!user_id) return json(req, {
@@ -145,9 +155,10 @@ export async function handler(req: Request): Promise<Response> {
       ja_existia
     });
   } catch (e) { const _e = e as Error;
+    console.error("criar-usuario-time erro inesperado:", String(_e?.message || e));
     return json(req, {
       success: false,
-      error: String(_e?.message || e)
+      error: "Não foi possível concluir agora — tente novamente."
     }, 500);
   }
 }

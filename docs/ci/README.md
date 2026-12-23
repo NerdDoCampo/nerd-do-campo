@@ -20,9 +20,11 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
   SQL vem da fonte única `docs/banco/cadeia.json`, v1.113 A1) +
   testes dos scripts de processo (`node --test` de
   validar-contrato/cadeia-banco/conferir-deploy/trava-deploy/
-  validar-manuais/validar-pins/validar-versao `.test.mjs`, negativos
-  de rename, lista hardcoded, chunk 404, CI vermelho, pin frouxo e
-  versão esquecida), manifest de hashes dos
+  validar-manuais/validar-pins/validar-versao/validar-bundle/
+  importar-cidades-ibge/podar-i18n/validar-raiz/sw `.test.mjs`,
+  negativos de rename, lista hardcoded, chunk 404, CI vermelho, pin
+  frouxo, versão esquecida, SQL na raiz, SW lento/offline e contagem
+  IBGE fora da faixa), manifest de hashes dos
   manuais (`scripts/validar-manuais.mjs`, sem `--atualizar`: o manifest
   só é gerado por `docs/manuais/gerar_manuais.py` junto com os PDFs).
 - Parse (pglast pinado **com hash**, `scripts/requirements.txt` +
@@ -43,12 +45,22 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
   v1.110), `backup_semanal.test.py` e `e2e-rls-dev.test.py`.
 - `npm audit`: **critical bloqueia**; high é aviso no resumo (CRA
   encerrado, teto assumido do dono) + Dependabot.
-- Testes com **cobertura mínima travada** (threshold no `package.json`,
-  abaixo do medido; v1.112: medido 91,98/82,89/91,17/94,21
-  statements/branches/functions/lines, trava global 91/82/90/93 +
-  trava por arquivo nos fracos históricos: configuracao, Confirmar,
-  Craque, Admin, publico, Conheca, acompanhar, modalAcessivel) e
-  build com warning virando erro.
+- Testes com **cobertura mínima travada** (threshold no `package.json`
+  — é a fonte da trava, não este README; medido na auditoria da
+  v1.115: 92,34/83,35/91,55/94,66 statements/branches/functions/lines,
+  trava global então 92/83/91/94 + trava por arquivo nos fracos
+  históricos: configuracao, Confirmar, Craque, Admin, publico,
+  Conheca, acompanhar, modalAcessivel) e build com warning virando
+  erro.
+- Raiz sem SQL solto (`scripts/validar-raiz.mjs`, v1.116 M1): nenhum
+  `*.sql` na raiz do repo — SQL versionado mora em `docs/banco`
+  (`*.sql.txt` dentro/fora da cadeia); cópia histórica na raiz (já
+  aconteceu via cherry-pick em `main`/`dev`) quebra o CI.
+- Orçamento de bundle (`scripts/validar-bundle.mjs build`, v1.115 +
+  v1.116 B1): main/total JS/total CSS/shell pré-cacheado/público
+  (build fora de `static/`: manuais PDF, ícones, `sw.js`) e total
+  geral gzip, tetos ~10% sobre o medido no script; sourcemap em
+  qualquer canto do build quebra.
 - Contrato também cobre as Edge Functions (cadeias supabase-js
   `.from()`/`.rpc()` + fetch REST) e, parcial, as chaves jsonb de
   `p_dados`/`p_linhas` contra as chaves lidas no corpo SQL (v1.97).

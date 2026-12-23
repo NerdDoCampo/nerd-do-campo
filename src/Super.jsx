@@ -646,7 +646,7 @@ function DashboardSuper() {
       UltimaAtividade: t.ultima_atividade ? new Date(t.ultima_atividade).toLocaleDateString(localeNerd()) : "",
       Fundacao: t.data_fundacao || "",
     }));
-    if (!linhas.length) { show("Nada para exportar."); return; }
+    if (!linhas.length) { show("Nada para exportar.", "error"); return; }
     const cols = Object.keys(linhas[0]);
     const csv = montarCsv(cols, linhas.map(l => cols.map(c => l[c])), ",");
     const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8;" });
@@ -3045,7 +3045,7 @@ function CrudMensalidadeTimes({ show }) {
                 <tr key={t.id_time} style={{ background: selecionados.has(t.id_time) ? C.gold+"18" : (i%2===0?C.surface:C.bg) }}>
                   <td className="td-acoes" style={{ padding:"11px 14px", textAlign:"center" }}>
                     {(t.status !== "pago" && t.status !== "isento")
-                      ? <input type="checkbox" checked={selecionados.has(t.id_time)} onChange={() => toggleSelecao(t.id_time)}
+                      ? <input type="checkbox" checked={selecionados.has(t.id_time)} onChange={() => toggleSelecao(t.id_time)} aria-label={`Selecionar ${t.nome} para dar baixa`}
                           style={{ cursor:"pointer", width:16, height:16 }}/>
                       : null}
                   </td>
@@ -3461,13 +3461,13 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
   function abrirEditar(p) { setForm({ ...p, id_posicao_pai: p.id_posicao_pai ? String(p.id_posicao_pai) : "", ordem: p.ordem ?? "" }); }
 
   async function salvar() {
-    if (!form.nome?.trim()) { show("Informe o nome da posição."); return; }
+    if (!form.nome?.trim()) { show("Informe o nome da posição.", "error"); return; }
     // Não duplicar posição no mesmo tipo (nome normalizado) — confere no banco,
     // não só na lista em tela, para não passar em corrida/duplo clique.
     try {
       const atuais = await api.get(`posicao?id_tipo_time=eq.${tipo.id_tipo_time}&select=id_posicao,nome,data_fim`);
       const repetida = (atuais||[]).filter(posicaoAtivaLimpa).find(p => nomeNormalizado(p.nome) === nomeNormalizado(form.nome) && p.id_posicao !== form.id_posicao);
-      if (repetida) { show(`Já existe a posição "${repetida.nome}" neste tipo. Nada foi duplicado.`); return; }
+      if (repetida) { show(`Já existe a posição "${repetida.nome}" neste tipo. Nada foi duplicado.`, "error"); return; }
     } catch { /* sem a conferência, segue: o índice único do banco é a última trava */ }
     setSaving(true);
     try {
@@ -3481,14 +3481,14 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
       if (form.id_posicao) await api.patch(`posicao?id_posicao=eq.${form.id_posicao}`, body);
       else await api.post(`posicao`, body);
       show("Posição salva!"); setForm(null); reload();
-    } catch(e) { show("Erro: " + e.message); }
+    } catch(e) { show("Erro: " + e.message, "error"); }
     finally { setSaving(false); }
   }
 
   async function excluir(p) {
     if (!(await confirmar(`Excluir a posição "${p.nome}"?\nJogadores que a usam ficarão sem posição.`, { perigoso:true, textoOk:"Excluir" }))) return;
     try { await api.delete(`posicao?id_posicao=eq.${p.id_posicao}`); show("Posição excluída."); reload(); }
-    catch(e) { show("Erro ao excluir: " + e.message); }
+    catch(e) { show("Erro ao excluir: " + e.message, "error"); }
   }
 
   return (
@@ -3564,7 +3564,7 @@ function CrudTipoTime({ show }) {
   }
 
   async function salvar() {
-    if (!form.descricao?.trim()) { show("Descrição obrigatória"); return; }
+    if (!form.descricao?.trim()) { show("Descrição obrigatória", "error"); return; }
     // Não duplicar tipo de time: se já existe um com o mesmo nome normalizado
     // (e mesma natureza turma/normal), usa-se o existente — nada de um segundo
     // "Futebol de Campo" órfão, sem posições. Confere no banco, não só na tela.
@@ -3575,7 +3575,7 @@ function CrudTipoTime({ show }) {
         !!tp.eh_turma_fechada === !!form.eh_turma_fechada &&
         (modal === "novo" || tp.id_tipo_time !== modal.id_tipo_time));
       if (repetido) {
-        show(`Já existe o tipo "${repetido.descricao}" (#${repetido.id_tipo_time}, ${repetido.status}). Edite ele em vez de criar outro — nada foi duplicado.`);
+        show(`Já existe o tipo "${repetido.descricao}" (#${repetido.id_tipo_time}, ${repetido.status}). Edite ele em vez de criar outro — nada foi duplicado.`, "error");
         return;
       }
     } catch { /* sem a conferência, segue: o índice único do banco é a última trava */ }
@@ -3598,14 +3598,16 @@ function CrudTipoTime({ show }) {
         show("Tipo atualizado!");
       }
       setModal(null); reload();
-    } catch(e) { show("Erro ao salvar: " + e.message); }
+    } catch(e) { show("Erro ao salvar: " + e.message, "error"); }
     finally { setSaving(false); }
   }
 
   async function alterarStatus(t) {
     const novoStatus = t.status === "Ativo" ? "Inativo" : "Ativo";
-    await api.patch(`tipo_time?id_tipo_time=eq.${t.id_tipo_time}`, { status: novoStatus });
-    show(`${t.descricao}: ${novoStatus}`); reload();
+    try {
+      await api.patch(`tipo_time?id_tipo_time=eq.${t.id_tipo_time}`, { status: novoStatus });
+      show(`${t.descricao}: ${novoStatus}`); reload();
+    } catch(e) { show("Erro ao alterar status: " + e.message, "error"); }
   }
 
   if (loading) return <Spinner/>;
@@ -3698,7 +3700,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.115.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.116.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

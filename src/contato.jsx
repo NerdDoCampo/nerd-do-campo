@@ -20,11 +20,15 @@ const C = {
 // silencio -- devolve {canal:null, erro:true} p/ a tela mostrar aviso
 // com tentar de novo. Nunca inventa canal. Timeout (M2): rede
 // pendurada nao trava a consulta.
+// v1.116 (M1): a RPC nao e mais executavel por anon (metadado de
+// opt-in nao e enumeravel sem login). Sem sessao nem consulta: canal
+// null sem erro, o botao simplesmente nao aparece p/ visitante.
 export async function canalContatoTime(idTime, token) {
+  if (!token) return { canal: null, erro: false };
   try {
     const canal = await fetchComTimeoutECorpo(`${SUPABASE_URL}/rest/v1/rpc/contato_canal_disponivel`, {
       method: "POST",
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token || SUPABASE_KEY}`, "Content-Type": "application/json" },
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ p_id_time: Number(idTime) }),
     }, async (res) => {
       if (!res.ok) { await res.text().catch(() => ""); return "__erro__"; }

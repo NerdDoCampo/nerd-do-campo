@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useIdioma, manualDoIdioma } from "../i18n";
 import { dataParede, proximaPartidaInicio } from "../regras";
-import { C, emailUsuarioLogado, sb, api, hojeLocalYMD, agoraParede, fmtDataA, Card, EstadoVazio, Btn, Spinner, Modal, useQuery, nomeMes, fmtData, fmtHora, resultado, Badge, _corAvatar, _iniciais, ErroLeitura } from "./compartilhado";
+import { C, emailUsuarioLogado, sb, api, exigirLinhas, hojeLocalYMD, agoraParede, fmtDataA, Card, EstadoVazio, Btn, Spinner, Modal, useQuery, nomeMes, fmtData, fmtHora, resultado, Badge, _corAvatar, _iniciais, ErroLeitura } from "./compartilhado";
 
 export { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./menu";
 
@@ -871,6 +871,18 @@ export function _rankearCategoria(lista, cat) {
   return ordenada.map((j, i) => ({ ...j, _pts: _pontosPorColocacao(n, i) }));
 }
 
+// v1.116 (M-T3): fora da pagina p/ nao remontar a cada render
+// (remontar derrubava o foco do teclado a cada +/-).
+export function StepperPremiacao({ valor, readOnly, onPasso, rotuloDiminuir, rotuloAumentar, rotuloValor }) {
+  return (
+    <span style={{ display:"flex", alignItems:"center", flexShrink:0 }}>
+      <button type="button" className="ndc-stepper-btn" aria-label={rotuloDiminuir} onClick={() => onPasso(-1)} disabled={readOnly} style={{ width:30, height:30, border:`1px solid ${C.border}`, background:C.surf2, color:C.cream, fontSize:17, fontWeight:700, cursor:readOnly?"default":"pointer", borderRadius:"7px 0 0 7px" }}>−</button>
+      <span role="status" aria-live="polite" aria-label={rotuloValor} style={{ width:38, height:30, borderTop:`1px solid ${C.border}`, borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:15, fontWeight:800, color:Number(valor)>0?C.gold:C.dim, background:C.bg }}>{valor}</span>
+      <button type="button" className="ndc-stepper-btn" aria-label={rotuloAumentar} onClick={() => onPasso(+1)} disabled={readOnly} style={{ width:30, height:30, border:`1px solid ${C.border}`, background:C.surf2, color:C.cream, fontSize:17, fontWeight:700, cursor:readOnly?"default":"pointer", borderRadius:"0 7px 7px 0" }}>+</button>
+    </span>
+  );
+}
+
 export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) {
   const { t } = useIdioma();
   const { data: cfgRaw, loading: loadCfg, reload: reloadCfg, error: erroCfg } = useQuery(
@@ -943,7 +955,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
       atualizado_em: new Date().toISOString(),
     };
     try {
-      await sb(`premiacao_config?on_conflict=id_time`, { method:"POST", body: JSON.stringify(body), prefer: "resolution=merge-duplicates" });
+      exigirLinhas(await sb(`premiacao_config?on_conflict=id_time`, { method:"POST", body: JSON.stringify(body), prefer: "resolution=merge-duplicates,return=representation" }), t("premio.erro_salvar"));
       show && show(t("premio.config_salva")); reloadCfg && reloadCfg();
     } catch { show && show(t("premio.erro_salvar"), "error"); }
     setSalvando(false);
@@ -961,13 +973,6 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
     : <div style={{ width:tam, height:tam, borderRadius:"50%", background:_corAvatar(j.nome), display:"flex", alignItems:"center", justifyContent:"center", color:"#fff", fontWeight:800, fontSize:tam*0.34 }}>{_iniciais(j.nome)}</div>;
   const nomeJ = j => j.apelido || j.nome || "—";
 
-  const Stepper = ({ campo, max = 10 }) => (
-    <span style={{ display:"flex", alignItems:"center", flexShrink:0 }}>
-      <button onClick={() => passo(campo, -1, max)} disabled={readOnly} style={{ width:30, height:30, border:`1px solid ${C.border}`, background:C.surf2, color:C.cream, fontSize:17, fontWeight:700, cursor:readOnly?"default":"pointer", borderRadius:"7px 0 0 7px" }}>−</button>
-      <span style={{ width:38, height:30, borderTop:`1px solid ${C.border}`, borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:15, fontWeight:800, color:Number(cfg[campo])>0?C.gold:C.dim, background:C.bg }}>{cfg[campo]}</span>
-      <button onClick={() => passo(campo, +1, max)} disabled={readOnly} style={{ width:30, height:30, border:`1px solid ${C.border}`, background:C.surf2, color:C.cream, fontSize:17, fontWeight:700, cursor:readOnly?"default":"pointer", borderRadius:"0 7px 7px 0" }}>+</button>
-    </span>
-  );
 
   if (erroPremiacao) return <ErroLeitura onRetry={() => { reloadCfg && reloadCfg(); reloadBase && reloadBase(); }} />;
   return (
@@ -982,12 +987,12 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
           <div key={cat.id} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 0", borderBottom:`1px solid ${C.border}` }}>
             <span style={{ fontSize:19, width:26, textAlign:"center", flexShrink:0 }} aria-hidden="true">{cat.ic}</span>
             <span style={{ flex:1, fontSize:13.5, color:C.cream, fontWeight:600 }}>{t(`premio.${cat.id}.nome`)}<small style={{ display:"block", color:C.dim, fontSize:12, fontWeight:400 }}>{t(`premio.${cat.id}.sub`)}</small></span>
-            <Stepper campo={cat.peso}/>
+            <StepperPremiacao valor={cfg[cat.peso]} readOnly={readOnly} onPasso={(d) => passo(cat.peso, d)} rotuloDiminuir={t("premio.diminuir_peso", { nome:t(`premio.${cat.id}.nome`), n:cfg[cat.peso] })} rotuloAumentar={t("premio.aumentar_peso", { nome:t(`premio.${cat.id}.nome`), n:cfg[cat.peso] })} rotuloValor={t("premio.valor_peso", { nome:t(`premio.${cat.id}.nome`), n:cfg[cat.peso] })}/>
           </div>
         ))}
         <div style={{ display:"flex", alignItems:"center", gap:10, marginTop:12, paddingTop:12, borderTop:`1px dashed ${C.border}` }}>
           <span style={{ flex:1, fontSize:13, color:C.cream, fontWeight:600 }}>🎮 {t("premio.minimo_jogos")}</span>
-          <Stepper campo="minimo_jogos" max={100}/>
+          <StepperPremiacao valor={cfg.minimo_jogos} readOnly={readOnly} onPasso={(d) => passo("minimo_jogos", d, 100)} rotuloDiminuir={t("premio.diminuir_minimo", { n:cfg.minimo_jogos })} rotuloAumentar={t("premio.aumentar_minimo", { n:cfg.minimo_jogos })} rotuloValor={t("premio.valor_minimo", { n:cfg.minimo_jogos })}/>
         </div>
         {!readOnly && (
           <button onClick={salvar} disabled={salvando} style={{ marginTop:12, width:"100%", background:C.gold, color:"#0B3D2E", border:"none", borderRadius:8, padding:11, fontSize:13, fontWeight:800, cursor:salvando?"default":"pointer" }}>
@@ -1062,13 +1067,13 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
       {/* CAVALO DO ANO */}
       {cavalo.length > 0 && (
         <div style={{ border:`1px dashed ${C.loss}`, background:"rgba(229,57,53,.08)", borderRadius:12, padding:"13px 15px" }}>
-          <div style={{ fontSize:14, fontWeight:800, color:"#ff6b66", marginBottom:3 }}>🐴 {t("premio.cavalo_titulo")}</div>
+          <div style={{ fontSize:14, fontWeight:800, color:C.loss, marginBottom:3 }}>🐴 {t("premio.cavalo_titulo")}</div>
           <div style={{ fontSize:12, color:C.dim, marginBottom:10 }}>{t("premio.cavalo_sub")} {t("premio.cavalo_minimo",{n:cfg.minimo_jogos})}</div>
           {cavalo.map((j, i) => (
             <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:9, padding:"7px 0", borderBottom: i===cavalo.length-1?"none":"1px solid rgba(229,57,53,.2)", fontSize:13 }}>
-              <span style={{ width:22, textAlign:"center", fontWeight:800, color:"#ff6b66" }}>{i===0?"🐴":i+1}</span>
+              <span style={{ width:22, textAlign:"center", fontWeight:800, color:C.loss }}>{i===0?"🐴":i+1}</span>
               <span style={{ flex:1, color:C.cream, fontWeight:600 }}>{nomeJ(j)}</span>
-              <span style={{ color:"#ff6b66", fontWeight:800 }}>{j.amarelos}🟨{Number(j.vermelhos)>0?` · ${j.vermelhos}🟥`:""}</span>
+              <span style={{ color:C.loss, fontWeight:800 }}>{j.amarelos}🟨{Number(j.vermelhos)>0?` · ${j.vermelhos}🟥`:""}</span>
             </div>
           ))}
         </div>
