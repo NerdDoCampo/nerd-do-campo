@@ -331,7 +331,7 @@ begin
   -- executavel por PUBLIC/anon), carimbo versao_banco, barrier nas
   -- 11 views legiveis, grants residuais revogados e retencao
   -- completa no limpar_logs_antigos.
-  execute 'create function public.__prova_default_v1122() returns int language sql as $$ select 1 $$';
+  execute 'create function public.__prova_default_v1122() returns int language sql as $prova$ select 1 $prova$';
   if has_function_privilege('anon', 'public.__prova_default_v1122()', 'execute')
      or has_function_privilege('authenticated', 'public.__prova_default_v1122()', 'execute') then
     raise exception 'funcao nova nasce executavel por anon/authenticated (v1.122 M1)';
