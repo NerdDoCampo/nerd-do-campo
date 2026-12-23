@@ -36,13 +36,16 @@ jobs:
       - name: Contrato tela x banco (colunas/embeds/args vs schema ordenado)
         run: node scripts/validar-contrato.mjs
       - name: Testes dos scripts de processo (contrato, cadeia, vigia, trava, manuais, pins, versao)
-        run: node --test scripts/validar-contrato.test.mjs scripts/cadeia-banco.test.mjs scripts/conferir-deploy.test.mjs scripts/trava-deploy.test.mjs scripts/validar-manuais.test.mjs scripts/validar-pins.test.mjs scripts/validar-versao.test.mjs
+        run: node --test scripts/validar-contrato.test.mjs scripts/cadeia-banco.test.mjs scripts/conferir-deploy.test.mjs scripts/trava-deploy.test.mjs scripts/validar-manuais.test.mjs scripts/validar-pins.test.mjs scripts/validar-versao.test.mjs scripts/validar-bundle.test.mjs scripts/importar-cidades-ibge.test.mjs scripts/podar-i18n.test.mjs
       - name: Testes da conferencia banco vivo por conteudo (legado nao alarma, mudanca alarma)
         run: python3 scripts/conferir-banco-vivo.test.py
       - name: Testes de logica do E2E RLS (sem rede; E2E real e semanal+manual no dev)
         run: python3 scripts/e2e-rls-dev.test.py
       - name: Testes do backup externo (amarrado ao enviado, fail-closed)
         run: python3 scripts/backup_semanal.test.py
+      - name: i18n sem chave morta
+        # v1.115 (auditoria v1.112 telas B-T7)
+        run: node scripts/podar-i18n.mjs --conferir
       - name: Manuais regenerados (manifest de hashes)
         run: node scripts/validar-manuais.mjs
       - name: Pins fora do npm (Postgres digest, pglast hash, xlsx integrity)
@@ -90,6 +93,9 @@ jobs:
         run: CI=true npm test -- --watchAll=false --coverage --collectCoverageFrom='src/**/*.{js,jsx}' --coverageReporters=text-summary --coverageReporters=json-summary --coverageReporters=json
       - name: Build de produção (warning vira erro)
         run: CI=true npm run build
+      - name: Orcamento de bundle (main/total/shell, sem sourcemap)
+        # v1.115 (auditoria v1.112 cruzamento M7)
+        run: node scripts/validar-bundle.mjs build
       # v1.112 (B4): cobertura e audit high sobem como artefato (14 dias)
       # mesmo com falha, p/ conferir sem re-rodar; sem arquivo, nao quebra.
       - name: Artefatos (cobertura + audit high)
@@ -129,3 +135,11 @@ jobs:
           PGPASSWORD: ensaio
           PSQL: psql -h localhost -U postgres -d ensaio
         run: bash scripts/ensaiar-sql.sh
+      - name: Restauracao completa sintetica (dados+sequences+estrutura)
+        # v1.115 (M8): pacote sintetico do banco ensaiado, apaga os
+        # dados e restaura conferindo contagem/hash/sequences/RLS.
+        # A prova com backup REAL roda local (script aceita --backup).
+        env:
+          PGPASSWORD: ensaio
+          PSQL: psql -h localhost -U postgres -d ensaio
+        run: python3 scripts/ensaio-restauracao-completa.py --sintetico

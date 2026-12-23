@@ -1171,9 +1171,9 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
         <div style={{ overflowX:"auto" }}>
           <table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              <th style={{ padding:"8px 12px", textAlign:"left", fontSize:12, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.jogador")}</th>
-              <th style={{ padding:"8px 12px", textAlign:"center", fontSize:12, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.gols")}</th>
-              <th style={{ padding:"8px 12px", textAlign:"center", fontSize:12, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.assist_curta")}</th>
+              <th scope="col" style={{ padding:"8px 12px", textAlign:"left", fontSize:12, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.jogador")}</th>
+              <th scope="col" style={{ padding:"8px 12px", textAlign:"center", fontSize:12, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.gols")}</th>
+              <th scope="col" style={{ padding:"8px 12px", textAlign:"center", fontSize:12, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.assist_curta")}</th>
             </tr></thead>
             <tbody>
               {reais.map((p, i) => (
@@ -1572,7 +1572,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                   <thead>
                     <tr style={{ background: C.surf2 }}>
                       {[["#", null], [tr("comum.jogador"), null], [tr("jogos.col_posicao"), null], [tr("jogos.col_titular"), null], [tr("jogos.col_capitao"), null], ["🟨", tr("jogos.col_amarelo_title")], ["🟥", tr("jogos.col_vermelho_title")], [tr("jogos.badge_gc"), tr("jogos.col_gc_title")], ["", null]].map(([h, tit], hi) => (
-                        <th key={hi} title={tit || undefined} style={{ padding: "10px 12px", textAlign: "left", fontSize: 12, color: C.dim, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>{h}</th>
+                        <th scope="col" key={hi} title={tit || undefined} style={{ padding: "10px 12px", textAlign: "left", fontSize: 12, color: C.dim, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>{h}</th>
                       ))}
                     </tr>
                   </thead>

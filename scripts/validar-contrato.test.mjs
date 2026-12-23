@@ -219,3 +219,51 @@ end $f$;`);
   quebra(s, `rpcTransacional("salvar_coisa", { p_dados: { apelido: "x" } })`,
     /jsonb salvar_coisa\.p_dados: chave 'apelido' nao e lida/);
 });
+
+// v1.115 (auditoria v1.112 cruzamento M5): furos declarados
+import { validarLiteraisForaRest } from "./validar-contrato.mjs";
+
+test("M5 bucket/auth/functions fora do REST: valido passa, errado quebra", () => {
+  const s = schemaCom(
+    "insert into storage.buckets (id, name, public) values ('escudos', 'escudos', true);");
+  s.edgeFunctions = new Set(["contato-email"]);
+  ok(s, "fetch(`${SUPABASE_URL}/storage/v1/object/escudos/time_1.png`, { method: 'POST' })");
+  quebra(s, "fetch(`${SUPABASE_URL}/storage/v1/object/planeta/time_1.png`, { method: 'POST' })",
+    /bucket 'planeta' inexistente/);
+  ok(s, "fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: 'POST' })");
+  quebra(s, "fetch(`${SUPABASE_URL}/auth/v1/magia`, { method: 'POST' })",
+    /endpoint fora da lista fechada/);
+  ok(s, "fetch(`${SUPABASE_URL}/functions/v1/contato-email`, { method: 'POST' })");
+  quebra(s, "fetch(`${SUPABASE_URL}/functions/v1/inexistente`, { method: 'POST' })",
+    /Edge nao versionada/);
+  const lit = validarLiteraisForaRest(s, [{ nome: "src/x.jsx",
+    texto: '<ImageUpload bucket="planeta" />; sbAuth("magia", {})' }]);
+  assert.ok(lit.erros.some((e) => /bucket="planeta" inexistente/.test(e)));
+  assert.ok(lit.erros.some((e) => /sbAuth\("magia/.test(e)));
+});
+
+test("M5 jsonb sem chaves extraidas vira dinamico contado, nao silencio", () => {
+  const s = schemaCom(`
+create or replace function public.salvar_opaco(p_dados jsonb)
+returns void language plpgsql as $f$
+begin
+  perform jsonb_populate_record(null::jogador, p_dados);
+end $f$;`);
+  const r = validarFontes(s, [{ nome: "src/x.jsx",
+    texto: `rpcTransacional("salvar_opaco", { p_dados: { nome: "x" } })` }]);
+  assert.ok(r.dinamicos.some((d) => d.tipo === "jsonb-sem-chaves" &&
+    d.trecho === "salvar_opaco.p_dados"),
+    `esperava dinamico jsonb-sem-chaves, veio ${JSON.stringify(r.dinamicos)}`);
+});
+
+test("M5 tipo literal em tabela critica: string em numeric quebra", () => {
+  const s = schemaCom(
+    "create table public.movimento_caixa (id integer, valor numeric, descricao text, pago boolean);");
+  ok(s, `api.post("movimento_caixa", { valor: 10.5, descricao: "x", pago: true })`);
+  quebra(s, `api.post("movimento_caixa", { valor: "10.5" })`,
+    /tipo literal em movimento_caixa\.valor: string nao cabe em numeric/);
+  quebra(s, `api.patch("movimento_caixa?id=eq.1", { pago: "sim" })`,
+    /tipo literal em movimento_caixa\.pago/);
+  // fora da lista critica, literal nao e conferido (limite declarado)
+  ok(s, `api.post("jogador", { camisa: "10" })`);
+});

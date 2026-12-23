@@ -392,12 +392,12 @@ function ConhecaConteudo() {
         {/* seções de recursos */}
         {SECOES_POR_IDIOMA[idioma].map(sec => (
           <div key={sec.titulo} style={{ marginBottom:40 }}>
-            <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:800, marginBottom:18, borderBottom:`1px solid ${C.border}`, paddingBottom:10 }}>{sec.titulo}</div>
+            <h2 style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:800, margin:"0 0 18px", borderBottom:`1px solid ${C.border}`, paddingBottom:10 }}>{sec.titulo}</h2>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(240px, 1fr))", gap:16 }}>
               {sec.itens.map(([ic, tit, desc]) => (
                 <div key={tit} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"18px 18px" }}>
                   <div style={{ fontSize:28, marginBottom:10 }}>{ic}</div>
-                  <div style={{ fontSize:15, fontWeight:800, color:C.gold, marginBottom:7 }}>{tit}</div>
+                  <h3 style={{ fontSize:15, fontWeight:800, color:C.gold, margin:"0 0 7px" }}>{tit}</h3>
                   <div style={{ fontSize:13, color:C.dim, lineHeight:1.55 }}>{desc}</div>
                 </div>
               ))}
@@ -443,10 +443,10 @@ function ConhecaConteudo() {
 
         {/* FAQ — dúvidas que travam a decisão */}
         <div style={{ marginBottom:44 }}>
-          <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:800, marginBottom:18, borderBottom:`1px solid ${C.border}`, paddingBottom:10 }}>{t("conheca.faq.titulo")}</div>
+          <h2 style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:800, margin:"0 0 18px", borderBottom:`1px solid ${C.border}`, paddingBottom:10 }}>{t("conheca.faq.titulo")}</h2>
           {FAQ_POR_IDIOMA[idioma].map(([q, a]) => (
             <div key={q} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", marginBottom:12 }}>
-              <div style={{ fontSize:15, fontWeight:800, color:C.cream, marginBottom:6 }}>{q}</div>
+              <h3 style={{ fontSize:15, fontWeight:800, color:C.cream, margin:"0 0 6px" }}>{q}</h3>
               <div style={{ fontSize:14, color:C.dim, lineHeight:1.6 }}>{a}</div>
             </div>
           ))}
@@ -454,7 +454,7 @@ function ConhecaConteudo() {
 
         {/* CTA final */}
         <div style={{ textAlign:"center", padding:"20px 0 10px" }}>
-          <div style={{ fontSize:18, fontWeight:800, color:C.cream, marginBottom:8 }}>{t("conheca.cta.titulo")}</div>
+          <h2 style={{ fontSize:18, fontWeight:800, color:C.cream, margin:"0 0 8px" }}>{t("conheca.cta.titulo")}</h2>
           <div style={{ fontSize:14, color:C.dim, marginBottom:22 }}>{t("conheca.cta.sub")}</div>
           <BtnQuero grande />
         </div>

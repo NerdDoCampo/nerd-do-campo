@@ -160,5 +160,16 @@ class ExternoTest(unittest.TestCase):
             bs.ensaio_externo("backup-que-nao-foi.json.gz.cms", "0" * 64)
 
 
+class ConferirCopiaTest(unittest.TestCase):
+    def test_sem_outra_copia_nao_alarma(self):
+        # No CI nao existe ~/workspace/...: None, nao False.
+        original = os.path.exists
+        try:
+            bs.os.path.exists = lambda c: False
+            self.assertIsNone(bs.conferir_copia_cron())
+        finally:
+            bs.os.path.exists = original
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -19,7 +19,7 @@ describe("M1/M2 alvo de toque idioma e switches", () => {
   });
   test("switch: trilha intacta, toque expande via ::after no mobile", () => {
     const html = ler("public/index.html");
-    expect(html).toContain('button[role="switch"] { min-height: 0 !important; }');
+    expect(html).toContain('button[role="switch"] { min-height: 0 !important; min-width: 0 !important; }');
     expect(html).toContain('button[role="switch"]::after');
   });
 });

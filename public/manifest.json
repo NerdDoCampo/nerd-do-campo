@@ -57,17 +57,20 @@
       "purpose": "any maskable"
     }
   ],
-  "categories": ["sports", "utilities"],
+  "categories": [
+    "sports",
+    "utilities"
+  ],
   "screenshots": [
     {
       "src": "/icons/screenshot-wide.png",
-      "sizes": "1280x720",
+      "sizes": "720x720",
       "type": "image/png",
       "form_factor": "wide"
     },
     {
       "src": "/icons/screenshot-narrow.png",
-      "sizes": "390x844",
+      "sizes": "390x390",
       "type": "image/png",
       "form_factor": "narrow"
     }

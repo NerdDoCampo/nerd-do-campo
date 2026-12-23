@@ -317,7 +317,7 @@ export function Calendario({ temporada }) {
         <div style={{ overflowX:"auto" }}>
           <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {[t("publico.data"),t("publico.hora"),t("publico.adversario"),t("publico.local"),t("publico.campo"),t("publico.placar"),t("publico.resultado")].map(h => <th key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:12, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
+              {[t("publico.data"),t("publico.hora"),t("publico.adversario"),t("publico.local"),t("publico.campo"),t("publico.placar"),t("publico.resultado")].map(h => <th scope="col" key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:12, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {lista.map((p,i) => {
@@ -596,7 +596,7 @@ export function Gols({ temporada }) {
         <div style={{ overflowX:"auto" }}>
           <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {[t("publico.data"),t("publico.adversario"),t("publico.jogador"),t("publico.periodo"),t("publico.minuto"),t("publico.penalti"),t("publico.gol_contra"),t("publico.assistente")].map(h => <th key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:12, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
+              {[t("publico.data"),t("publico.adversario"),t("publico.jogador"),t("publico.periodo"),t("publico.minuto"),t("publico.penalti"),t("publico.gol_contra"),t("publico.assistente")].map(h => <th scope="col" key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:12, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {lista.map((g,i) => (

@@ -45,7 +45,7 @@ export function ListaEncontros({ idTime, temporada, show, readOnly }) {
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
-            {[tr("comum.data"),tr("comum.local"),tr("encontro.col_jogos"),tr("encontro.col_lavagem"),tr("encontro.col_situacao"),""].map((h,hi) => <th key={hi} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
+            {[tr("comum.data"),tr("comum.local"),tr("encontro.col_jogos"),tr("encontro.col_lavagem"),tr("encontro.col_situacao"),""].map((h,hi) => <th scope="col" key={hi} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
           </tr></thead>
           <tbody>
             {(encontros||[]).map((e,i) => (
@@ -74,7 +74,7 @@ export function ListaEncontros({ idTime, temporada, show, readOnly }) {
           <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase", letterSpacing:"0.06em" }}>{tr("encontro.ranking_lavagens")}</div>
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {["#",tr("comum.jogador"),tr("encontro.col_lavagens")].map((h,i) => <th key={i} style={{ padding:"8px 12px", textAlign:i===0?"center":"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
+              {["#",tr("comum.jogador"),tr("encontro.col_lavagens")].map((h,i) => <th scope="col" key={i} style={{ padding:"8px 12px", textAlign:i===0?"center":"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {(lavagens||[]).map((j,i) => (
@@ -974,7 +974,7 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving} readOnly={readOnly}/>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
         <thead><tr style={{ background:C.surf2 }}>
-          {[[tr("comum.jogador"),null],[tr("encontro.col_time_interno"),null],[tr("comum.gols"),null],[tr("comum.assist_curta"),null],[tr("encontro.col_g_contra"),tr("jogos.col_gc_title")],["🟨",tr("jogos.col_amarelo_title")],["🟥",tr("jogos.col_vermelho_title")],["",null]].map(([h,tit],hi) => <th key={hi} title={tit || undefined} style={{ padding:"7px 8px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
+          {[[tr("comum.jogador"),null],[tr("encontro.col_time_interno"),null],[tr("comum.gols"),null],[tr("comum.assist_curta"),null],[tr("encontro.col_g_contra"),tr("jogos.col_gc_title")],["🟨",tr("jogos.col_amarelo_title")],["🟥",tr("jogos.col_vermelho_title")],["",null]].map(([h,tit],hi) => <th scope="col" key={hi} title={tit || undefined} style={{ padding:"7px 8px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
         </tr></thead>
         <tbody>
           {(parts||[]).map(p => (

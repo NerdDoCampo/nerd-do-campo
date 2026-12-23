@@ -215,6 +215,14 @@ begin
   if n < 42 then raise exception 'seed posicao=% (esperado >=42)', n; end if;
   select count(*) into n from public.config_sistema;
   if n < 25 then raise exception 'seed config_sistema=% (esperado >=25; real 27)', n; end if;
+  -- v1.115 (M6): toda chave de config que o codigo le nasce no seed
+  select count(*) into n from public.config_sistema where chave in
+    ('atividade_dias_ativo','atividade_dias_risco','autocadastro_ativo',
+     'cadastro_time_ativo','filtro_data_publico_ativo',
+     'raio_busca_padrao_km','sistema_manutencao');
+  if n <> 7 then
+    raise exception 'seed config essencial=% (esperado 7 chaves lidas pelo codigo)', n;
+  end if;
   if not exists (select 1 from public.jogador where id_jogador=0) then
     raise exception 'seed jogador 0 (adversario) ausente';
   end if;

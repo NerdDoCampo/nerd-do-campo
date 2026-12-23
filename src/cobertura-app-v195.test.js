@@ -1264,13 +1264,12 @@ describe("deep link e manutenção (v1.95)", () => {
     desmontar();
   });
 
-  test("erro ao conferir manutenção não libera nem finge manutenção: tentar de novo", async () => {
+  test("erro ao conferir manutenção não trava a home nem finge manutenção (v1.115 B-T6)", async () => {
     mockFetch({}, (u) => (u.includes("sistema_manutencao") ? { __erro: "boom", status: 503 } : undefined));
     const { container: c, desmontar } = await montar();
-    expect(c.textContent).toContain("Não foi possível conferir seu acesso agora");
-    expect(c.textContent).toContain("Tentar de novo");
+    // vitrine renderiza (consulta auxiliar nao e ponto unico de falha)
     expect(c.textContent).not.toContain("Sistema em Manutenção");
-    await clicar(botao(c, /Tentar de novo/)); // window.location.reload (jsdom: no-op)
+    expect(c.textContent).not.toContain("Não foi possível conferir seu acesso agora");
     desmontar();
   });
 

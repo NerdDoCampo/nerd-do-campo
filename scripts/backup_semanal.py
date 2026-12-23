@@ -20,6 +20,8 @@ Uso:
                                      # backup antigo em claro (.json.gz)
                                      # so com --permitir-claro explicito
   python3 backup_semanal.py gerar-chaves  # cria o par de chaves se faltar
+  python3 backup_semanal.py conferir-copia  # repo x copia do cron
+                                     # identicas? (v1.115 M8)
 
 Como funciona:
 - Atomico: a lista de tabelas vem numa chamada; TODOS os dados
@@ -576,6 +578,25 @@ def ensaio_externo(nome=None, sha256_esperado=None):
     print("ENSAIO EXTERNO OK restauracao a partir da copia fora da maquina")
 
 
+def conferir_copia_cron():
+    """v1.115 (M8): a copia do repo e a que o cron roda eram identicas
+    por disciplina, sem trava. Compara sha256 das duas; divergencia
+    = erro (modo conferir-copia) / aviso alto (modo tudo, p/ nao
+    bloquear o backup do dia por divergencia de script)."""
+    aqui = os.path.abspath(__file__)
+    candidatos = [
+        os.path.expanduser("~/workspace/nerd-do-campo/backup_semanal.py"),
+        os.path.expanduser(
+            "~/workspace/nerd-do-campo-repo/scripts/backup_semanal.py"),
+    ]
+    outros = [c for c in candidatos if os.path.abspath(c) != aqui]
+    if not outros or not os.path.exists(outros[0]):
+        return None  # fora da maquina do dono (CI): nada a conferir
+    def sha(caminho):
+        return hashlib.sha256(open(caminho, "rb").read()).hexdigest()
+    return sha(aqui) == sha(outros[0])
+
+
 if __name__ == "__main__":
     modo = sys.argv[1] if len(sys.argv) > 1 else "tudo"
     if modo == "backup":
@@ -590,7 +611,17 @@ if __name__ == "__main__":
         ensaio_externo(sys.argv[2] if len(sys.argv) > 2 else None)
     elif modo == "gerar-chaves":
         gerar_chaves()
+    elif modo == "conferir-copia":
+        igual = conferir_copia_cron()
+        if igual is False:
+            raise SystemExit("COPIA DIVERGENTE: repo x cron do backup "
+                             "diferem; sincronizar antes de confiar")
+        print("COPIA OK repo e cron identicos" if igual
+              else "COPIA nao conferivel aqui (sem a outra copia)")
     else:
+        if conferir_copia_cron() is False:
+            print("AVISO ALTO: copia do backup no repo diverge da do "
+                  "cron; sincronizar (backup do dia segue mesmo assim)")
         caminho = backup()
         ensaio(caminho)
         envio = enviar_externo(caminho)

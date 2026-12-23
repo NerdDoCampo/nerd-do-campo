@@ -7,7 +7,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.114.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.115.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1287,19 +1287,33 @@ export function MenuAcoes({ acoes }) {
   const { t } = useIdioma();
   const [aberto, setAberto] = useState(false);
   const ref = React.useRef(null);
+  const botaoRef = React.useRef(null);
+  // v1.115 (auditoria v1.112 telas B-T9): padrao de teclado de menu --
+  // foco inicial no 1o item, setas/Home/End navegam, Esc fecha e
+  // devolve o foco ao botao que abriu.
   React.useEffect(() => {
     if (!aberto) return;
+    const itensMenu = () => [...(ref.current?.querySelectorAll('[role="menuitem"]') || [])];
+    itensMenu()[0]?.focus();
     const fora = (e) => { if (ref.current && !ref.current.contains(e.target)) setAberto(false); };
-    const esc = (e) => { if (e.key === "Escape") setAberto(false); };
+    const teclado = (e) => {
+      const lista = itensMenu();
+      const i = lista.indexOf(document.activeElement);
+      if (e.key === "Escape") { setAberto(false); botaoRef.current?.focus(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); lista[(i + 1) % lista.length]?.focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); lista[(i - 1 + lista.length) % lista.length]?.focus(); }
+      else if (e.key === "Home") { e.preventDefault(); lista[0]?.focus(); }
+      else if (e.key === "End") { e.preventDefault(); lista[lista.length - 1]?.focus(); }
+    };
     document.addEventListener("mousedown", fora);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", esc); };
+    document.addEventListener("keydown", teclado);
+    return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", teclado); };
   }, [aberto]);
   const itens = (acoes || []).filter(Boolean);
   if (!itens.length) return null;
   return (
     <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
-      <button onClick={() => setAberto(v => !v)} aria-label={t("comum.mais_acoes")} aria-expanded={aberto} aria-haspopup="menu"
+      <button ref={botaoRef} onClick={() => setAberto(v => !v)} aria-label={t("comum.mais_acoes")} aria-expanded={aberto} aria-haspopup="menu"
         style={{ background: aberto ? C.surf2 : "none", border: `1px solid ${C.border}`, borderRadius: 8, color: C.cream,
           fontFamily: "inherit", fontSize: 16, fontWeight: 800, padding: "5px 12px", cursor: "pointer", lineHeight: 1 }}>
         ⋯

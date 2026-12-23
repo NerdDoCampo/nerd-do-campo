@@ -989,7 +989,7 @@ function UsuariosTable({ times, reload, show, onPermissoes }) {
       </div>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
       <thead><tr style={{ background:C.surf2 }}>
-        {["E-mail","Último Acesso","Time","Telefone","Role","Criado em","Ações"].map(h => <th key={h} style={{ padding:"10px 16px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
+        {["E-mail","Último Acesso","Time","Telefone","Role","Criado em","Ações"].map(h => <th scope="col" key={h} style={{ padding:"10px 16px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
       </tr></thead>
       <tbody>
         {(vinculos||[]).filter(v => !filtroEmail || (v.email||"").toLowerCase().includes(filtroEmail.toLowerCase())).map((v,i) => (
@@ -1333,9 +1333,9 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
           <thead>
             <tr style={{ background:C.surf2 }}>
-              <th style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>Módulo</th>
-              <th style={{ padding:"10px 14px", textAlign:"center", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700, width:90 }}>Ver</th>
-              <th style={{ padding:"10px 14px", textAlign:"center", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700, width:90 }}>Editar</th>
+              <th scope="col" style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>Módulo</th>
+              <th scope="col" style={{ padding:"10px 14px", textAlign:"center", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700, width:90 }}>Ver</th>
+              <th scope="col" style={{ padding:"10px 14px", textAlign:"center", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700, width:90 }}>Editar</th>
             </tr>
           </thead>
           <tbody>
@@ -2028,7 +2028,7 @@ nerddocampo.com.br/admin`;
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {["Data","Time","Tipo","Cidade","Responsável","E-mail","Telefone","Status","Ações"].map(h => (
-                <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                <th scope="col" key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
               ))}
             </tr></thead>
             <tbody>
@@ -2113,7 +2113,7 @@ nerddocampo.com.br/admin`;
               <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
                 <thead><tr style={{ background:C.surf2 }}>
                   {["Módulo","Ver","Editar"].map(h => (
-                    <th key={h} style={{ padding:"8px 12px", textAlign: h==="Módulo"?"left":"center", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                    <th scope="col" key={h} style={{ padding:"8px 12px", textAlign: h==="Módulo"?"left":"center", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
                   ))}
                 </tr></thead>
                 <tbody>
@@ -3028,12 +3028,12 @@ function CrudMensalidadeTimes({ show }) {
             </caption>
           )}
           <thead><tr style={{ background:C.surf2 }}>
-            <th style={{ padding:"10px 14px", width:36 }}>
+            <th scope="col" style={{ padding:"10px 14px", width:36 }}>
               <input type="checkbox" checked={todosSelecionados} onChange={toggleTodos} aria-label="Selecionar todos os não pagos" title="Selecionar todos os não pagos"
                 style={{ cursor:"pointer", width:16, height:16 }}/>
             </th>
             {["Time","Admin","Nível","Status","Esperado","Pago","Comprovante","Ações"].map(h => (
-              <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+              <th scope="col" key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
             ))}
           </tr></thead>
           <tbody>
@@ -3108,7 +3108,7 @@ function CrudMensalidadeTimes({ show }) {
             <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
               <thead><tr style={{ background:C.surf2 }}>
                 {["Time","Meses em Aberto","Débito Total","Qtde"].map(h => (
-                  <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                  <th scope="col" key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
                 ))}
               </tr></thead>
               <tbody>
@@ -3148,7 +3148,7 @@ function CrudMensalidadeTimes({ show }) {
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {["Mês","Pagos","Parciais","Não Pagos","Isentos","Arrecadado","A Receber"].map(h => (
-                <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                <th scope="col" key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
               ))}
             </tr></thead>
             <tbody>
@@ -3398,7 +3398,7 @@ function GestaoCidades({ show }) {
         <Card style={{ padding:0, overflow:"hidden" }}>
           <div style={{ overflowX:"auto" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {["Cidade","UF","Latitude","Longitude",""].map(h => <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
+              {["Cidade","UF","Latitude","Longitude",""].map(h => <th scope="col" key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {lista.length === 0
@@ -3620,7 +3620,7 @@ function CrudTipoTime({ show }) {
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {["Descrição","Status","Titulares","Períodos","Min/Período","Acrésc.","Ações"].map(h => (
-              <th key={h} style={{ padding:"10px 16px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>
+              <th scope="col" key={h} style={{ padding:"10px 16px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>
             ))}
           </tr></thead>
           <tbody>
@@ -3698,7 +3698,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.114.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.115.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
