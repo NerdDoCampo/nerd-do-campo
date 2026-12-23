@@ -578,6 +578,22 @@ def ensaio_externo(nome=None, sha256_esperado=None):
     print("ENSAIO EXTERNO OK restauracao a partir da copia fora da maquina")
 
 
+def limpar_logs():
+    """v1.119 (auditoria v1.118 banco M4): retencao de logs nao tinha
+    chamador. Roda no modo tudo, DEPOIS do backup+ensaios+poda (o
+    backup do dia guarda os logs antes da limpeza). Falha aqui nao
+    derruba o backup ja verde: vira aviso alto no relatorio do cron."""
+    try:
+        r = query(PROD, "select public.limpar_logs_antigos() as r")
+        dados = (r[0].get("r") if r else None) or {}
+        print(f"RETENCAO LOGS OK acao={dados.get('log_acao_apagados')} "
+              f"erro={dados.get('log_erro_apagados')}")
+        return dados
+    except SystemExit as e:
+        print(f"AVISO ALTO: limpeza de logs falhou: {e}")
+        return None
+
+
 def conferir_copia_cron():
     """v1.115 (M8): a copia do repo e a que o cron roda eram identicas
     por disciplina, sem trava. Compara sha256 das duas; divergencia
@@ -630,3 +646,4 @@ if __name__ == "__main__":
         podar_retencao()  # so depois dos ensaios verdes
         podar_externo()
         print("RETENCAO OK local+externa (podada apos ensaios verdes)")
+        limpar_logs()

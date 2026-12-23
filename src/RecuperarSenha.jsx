@@ -38,7 +38,7 @@ function RecuperarSenhaConteudo() {
 
   useEffect(() => {
     const tok = lerTokenDoHash();
-    if (tok) setToken(tok);
+    if (tok) { setToken(tok); window.history.replaceState(null, "", window.location.pathname); }
     else setErro(t("recuperar.link_invalido"));
   }, [t]);
 

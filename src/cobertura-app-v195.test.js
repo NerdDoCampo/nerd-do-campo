@@ -527,7 +527,7 @@ describe("home pública (v1.95)", () => {
     mockFetch();
     const { container: c, desmontar } = await montar();
     expect(c.textContent).toContain("O que os gestores estão achando");
-    expect(c.textContent).toContain("4.4"); // (5+4+5+3+5)/5
+    expect(c.textContent).toContain("4,4"); // (5+4+5+3+5)/5 localizado pt-BR (v1.119)
     expect(c.textContent).toContain("5 avaliações");
     expect(c.textContent).toContain("Organizou nossa pelada");
     expect(c.textContent).toContain("hoje");
