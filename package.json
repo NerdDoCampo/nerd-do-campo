@@ -1,6 +1,6 @@
 {
   "name": "nerd-do-campo",
-  "version": "1.116.0",
+  "version": "1.117.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -14,7 +14,8 @@
   "scripts": {
     "start": "REACT_APP_VERSION=$npm_package_version react-scripts start",
     "build": "GENERATE_SOURCEMAP=false REACT_APP_VERSION=$npm_package_version react-scripts build",
-    "test": "react-scripts test"
+    "test": "react-scripts test",
+    "test:e2e": "playwright test"
   },
   "browserslist": {
     "production": [
@@ -29,10 +30,10 @@
   "jest": {
     "coverageThreshold": {
       "global": {
-        "statements": 92,
-        "branches": 83,
-        "functions": 91,
-        "lines": 94
+        "statements": 93,
+        "branches": 84,
+        "functions": 92,
+        "lines": 95
       },
       "./src/admin/configuracao.jsx": {
         "statements": 89,
@@ -41,21 +42,21 @@
         "lines": 90
       },
       "./src/Confirmar.jsx": {
-        "statements": 88,
-        "branches": 74,
-        "functions": 90,
-        "lines": 92
+        "statements": 93,
+        "branches": 78,
+        "functions": 92,
+        "lines": 96
       },
       "./src/Craque.jsx": {
-        "statements": 88,
-        "branches": 82,
-        "functions": 83,
-        "lines": 92
+        "statements": 90,
+        "branches": 84,
+        "functions": 88,
+        "lines": 94
       },
       "./src/Admin.jsx": {
         "statements": 85,
         "branches": 83,
-        "functions": 85,
+        "functions": 88,
         "lines": 90
       },
       "./src/admin/publico.jsx": {
@@ -67,32 +68,32 @@
       "./src/Conheca.jsx": {
         "statements": 85,
         "branches": 68,
-        "functions": 90,
+        "functions": 93,
         "lines": 87
       },
       "./src/admin/acompanhar.jsx": {
-        "statements": 73,
-        "branches": 55,
-        "functions": 63,
-        "lines": 81
+        "statements": 84,
+        "branches": 70,
+        "functions": 80,
+        "lines": 89
       },
       "./src/modalAcessivel.js": {
-        "statements": 88,
-        "branches": 85,
-        "functions": 95,
-        "lines": 86
+        "statements": 89,
+        "branches": 87,
+        "functions": 99,
+        "lines": 87
       },
       "./src/entrada.js": {
-        "statements": 95,
-        "branches": 90,
-        "functions": 95,
-        "lines": 95
+        "statements": 99,
+        "branches": 93,
+        "functions": 99,
+        "lines": 99
       },
       "./src/modalBase.jsx": {
-        "statements": 90,
-        "branches": 85,
-        "functions": 95,
-        "lines": 95
+        "statements": 94,
+        "branches": 86,
+        "functions": 99,
+        "lines": 99
       },
       "./src/Super.jsx": {
         "statements": 95,
@@ -135,10 +136,23 @@
         "branches": 76,
         "functions": 84,
         "lines": 94
+      },
+      "./src/index.js": {
+        "statements": 92,
+        "branches": 80,
+        "functions": 79,
+        "lines": 97
       }
-    }
+    },
+    "collectCoverageFrom": [
+      "src/**/*.{js,jsx}",
+      "!src/espera-teste.js"
+    ]
   },
   "overrides": {
     "websocket-driver": "0.8.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }
