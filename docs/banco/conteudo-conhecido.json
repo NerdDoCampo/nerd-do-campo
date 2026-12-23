@@ -27,6 +27,10 @@
    }
   },
   "default_acl": {
+   "postgres|(global)|f": {
+    "dev": "0358b58fba7c5f39f3a732820f35b83ead57a4c8fb83622f6aea739af74657f7",
+    "producao": "0358b58fba7c5f39f3a732820f35b83ead57a4c8fb83622f6aea739af74657f7"
+   },
    "postgres|public|S": {
     "dev": "58bd4f430acf773c1d12525c848676e204f55ac88e7a75be882e19ac7cdbdec7",
     "producao": "58bd4f430acf773c1d12525c848676e204f55ac88e7a75be882e19ac7cdbdec7"
@@ -153,9 +157,9 @@
     "repo": "c7c735ec00476a291c0c044333828093ea3ba8095c86293294fe72e62c3310a4"
    },
    "manual-super": {
-    "dev": "34fcd0490fa9b1a81767708ad9f54aea0b1dc96013590bb14f078cfcdbe45048",
-    "producao": "34fcd0490fa9b1a81767708ad9f54aea0b1dc96013590bb14f078cfcdbe45048",
-    "repo": "c931707f57bea576d535a594f0d92f5f35effc2511e4a3fc7f7bedf2c283fa8e"
+    "dev": "77144580d93724f0cfd4a15dc36488c670b5fe807b4c15d233dc16d9ec138c99",
+    "producao": "77144580d93724f0cfd4a15dc36488c670b5fe807b4c15d233dc16d9ec138c99",
+    "repo": "5a3466b3b068de0bcd6e3c347a71689dce68ce5993972550a0d7cc376f7bed84"
    },
    "notificar-solicitacao": {
     "dev": "3d92b5b4bbf52cc501376f86e49c8c86e15026e042c7c76211956f6c224d6439",
@@ -410,8 +414,8 @@
     "producao": "fe37283de6431e85e89f375c80607934a2ae8e5eda498ce3831f7e05fef66ac2"
    },
    "limpar_logs_antigos()": {
-    "dev": "f1ca1fa4e87b40972726105aca91f3650899cde01cb4d88cc8b8629cefb49021",
-    "producao": "f1ca1fa4e87b40972726105aca91f3650899cde01cb4d88cc8b8629cefb49021"
+    "dev": "5c007caedc6fa2aa7c9cefff0cfe3008d489768a0337b338f57950a97e18d16a",
+    "producao": "5c007caedc6fa2aa7c9cefff0cfe3008d489768a0337b338f57950a97e18d16a"
    },
    "link_confirmacao_resumo(p_tipo text, p_id_ref integer)": {
     "dev": "fc75fed56f91244b86bc5b693e9f09489069c912b0d15c25c3bc23a50d682914",
@@ -1196,8 +1200,8 @@
     "producao": "0a196b84b048e0e95bfaeaf24a874d7938f333b7f21b85152475562c4b7d5597"
    },
    "tabela:avaliacao": {
-    "dev": "a74b9e37ebc0dfd954c275e2e10bb74a8a172fd50d8f9b3dc30bf69eb91d6ff3",
-    "producao": "a74b9e37ebc0dfd954c275e2e10bb74a8a172fd50d8f9b3dc30bf69eb91d6ff3"
+    "dev": "d2b5b16e799c2623d4b85313203c944b2c6c56c4e5272fcea3587b9556b6d8f6",
+    "producao": "d2b5b16e799c2623d4b85313203c944b2c6c56c4e5272fcea3587b9556b6d8f6"
    },
    "tabela:avaliacao_publica": {
     "dev": "f15dfe05cb3ed61e41bda8d2aeee407805d8e29747aa4cb8605f59803a9cf2ad",
@@ -1380,8 +1384,8 @@
     "producao": "a74b9e37ebc0dfd954c275e2e10bb74a8a172fd50d8f9b3dc30bf69eb91d6ff3"
    },
    "tabela:voto_craque": {
-    "dev": "0a196b84b048e0e95bfaeaf24a874d7938f333b7f21b85152475562c4b7d5597",
-    "producao": "0a196b84b048e0e95bfaeaf24a874d7938f333b7f21b85152475562c4b7d5597"
+    "dev": "ee7ba6c5907bea0d59c19922657a6f0e54204efb732d3e7e351b1dc00ec2adb7",
+    "producao": "ee7ba6c5907bea0d59c19922657a6f0e54204efb732d3e7e351b1dc00ec2adb7"
    },
    "tabela:vw_calendario": {
     "legado_conhecido": true,
@@ -2192,8 +2196,8 @@
     "producao": "f2fde9899d322d7e4149634d8a6617cca8f39cf2974ca970ce5606d84542bf57"
    },
    "public.config_sistema.sel_config_sistema": {
-    "dev": "26bffe37aa13e47296e45671f680ab49e4a0c0ec9759a856abf865c36bdc85a7",
-    "producao": "26bffe37aa13e47296e45671f680ab49e4a0c0ec9759a856abf865c36bdc85a7"
+    "dev": "b461ae46389e2f17e551abd6e60ac22581458e5c0bef9bd26acd6a73932e86f1",
+    "producao": "b461ae46389e2f17e551abd6e60ac22581458e5c0bef9bd26acd6a73932e86f1"
    },
    "public.config_sistema.upd_time": {
     "dev": "a8412944a0d9b3eba822627fe5cdac3fbe7c9f28fc69efd68dfae3d09656dcce",
@@ -3323,8 +3327,8 @@
   },
   "views": {
    "avaliacao_publica": {
-    "dev": "0c14c2a4229f7232468581dcdab31ca8b8f2782608e245a82b08500cde5bffb8",
-    "producao": "0c14c2a4229f7232468581dcdab31ca8b8f2782608e245a82b08500cde5bffb8"
+    "dev": "83b2c940a8e09c66e354d51784d633721b4903ddb48739567c6a9fdced10fae3",
+    "producao": "83b2c940a8e09c66e354d51784d633721b4903ddb48739567c6a9fdced10fae3"
    },
    "avaliacao_resumo": {
     "dev": "b50c2c107d8f7fa9086ce36701b9762140b291e7b7027028f822ba5ae8238d54",
@@ -3335,16 +3339,16 @@
     "producao": "8b544f30e254d36cbaa46d55622a11ab989967389f97391060327fcf75027cae"
    },
    "vw_craque_ano": {
-    "dev": "03b30d4716dffd71ec629b6f9762c2e226b88e2ba0dbcfbf9f436cf28e4e831e",
-    "producao": "03b30d4716dffd71ec629b6f9762c2e226b88e2ba0dbcfbf9f436cf28e4e831e"
+    "dev": "7af92d26a103ebd30b9f93e7bb2e828d046251b67b7b3b23b6dcc5c5b8fc2b04",
+    "producao": "7af92d26a103ebd30b9f93e7bb2e828d046251b67b7b3b23b6dcc5c5b8fc2b04"
    },
    "vw_craque_ano_base": {
     "dev": "0a67616e58aeded28364704654a30a8ee75774d2b459f4e8028a3ccdd7f73d19",
     "producao": "0a67616e58aeded28364704654a30a8ee75774d2b459f4e8028a3ccdd7f73d19"
    },
    "vw_estatisticas_jogadores": {
-    "dev": "84421d2ced6d52b64767d8d4f3a2b90a0fbc57009e01248e4ee3192bead5327d",
-    "producao": "84421d2ced6d52b64767d8d4f3a2b90a0fbc57009e01248e4ee3192bead5327d"
+    "dev": "90a5d5987148fd4a803a28c5113e8ec9da6ec1c854a3ca5771a603755c25d4f7",
+    "producao": "90a5d5987148fd4a803a28c5113e8ec9da6ec1c854a3ca5771a603755c25d4f7"
    },
    "vw_estatisticas_jogadores_base": {
     "dev": "3ea75754c116077adfae1935400802819be4d3b2949b30321d353be15c681e47",
@@ -3355,8 +3359,8 @@
     "producao": "1a1f8941949d4a4d6ab638f48e58c79c18bdd9249f3f85c0a84fa01909c9c896"
    },
    "vw_gols_partida": {
-    "dev": "ab88a1b852b8dad164f374764c409a845eb6d16948a53c04464365bb0d5c7b05",
-    "producao": "ab88a1b852b8dad164f374764c409a845eb6d16948a53c04464365bb0d5c7b05"
+    "dev": "8b3530f647d1ad2016858aa0068275f7cbc334b601aeaf94ddce03f17b12081c",
+    "producao": "8b3530f647d1ad2016858aa0068275f7cbc334b601aeaf94ddce03f17b12081c"
    },
    "vw_gols_partida_base": {
     "dev": "f9106214b354646823eab2c4e2eca1ce47369ec0afe1e24e6d7d427ecee036e7",
@@ -3371,56 +3375,56 @@
     "producao": "8156ff8588afb43a6146705adc05da14bf564ec49d58939eaaa127db48ec93bf"
    },
    "vw_premiacao_lavagem": {
-    "dev": "90f8233ceac62bed1b3c9dc10fd6253e5d0f7757a97c5a1c561717a0b4e1f17f",
-    "producao": "90f8233ceac62bed1b3c9dc10fd6253e5d0f7757a97c5a1c561717a0b4e1f17f"
+    "dev": "acee9169be07c256d8bde7a539e0871f6936606527e9c48256757d4995cc017b",
+    "producao": "acee9169be07c256d8bde7a539e0871f6936606527e9c48256757d4995cc017b"
    },
    "vw_premiacao_lavagem_base": {
     "dev": "2dcd649fe68b0400524c6a8f422eb45dfc9a520db11c5ce0b870cf59ed6a5217",
     "producao": "2dcd649fe68b0400524c6a8f422eb45dfc9a520db11c5ce0b870cf59ed6a5217"
    },
    "vw_premiacao_rodizio": {
-    "dev": "98c2cd61c04fddb8eeaf5054bc81e130e5ce00f609cbb282a1d9ae52466a986f",
-    "producao": "98c2cd61c04fddb8eeaf5054bc81e130e5ce00f609cbb282a1d9ae52466a986f"
+    "dev": "1a08f22e69a4f2428acd369875bac09fdd139daeea2da9bba1deb54098418169",
+    "producao": "1a08f22e69a4f2428acd369875bac09fdd139daeea2da9bba1deb54098418169"
    },
    "vw_premiacao_rodizio_base": {
     "dev": "752111ef9e9b3144ff0c0e49b4a2dc95ab02fb795e6fa6f22c4b17a418f1f5c7",
     "producao": "752111ef9e9b3144ff0c0e49b4a2dc95ab02fb795e6fa6f22c4b17a418f1f5c7"
    },
    "vw_stats_temporada": {
-    "dev": "8c9569eaffa705dfe3e75f52561bdae9a539f76d1f22eca28fde0d80252a2a35",
-    "producao": "8c9569eaffa705dfe3e75f52561bdae9a539f76d1f22eca28fde0d80252a2a35"
+    "dev": "43c69026dbe718f0e9be96126c59e0343b5360241e18fd44b73d6499a9dfd4a7",
+    "producao": "43c69026dbe718f0e9be96126c59e0343b5360241e18fd44b73d6499a9dfd4a7"
    },
    "vw_stats_temporada_base": {
     "dev": "0e8cfda6eef7778838477e1bfabae4087b67609b8bb4e90be5624a820d4d6678",
     "producao": "0e8cfda6eef7778838477e1bfabae4087b67609b8bb4e90be5624a820d4d6678"
    },
    "vw_turma_aproveitamento": {
-    "dev": "9aed0b2f9aa3cec7d342aa2bb5a2fe80e496f2e57c5596dfe385f7382a11b550",
-    "producao": "9aed0b2f9aa3cec7d342aa2bb5a2fe80e496f2e57c5596dfe385f7382a11b550"
+    "dev": "2e8a920d676add44659ae25f4431c13d5bfc724ed1d8e0772991f7a5054e6186",
+    "producao": "2e8a920d676add44659ae25f4431c13d5bfc724ed1d8e0772991f7a5054e6186"
    },
    "vw_turma_aproveitamento_base": {
     "dev": "91be5d99393bbb593efa2668cfac4eb7ce7179d0fc1f626027a2c0b23aeddcf4",
     "producao": "91be5d99393bbb593efa2668cfac4eb7ce7179d0fc1f626027a2c0b23aeddcf4"
    },
    "vw_turma_goleadas": {
-    "dev": "ebadda8166020660c183eb88036c5bc84f212ed1e94dd32aac85e4825ed64f81",
-    "producao": "ebadda8166020660c183eb88036c5bc84f212ed1e94dd32aac85e4825ed64f81"
+    "dev": "6215e1fc5bda6cbb39537d1d21e3684d6d350130c713d11561523476ff0d39d6",
+    "producao": "6215e1fc5bda6cbb39537d1d21e3684d6d350130c713d11561523476ff0d39d6"
    },
    "vw_turma_goleadas_base": {
     "dev": "46e68b440a155df1f4f76879181b6c4d23396206758cbb3a9cf1b8a1e299dbd0",
     "producao": "46e68b440a155df1f4f76879181b6c4d23396206758cbb3a9cf1b8a1e299dbd0"
    },
    "vw_turma_jogador": {
-    "dev": "30b59d1f202f70d61e8ae0d2ccede0e3406323ab6275a9cff14807620d39967a",
-    "producao": "30b59d1f202f70d61e8ae0d2ccede0e3406323ab6275a9cff14807620d39967a"
+    "dev": "53ed7a7d72170e1aca70a294357ea5d4e76f41c802ad712022bab7c3f3a45ee7",
+    "producao": "53ed7a7d72170e1aca70a294357ea5d4e76f41c802ad712022bab7c3f3a45ee7"
    },
    "vw_turma_jogador_base": {
     "dev": "6988848a2e9f8604e56f1afedb88f95ade857bb53e164fa51bd0e90356618761",
     "producao": "6988848a2e9f8604e56f1afedb88f95ade857bb53e164fa51bd0e90356618761"
    },
    "vw_turma_lavagens": {
-    "dev": "74a9f76bac085d38a0bdf2e9e89298f2e8e185951d8bb3f8f2022adedc8ab879",
-    "producao": "74a9f76bac085d38a0bdf2e9e89298f2e8e185951d8bb3f8f2022adedc8ab879"
+    "dev": "a3b14a562095d0c3c088fb6a4b2cf8b5b3b385c7e483ba03996f040e5ad3884e",
+    "producao": "a3b14a562095d0c3c088fb6a4b2cf8b5b3b385c7e483ba03996f040e5ad3884e"
    },
    "vw_turma_lavagens_base": {
     "dev": "c5b92482f829961126a88322d673e094fd7b4716f06f3093e863d22a68a87c0a",
