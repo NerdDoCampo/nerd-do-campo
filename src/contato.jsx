@@ -123,15 +123,15 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
         <div style={{ fontSize: 13, color: C.dim, lineHeight: 1.5, marginBottom: 14 }}>
           {t("contato.email_desc")}
         </div>
-        <label htmlFor={campoId} style={{ display: "block", fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, marginBottom: 6 }}>
+        <label htmlFor={campoId} style={{ display: "block", fontSize: 12, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, marginBottom: 6 }}>
           {t("contato.email_mensagem")}
         </label>
         <textarea id={campoId} value={mensagem} maxLength={1000} rows={5} disabled={enviando}
           onChange={(e) => setMensagem(e.target.value)}
           style={{ width: "100%", boxSizing: "border-box", background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 12px", color: C.cream, fontFamily: "inherit", fontSize: 14, lineHeight: 1.5, resize: "vertical" }} />
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 6, minHeight: 18 }}>
-          <span role={erroLocal ? "alert" : undefined} style={{ fontSize: 12, color: "#FF9E94" }}>{erroLocal}</span>
-          <span style={{ fontSize: 12, color: C.dim, flexShrink: 0 }}>{mensagem.trim().length}/1000</span>
+          <span role={erroLocal ? "alert" : undefined} style={{ fontSize: 13, color: "#FF9E94" }}>{erroLocal}</span>
+          <span style={{ fontSize: 13, color: C.dim, flexShrink: 0 }}>{mensagem.trim().length}/1000</span>
         </div>
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap", marginTop: 12 }}>
           <button type="button" onClick={onFechar} disabled={enviando}

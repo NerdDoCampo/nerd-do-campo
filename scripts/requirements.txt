@@ -1,0 +1,26 @@
+# Dependencias Python SO do CI (v1.112, auditoria v1.110 cruzamento B3):
+# pglast faz o parse dos SQL versionados no job testes-e-build.
+# Hashes de todos os wheels manylinux (x86_64/aarch64, cp39-cp315) da
+# versao pinada: pip install --require-hashes recusa arquivo fora da
+# lista. Ao atualizar a versao, regerar os hashes do PyPI (JSON da
+# release) -- o Dependabot (pip, /scripts) avisa de versao nova, mas
+# conferir se o PR dele trouxe os hashes novos antes de mergear.
+pglast==7.25 \
+    --hash=sha256:031b9efe2c7ee59f35adee79798bd27e20317e61dfa4af4b1461b499ae364659 \
+    --hash=sha256:0c088510ef9ce0a87a278a39c6f45512263c65aaf7f4fedc7d717c6c382537e6 \
+    --hash=sha256:1319af03da72d9d6362e0d06fc39e8022bdeccd4c778a56d0a67bf5747dc1b2f \
+    --hash=sha256:27f0e8633879cc41bf99fde4a40ebe003564b16ab5aa57fd8945ae056affe600 \
+    --hash=sha256:307fd97299ccd11f38aab4839cc04281fae923c31e3bc322fbc54b4b1c48f186 \
+    --hash=sha256:424312a94cd3b5e1b079177aa47a9ea3d1b5f321c76dd75e10794df8b3729323 \
+    --hash=sha256:5f238eb3e9808d1b919ad3673ad66ef25299a84f908e19a8b33d0d861163e83d \
+    --hash=sha256:61667f432802c0f383182d29f888e4169ef43debcf39ae3c555e34bfd188a265 \
+    --hash=sha256:854f8d13a97e5beea45dcb601044948a4fbde14a15409a214682548d73d90970 \
+    --hash=sha256:895cce544ac7f6d196b84515f294cf0d88abdc5cea797c667610435afec50f58 \
+    --hash=sha256:9d0d5c9a1fe71fe52a3c779df26cb5b591c203a91c7ad4b4000b64531f1b1ca1 \
+    --hash=sha256:a9d9832e1c1a84e2017941d19087e4a83c97f4cc3bba3acdcfef98e70a0e05ce \
+    --hash=sha256:b63cb1eb1fcf9291f107523e15d0077e2cfbc346aa803418d54b9f1f3ec6bbee \
+    --hash=sha256:bdad65ab3795eda533adeb7607b79429f2caf1c8ce0a62450586e336e63f2775 \
+    --hash=sha256:d7cb0eab24d3db384b16d26c52c851d04134df5524fa8cdf9db6d21c324f2af0 \
+    --hash=sha256:de8e53419ca622964f822e309ce277e558afef48d9bec8fa162cbcf945c06dcb \
+    --hash=sha256:e48b7c7b6a54dfe238a0bb22cd343cf0822dfaf2eafafcc150bb1013ab2f98a1 \
+    --hash=sha256:f46c58d9b19aa31d6b6aa30ad1d70a8199b141f36d837308649f008d7cec3ff0

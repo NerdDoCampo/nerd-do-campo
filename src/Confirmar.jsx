@@ -148,7 +148,7 @@ function ConfirmarInner() {
 
         {/* Informações do que se está confirmando */}
         <div style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:10, padding:"14px 16px", marginBottom:18 }}>
-          <div style={{ display:"inline-block", fontSize:11, fontWeight:800, color:"#0B3D2E", background:C.gold, borderRadius:6, padding:"2px 10px", textTransform:"uppercase", letterSpacing:"0.04em", marginBottom:8 }}>{tipoLabel}</div>
+          <div style={{ display:"inline-block", fontSize:12, fontWeight:800, color:"#0B3D2E", background:C.gold, borderRadius:6, padding:"2px 10px", textTransform:"uppercase", letterSpacing:"0.04em", marginBottom:8 }}>{tipoLabel}</div>
           {tituloFmt && <div style={{ fontSize:17, fontWeight:800, color:C.cream, marginBottom:2 }}>{tituloFmt}</div>}
           {info.nome_time && <div style={{ fontSize:13, color:C.dim, marginBottom:8 }}>{info.nome_time}</div>}
           <div style={{ display:"flex", flexDirection:"column", gap:4, fontSize:13.5 }}>
@@ -171,7 +171,7 @@ function ConfirmarInner() {
                 <button key={j.id_jogador} onClick={() => { setEscolhido({ id_jogador:j.id_jogador }); setStatus(conf?.status||""); setObs(conf?.observacao||""); }}
                   style={{ display:"flex", alignItems:"center", gap:10, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px 14px", color:C.cream, fontSize:15, fontFamily:"inherit", cursor:"pointer", textAlign:"left" }}>
                   <span style={{ fontWeight:700, flex:1 }}>{j.apelido || j.nome}</span>
-                  {conf && <span style={{ fontSize:12, color:STATUS_CFG[conf.status]?.cor }}>{STATUS_CFG[conf.status]?.emoji} {STATUS_CFG[conf.status] ? t(STATUS_CFG[conf.status].chave) : ""}</span>}
+                  {conf && <span style={{ fontSize:13, color:STATUS_CFG[conf.status]?.cor }}>{STATUS_CFG[conf.status]?.emoji} {STATUS_CFG[conf.status] ? t(STATUS_CFG[conf.status].chave) : ""}</span>}
                 </button>
               );
             })}
@@ -212,13 +212,13 @@ function ConfirmarInner() {
         {/* Lista pública de quem vai */}
         {(dados?.confirmacoes||[]).length > 0 && (
           <div style={{ marginTop:22, borderTop:`1px solid ${C.border}`, paddingTop:16 }}>
-            <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginBottom:10 }}>{t("confirmar.quem_respondeu")}</div>
+            <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginBottom:10 }}>{t("confirmar.quem_respondeu")}</div>
             {["vou","talvez","nao_vou"].map(st => {
               const grupo = (dados.confirmacoes||[]).filter(c => c.status===st);
               if (grupo.length===0) return null;
               return (
                 <div key={st} style={{ marginBottom:10 }}>
-                  <div style={{ fontSize:12, color:STATUS_CFG[st].cor, fontWeight:700, marginBottom:4 }}>{STATUS_CFG[st].emoji} {t(STATUS_CFG[st].chave)} ({grupo.length})</div>
+                  <div style={{ fontSize:13, color:STATUS_CFG[st].cor, fontWeight:700, marginBottom:4 }}>{STATUS_CFG[st].emoji} {t(STATUS_CFG[st].chave)} ({grupo.length})</div>
                   <div style={{ fontSize:13, color:C.cream, lineHeight:1.6 }}>
                     {grupo.map((c,i) => {
                       const nome = c.id_jogador ? (jogadores.find(j=>j.id_jogador===c.id_jogador)?.apelido || jogadores.find(j=>j.id_jogador===c.id_jogador)?.nome || t("confirmar.jogador")) : (c.nome_convidado + t("confirmar.convidado_sufixo"));

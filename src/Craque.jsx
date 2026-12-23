@@ -109,8 +109,8 @@ function CraqueInner() {
               {craque.camisa != null && <div style={{ fontSize: 13, color: C.dim }}>{t("craque.camisa", { n: craque.camisa })}</div>}
             </>
           ) : <div style={{ color: C.dim }}>{t("craque.definido_time")}</div>}
-          <div style={{ fontSize: 12, color: C.dim, marginTop: 14, borderTop: `1px solid ${C.border}`, paddingTop: 14 }}>{jogo.titulo} {dataFmt && `· ${dataFmt}`}</div>
-          <div style={{ fontSize: 12, color: C.gold, marginTop: 8, fontWeight: 700 }}>{t("craque.encerrada")}</div>
+          <div style={{ fontSize: 13, color: C.dim, marginTop: 14, borderTop: `1px solid ${C.border}`, paddingTop: 14 }}>{jogo.titulo} {dataFmt && `· ${dataFmt}`}</div>
+          <div style={{ fontSize: 13, color: C.gold, marginTop: 8, fontWeight: 700 }}>{t("craque.encerrada")}</div>
         </div>
       </main>
     );
@@ -162,7 +162,7 @@ function CraqueInner() {
                       ? <img src={j.foto_url} alt="" style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} onError={e => { e.currentTarget.style.display = "none"; }} />
                       : <span style={{ width: 34, height: 34, borderRadius: "50%", background: "#245038", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 13, flexShrink: 0 }}>{iniciais(j)}</span>}
                     <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{j.apelido || j.nome}{souEu ? t("craque.voce") : ""}</span>
-                    {j.camisa != null && <span style={{ fontSize: 12, color: C.gold, fontWeight: 800 }}>#{j.camisa}</span>}
+                    {j.camisa != null && <span style={{ fontSize: 13, color: C.gold, fontWeight: 800 }}>#{j.camisa}</span>}
                   </button>
                 );
               })}

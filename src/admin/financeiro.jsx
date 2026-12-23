@@ -50,15 +50,15 @@ export function CrudTiposMov({ idTime, show, readOnly }) {
           {lista.map((item,i) => (
             <tr key={item.id_tipo_movimento} style={{ background:i%2===0?C.surface:C.bg, opacity: item.status==="Inativo"?0.5:1 }}>
               <td style={{ padding:"10px 16px", fontWeight:600, color:C.cream }}>
-                {nomeTipoMovExibicao(tr, item.descricao)} {item.status==="Inativo" && <span style={{ fontSize:11, color:C.dim }}>{tr("tiposmov.inativo_tag")}</span>}
+                {nomeTipoMovExibicao(tr, item.descricao)} {item.status==="Inativo" && <span style={{ fontSize:12, color:C.dim }}>{tr("tiposmov.inativo_tag")}</span>}
               </td>
               <td style={{ padding:"10px 16px", textAlign:"right", display:"flex", gap:6, justifyContent:"flex-end" }}>
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }} onClick={()=>abrirEditar(item)}>{tr("comum.editar")}</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px", color: item.status==="Ativo"?C.loss:C.win }} onClick={()=>alternarStatus(item)}>{item.status==="Ativo"?tr("comum.inativar"):tr("comum.ativar")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"4px 10px" }} onClick={()=>abrirEditar(item)}>{tr("comum.editar")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"4px 10px", color: item.status==="Ativo"?C.loss:C.win }} onClick={()=>alternarStatus(item)}>{item.status==="Ativo"?tr("comum.inativar"):tr("comum.ativar")}</Btn>}
               </td>
             </tr>
           ))}
-          {lista.length===0 && <tr><td style={{ padding:16, color:C.dim, fontSize:12 }}>{tr("tiposmov.nenhum")}</td></tr>}
+          {lista.length===0 && <tr><td style={{ padding:16, color:C.dim, fontSize:13 }}>{tr("tiposmov.nenhum")}</td></tr>}
         </tbody>
       </table></div>
     </Card>
@@ -269,16 +269,16 @@ export function CrudCaixa({ idTime, show, readOnly }) {
       <style>
         body{font-family:Arial,sans-serif;color:#222;padding:24px;}
         h1{color:#0B3D2E;font-size:20px;margin:0;}
-        .sub{color:#777;font-size:12px;margin:4px 0 16px;}
+        .sub{color:#777;font-size:13px;margin:4px 0 16px;}
         .resumo{display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap;}
         .box{border:1px solid #ccc;border-radius:8px;padding:10px 16px;}
         .box b{display:block;font-size:16px;}
-        .box span{font-size:11px;color:#777;text-transform:uppercase;}
-        table{width:100%;border-collapse:collapse;font-size:11px;}
+        .box span{font-size:12px;color:#777;text-transform:uppercase;}
+        table{width:100%;border-collapse:collapse;font-size:12px;}
         th{background:#0B3D2E;color:#fff;padding:6px 8px;text-align:left;}
         td{padding:5px 8px;border-bottom:1px solid #eee;}
         tr:nth-child(even) td{background:#f7f7f5;}
-        .assinatura{margin-top:24px;text-align:center;color:#E8A020;font-size:11px;}
+        .assinatura{margin-top:24px;text-align:center;color:#E8A020;font-size:12px;}
       </style></head><body>
       <h1>⚽ ${escHtml(tr("caixa.extrato_titulo"))} — ${escHtml(timeData?.[0]?.nome || "")}</h1>
       <div class="sub">${escHtml(periodo)} · ${escHtml(tr("caixa.gerado_em", { data: new Date().toLocaleDateString(localeAtual(idioma)) }))}</div>
@@ -344,14 +344,14 @@ export function CrudCaixa({ idTime, show, readOnly }) {
         ].map(c => (
           <div key={c.label} style={{ flex:1, minWidth:140, background: c.destaque?C.gold+"11":C.surface,
             border:`1px solid ${c.destaque?C.gold:C.border}`, borderRadius:12, padding:"16px 20px" }}>
-            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:4 }}>{c.label}</div>
+            <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:4 }}>{c.label}</div>
             <div style={{ fontSize:20, fontWeight:800, color:c.cor }}>{fm(c.valor)}</div>
-            {c.sub && <div style={{ fontSize:11, color:C.dim, marginTop:2 }}>{c.sub}</div>}
+            {c.sub && <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{c.sub}</div>}
           </div>
         ))}
       </div>
       {resumo.qtdFuturos > 0 && (
-        <div style={{ fontSize:12, color:C.gold, background:C.gold+"14", border:`1px solid ${C.gold}44`, borderRadius:8, padding:"8px 12px" }}>
+        <div style={{ fontSize:13, color:C.gold, background:C.gold+"14", border:`1px solid ${C.gold}44`, borderRadius:8, padding:"8px 12px" }}>
           {tr("caixa.futuro_aviso", { n: resumo.qtdFuturos, valor: fm(resumo.previstoLiquido), projetado: fm(resumo.saldoProjetado) })}
         </div>
       )}
@@ -362,28 +362,28 @@ export function CrudCaixa({ idTime, show, readOnly }) {
           <button key={k} onClick={()=>setFiltroOrigem(k)}
             style={{ background: filtroOrigem===k?C.gold:C.surface, color: filtroOrigem===k?"#0B3D2E":C.dim,
               border:`1px solid ${filtroOrigem===k?C.gold:C.border}`, borderRadius:8, padding:"6px 14px",
-              fontFamily:"inherit", fontWeight:700, fontSize:11, cursor:"pointer", textTransform:"uppercase" }}>{l}</button>
+              fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>{l}</button>
         ))}
       </div>
 
       {/* Filtros temporada + datas + exportação — recolhíveis, com contador de filtros ativos */}
       <Card style={{ padding:"14px 16px" }}>
         <details open={typeof window !== "undefined" && window.innerWidth > 768}>
-        <summary style={{ cursor:"pointer", fontSize:12, color:C.gold, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", listStyle:"none", display:"flex", alignItems:"center", gap:8 }}>
+        <summary style={{ cursor:"pointer", fontSize:13, color:C.gold, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", listStyle:"none", display:"flex", alignItems:"center", gap:8 }}>
           {tr("caixa.filtros_exportacao")}
           {(() => { const n = [filtroTemporada!=="todas", filtroNatureza!=="todas", filtroTipo!=="todos", !!dataDe, !!dataAte, !!buscaObs.trim()].filter(Boolean).length;
-            return n > 0 ? <span style={{ background:C.gold, color:"#0B3D2E", borderRadius:10, padding:"1px 8px", fontSize:11 }}>{tr(n===1 ? "caixa.filtros_ativos_sing" : "caixa.filtros_ativos_plur", { n })}</span> : null; })()}
-          <span style={{ marginLeft:"auto", color:C.dim, fontSize:11, textTransform:"none", fontWeight:400 }}>{tr("caixa.toque_abrir_fechar")}</span>
+            return n > 0 ? <span style={{ background:C.gold, color:"#0B3D2E", borderRadius:10, padding:"1px 8px", fontSize:12 }}>{tr(n===1 ? "caixa.filtros_ativos_sing" : "caixa.filtros_ativos_plur", { n })}</span> : null; })()}
+          <span style={{ marginLeft:"auto", color:C.dim, fontSize:12, textTransform:"none", fontWeight:400 }}>{tr("caixa.toque_abrir_fechar")}</span>
         </summary>
         <div style={{ marginBottom:12, marginTop:12 }}>
-          <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.buscar_obs")}</div>
+          <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.buscar_obs")}</div>
           <input type="text" value={buscaObs} onChange={e=>setBuscaObs(e.target.value)}
             placeholder={tr("caixa.buscar_obs_ph")} aria-label={tr("caixa.buscar_obs")}
             style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"9px 12px" }}/>
         </div>
         <div style={{ display:"flex", gap:12, flexWrap:"wrap", alignItems:"flex-end" }}>
           <div style={{ minWidth:130 }}>
-            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.receita_despesa")}</div>
+            <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.receita_despesa")}</div>
             <select value={filtroNatureza} aria-label={tr("caixa.receita_despesa")} onChange={e=>{ setFiltroNatureza(e.target.value); setFiltroTipo("todos"); }}
               style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}>
               <option value="todas">{tr("caixa.ambos")}</option>
@@ -392,7 +392,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
             </select>
           </div>
           <div style={{ minWidth:170 }}>
-            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.tipo_movimento")}</div>
+            <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.tipo_movimento")}</div>
             <select value={filtroTipo} aria-label={tr("caixa.tipo_movimento")} onChange={e=>setFiltroTipo(e.target.value)}
               style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}>
               <option value="todos">{tr("caixa.todos_tipos")}</option>
@@ -400,7 +400,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
             </select>
           </div>
           <div style={{ minWidth:160 }}>
-            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.temporada_eventos")}</div>
+            <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.temporada_eventos")}</div>
             <select value={filtroTemporada} aria-label={tr("caixa.temporada_eventos")} onChange={e=>setFiltroTemporada(e.target.value)}
               style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}>
               <option value="todas">{tr("comum.todas")}</option>
@@ -408,24 +408,24 @@ export function CrudCaixa({ idTime, show, readOnly }) {
             </select>
           </div>
           <div>
-            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.de")}</div>
+            <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.de")}</div>
             <input type="date" lang={localeAtual(idioma)} title={tr("comum.mostrar_seletor_datas")} aria-label={`${tr("caixa.de")} (${tr("comum.data_dia_mes_ano")})`} value={dataDe} onChange={e=>setDataDe(e.target.value)}
               style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}/>
           </div>
           <div>
-            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.ate")}</div>
+            <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>{tr("caixa.ate")}</div>
             <input type="date" lang={localeAtual(idioma)} title={tr("comum.mostrar_seletor_datas")} aria-label={`${tr("caixa.ate")} (${tr("comum.data_dia_mes_ano")})`} value={dataAte} onChange={e=>setDataAte(e.target.value)}
               style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"8px 10px" }}/>
           </div>
           {(filtroTemporada!=="todas"||dataDe||dataAte||filtroNatureza!=="todas"||filtroTipo!=="todos"||buscaObs) && (
-            <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }}
+            <Btn variant="secondary" style={{ fontSize:12, padding:"8px 12px" }}
               onClick={()=>{ setFiltroTemporada("todas"); setDataDe(""); setDataAte(""); setFiltroNatureza("todas"); setFiltroTipo("todos"); setBuscaObs(""); }}>{tr("comum.limpar")}</Btn>
           )}
           <div style={{ flex:1 }}/>
           <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
-            <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarExcel}>📊 Excel</Btn>
-            <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarCSV}>📄 CSV</Btn>
-            <Btn variant="secondary" style={{ fontSize:11, padding:"8px 12px" }} onClick={exportarPDF}>{tr("comum.imprimir_pdf")}</Btn>
+            <Btn variant="secondary" style={{ fontSize:12, padding:"8px 12px" }} onClick={exportarExcel}>📊 Excel</Btn>
+            <Btn variant="secondary" style={{ fontSize:12, padding:"8px 12px" }} onClick={exportarCSV}>📄 CSV</Btn>
+            <Btn variant="secondary" style={{ fontSize:12, padding:"8px 12px" }} onClick={exportarPDF}>{tr("comum.imprimir_pdf")}</Btn>
           </div>
         </div>
         </details>
@@ -435,8 +435,8 @@ export function CrudCaixa({ idTime, show, readOnly }) {
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
           <span style={{ fontSize:14, fontWeight:700, color:C.cream }}>{tr("caixa.extrato_movimentos")}</span>
-          {!readOnly && <Btn style={{fontSize:11,padding:"6px 12px"}} onClick={()=>{setFormManual({natureza:"despesa",valor:"",data_movimento:hojeLocalYMD(),observacao:"",id_tipo_movimento:""});setErroManual("");setModalManual("novo");}}>{tr("caixa.lancamento_manual_btn")}</Btn>}
-          <span style={{ fontSize:12, color:C.dim }}>
+          {!readOnly && <Btn style={{fontSize:12,padding:"6px 12px"}} onClick={()=>{setFormManual({natureza:"despesa",valor:"",data_movimento:hojeLocalYMD(),observacao:"",id_tipo_movimento:""});setErroManual("");setModalManual("novo");}}>{tr("caixa.lancamento_manual_btn")}</Btn>}
+          <span style={{ fontSize:13, color:C.dim }}>
             {filtrados.length} {tr("caixa.mov_abrev")} ·
             <span style={{ color:C.win }}> +{fm(filtrados.filter(m=>m.natureza==="receita").reduce((s,m)=>s+Number(m.valor||0),0))}</span> ·
             <span style={{ color:C.loss }}> −{fm(filtrados.filter(m=>m.natureza==="despesa").reduce((s,m)=>s+Number(m.valor||0),0))}</span>
@@ -446,24 +446,24 @@ export function CrudCaixa({ idTime, show, readOnly }) {
           <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {[tr("comum.data"),tr("comum.descricao"),tr("comum.origem"),tr("comum.valor"), temFiltro?tr("caixa.acum_selecao"):tr("comum.saldo"),tr("comum.obs_curta"),tr("comum.lancado_por"),""].map(h=>(
-                <th key={h} className={(h===tr("comum.obs_curta")||h===tr("comum.lancado_por"))?"col-ocultar-mobile":undefined} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>
+                <th key={h} className={(h===tr("comum.obs_curta")||h===tr("comum.lancado_por"))?"col-ocultar-mobile":undefined} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>
               ))}
             </tr></thead>
             <tbody>
               {extrato.map((m,i) => (
                 <tr key={m.id_movimento} style={{ background:i%2===0?C.surface:C.bg }}>
-                  <td data-label={tr("comum.data")} style={{ padding:"10px 14px", color:C.dim, fontSize:12, whiteSpace:"nowrap" }}>{new Date(m.data_movimento+"T12:00:00").toLocaleDateString(localeAtual(idioma))}{String(m.data_movimento).slice(0,10) > hoje && <span style={{ marginLeft:6, fontSize:11, fontWeight:700, color:C.gold, border:`1px solid ${C.gold}66`, borderRadius:5, padding:"1px 5px", textTransform:"uppercase" }}>{tr("caixa.previsto_tag")}</span>}</td>
+                  <td data-label={tr("comum.data")} style={{ padding:"10px 14px", color:C.dim, fontSize:13, whiteSpace:"nowrap" }}>{new Date(m.data_movimento+"T12:00:00").toLocaleDateString(localeAtual(idioma))}{String(m.data_movimento).slice(0,10) > hoje && <span style={{ marginLeft:6, fontSize:12, fontWeight:700, color:C.gold, border:`1px solid ${C.gold}66`, borderRadius:5, padding:"1px 5px", textTransform:"uppercase" }}>{tr("caixa.previsto_tag")}</span>}</td>
                   <td className="td-titulo" style={{ padding:"10px 14px", color:C.cream, fontWeight:700 }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao) || "—"}</td>
-                  <td data-label={tr("comum.origem")} style={{ padding:"10px 14px", color:C.dim, fontSize:12 }}>{origemLabel(m)}</td>
+                  <td data-label={tr("comum.origem")} style={{ padding:"10px 14px", color:C.dim, fontSize:13 }}>{origemLabel(m)}</td>
                   <td data-label={tr("comum.valor")} style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.natureza==="receita"?C.win:C.loss }}>
                     {m.natureza==="receita"?"+":"−"} {fm(m.valor)}
                   </td>
                   <td data-label={temFiltro?tr("caixa.acum_selecao"):tr("comum.saldo")} style={{ padding:"10px 14px", fontWeight:700, whiteSpace:"nowrap", color: m.saldoAcc>=0?C.cream:C.loss }}>{fm(m.saldoAcc)}</td>
-                  <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, maxWidth:160 }}>{m.observacao || "—"}</td>
-                  <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:11, whiteSpace:"nowrap" }}>{m.registrado_por || "—"}</td>
+                  <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:12, maxWidth:160 }}>{m.observacao || "—"}</td>
+                  <td className="col-ocultar-mobile" style={{ padding:"10px 14px", color:C.dim, fontSize:12, whiteSpace:"nowrap" }}>{m.registrado_por || "—"}</td>
                   <td className="td-acoes" style={{ padding:"10px 14px", whiteSpace:"nowrap" }}>{!readOnly && m.origem==="manual" && (<>
-                    <Btn variant="secondary" style={{fontSize:11,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setErroManual("");setModalManual("editar");}}>{tr("comum.editar")}</Btn>{" "}
-                    <Btn variant="secondary" style={{fontSize:11,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(tr("caixa.excluir_manual_confirma"), { perigoso:true, textoOk:tr("comum.excluir") })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), tr("caixa.nao_excluido")); show(tr("caixa.excluido")); reload(); }catch(e){ show(erroCaixaAmigavel(e, tr),"error"); } }}>{tr("comum.excluir")}</Btn>
+                    <Btn variant="secondary" style={{fontSize:12,padding:"3px 8px"}} onClick={()=>{setFormManual({...m,data_movimento:String(m.data_movimento).slice(0,10)});setErroManual("");setModalManual("editar");}}>{tr("comum.editar")}</Btn>{" "}
+                    <Btn variant="secondary" style={{fontSize:12,padding:"3px 8px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(tr("caixa.excluir_manual_confirma"), { perigoso:true, textoOk:tr("comum.excluir") })))return; try{ exigirLinhas(await api.delete(`movimento_caixa?id_movimento=eq.${m.id_movimento}`, { prefer:"return=representation" }), tr("caixa.nao_excluido")); show(tr("caixa.excluido")); reload(); }catch(e){ show(erroCaixaAmigavel(e, tr),"error"); } }}>{tr("comum.excluir")}</Btn>
                   </>)}</td>
                 </tr>
               ))}
@@ -485,7 +485,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
               <Input label={tr("comum.data")} type="date" value={formManual.data_movimento||""} onChange={e=>setFormManual(f=>({...f,data_movimento:e.target.value}))}/>
             </div>
             <Input label={tr("comum.observacao")} value={formManual.observacao||""} onChange={e=>setFormManual(f=>({...f,observacao:e.target.value}))}/>
-            {(tiposManual||[]).length === 0 && <div role="alert" style={{fontSize:12,color:C.gold,background:C.gold+"18",border:`1px solid ${C.gold}55`,borderRadius:8,padding:"8px 10px"}}>{tr("caixa.sem_tipo_ativo")}</div>}
+            {(tiposManual||[]).length === 0 && <div role="alert" style={{fontSize:13,color:C.gold,background:C.gold+"18",border:`1px solid ${C.gold}55`,borderRadius:8,padding:"8px 10px"}}>{tr("caixa.sem_tipo_ativo")}</div>}
             {erroManual && <div role="alert" style={{fontSize:13,color:C.loss,background:C.loss+"18",border:`1px solid ${C.loss}55`,borderRadius:8,padding:"8px 10px"}}>❌ {erroManual}</div>}
             <div style={{display:"flex",justifyContent:"flex-end",gap:8}}>
               <Btn variant="secondary" onClick={()=>setModalManual(null)}>{tr("comum.cancelar")}</Btn>
@@ -495,11 +495,11 @@ export function CrudCaixa({ idTime, show, readOnly }) {
         </Modal>
       )}
       {temFiltro && (
-        <div style={{ fontSize:11, color:C.gold, fontStyle:"italic" }}>
+        <div style={{ fontSize:12, color:C.gold, fontStyle:"italic" }}>
           {tr("caixa.filtro_acum_aviso")}
         </div>
       )}
-      <div style={{ fontSize:11, color:C.dim, fontStyle:"italic" }}>
+      <div style={{ fontSize:12, color:C.dim, fontStyle:"italic" }}>
         {tr("caixa.dica_origens")}
       </div>
     </div>
@@ -534,7 +534,7 @@ export function GraficoMensal({ porMes, maxMes, fm, fmtMesAno, tr }) {
             <span title={tr("relfin.receita_tooltip", { valor: fm(v.rec) })} style={{ width:14, height:`${Math.max(2,(v.rec/maxMes)*140)}px`, background:C.win, borderRadius:"3px 3px 0 0" }}/>
             <span title={tr("relfin.despesa_tooltip", { valor: fm(v.desp) })} style={{ width:14, height:`${Math.max(2,(v.desp/maxMes)*140)}px`, background:C.loss, borderRadius:"3px 3px 0 0" }}/>
           </span>
-          <span style={{ fontSize:11, color:C.dim }} className="txt-dim">{fmtMesAno(ma)}</span>
+          <span style={{ fontSize:12, color:C.dim }} className="txt-dim">{fmtMesAno(ma)}</span>
         </button>
       ))}
     </div>
@@ -546,7 +546,7 @@ export function GraficoMensal({ porMes, maxMes, fm, fmtMesAno, tr }) {
       </div>
     )}
     <button type="button" className="no-print" aria-expanded={verValores} onClick={() => setVerValores(v => !v)}
-      style={{ marginTop:10, background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontWeight:700, fontSize:12, padding:"8px 14px", minHeight:44, cursor:"pointer" }}>
+      style={{ marginTop:10, background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontWeight:700, fontSize:13, padding:"8px 14px", minHeight:44, cursor:"pointer" }}>
       {tr(verValores ? "relfin.ocultar_valores" : "relfin.ver_valores")}
     </button>
     <table className={verValores ? "grafico-valores" : "sr-only grafico-valores"}
@@ -742,25 +742,25 @@ export function RelatorioFinanceiro({ idTime, show }) {
       {/* 1) RESUMO */}
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))", gap:12, marginBottom:16 }}>
         <Card style={{ padding:18 }} className="card-rel">
-          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.saldo_abertura")}</div>
+          <div style={{ fontSize:13, color:C.dim }} className="txt-dim">{tr("relfin.saldo_abertura")}</div>
           <div style={{ fontSize:22, fontWeight:800, color:C.cream }} className="txt-claro">{fm(resumoPer.abertura)}</div>
         </Card>
         <Card style={{ padding:18 }} className="card-rel">
-          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.entradas")}</div>
+          <div style={{ fontSize:13, color:C.dim }} className="txt-dim">{tr("relfin.entradas")}</div>
           <div style={{ fontSize:22, fontWeight:800, color:C.win }}>{fm(totalRec)}</div>
         </Card>
         <Card style={{ padding:18 }} className="card-rel">
-          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.saidas")}</div>
+          <div style={{ fontSize:13, color:C.dim }} className="txt-dim">{tr("relfin.saidas")}</div>
           <div style={{ fontSize:22, fontWeight:800, color:C.loss }}>{fm(totalDesp)}</div>
         </Card>
         <Card style={{ padding:18 }} className="card-rel">
-          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.saldo_fechamento")}</div>
+          <div style={{ fontSize:13, color:C.dim }} className="txt-dim">{tr("relfin.saldo_fechamento")}</div>
           <div style={{ fontSize:22, fontWeight:800, color: resumoPer.fechamento>=0?C.win:C.loss }}>{fm(resumoPer.fechamento)}</div>
-          <div style={{ fontSize:11, color:C.dim }} className="txt-dim">{tr("relfin.saldo_periodo")}: {fm(saldoPeriodo)}</div>
+          <div style={{ fontSize:12, color:C.dim }} className="txt-dim">{tr("relfin.saldo_periodo")}: {fm(saldoPeriodo)}</div>
         </Card>
       </div>
       {futurosPeriodo.length > 0 && (
-        <div style={{ fontSize:12, color:C.gold, background:C.gold+"14", border:`1px solid ${C.gold}44`, borderRadius:8, padding:"8px 12px", marginBottom:16 }}>
+        <div style={{ fontSize:13, color:C.gold, background:C.gold+"14", border:`1px solid ${C.gold}44`, borderRadius:8, padding:"8px 12px", marginBottom:16 }}>
           {tr("relfin.futuro_aviso", { valor: fm(previstoPeriodo), atual: fm(saldoAtualHoje) })}
         </div>
       )}
@@ -771,7 +771,7 @@ export function RelatorioFinanceiro({ idTime, show }) {
         {porMes.length === 0 ? <div style={{ color:C.dim, fontSize:13 }}>{tr("relfin.sem_lancamentos")}</div> : (
           <GraficoMensal porMes={porMes} maxMes={maxMes} fm={fm} fmtMesAno={fmtMesAno} tr={tr} />
         )}
-        <div style={{ display:"flex", gap:16, marginTop:10, fontSize:11, color:C.dim }} className="txt-dim">
+        <div style={{ display:"flex", gap:16, marginTop:10, fontSize:12, color:C.dim }} className="txt-dim">
           <span><span style={{ display:"inline-block", width:10, height:10, background:C.win, borderRadius:2, marginRight:5 }}/>{tr("comum.receitas")}</span>
           <span><span style={{ display:"inline-block", width:10, height:10, background:C.loss, borderRadius:2, marginRight:5 }}/>{tr("comum.despesas")}</span>
         </div>

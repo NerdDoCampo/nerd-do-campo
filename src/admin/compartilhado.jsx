@@ -6,7 +6,7 @@ import { useModalAcessivel } from "../modalAcessivel";
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.111.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.112.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -627,8 +627,8 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-      {label && <label style={{ fontSize:11, color:"#A8C3B2", textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{label}</label>}
-      {erro && <div role="alert" style={{ fontSize:12, color:"#FF9E94", background:"#FF9E9418", border:"1px solid #FF9E9455", borderRadius:8, padding:"7px 10px" }}>⚠️ {erro}</div>}
+      {label && <label style={{ fontSize:12, color:"#A8C3B2", textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{label}</label>}
+      {erro && <div role="alert" style={{ fontSize:13, color:"#FF9E94", background:"#FF9E9418", border:"1px solid #FF9E9455", borderRadius:8, padding:"7px 10px" }}>⚠️ {erro}</div>}
       <div style={{ display:"flex", alignItems:"center", gap:12 }}>
         {value ? (
           <img src={value} alt="" style={{ width:64, height:64, borderRadius:8, objectFit:"cover", border:"2px solid #1F5C3E" }}/>
@@ -637,12 +637,12 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
         )}
         {!readOnly && <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
           <button onClick={() => inputRef.current?.click()} disabled={uploading}
-            style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:uploading?"not-allowed":"pointer", textTransform:"uppercase" }}>
+            style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:uploading?"not-allowed":"pointer", textTransform:"uppercase" }}>
             {uploading ? t("comum.enviando") : value ? t("comum.trocar_imagem") : t("comum.escolher_imagem")}
           </button>
           {value && (
             <button onClick={() => { const antiga = value; onUpload(""); agendarApagarImagem(bucket, antiga); }}
-              style={{ background:"none", border:"none", color:"#FF9E94", fontSize:12, cursor:"pointer", fontFamily:"inherit", textAlign:"left" }}>
+              style={{ background:"none", border:"none", color:"#FF9E94", fontSize:13, cursor:"pointer", fontFamily:"inherit", textAlign:"left" }}>
               ✕ {t("comum.remover")}
             </button>
           )}
@@ -889,7 +889,7 @@ export function resultadoP(p) {
   return { label:traduzirSalvo("jogos.res_empate"), cor:C.draw };
 }
 export function BadgeP({ label, cor }) {
-  return <span style={{ background:cor+"22", color:cor, border:`1px solid ${cor}55`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700, textTransform:"uppercase" }}>{label}</span>;
+  return <span style={{ background:cor+"22", color:cor, border:`1px solid ${cor}55`, borderRadius:6, padding:"2px 8px", fontSize:12, fontWeight:700, textTransform:"uppercase" }}>{label}</span>;
 }
 
 
@@ -930,7 +930,7 @@ export function resultadoA(p) {
   return { label:traduzirSalvo("jogos.res_empate"), cor:C.draw };
 }
 export function BadgeA({ label, cor }) {
-  return <span style={{ background:cor+"22", color:cor, border:`1px solid ${cor}55`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700, textTransform:"uppercase" }}>{label}</span>;
+  return <span style={{ background:cor+"22", color:cor, border:`1px solid ${cor}55`, borderRadius:6, padding:"2px 8px", fontSize:12, fontWeight:700, textTransform:"uppercase" }}>{label}</span>;
 }
 
 export async function carregarTodasCidades() {
@@ -1033,14 +1033,14 @@ export function BotoesImportExport({ onExportar, onImportar, loadingImport, read
   };
   return (
     <div style={{ display:"flex", gap:8 }}>
-      <button onClick={exportarUmaVez} disabled={exportando || loadingImport} aria-busy={exportando || undefined} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:(exportando||loadingImport)?"not-allowed":"pointer", textTransform:"uppercase" }}>
+      <button onClick={exportarUmaVez} disabled={exportando || loadingImport} aria-busy={exportando || undefined} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:(exportando||loadingImport)?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📥 {t("comum.exportar")} / {t("comum.modelo")}
       </button>
-      {!readOnly && <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
+      {!readOnly && <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📤 {loadingImport?t("comum.validando"):t("comum.importar")}
       </button>}
       {!readOnly && <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={e => { if(e.target.files[0]) onImportar(e.target.files[0]); e.target.value=""; }} style={{ display:"none" }}/>}
-      {!readOnly && <span style={{ fontSize:11, color:"#A8C3B2", alignSelf:"center" }}>{t("comum.importar_dica")}</span>}
+      {!readOnly && <span style={{ fontSize:12, color:"#A8C3B2", alignSelf:"center" }}>{t("comum.importar_dica")}</span>}
     </div>
   );
 }
@@ -1092,7 +1092,7 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando, rea
             <>
               <div style={{ background:"#E5393522", border:"1px solid #E5393555", borderRadius:8, padding:"12px 16px" }}>
                 <div style={{ color:"#FF9E94", fontWeight:700, marginBottom:4 }}>⚠️ {t(erros.length!==1?"comum.import_erro_plur":"comum.import_erro_sing", { n: erros.length })}</div>
-                <div style={{ fontSize:12, color:"#A8C3B2" }}>{t("comum.corrija_planilha")}</div>
+                <div style={{ fontSize:13, color:"#A8C3B2" }}>{t("comum.corrija_planilha")}</div>
               </div>
               {resultado._parcial && validos > 0 && (
                 <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
@@ -1115,7 +1115,7 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando, rea
             <>
               <div style={{ background:"#4CAF5022", border:"1px solid #4CAF5055", borderRadius:8, padding:"12px 16px" }}>
                 <div style={{ color:"#81C784", fontWeight:700, marginBottom:4 }}>✅ {t(validos!==1?"comum.import_validado_plur":"comum.import_validado_sing", { n: validos })}</div>
-                <div style={{ fontSize:12, color:"#A8C3B2" }}>{resumo ? t("comum.resumo_upd_new", resumo) : mensagem}</div>
+                <div style={{ fontSize:13, color:"#A8C3B2" }}>{resumo ? t("comum.resumo_upd_new", resumo) : mensagem}</div>
               </div>
               <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
                 <button onClick={fechar} disabled={ocupado} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
@@ -1218,7 +1218,7 @@ export function Btn({ children, variant = "primary", onClick, disabled, style: s
     }
   };
   return (
-    <button type={type} onClick={clicar} disabled={travado} aria-busy={ocupado || undefined} style={{ background: bg, color, border: "none", borderRadius: 8, padding: "9px 18px", minHeight: 44, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: travado ? "not-allowed" : "pointer", textTransform: "uppercase", letterSpacing: "0.06em", transition: "opacity 0.15s", ...s }}>
+    <button type={type} data-variant={variant} onClick={clicar} disabled={travado} aria-busy={ocupado || undefined} style={{ background: bg, color, border: "none", borderRadius: 8, padding: "9px 18px", minHeight: 44, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: travado ? "not-allowed" : "pointer", textTransform: "uppercase", letterSpacing: "0.06em", transition: "opacity 0.15s", ...s }}>
       {children}
     </button>
   );
@@ -1229,12 +1229,12 @@ export function Input({ label, error, style: s = {}, maxLength, ...p }) {
   const errId = `${id}-err`;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0, ...s }}>
-      {label && <label htmlFor={id} style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{label}</label>}
+      {label && <label htmlFor={id} style={{ fontSize: 12, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{label}</label>}
       <input id={id} maxLength={maxLength ?? ((p.type === undefined || p.type === "text" || p.type === "search") ? 500 : undefined)} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined}
         {...(p.type === "date" ? { lang: localeAtual(idiomaInput), title: p.title || trInput("comum.mostrar_seletor_datas"), "aria-label": p["aria-label"] || (label ? `${label} (${trInput("comum.data_dia_mes_ano")})` : trInput("comum.data_dia_mes_ano")) }
           : p.type === "time" ? { lang: localeAtual(idiomaInput), title: p.title || trInput("comum.mostrar_seletor_horas"), "aria-label": p["aria-label"] || (label ? `${label} (${trInput("comum.hora_minuto")})` : trInput("comum.hora_minuto")) } : {})}
         {...p} style={{ background: C.surf2, border: `1px solid ${error ? C.loss : C.border}`, borderRadius: 8, padding: "9px 12px", minHeight: 44, color: C.cream, fontFamily: "inherit", fontSize: 14, width: "100%", minWidth: 0, boxSizing: "border-box" }} />
-      {error && <span id={errId} role="alert" style={{ color: C.loss, fontSize: 12 }}>{error}</span>}
+      {error && <span id={errId} role="alert" style={{ color: C.loss, fontSize: 13 }}>{error}</span>}
     </div>
   );
 }
@@ -1243,12 +1243,12 @@ export function Select({ label, children, error, style: s = {}, ...p }) {
   const errId = `${id}-err`;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0, ...s }}>
-      {label && <label htmlFor={id} style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{label}</label>}
+      {label && <label htmlFor={id} style={{ fontSize: 12, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{label}</label>}
       <select id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined}
         {...p} style={{ background: C.surf2, border: `1px solid ${error ? C.loss : C.border}`, borderRadius: 8, padding: "9px 12px", minHeight: 44, color: C.cream, fontFamily: "inherit", fontSize: 14, width: "100%", minWidth: 0, boxSizing: "border-box" }}>
         {children}
       </select>
-      {error && <span id={errId} role="alert" style={{ color: C.loss, fontSize: 12 }}>{error}</span>}
+      {error && <span id={errId} role="alert" style={{ color: C.loss, fontSize: 13 }}>{error}</span>}
     </div>
   );
 }
@@ -1295,14 +1295,33 @@ export function Modal({ title, children, onClose, size = "md", bloqueado = false
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
   // v1.111: switch role=switch entra no snapshot (aria-checked);
   // antes mexer em permissao e fechar descartava sem perguntar.
-  const lerCampos = () => [...(ref.current?.querySelectorAll("input, select, textarea, [role=\"switch\"]") || [])]
+  // v1.112 (B-T6): snapshot por chave estavel do campo; campo que
+  // aparece depois (async/condicional) nao gera descarte falso.
+  const lerCampos = () => Object.fromEntries([...(ref.current?.querySelectorAll("input, select, textarea, [role=\"switch\"]") || [])]
     .filter(el => el.type !== "search" && !el.dataset.semGuarda)
-    .map(el => el.getAttribute("role") === "switch" ? String(el.getAttribute("aria-checked"))
-      : el.type === "checkbox" || el.type === "radio" ? String(el.checked) : String(el.value ?? ""));
+    .map((el, i) => [el.name || el.id || el.getAttribute("aria-label") || `campo-${i}`,
+      el.getAttribute("role") === "switch" ? String(el.getAttribute("aria-checked"))
+      : el.type === "checkbox" || el.type === "radio" ? String(el.checked) : String(el.value ?? "")]));
+  const mudouDesdeFoto = () => {
+    if (!fotoRef.current) return false;
+    const agora = lerCampos();
+    if (!Object.keys(fotoRef.current).length) return Object.keys(agora).length > 0;
+    return Object.entries(fotoRef.current).some(([k, v]) => k in agora && agora[k] !== v);
+  };
+  // v1.112 (B-T5): Enter num campo submete pelo botao primario do
+  // modal (nunca danger/secundario, nunca em textarea/select).
+  const enterSubmete = (e) => {
+    if (e.key !== "Enter" || bloqueado || confirmarDescarte) return;
+    const alvo = e.target;
+    if (!alvo || alvo.tagName !== "INPUT" || ["checkbox","radio","file","search"].includes(alvo.type)) return;
+    const botoes = [...(ref.current?.querySelectorAll('button[data-variant="primary"]:not([disabled])') || [])];
+    if (!botoes.length) return;
+    e.preventDefault();
+    botoes[botoes.length - 1].click();
+  };
   const tentarFechar = () => {
     if (bloqueado) return;
-    if (mexeuRef.current && fotoRef.current
-        && JSON.stringify(lerCampos()) !== JSON.stringify(fotoRef.current)) {
+    if (mexeuRef.current && mudouDesdeFoto()) {
       setConfirmarDescarte(true);
       return;
     }
@@ -1324,7 +1343,8 @@ export function Modal({ title, children, onClose, size = "md", bloqueado = false
       <Card className="ndc-modal-card" style={{ width: "100%", maxWidth: larguras[size] || 560, maxHeight: "90vh", overflowY: "auto" }}>
         <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline: "none" }} className="ndc-modal-card-inner"
           onFocusCapture={() => { if (!fotoRef.current) fotoRef.current = lerCampos(); }}
-          onClickCapture={() => { mexeuRef.current = true; }}
+          onClickCapture={(e) => { if (e.target.closest?.('[role="switch"]') || (e.target.type === "checkbox" || e.target.type === "radio")) mexeuRef.current = true; }}
+          onKeyDownCapture={enterSubmete}
           onInputCapture={() => { mexeuRef.current = true; }}
           onChangeCapture={() => { mexeuRef.current = true; }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: `1px solid ${C.border}` }}>
@@ -1687,7 +1707,7 @@ export function resultado(p) {
   return { label: traduzirSalvo("jogos.res_empate"), cor: C.draw };
 }
 export function Badge({ label, cor }) {
-  return <span style={{ background: cor+"22", color: cor, border:`1px solid ${cor}55`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700, textTransform:"uppercase" }}>{label}</span>;
+  return <span style={{ background: cor+"22", color: cor, border:`1px solid ${cor}55`, borderRadius:6, padding:"2px 8px", fontSize:12, fontWeight:700, textTransform:"uppercase" }}>{label}</span>;
 }
 
 // ── LOGIN ─────────────────────────────────────────────────────
@@ -1745,7 +1765,7 @@ export function BlocoAvaliacoesLogin() {
                 <div style={{ fontSize:14, fontWeight:800, color:C.cream }}>{av.publicar_identidade ? (av.nome_exibicao || t("aval.gestor")) : t("aval.gestor_amador")}</div>
                 <div style={{ fontSize:13, color:C.dim }}>{av.publicar_identidade ? (av.nome_time || "") : t("aval.identidade_oculta")}</div>
               </div>
-              <div style={{ fontSize:12, color:C.dim, whiteSpace:"nowrap" }}>{tempoRel(av.criado_em)}</div>
+              <div style={{ fontSize:13, color:C.dim, whiteSpace:"nowrap" }}>{tempoRel(av.criado_em)}</div>
             </div>
           </div>
         );
@@ -1790,7 +1810,7 @@ export function VitrineCaptacao() {
             <div key={tit} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, padding:"18px 16px", textAlign:"left", display:"flex", flexDirection:"column", height:"100%" }}>
               <div style={{ fontSize:26, marginBottom:8 }}>{ic}</div>
               <div style={{ fontSize:14, fontWeight:800, color:C.gold, marginBottom:6 }}>{tit}</div>
-              <div style={{ fontSize:12, color:C.dim, lineHeight:1.5, marginBottom:12, flex:1 }}>{desc}</div>
+              <div style={{ fontSize:13, color:C.dim, lineHeight:1.5, marginBottom:12, flex:1 }}>{desc}</div>
               <div role={img ? "button" : undefined} tabIndex={img ? 0 : undefined} aria-label={img ? `${tit} — ${t("home.hero.ampliar")}` : undefined}
                 onClick={() => { if (img) setImgAmpliada({ src: img, titulo: tit }); }}
                 onKeyDown={e => { if (img && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setImgAmpliada({ src: img, titulo: tit }); } }}
@@ -1800,11 +1820,11 @@ export function VitrineCaptacao() {
                 {img ? <img src={img} alt={tit} loading="lazy" decoding="async"
                   onError={e => { e.currentTarget.style.display="none"; e.currentTarget.nextSibling.style.display="flex"; }}
                   style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/> : null}
-                <div style={{ display: img ? "none" : "flex", width:"100%", height:"100%", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:4, color:C.dim, fontSize:11, textAlign:"center", padding:8 }}>
+                <div style={{ display: img ? "none" : "flex", width:"100%", height:"100%", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:4, color:C.dim, fontSize:12, textAlign:"center", padding:8 }}>
                   <span style={{ fontSize:22, opacity:0.6 }}>{ic}</span>
                   <span>{t("home.hero.img_em_breve")}</span>
                 </div>
-                {img && <div style={{ position:"absolute", bottom:6, right:6, background:"#000000aa", color:C.cream, fontSize:11, padding:"2px 7px", borderRadius:6 }}>{t("home.hero.ampliar")}</div>}
+                {img && <div style={{ position:"absolute", bottom:6, right:6, background:"#000000aa", color:C.cream, fontSize:12, padding:"2px 7px", borderRadius:6 }}>{t("home.hero.ampliar")}</div>}
               </div>
             </div>
           ))}
@@ -1817,7 +1837,7 @@ export function VitrineCaptacao() {
           <span style={{ fontSize:30, fontWeight:900, color:C.cream }}>,00</span>
           <span style={{ fontSize:15, color:C.gold, fontWeight:800, marginLeft:6 }}>{t("home.preco.zero")}</span>
         </div>
-        <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>{t("home.preco.legenda")}</div>
+        <div style={{ fontSize:13, color:C.dim, marginBottom:24 }}>{t("home.preco.legenda")}</div>
 
         <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
           <a href="/?cadastro=1" style={{ background:C.gold, border:"none", borderRadius:10, color:"#0B3D2E", fontFamily:"inherit", fontWeight:800, fontSize:14, padding:"13px 28px", cursor:"pointer", textTransform:"uppercase", letterSpacing:"0.06em", boxShadow:`0 6px 20px ${C.gold}44`, textDecoration:"none", display:"inline-block" }}>
@@ -1835,7 +1855,7 @@ export function VitrineCaptacao() {
           <div style={{ maxWidth:"100%", maxHeight:"100%", textAlign:"center" }}>
             <div style={{ color:C.gold, fontSize:15, fontWeight:800, marginBottom:10 }}>{imgAmpliada.titulo}</div>
             <img src={imgAmpliada.src} alt={imgAmpliada.titulo} style={{ maxWidth:"100%", maxHeight:"80vh", borderRadius:10, border:`2px solid ${C.gold}` }}/>
-            <div style={{ color:C.dim, fontSize:12, marginTop:10 }}>{t("login.toque_fechar")}</div>
+            <div style={{ color:C.dim, fontSize:13, marginTop:10 }}>{t("login.toque_fechar")}</div>
             <button type="button" aria-label={t("comum.fechar")} onClick={() => setImgAmpliada(null)}
               style={{ marginTop:12, minWidth:44, minHeight:44, borderRadius:8, border:`1px solid ${C.gold}`, background:"none", color:C.gold, fontFamily:"inherit", fontWeight:800, cursor:"pointer" }}>✕</button>
           </div>
@@ -1982,7 +2002,7 @@ export function Login({ onLogin, aviso }) {
                 boxShadow:`0 8px 28px ${C.gold}44` }}/>
           </div>
           <div style={{ fontSize: 24, fontWeight: 800, color: C.cream, textTransform: "uppercase", letterSpacing: "0.08em" }}>Nerd do Campo</div>
-          <div style={{ fontSize: 12, color: C.gold, marginTop: 4, textTransform: "uppercase", letterSpacing: "0.12em" }}>{t("login.painel_admin")}</div>
+          <div style={{ fontSize: 13, color: C.gold, marginTop: 4, textTransform: "uppercase", letterSpacing: "0.12em" }}>{t("login.painel_admin")}</div>
         </div>
         <form onSubmit={e => { e.preventDefault(); handleLogin(); }} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <Input label={t("login.email")} type="email" name="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@seutime.com" />
@@ -2004,7 +2024,7 @@ export function Login({ onLogin, aviso }) {
             {t("login.esqueci_senha")}
           </button>
         </form>
-        <div style={{ textAlign:"center", marginTop:24, fontSize:11, color:C.dim, letterSpacing:"0.08em" }}>
+        <div style={{ textAlign:"center", marginTop:24, fontSize:12, color:C.dim, letterSpacing:"0.08em" }}>
           ⚽ Designed by Caxpa Augsten
         </div>
       </Card>
@@ -2012,15 +2032,15 @@ export function Login({ onLogin, aviso }) {
       {/* Conta de demonstração: entra com um toque, sem digitar nada */}
       <div style={{ width:"100%", maxWidth:380, marginTop:14, border:`1px dashed ${C.gold}`, background:`${C.gold}12`, borderRadius:12, padding:"14px 16px" }}>
         <div style={{ fontSize:13, fontWeight:800, color:C.gold, marginBottom:5 }}>{t("login.demo_titulo")}</div>
-        <div style={{ fontSize:12, color:C.cream, lineHeight:1.5, marginBottom:10 }}>
+        <div style={{ fontSize:13, color:C.cream, lineHeight:1.5, marginBottom:10 }}>
           {t("login.demo_texto")}
         </div>
-        <div style={{fontSize:12,color:C.dim,lineHeight:1.5,marginBottom:10}}>{t("login.demo_um_toque")}</div>
+        <div style={{fontSize:13,color:C.dim,lineHeight:1.5,marginBottom:10}}>{t("login.demo_um_toque")}</div>
         <button onClick={() => { setEmail(DEMO_EMAIL); setSenha(DEMO_SENHA); handleLogin(DEMO_EMAIL, DEMO_SENHA); }} disabled={loading}
           style={{ width:"100%", background:C.gold, color:"#0B3D2E", border:"none", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, cursor:loading?"default":"pointer", fontFamily:"inherit" }}>
           {loading ? t("login.entrando") : t("login.demo_botao")}
         </button>
-        <div style={{ fontSize:11, color:C.dim, marginTop:8, fontStyle:"italic", lineHeight:1.4 }}>
+        <div style={{ fontSize:12, color:C.dim, marginTop:8, fontStyle:"italic", lineHeight:1.4 }}>
           {t("login.demo_aviso")}
         </div>
       </div>
@@ -2047,7 +2067,7 @@ export function Login({ onLogin, aviso }) {
                 {msgRec.txt}
               </div>
             )}
-            <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>{t("login.recuperar_whats_antes")}<a href="https://wa.me/5551994418950?text=Oi!%20N%C3%A3o%20consigo%20recuperar%20minha%20senha%20do%20Nerd%20do%20Campo." target="_blank" rel="noopener noreferrer" style={{color:C.win,fontWeight:700}}>(51) 99441-8950</a>{t("login.recuperar_whats_depois")}</div>
+            <div style={{fontSize:13,color:C.dim,lineHeight:1.5}}>{t("login.recuperar_whats_antes")}<a href="https://wa.me/5551994418950?text=Oi!%20N%C3%A3o%20consigo%20recuperar%20minha%20senha%20do%20Nerd%20do%20Campo." target="_blank" rel="noopener noreferrer" style={{color:C.win,fontWeight:700}}>(51) 99441-8950</a>{t("login.recuperar_whats_depois")}</div>
 
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
               <Btn variant="secondary" onClick={() => setModalRecuperar(false)}>{t("login.fechar")}</Btn>
@@ -2091,7 +2111,7 @@ export function SeletorTemporada({ temporadas, temporadaSel, onSelect }) {
   if (lista.length <= 4) {
     return (
       <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:16 }}>
-        <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>{tr("comum.temporada")}:</span>
+        <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>{tr("comum.temporada")}:</span>
         {lista.map(tp => {
           const on = temporadaSel?.id_temporada === tp.id_temporada;
           return (
@@ -2106,7 +2126,7 @@ export function SeletorTemporada({ temporadas, temporadaSel, onSelect }) {
   }
   return (
     <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:16, flexWrap:"wrap" }}>
-      <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{tr("comum.temporada")}:</span>
+      <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{tr("comum.temporada")}:</span>
       <select value={temporadaSel?.id_temporada||""} onChange={e => onSelect(lista.find(t=>t.id_temporada===Number(e.target.value)))} aria-label={tr("comum.selecionar_temporada")}
         style={{ background:C.surf2, color:C.cream, border:`1px solid ${C.gold}`, borderRadius:10, padding:"8px 14px", fontFamily:"inherit", fontSize:14, fontWeight:700 }}>
         {lista.map(tp => <option key={tp.id_temporada} value={tp.id_temporada}>{tp.nome}</option>)}

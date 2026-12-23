@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Testes de logica do E2E RLS (v1.110), sem rede: transporte mockado
 prova que cenario barrado/permitido e julgado certo e que producao e
-recusada. O E2E de verdade roda contra o dev (workflow manual)."""
+recusada. O E2E de verdade roda contra o dev (workflow semanal + manual)."""
 import importlib.util, json, os, unittest
 
 spec = importlib.util.spec_from_file_location(
@@ -95,5 +95,26 @@ class E2ETest(unittest.TestCase):
         self.assertEqual(cfg["id_time"], 59)
 
 
+class BarradoEResumoTest(unittest.TestCase):
+    """v1.112 (B6): 204 sem corpo e barrado; SKIP nao conta como ok."""
+
+    def test_barrado(self):
+        self.assertTrue(e2e._barrado(401, {"code": "42501"}))
+        self.assertTrue(e2e._barrado(403, None))
+        self.assertTrue(e2e._barrado(200, []))
+        self.assertTrue(e2e._barrado(204, None))
+        self.assertTrue(e2e._barrado(204, ""))
+        self.assertFalse(e2e._barrado(200, [{"id": 1}]))
+        self.assertFalse(e2e._barrado(200, None))
+        self.assertFalse(e2e._barrado(201, [{"id": 1}]))
+
+    def test_resumo_separa_skip(self):
+        r = [("a", True, ""), ("b", None, "sem demo"), ("c", False, "")]
+        self.assertEqual(e2e.resumo(r),
+                         "E2E RLS dev: 1 PASS, 1 SKIP, 1 FAIL de 3 cenarios")
+
+
 if __name__ == "__main__":
     unittest.main()
+
+

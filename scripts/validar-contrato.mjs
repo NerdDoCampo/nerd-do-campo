@@ -66,6 +66,7 @@ export const CADEIA_BANCO = [
   "v1104-fechamento-contato.sql.txt",
   "v1105-medios-contato.sql.txt",
   "v1108-medios-auditoria.sql.txt",
+  "v1112-baixos.sql.txt",
 ];
 // Arquivos de docs/banco fora da cadeia, contados: delta novo fora
 // da cadeia quebra o CI ate entrar na lista acima (na ordem certa).
@@ -367,6 +368,8 @@ const SQL_IGNORADO = [
   /^create publication\b/, /^alter publication\b/,
   /^create cast\b/, /^create operator\b/, /^create aggregate\b/,
   /^alter owner\b/, /^vacuum\b/, /^analyze\b/, /^refresh\b/,
+  // v1.112: opcao de view (security_invoker) nao muda colunas
+  /^alter view\b[^;]*\bset\s*\(\s*security_invoker\b/,
 ];
 // create materialized view fora da lista de proposito: fail-closed
 

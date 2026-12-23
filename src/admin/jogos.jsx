@@ -24,7 +24,7 @@ export function BotaoContatoAdversario({ disp, mensagem, show }) {
   }, [disp.id_time, tentativa]);
   if (erroCanal && !canal) {
     return (
-      <div style={{ marginTop:10, fontSize:12 }}>
+      <div style={{ marginTop:10, fontSize:13 }}>
         <span>{tr("contato.erro_consulta")} </span>
         <button type="button" onClick={() => setTentativa(n => n + 1)}
           style={{ background:"none", border:"none", color:"inherit", fontFamily:"inherit", fontWeight:800, cursor:"pointer", minHeight:44, textDecoration:"underline" }}>
@@ -36,7 +36,7 @@ export function BotaoContatoAdversario({ disp, mensagem, show }) {
   if (!canal) return null;
   return (
     <>
-      <Btn disabled={chamando} style={{ marginTop:10, fontSize:12, padding:"8px 14px", minHeight:44 }}
+      <Btn disabled={chamando} style={{ marginTop:10, fontSize:13, padding:"8px 14px", minHeight:44 }}
         onClick={async () => {
           if (canal === "email") { setFormEmail(true); return; }
           setChamando(true);
@@ -162,7 +162,7 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
         <div style={{ display: "flex", gap: 8 }}>
           {[["pendentes", tr("jogos.filtro_pendentes", { n: pendentes.length })], ["jogados", tr("jogos.filtro_jogados", { n: jogados.length })], ["todos", tr("jogos.filtro_todos", { n: all.length })]].map(([v, l]) => (
-            <button key={v} onClick={() => setFiltro(v)} style={{ background: filtro === v ? C.gold : C.surf2, color: filtro === v ? "#0B3D2E" : C.dim, border: "none", padding: "6px 14px", borderRadius: 8, fontFamily: "inherit", fontWeight: 700, fontSize: 12, cursor: "pointer", textTransform: "uppercase" }}>{l}</button>
+            <button key={v} onClick={() => setFiltro(v)} style={{ background: filtro === v ? C.gold : C.surf2, color: filtro === v ? "#0B3D2E" : C.dim, border: "none", padding: "6px 14px", borderRadius: 8, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: "pointer", textTransform: "uppercase" }}>{l}</button>
           ))}
         </div>
         <div style={{ display:"flex", gap:8 }}>
@@ -263,7 +263,7 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
           <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:800, marginBottom:6 }}>
             {tr("jogos.divergencias_titulo", { n: divergenciasGols.length })}
           </div>
-          <div style={{ fontSize:12, color:C.dim, marginBottom:10 }}>{tr("jogos.divergencias_desc")}</div>
+          <div style={{ fontSize:13, color:C.dim, marginBottom:10 }}>{tr("jogos.divergencias_desc")}</div>
           <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
             {divergenciasGols.map(d => (
               <button key={d.partida.id_partida} onClick={() => onSelect(d.partida)}
@@ -298,18 +298,18 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
               onMouseLeave={e => e.currentTarget.style.background = procurando ? "rgba(232,160,32,0.10)" : C.surface}>
               <div style={{ minWidth: 80 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: pendente ? C.gold : C.cream }}>{fmtData(p.data)}</div>
-                <div style={{ fontSize: 12, color: C.dim }}>{fmtHora(p.data)}</div>
+                <div style={{ fontSize: 13, color: C.dim }}>{fmtHora(p.data)}</div>
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 700, fontSize: 15, color: procurando ? C.gold : C.cream }}>{nomeAdvLista}</div>
-                <div style={{ fontSize: 12, color: C.dim }}>{p.em_casa === "S" ? tr("jogos.casa_curto") : tr("jogos.fora")}{p.campo?.nome ? ` · ${p.campo.nome}` : ""}</div>
+                <div style={{ fontSize: 13, color: C.dim }}>{p.em_casa === "S" ? tr("jogos.casa_curto") : tr("jogos.fora")}{p.campo?.nome ? ` · ${p.campo.nome}` : ""}</div>
               </div>
               <div style={{ textAlign: "right", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
                 {p.gols_marcados !== null
                   ? <span style={{ fontSize: 20, fontWeight: 800, color: C.gold }}>{p.gols_marcados} × {p.gols_sofridos}</span>
                   : <span style={{ fontSize: 13, color: C.gold }}>⏰ {tr("jogos.res_aguardando")}</span>}
                 <Badge label={res.label} cor={res.cor} />
-                {esq && <span title={tr("jogos.esquema_tatico")} style={{ fontSize: 11, fontWeight: 800, color: C.gold, letterSpacing: "1px", border: `1px solid ${C.border}`, borderRadius: 5, padding: "1px 7px" }}>{esq}</span>}
+                {esq && <span title={tr("jogos.esquema_tatico")} style={{ fontSize: 12, fontWeight: 800, color: C.gold, letterSpacing: "1px", border: `1px solid ${C.border}`, borderRadius: 5, padding: "1px 7px" }}>{esq}</span>}
               </div>
               <div style={{ color: C.dim, fontSize: 18 }}>›</div>
             </div>
@@ -863,8 +863,8 @@ export function ConvocarPartida({ partida, time, idTime, show }) {
             </div>
             {pronto.url && (
               <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:10 }}>
-                <div style={{ flex:1, fontSize:11, color:C.dim, background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 10px", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{pronto.url}</div>
-                <Btn variant="secondary" style={{ fontSize:11, padding:"7px 12px", whiteSpace:"nowrap" }}
+                <div style={{ flex:1, fontSize:12, color:C.dim, background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 10px", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{pronto.url}</div>
+                <Btn variant="secondary" style={{ fontSize:12, padding:"7px 12px", whiteSpace:"nowrap" }}
                   onClick={async () => { try { await navigator.clipboard.writeText(pronto.url); show && show(tr("link.copiado"), "success"); } catch { show && show(tr("link.erro_copiar_manual"), "error"); } }}>
                   {tr("link.copiar_link")}
                 </Btn>
@@ -1057,8 +1057,8 @@ export function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local,
             </div>
             {pronto.url && (
               <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:10 }}>
-                <div style={{ flex:1, fontSize:11, color:C.dim, background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 10px", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{pronto.url}</div>
-                <Btn variant="secondary" style={{ fontSize:11, padding:"7px 12px", whiteSpace:"nowrap" }}
+                <div style={{ flex:1, fontSize:12, color:C.dim, background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 10px", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{pronto.url}</div>
+                <Btn variant="secondary" style={{ fontSize:12, padding:"7px 12px", whiteSpace:"nowrap" }}
                   onClick={async () => { try { await navigator.clipboard.writeText(pronto.url); show && show(tr("link.copiado"), "success"); } catch { show && show(tr("link.erro_copiar_manual"), "error"); } }}>
                   {tr("link.copiar_link")}
                 </Btn>
@@ -1159,7 +1159,7 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
           {tr("jogos.gols_assist_titulo")}
         </div>
         {!readOnly && !mostrarZero && (
-          <Btn variant="secondary" onClick={adicionarGolContra} disabled={criandoZero} style={{ fontSize:12 }}>
+          <Btn variant="secondary" onClick={adicionarGolContra} disabled={criandoZero} style={{ fontSize:13 }}>
             {criandoZero ? tr("jogos.criando_linha") : tr("jogos.add_gol_contra_favor")}
           </Btn>
         )}
@@ -1171,9 +1171,9 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
         <div style={{ overflowX:"auto" }}>
           <table style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              <th style={{ padding:"8px 12px", textAlign:"left", fontSize:11, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.jogador")}</th>
-              <th style={{ padding:"8px 12px", textAlign:"center", fontSize:11, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.gols")}</th>
-              <th style={{ padding:"8px 12px", textAlign:"center", fontSize:11, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.assist_curta")}</th>
+              <th style={{ padding:"8px 12px", textAlign:"left", fontSize:12, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.jogador")}</th>
+              <th style={{ padding:"8px 12px", textAlign:"center", fontSize:12, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.gols")}</th>
+              <th style={{ padding:"8px 12px", textAlign:"center", fontSize:12, textTransform:"uppercase", color:C.dim, fontWeight:700 }}>{tr("comum.assist_curta")}</th>
             </tr></thead>
             <tbody>
               {reais.map((p, i) => (
@@ -1200,7 +1200,7 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
           </table>
         </div>
       )}
-      <div style={{ fontSize:11, color:C.dim, marginTop:10 }}>
+      <div style={{ fontSize:12, color:C.dim, marginTop:10 }}>
         {tr("jogos.gols_simples_nota")}
       </div>
     </Card>
@@ -1449,16 +1449,16 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
       <Card style={{ padding: "20px 24px" }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 12, color: C.dim, marginBottom: 4 }}>{fmtData(partida.data)} · {fmtHora(partida.data)} · {partida.em_casa === "S" ? tr("jogos.em_casa") : tr("jogos.fora")}</div>
+            <div style={{ fontSize: 13, color: C.dim, marginBottom: 4 }}>{fmtData(partida.data)} · {fmtHora(partida.data)} · {partida.em_casa === "S" ? tr("jogos.em_casa") : tr("jogos.fora")}</div>
             {partida.id_adversario ? (
               <div style={{ fontSize: 24, fontWeight: 800, marginBottom: 6, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 {partida.adversario?.nome || tr("comum.adversario")}
-                {!readOnly && <button onClick={() => { setAdvSel(String(partida.id_adversario || "")); setModalAdv(true); }} title={tr("jogos.trocar_remover_adv_title")} style={{ background: "none", border: `1px solid ${C.border}`, color: C.dim, borderRadius: 6, padding: "2px 8px", fontFamily: "inherit", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>{tr("jogos.alterar")}</button>}
+                {!readOnly && <button onClick={() => { setAdvSel(String(partida.id_adversario || "")); setModalAdv(true); }} title={tr("jogos.trocar_remover_adv_title")} style={{ background: "none", border: `1px solid ${C.border}`, color: C.dim, borderRadius: 6, padding: "2px 8px", fontFamily: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{tr("jogos.alterar")}</button>}
               </div>
             ) : (
               <div style={{ marginBottom: 6 }}>
                 <div style={{ fontSize: 20, fontWeight: 800, color: procurandoAdv ? C.gold : C.cream }}>{procurandoAdv ? tr("jogos.procurando_adversario") : tr("publico.adversario_nao_informado")}</div>
-                {!readOnly && <button onClick={() => { setAdvSel(""); setModalAdv(true); }} style={{ marginTop: 6, background: "none", border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 8, padding: "4px 12px", fontFamily: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{tr("jogos.definir_adversario_btn")}</button>}
+                {!readOnly && <button onClick={() => { setAdvSel(""); setModalAdv(true); }} style={{ marginTop: 6, background: "none", border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 8, padding: "4px 12px", fontFamily: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>{tr("jogos.definir_adversario_btn")}</button>}
               </div>
             )}
             <div style={{ fontSize: 13, color: C.dim }}>🏟️ {partida.campo?.nome || (partida.id_campo ? p0.campo?.nome : "")}</div>
@@ -1475,7 +1475,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
               <CompartilharResultado partida={partida} gols={gols} jogadores={jogadores} time={meuTimeData?.[0]} temporada={temporada} idTime={idTime} show={show}/>
             )}
             {!cancelada && !readOnly && (
-              <Btn variant="secondary" style={{ fontSize: 11, padding: "6px 12px" }} onClick={()=>setEditDados({ data: dataDeTS(partida.data), hora: horaDeTS(partida.data), id_campo: partida.id_campo ? String(partida.id_campo) : "", link_local: partida.link_local || "" })}>{tr("jogos.editar_dados_btn")}</Btn>
+              <Btn variant="secondary" style={{ fontSize: 12, padding: "6px 12px" }} onClick={()=>setEditDados({ data: dataDeTS(partida.data), hora: horaDeTS(partida.data), id_campo: partida.id_campo ? String(partida.id_campo) : "", link_local: partida.link_local || "" })}>{tr("jogos.editar_dados_btn")}</Btn>
             )}
           </div>
         </div>
@@ -1572,7 +1572,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                   <thead>
                     <tr style={{ background: C.surf2 }}>
                       {[["#", null], [tr("comum.jogador"), null], [tr("jogos.col_posicao"), null], [tr("jogos.col_titular"), null], [tr("jogos.col_capitao"), null], ["🟨", tr("jogos.col_amarelo_title")], ["🟥", tr("jogos.col_vermelho_title")], [tr("jogos.badge_gc"), tr("jogos.col_gc_title")], ["", null]].map(([h, tit], hi) => (
-                        <th key={hi} title={tit || undefined} style={{ padding: "10px 12px", textAlign: "left", fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>{h}</th>
+                        <th key={hi} title={tit || undefined} style={{ padding: "10px 12px", textAlign: "left", fontSize: 12, color: C.dim, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -1693,24 +1693,24 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
             <div style={{ fontSize: 13, color: C.gold, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700, marginBottom: 4 }}>
               {tr("jogos.times_disponiveis_titulo")}
             </div>
-            <div style={{ fontSize: 12, color: C.dim, marginBottom: 12 }}>
+            <div style={{ fontSize: 13, color: C.dim, marginBottom: 12 }}>
               {tr("jogos.times_disponiveis_desc", { data: fmtData(partida.data) })}
             </div>
             {!temCoordenadas && (
-              <div style={{ fontSize: 12, color: C.gold, background: C.gold + "18", border: `1px solid ${C.gold}55`, borderRadius: 8, padding: "8px 12px", marginBottom: 12 }}>
+              <div style={{ fontSize: 13, color: C.gold, background: C.gold + "18", border: `1px solid ${C.gold}55`, borderRadius: 8, padding: "8px 12px", marginBottom: 12 }}>
                 {tr("jogos.sem_cidade_sede_aviso")}
               </div>
             )}
             {temCoordenadas && (
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
-                <span style={{ fontSize: 12, color: C.dim }}>{tr("jogos.raio_busca")}</span>
+                <span style={{ fontSize: 13, color: C.dim }}>{tr("jogos.raio_busca")}</span>
                 <input type="number" min="1" step="5" value={raioAtual} aria-label={tr("jogos.raio_aria")} onChange={e => setRaioKm(Number(e.target.value) || 1)}
                   style={{ width: 80, background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 8, color: C.cream, fontFamily: "inherit", fontSize: 13, padding: "6px 10px" }} />
-                <span style={{ fontSize: 12, color: C.dim }}>{tr("jogos.km_a_partir_de", { cidade: minhaCidade.nome })}</span>
+                <span style={{ fontSize: 13, color: C.dim }}>{tr("jogos.km_a_partir_de", { cidade: minhaCidade.nome })}</span>
               </div>
             )}
             {temCoordenadas && semLocalizacao > 0 && (
-              <div style={{ fontSize: 11, color: C.dim, marginBottom: 12, fontStyle: "italic" }}>
+              <div style={{ fontSize: 12, color: C.dim, marginBottom: 12, fontStyle: "italic" }}>
                 {tr(semLocalizacao === 1 ? "jogos.ocultos_sem_cidade_sing" : "jogos.ocultos_sem_cidade_plur", { n: semLocalizacao })}
               </div>
             )}
@@ -1725,13 +1725,13 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                       : <div style={{ width: 56, height: 56, borderRadius: "50%", background: C.surf2, border: `2px solid ${C.gold}`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 10px", fontSize: 22 }}>⚽</div>
                     }
                     <div style={{ fontSize: 15, fontWeight: 800, textTransform: "uppercase", marginBottom: 6 }}>{disp.nome}</div>
-                    {disp._dist != null && <div style={{ fontSize: 12, color: C.gold, fontWeight: 700, marginBottom: 4 }}>📏 ~{disp._dist} km</div>}
-                    {disp.cidade && <div style={{ fontSize: 12, color: C.dim, marginBottom: 3 }}>📍 <span style={{ color: C.cream }}>{disp.cidade.nome}{disp.cidade.estado ? ` — ${disp.cidade.estado}` : ""}</span></div>}
-                    {disp.campo && <div style={{ fontSize: 12, color: C.dim, marginBottom: 3 }}>🏟️ <span style={{ color: C.cream }}>{disp.campo.nome}</span></div>}
-                    {disp.marca_jogos && <div style={{ fontSize: 12, color: C.dim, marginBottom: 3 }}>📋 <span style={{ color: C.cream }}>{disp.marca_jogos}</span></div>}
+                    {disp._dist != null && <div style={{ fontSize: 13, color: C.gold, fontWeight: 700, marginBottom: 4 }}>📏 ~{disp._dist} km</div>}
+                    {disp.cidade && <div style={{ fontSize: 13, color: C.dim, marginBottom: 3 }}>📍 <span style={{ color: C.cream }}>{disp.cidade.nome}{disp.cidade.estado ? ` — ${disp.cidade.estado}` : ""}</span></div>}
+                    {disp.campo && <div style={{ fontSize: 13, color: C.dim, marginBottom: 3 }}>🏟️ <span style={{ color: C.cream }}>{disp.campo.nome}</span></div>}
+                    {disp.marca_jogos && <div style={{ fontSize: 13, color: C.dim, marginBottom: 3 }}>📋 <span style={{ color: C.cream }}>{disp.marca_jogos}</span></div>}
                     {disp.telefone && <div style={{ fontSize: 13, color: C.dim, marginBottom: 2 }}>📞 <span style={{ color: C.cream, fontWeight: 700 }}>{disp.telefone}</span></div>}
-                    {disp.resp_redes_sociais && <div style={{ fontSize: 12, color: C.dim }}>📱 <span style={{ color: C.cream }}>{disp.resp_redes_sociais}</span></div>}
-                    {!disp.telefone && !disp.resp_redes_sociais && <div style={{ fontSize: 11, color: C.dim, fontStyle: "italic" }}>{tr("jogos.sem_contato")}</div>}
+                    {disp.resp_redes_sociais && <div style={{ fontSize: 13, color: C.dim }}>📱 <span style={{ color: C.cream }}>{disp.resp_redes_sociais}</span></div>}
+                    {!disp.telefone && !disp.resp_redes_sociais && <div style={{ fontSize: 12, color: C.dim, fontStyle: "italic" }}>{tr("jogos.sem_contato")}</div>}
                     {!readOnly && (
                       <BotaoContatoAdversario disp={disp} show={show}
                         mensagem={tr("contato.msg_jogo", { meu_time: meuTime?.nome || "", data: fmtData(partida.data) })} />
@@ -1755,7 +1755,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
               <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700 }}>
                 {tr("jogos.fin_partida_titulo")}
               </div>
-              {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={abrirMovP}>{tr("jogos.lancar_receita_despesa")}</Btn>}
+              {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px" }} onClick={abrirMovP}>{tr("jogos.lancar_receita_despesa")}</Btn>}
             </div>
             {(movsPartida||[]).length === 0 ? (
               <div style={{ color:C.dim, fontSize:13 }}>{tr("jogos.nenhum_lancamento_partida")}</div>
@@ -1808,20 +1808,20 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
           <div style={{fontSize:13,color:C.gold,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:700,marginBottom:10}}>{tr("jogos.status_subst_titulo")}</div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
             {cancelada ? (
-              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ try{ await rpcTransacional("salvar_partida_gols",{p_acao:"cancelar_partida",p_dados:{id_partida:partida.id_partida,cancelada:"N"}}); setPartida(u=>({...u,cancelada:"N"})); show(tr("jogos.cancelamento_desfeito")); }catch(e){ show(tr("jogos.erro_desfazer"),"error"); } }}>{tr("jogos.desfazer_cancelamento")}</Btn>
+              <Btn variant="secondary" style={{fontSize:12}} onClick={async()=>{ try{ await rpcTransacional("salvar_partida_gols",{p_acao:"cancelar_partida",p_dados:{id_partida:partida.id_partida,cancelada:"N"}}); setPartida(u=>({...u,cancelada:"N"})); show(tr("jogos.cancelamento_desfeito")); }catch(e){ show(tr("jogos.erro_desfazer"),"error"); } }}>{tr("jogos.desfazer_cancelamento")}</Btn>
             ) : (<>
-              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ if(!(await confirmar(tr("jogos.wo_confirma"),{textoOk:tr("jogos.registrar_wo")})))return; const obs=`[WO] ${partida.observacoes||""}`.trim(); try{ await rpcTransacional("salvar_partida_gols",{p_acao:"registrar_status",p_dados:{id_partida:partida.id_partida,gols_marcados:3,gols_sofridos:0,observacoes:obs}}); setPartida(u=>({...u,gols_marcados:3,gols_sofridos:0,observacoes:obs})); setPlacar({gols_marcados:3,gols_sofridos:0}); show(tr("jogos.wo_registrado")); }catch(e){ show(tr("jogos.wo_erro"),"error"); } }}>{tr("jogos.wo_btn")}</Btn>
-              <Btn variant="secondary" style={{fontSize:11}} onClick={async()=>{ const obs=`[ADIADA] ${partida.observacoes||""}`.trim(); try{ await rpcTransacional("salvar_partida_gols",{p_acao:"registrar_status",p_dados:{id_partida:partida.id_partida,observacoes:obs}}); setPartida(u=>({...u,observacoes:obs})); show(tr("jogos.adiada_msg")); }catch(e){ show(tr("jogos.adiada_erro"),"error"); } }}>{tr("jogos.adiada_btn")}</Btn>
-              <Btn variant="secondary" style={{fontSize:11}} onClick={()=>setModalSubst({ sai:"", entra:"", minuto:"", erro:"", salvando:false })}>{tr("jogos.subst_btn")}</Btn>
+              <Btn variant="secondary" style={{fontSize:12}} onClick={async()=>{ if(!(await confirmar(tr("jogos.wo_confirma"),{textoOk:tr("jogos.registrar_wo")})))return; const obs=`[WO] ${partida.observacoes||""}`.trim(); try{ await rpcTransacional("salvar_partida_gols",{p_acao:"registrar_status",p_dados:{id_partida:partida.id_partida,gols_marcados:3,gols_sofridos:0,observacoes:obs}}); setPartida(u=>({...u,gols_marcados:3,gols_sofridos:0,observacoes:obs})); setPlacar({gols_marcados:3,gols_sofridos:0}); show(tr("jogos.wo_registrado")); }catch(e){ show(tr("jogos.wo_erro"),"error"); } }}>{tr("jogos.wo_btn")}</Btn>
+              <Btn variant="secondary" style={{fontSize:12}} onClick={async()=>{ const obs=`[ADIADA] ${partida.observacoes||""}`.trim(); try{ await rpcTransacional("salvar_partida_gols",{p_acao:"registrar_status",p_dados:{id_partida:partida.id_partida,observacoes:obs}}); setPartida(u=>({...u,observacoes:obs})); show(tr("jogos.adiada_msg")); }catch(e){ show(tr("jogos.adiada_erro"),"error"); } }}>{tr("jogos.adiada_btn")}</Btn>
+              <Btn variant="secondary" style={{fontSize:12}} onClick={()=>setModalSubst({ sai:"", entra:"", minuto:"", erro:"", salvando:false })}>{tr("jogos.subst_btn")}</Btn>
             </>)}
           </div>
-          {partida.observacoes && <div style={{fontSize:12,color:C.dim}}>📝 {partida.observacoes}</div>}
-          <div style={{fontSize:11,color:C.dim,marginTop:6}}>{tr("jogos.comissao_nota")}</div>
+          {partida.observacoes && <div style={{fontSize:13,color:C.dim}}>📝 {partida.observacoes}</div>}
+          <div style={{fontSize:12,color:C.dim,marginTop:6}}>{tr("jogos.comissao_nota")}</div>
         </Card>
       )}
       {!cancelada && !readOnly && (
         <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8, paddingTop:16, borderTop:`1px solid ${C.border}` }}>
-          <Btn variant="danger" style={{ fontSize: 11, padding: "8px 16px" }} onClick={cancelarPartida}>{tr("jogos.cancelar_partida_btn")}</Btn>
+          <Btn variant="danger" style={{ fontSize: 12, padding: "8px 16px" }} onClick={cancelarPartida}>{tr("jogos.cancelar_partida_btn")}</Btn>
         </div>
       )}
 
@@ -1885,7 +1885,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
               <option value="">{tr("jogos.procurando_adv_opcao")}</option>
               {(advsFicha || []).map(a => <option key={a.id_adversario} value={a.id_adversario}>{a.nome}</option>)}
             </Select>
-            <div style={{ fontSize: 12, color: C.dim }}>{tr("jogos.adv_modal_dica")}</div>
+            <div style={{ fontSize: 13, color: C.dim }}>{tr("jogos.adv_modal_dica")}</div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
               <Btn variant="secondary" onClick={() => setModalAdv(false)}>{tr("comum.cancelar")}</Btn>
               <Btn onClick={definirAdversario} disabled={savingAdv}>{savingAdv ? tr("comum.salvando") : tr("comum.salvar")}</Btn>
@@ -1987,7 +1987,7 @@ export function ToggleCell({ pa, field, reload, show, readOnly = false, exclusiv
     finally { setSaving(false); }
   }
   return (
-    <button onClick={toggle} disabled={saving || readOnly} aria-pressed={val === "S"} aria-label={field === "titular" ? tr("jogos.col_titular") : tr("jogos.col_capitao")} style={{ background: val === "S" ? C.win + "33" : C.surf2, border: `1px solid ${val === "S" ? C.win : C.border}`, borderRadius: 6, padding: "3px 10px", color: val === "S" ? C.win : C.dim, fontFamily: "inherit", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
+    <button onClick={toggle} disabled={saving || readOnly} aria-pressed={val === "S"} aria-label={field === "titular" ? tr("jogos.col_titular") : tr("jogos.col_capitao")} style={{ background: val === "S" ? C.win + "33" : C.surf2, border: `1px solid ${val === "S" ? C.win : C.border}`, borderRadius: 6, padding: "3px 10px", color: val === "S" ? C.win : C.dim, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
       {val === "S" ? tr("comum.sim") : tr("comum.nao")}
     </button>
   );
@@ -2060,7 +2060,7 @@ export function PosicaoCell({ pa, posicoes, reload, show, readOnly }) {
   const opcoes = selecionaveis.filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao));
   return editando
     ? <select autoFocus defaultValue={pa.id_posicao || ""} aria-label={tr("jogos.posicao_selecionar_aria")} onChange={e => muda(e.target.value)} onBlur={() => setEditando(false)}
-        style={{ background:C.bg, border:`1px solid ${C.gold}`, borderRadius:4, color:C.cream, fontSize:12, padding:"4px 6px", fontFamily:"inherit" }}>
+        style={{ background:C.bg, border:`1px solid ${C.gold}`, borderRadius:4, color:C.cream, fontSize:13, padding:"4px 6px", fontFamily:"inherit" }}>
         <option value="">—</option>
         {opcoes.map(p => <option key={p.id_posicao} value={p.id_posicao}>{nomePosicaoExibicao(tr, p.nome)}</option>)}
       </select>
@@ -2178,7 +2178,7 @@ export function FormEscalacao({ partida, jogadores, posicoes, participacoes, meu
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {numeroTitulares && (
-        <div style={{ fontSize: 12, color: escalacaoCompleta ? C.gold : C.dim, background: C.surf2, borderRadius: 8, padding: "8px 12px" }}>
+        <div style={{ fontSize: 13, color: escalacaoCompleta ? C.gold : C.dim, background: C.surf2, borderRadius: 8, padding: "8px 12px" }}>
           {tr("jogos.titulares_contador", { atuais: titularesAtuais, limite: numeroTitulares })}{escalacaoCompleta ? tr("jogos.titulares_completa_nota") : ""}
         </div>
       )}
@@ -2292,7 +2292,7 @@ export function FormGol({ partida, participacoes, meuTime, onSalvo, show, readOn
         <option value="ADVERSARIO">{tr("jogos.gol_contra_adv_opcao")}</option>
       </Select>
       {ehAdversario && (
-        <div style={{ fontSize: 12, color: C.dim, background: C.surf2, borderRadius: 8, padding: "8px 12px" }}>
+        <div style={{ fontSize: 13, color: C.dim, background: C.surf2, borderRadius: 8, padding: "8px 12px" }}>
           {tr("jogos.gol_adv_nota")}
         </div>
       )}
@@ -2442,23 +2442,23 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
           {!readOnly && (
             <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
               <input readOnly aria-label={tr("link.url_aria")} value={urlBase + link.token} onFocus={e => e.target.select()}
-                style={{ flex:1, minWidth:200, background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontSize:12, padding:"8px 10px", fontFamily:"monospace" }} />
+                style={{ flex:1, minWidth:200, background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontSize:13, padding:"8px 10px", fontFamily:"monospace" }} />
               <Btn onClick={copiar}>{tr("link.copiar")}</Btn>
               <Btn variant="secondary" style={{color:C.loss}} onClick={revogar} disabled={revogando}>{revogando ? tr("link.revogando") : tr("link.revogar_btn")}</Btn>
             </div>
           )}
           {/* Presença confirmada pelo link — sempre visível na ficha */}
-          <div style={{ fontSize:12, color:C.dim, lineHeight:1.7 }}>
+          <div style={{ fontSize:13, color:C.dim, lineHeight:1.7 }}>
             <b style={{ color:C.cream }}>{tr(respostas.length === 1 ? "link.presenca_sing" : "link.presenca_plur", { n: respostas.length })}</b><br/>
             {erroConfs ? (
-              <span role="alert" style={{ color:C.loss }}>{tr("link.erro_respostas", { erro: erroConfs })} <button onClick={reloadConfs} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:12, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></span>
+              <span role="alert" style={{ color:C.loss }}>{tr("link.erro_respostas", { erro: erroConfs })} <button onClick={reloadConfs} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:13, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></span>
             ) : carregandoConfs && !confsLink ? tr("link.carregando_respostas")
             : respostas.length === 0 ? tr(readOnly ? "link.nenhuma_resposta_ro" : "link.nenhuma_resposta")
             : grupos.filter(g => g.lista.length > 0).map(g => (
                 <span key={g.status}><b style={{color:g.cor}}>{g.titulo} ({g.lista.length}):</b> {g.lista.map(rotulo).join(", ")}<br/></span>
               ))}
           </div>
-          <div style={{ fontSize:11, color:C.dim }}>
+          <div style={{ fontSize:12, color:C.dim }}>
             {(() => { const efetiva = expiracaoEfetivaLink(link.expira_em, dataRef); return efetiva ? tr("link.expira", { data: `${new Date(efetiva).toLocaleDateString(localeAtual(idioma))} ${new Date(efetiva).toLocaleTimeString(localeAtual(idioma),{hour:"2-digit",minute:"2-digit"})}` }) : tr("link.sem_expiracao"); })()} {!readOnly && tr("link.qualquer_pessoa")}
           </div>
         </div>
@@ -2696,7 +2696,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
         </>
       ) : estado === "aberta" ? (
         <>
-          <div style={{ background: C.surf2, borderRadius: 8, padding: "10px 12px", fontSize: 12, color: C.dim, marginBottom: 14 }}>
+          <div style={{ background: C.surf2, borderRadius: 8, padding: "10px 12px", fontSize: 13, color: C.dim, marginBottom: 14 }}>
             {tr("craque.aberta_status_antes")}<b style={{ color: C.win }}>{tr("craque.aberta_negrito")}</b>{tallyErro ? "" : tallyCarregando && !tally ? tr("craque.apurando") : tr((tally || []).reduce((s, x) => s + Number(x.votos), 0) === 1 ? (readOnly ? "craque.aberta_votos_ro_sing" : "craque.aberta_votos_sing") : (readOnly ? "craque.aberta_votos_ro_plur" : "craque.aberta_votos_plur"), { n: (tally || []).reduce((s, x) => s + Number(x.votos), 0) })}
           </div>
           {tallyErro && (
@@ -2720,8 +2720,8 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
               ))}
             </div>
           )}
-          {!readOnly && token && <input readOnly value={urlBase+token} aria-label={tr("craque.link_aria")} onFocus={e=>e.target.select()} style={{width:"100%",boxSizing:"border-box",background:C.bg,border:`1px solid ${C.border}`,borderRadius:6,color:C.cream,fontSize:12,padding:"8px 10px",fontFamily:"monospace",marginBottom:10}}/>}
-          {!readOnly && <div style={{fontSize:11,color:C.dim,marginBottom:10}}>{tr("craque.qualquer_pessoa_vota")}</div>}
+          {!readOnly && token && <input readOnly value={urlBase+token} aria-label={tr("craque.link_aria")} onFocus={e=>e.target.select()} style={{width:"100%",boxSizing:"border-box",background:C.bg,border:`1px solid ${C.border}`,borderRadius:6,color:C.cream,fontSize:13,padding:"8px 10px",fontFamily:"monospace",marginBottom:10}}/>}
+          {!readOnly && <div style={{fontSize:12,color:C.dim,marginBottom:10}}>{tr("craque.qualquer_pessoa_vota")}</div>}
           {!readOnly && (
             <div style={{ display: "flex", gap: 8 }}>
               <Btn variant="secondary" style={{ flex: 1 }} onClick={copiarLink}>{tr("craque.copiar_link_btn")}</Btn>
@@ -2738,7 +2738,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
               ? <img src={craqueObj.foto_url} alt={tr("craque.foto_alt", { nome: craqueObj.apelido || craqueObj.nome || "" })} style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover", border: `2px solid ${C.gold}` }} />
               : <span style={{ width: 52, height: 52, borderRadius: "50%", background: C.surf2, border: `2px solid ${C.gold}`, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800 }}>{craqueObj ? inic(craqueObj) : "🏆"}</span>}
             <div>
-              <div style={{ fontSize: 11, color: C.gold, fontWeight: 700, textTransform: "uppercase" }}>{tr("craque.eleito_label")}</div>
+              <div style={{ fontSize: 12, color: C.gold, fontWeight: 700, textTransform: "uppercase" }}>{tr("craque.eleito_label")}</div>
               <div style={{ fontSize: 18, fontWeight: 900, color: C.cream }}>{craqueObj ? (craqueObj.apelido || craqueObj.nome) : "—"}</div>
             </div>
           </div>
@@ -2756,7 +2756,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
         <Modal title={tr("craque.modal_coroar_titulo")} onClose={() => setModalCoroar(false)}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {empatados.length > 1 && (
-              <div style={{ background: C.surf2, borderRadius: 8, padding: "10px 12px", fontSize: 12, color: C.gold }}>
+              <div style={{ background: C.surf2, borderRadius: 8, padding: "10px 12px", fontSize: 13, color: C.gold }}>
                 {tr(maxVotos === 1 ? "craque.empate_sing" : "craque.empate_plur", { n: maxVotos })}
               </div>
             )}

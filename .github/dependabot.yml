@@ -18,3 +18,9 @@ updates:
     groups:
       actions:
         patterns: ['*']
+  # v1.112 (B3): pglast do CI (scripts/requirements.txt, com hashes).
+  # Conferir se o PR trouxe os --hash novos antes de mergear; o CI com
+  # --require-hashes reprova hash velho/ausente.
+  - package-ecosystem: pip
+    directory: /scripts
+    schedule: { interval: weekly }

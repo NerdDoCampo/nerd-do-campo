@@ -285,7 +285,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
           <button key={a.id} type="button" aria-current={abaRel===a.id ? "page" : undefined} onClick={() => setAbaRel(a.id)}
             style={{ background: abaRel===a.id ? C.gold : C.surface, color: abaRel===a.id ? "#0B3D2E" : C.dim,
               border:`1px solid ${abaRel===a.id ? C.gold : C.border}`, borderRadius:8, padding:"8px 18px", minHeight:44,
-              fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
+              fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>
             {a.label}
           </button>
         ))}
@@ -301,16 +301,16 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                 style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.dim, cursor:"pointer", padding:"10px 16px", fontFamily:"inherit", fontSize:16 }}>‹</button>
               <div style={{ textAlign:"center", minWidth:160 }}>
                 <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>{nomeMes(idioma, mesSel)} {anoSel}</div>
-                <div style={{ fontSize:11, color:C.dim }}>{tr("mensal.padrao_mes", { valor: fm(valorMes(mesSel,anoSel)) })}</div>
-                <div style={{ fontSize:11, color:C.dim }}>{tr("mensal.cobrando_desde", { mes:nomeMes(idioma,marco.mes), ano:marco.ano })}
-                  {!readOnly && baseHistorica?.marco && <button onClick={()=>{ setMarcoForm({ mes:marco.mes, ano:marco.ano }); setModalMarco(true); }} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:11, fontWeight:700, padding:"2px 4px" }}>{tr("comum.editar")}</button>}
+                <div style={{ fontSize:12, color:C.dim }}>{tr("mensal.padrao_mes", { valor: fm(valorMes(mesSel,anoSel)) })}</div>
+                <div style={{ fontSize:12, color:C.dim }}>{tr("mensal.cobrando_desde", { mes:nomeMes(idioma,marco.mes), ano:marco.ano })}
+                  {!readOnly && baseHistorica?.marco && <button onClick={()=>{ setMarcoForm({ mes:marco.mes, ano:marco.ano }); setModalMarco(true); }} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:12, fontWeight:700, padding:"2px 4px" }}>{tr("comum.editar")}</button>}
                 </div>
               </div>
               <button onClick={() => { let m=mesSel+1, a=anoSel; if(m>12){m=1;a++;} setMesSel(m); setAnoSel(a); }} aria-label={tr("mensal.proximo_mes")}
                 style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.dim, cursor:"pointer", padding:"10px 16px", fontFamily:"inherit", fontSize:16 }}>›</button>
               {(mesSel !== hoje.getMonth()+1 || anoSel !== hoje.getFullYear()) && (
                 <button onClick={() => { setMesSel(hoje.getMonth()+1); setAnoSel(hoje.getFullYear()); }}
-                  style={{ background:C.gold+"22", border:`1px solid ${C.gold}`, borderRadius:8, color:C.gold, cursor:"pointer", padding:"10px 14px", fontFamily:"inherit", fontSize:12, fontWeight:700, textTransform:"uppercase" }}>{tr("comum.hoje")}</button>
+                  style={{ background:C.gold+"22", border:`1px solid ${C.gold}`, borderRadius:8, color:C.gold, cursor:"pointer", padding:"10px 14px", fontFamily:"inherit", fontSize:13, fontWeight:700, textTransform:"uppercase" }}>{tr("comum.hoje")}</button>
               )}
             </div>
             <div style={{ display:"flex", gap:12, flex:"1 1 280px" }}>
@@ -322,7 +322,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
               ].map(s => (
                 <div key={s.label} style={{ textAlign:"center", background:C.surf2, borderRadius:8, padding:"10px 16px", flex:1 }}>
                   <div style={{ fontSize:16, fontWeight:800, color:s.cor }}>{s.valor}</div>
-                  <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase" }}>{s.label}</div>
+                  <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase" }}>{s.label}</div>
                 </div>
               ))}
             </div>
@@ -331,12 +331,12 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
 
         {/* Filtros de status */}
         <div style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center" }}>
-          {!readOnly && <Btn onClick={marcarTodosPagos} disabled={saving} style={{fontSize:11,padding:"6px 14px"}}>{tr("mensal.marcar_todos_pagos")}</Btn>}
+          {!readOnly && <Btn onClick={marcarTodosPagos} disabled={saving} style={{fontSize:12,padding:"6px 14px"}}>{tr("mensal.marcar_todos_pagos")}</Btn>}
           {[["todos",tr("comum.todos"),C.cream], ...Object.entries(STATUS_CFG).map(([k,v])=>[k,tr(v.chave),v.cor])].map(([k,l,c]) => (
             <button key={k} onClick={() => setFiltroStatus(k)}
               style={{ background: filtroStatus===k ? c+"33" : C.surface, color: filtroStatus===k ? c : C.dim,
                 border:`1px solid ${filtroStatus===k ? c : C.border}`, borderRadius:8, padding:"5px 14px",
-                fontFamily:"inherit", fontWeight:700, fontSize:11, cursor:"pointer", textTransform:"uppercase" }}>
+                fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
               {l} {k !== "todos" && `(${jogadoresComStatus.filter(j=>j.status===k).length})`}
             </button>
           ))}
@@ -351,26 +351,26 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
             const saldo    = esperado - pago;
             return (
               <tr key={j.id_jogador} style={{ background:i%2===0?C.surface:C.bg, transition:"background 0.1s" }}>
-                <td data-label="#" style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{j.camisa||"—"}</td>
+                <td data-label="#" style={{ padding:"11px 14px", color:C.dim, fontSize:13 }}>{j.camisa||"—"}</td>
                 <td className="td-titulo" style={{ padding:"11px 14px", fontWeight:700 }}>
-                  {j.apelido ? <>{j.apelido} <span style={{ color:C.dim, fontWeight:400, fontSize:11 }}>({j.nome})</span></> : j.nome}
+                  {j.apelido ? <>{j.apelido} <span style={{ color:C.dim, fontWeight:400, fontSize:12 }}>({j.nome})</span></> : j.nome}
                 </td>
                 <td data-label={tr("comum.status")} style={{ padding:"11px 14px" }}>
-                  <span style={{ background:cfg.cor+"22", color:cfg.cor, border:`1px solid ${cfg.cor}44`, borderRadius:6, padding:"2px 10px", fontSize:11, fontWeight:700, whiteSpace:"nowrap", display:"inline-block" }}>
+                  <span style={{ background:cfg.cor+"22", color:cfg.cor, border:`1px solid ${cfg.cor}44`, borderRadius:6, padding:"2px 10px", fontSize:12, fontWeight:700, whiteSpace:"nowrap", display:"inline-block" }}>
                     {cfg.icon} {tr(cfg.chave)}
                   </span>
                 </td>
-                <td data-label={tr("mensal.esperado")} style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" && j.excecaoIndividual!==0 ? "—" : fm(esperado)}{j.excecaoIndividual!=null && <span style={{ marginLeft:6, background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"1px 7px", fontSize:11, fontWeight:700, whiteSpace:"nowrap" }}>{tr("mensal.individual")}</span>}</td>
+                <td data-label={tr("mensal.esperado")} style={{ padding:"11px 14px", color:C.dim }}>{j.status==="isento" && j.excecaoIndividual!==0 ? "—" : fm(esperado)}{j.excecaoIndividual!=null && <span style={{ marginLeft:6, background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"1px 7px", fontSize:12, fontWeight:700, whiteSpace:"nowrap" }}>{tr("mensal.individual")}</span>}</td>
                 <td data-label={tr("mensal.status_pago")} style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fm(pago) : "—"}</td>
                 <td data-label={tr("mensal.saldo_total")} style={{ padding:"11px 14px", color: (j.saldoTotal?.deve||0)>0 ? C.loss : C.win, fontWeight:700 }}>
                   {j.status==="isento" && !(j.saldoTotal?.deve>0) ? "—" : (j.saldoTotal?.deve||0)>0 ? `-${fm(j.saldoTotal.deve)}` : (j.saldoTotal?.credito||0)>0 ? tr("mensal.credito", { valor: fm(j.saldoTotal.credito) }) : "✓"}
                 </td>
                 <td className="td-acoes" style={{ padding:"11px 14px", display:"flex", gap:8 }}>
                   {!readOnly && j.status !== "pago" && j.status !== "isento" && (
-                    <Btn style={{ fontSize:11, padding:"4px 10px", background:C.winBg, color:"white" }}
+                    <Btn style={{ fontSize:12, padding:"4px 10px", background:C.winBg, color:"white" }}
                       onClick={() => marcarPago(j)}>{tr("mensal.pago_btn")}</Btn>
                   )}
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }}
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"4px 10px" }}
                     onClick={() => abrirModal(j)}>
                     {readOnly ? tr("comum.ver") : tr("comum.detalhes")}
                   </Btn>
@@ -380,12 +380,12 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
           };
           const Tabela = ({ titulo, cor, dados }) => (
             <div>
-              <div style={{ fontSize:11, color:cor, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${cor}`, paddingLeft:10 }}>{titulo} ({dados.length})</div>
+              <div style={{ fontSize:12, color:cor, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${cor}`, paddingLeft:10 }}>{titulo} ({dados.length})</div>
               <Card style={{ padding:0, overflow:"hidden" }}>
                 <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
                   <thead><tr style={{ background:C.surf2 }}>
                     {["#",tr("comum.jogador"),tr("comum.status"),tr("mensal.esperado"),tr("mensal.status_pago"),tr("mensal.saldo_total"),tr("comum.acoes")].map(h => (
-                      <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                      <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
                     ))}
                   </tr></thead>
                   <tbody>
@@ -430,7 +430,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
             <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
               <thead><tr style={{ background:C.surf2 }}>
                 {[tr("comum.jogador"),tr("mensal.meses_aberto"),tr("mensal.debito_total"),tr("comum.detalhes")].map(h => (
-                  <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                  <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
                 ))}
               </tr></thead>
               <tbody>
@@ -442,7 +442,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                     <td data-label={tr("mensal.meses_aberto")} style={{ padding:"12px 14px" }}>
                       <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
                         {j.debitos.map(d => (
-                          <span key={`${d.ano}-${d.mes}`} style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700 }}>
+                          <span key={`${d.ano}-${d.mes}`} style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:6, padding:"2px 8px", fontSize:12, fontWeight:700 }}>
                             {nomeMes(idioma, d.mes, "short")}/{d.ano} · {fm(d.restante)}
                           </span>
                         ))}
@@ -452,7 +452,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                       {fm(j.totalDev)}
                     </td>
                     <td style={{ padding:"12px 14px" }}>
-                      <span style={{ fontSize:11, color:C.dim }}>{tr(j.debitos.length===1 ? "mensal.meses_n_sing" : "mensal.meses_n_plur", { n: j.debitos.length })}</span>
+                      <span style={{ fontSize:12, color:C.dim }}>{tr(j.debitos.length===1 ? "mensal.meses_n_sing" : "mensal.meses_n_plur", { n: j.debitos.length })}</span>
                     </td>
                   </tr>
                 ))}
@@ -476,7 +476,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {[tr("mensal.mes"),tr("mensal.pagos"),tr("mensal.parciais"),tr("mensal.nao_pagos"),tr("mensal.isentos"),tr("mensal.arrecadado"),tr("mensal.pendente_acumulado")].map(h => (
-                <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
               ))}
             </tr></thead>
             <tbody>
@@ -513,7 +513,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
               })}
             </tbody>
           </table></div>
-          <div style={{ fontSize:11, color:C.dim, marginTop:8, fontStyle:"italic" }}>
+          <div style={{ fontSize:12, color:C.dim, marginTop:8, fontStyle:"italic" }}>
             {tr("mensal.clique_mes")}
           </div>
         </Card>
@@ -540,13 +540,13 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
           onClose={() => setModalJog(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             {modalJog.excecaoIndividual!=null && (
-              <div style={{ background:C.gold+"18", border:`1px solid ${C.gold}44`, borderRadius:8, padding:"10px 14px", fontSize:12, color:C.cream }}>
+              <div style={{ background:C.gold+"18", border:`1px solid ${C.gold}44`, borderRadius:8, padding:"10px 14px", fontSize:13, color:C.cream }}>
                 {tr("mensal.individual_aviso", { valor: fm(modalJog.excecaoIndividual) })}
               </div>
             )}
             {/* Status */}
             <div>
-              <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:8 }}>{tr("comum.status")}</div>
+              <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", marginBottom:8 }}>{tr("comum.status")}</div>
               <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
                 {Object.entries(STATUS_CFG).map(([k,v]) => (
                   <button key={k} disabled={readOnly} onClick={() => {
@@ -559,7 +559,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                       color: formPag.status===k ? v.cor : C.dim,
                       border:`2px solid ${formPag.status===k ? v.cor : C.border}`,
                       borderRadius:8, padding:"8px 16px", fontFamily:"inherit", fontWeight:700,
-                      fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
+                      fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>
                     {v.icon} {tr(v.chave)}
                   </button>
                 ))}

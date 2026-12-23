@@ -221,17 +221,17 @@ function Btn({ children, variant="primary", onClick, disabled, style:s={}, type=
       try { await r; } finally { setOcupado(false); }
     }
   };
-  return <button type={type} onClick={clicar} disabled={travado} aria-busy={ocupado || undefined} style={{ background:bg, color, border:"none", borderRadius:8, padding:"9px 18px", minHeight:44, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:travado?"not-allowed":"pointer", textTransform:"uppercase", letterSpacing:"0.06em", ...s }}>{children}</button>;
+  return <button type={type} data-variant={variant} onClick={clicar} disabled={travado} aria-busy={ocupado || undefined} style={{ background:bg, color, border:"none", borderRadius:8, padding:"9px 18px", minHeight:44, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:travado?"not-allowed":"pointer", textTransform:"uppercase", letterSpacing:"0.06em", ...s }}>{children}</button>;
 }
 function Input({ label, error, style:s={}, maxLength, ...p }) {
   const id = useId();
   const errId = `${id}-err`;
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:5, minWidth:0, ...s }}>
-      {label && <label htmlFor={id} style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{label}</label>}
+      {label && <label htmlFor={id} style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{label}</label>}
       <input id={id} maxLength={maxLength ?? ((p.type === undefined || p.type === "text" || p.type === "search") ? 500 : undefined)} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined} {...p}
         style={{ background:C.surf2, border:`1px solid ${error?C.loss:C.border}`, borderRadius:8, padding:"9px 12px", minHeight:44, color:C.cream, fontFamily:"inherit", fontSize:14, width:"100%", boxSizing:"border-box" }}/>
-      {error && <span id={errId} role="alert" style={{ color:C.loss, fontSize:12 }}>{error}</span>}
+      {error && <span id={errId} role="alert" style={{ color:C.loss, fontSize:13 }}>{error}</span>}
     </div>
   );
 }
@@ -239,7 +239,7 @@ function Select({ label, children, style:s={}, ...p }) {
   const id = useId();
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:5, minWidth:0, ...s }}>
-      {label && <label htmlFor={id} style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{label}</label>}
+      {label && <label htmlFor={id} style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{label}</label>}
       <select id={id} {...p} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"9px 12px", minHeight:44, color:C.cream, fontFamily:"inherit", fontSize:14, width:"100%", boxSizing:"border-box" }}>{children}</select>
     </div>
   );
@@ -279,14 +279,33 @@ function Modal({ title, children, onClose, size="md", bloqueado=false }) {
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
   // v1.111: switch role=switch entra no snapshot (aria-checked);
   // antes mexer em permissao e fechar descartava sem perguntar.
-  const lerCampos = () => [...(ref.current?.querySelectorAll("input, select, textarea, [role=\"switch\"]") || [])]
+  // v1.112 (B-T6): snapshot por chave estavel do campo; campo que
+  // aparece depois (async/condicional) nao gera descarte falso.
+  const lerCampos = () => Object.fromEntries([...(ref.current?.querySelectorAll("input, select, textarea, [role=\"switch\"]") || [])]
     .filter(el => el.type !== "search" && !el.dataset.semGuarda)
-    .map(el => el.getAttribute("role") === "switch" ? String(el.getAttribute("aria-checked"))
-      : el.type === "checkbox" || el.type === "radio" ? String(el.checked) : String(el.value ?? ""));
+    .map((el, i) => [el.name || el.id || el.getAttribute("aria-label") || `campo-${i}`,
+      el.getAttribute("role") === "switch" ? String(el.getAttribute("aria-checked"))
+      : el.type === "checkbox" || el.type === "radio" ? String(el.checked) : String(el.value ?? "")]));
+  const mudouDesdeFoto = () => {
+    if (!fotoRef.current) return false;
+    const agora = lerCampos();
+    if (!Object.keys(fotoRef.current).length) return Object.keys(agora).length > 0;
+    return Object.entries(fotoRef.current).some(([k, v]) => k in agora && agora[k] !== v);
+  };
+  // v1.112 (B-T5): Enter num campo submete pelo botao primario do
+  // modal (nunca danger/secundario, nunca em textarea/select).
+  const enterSubmete = (e) => {
+    if (e.key !== "Enter" || bloqueado || confirmarDescarte) return;
+    const alvo = e.target;
+    if (!alvo || alvo.tagName !== "INPUT" || ["checkbox","radio","file","search"].includes(alvo.type)) return;
+    const botoes = [...(ref.current?.querySelectorAll('button[data-variant="primary"]:not([disabled])') || [])];
+    if (!botoes.length) return;
+    e.preventDefault();
+    botoes[botoes.length - 1].click();
+  };
   const tentarFechar = () => {
     if (bloqueado) return;
-    if (mexeuRef.current && fotoRef.current
-        && JSON.stringify(lerCampos()) !== JSON.stringify(fotoRef.current)) {
+    if (mexeuRef.current && mudouDesdeFoto()) {
       setConfirmarDescarte(true);
       return;
     }
@@ -308,7 +327,8 @@ function Modal({ title, children, onClose, size="md", bloqueado=false }) {
       <Card className="ndc-modal-card" style={{ width:"100%", maxWidth:larguras[size]||560, maxHeight:"90vh", overflowY:"auto" }}>
         <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline:"none" }}
           onFocusCapture={() => { if (!fotoRef.current) fotoRef.current = lerCampos(); }}
-          onClickCapture={() => { mexeuRef.current = true; }}
+          onClickCapture={(e) => { if (e.target.closest?.('[role="switch"]') || (e.target.type === "checkbox" || e.target.type === "radio")) mexeuRef.current = true; }}
+          onKeyDownCapture={enterSubmete}
           onInputCapture={() => { mexeuRef.current = true; }}
           onChangeCapture={() => { mexeuRef.current = true; }}>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 20px", borderBottom:`1px solid ${C.border}` }}>
@@ -473,7 +493,7 @@ function BadgePendentes() {
       background:"#F4433622", border:"1px solid #F4433644",
       borderRadius:8, padding:"3px 10px", animation:"pulse 2s infinite" }}>
       <div style={{ width:8, height:8, borderRadius:"50%", background:"#F44336" }}/>
-      <span style={{ fontSize:11, color:"#FF9E94", fontWeight:800 }}>
+      <span style={{ fontSize:12, color:"#FF9E94", fontWeight:800 }}>
         {total} solicitação{total > 1 ? "ões" : ""} pendente{total > 1 ? "s" : ""}
       </span>
     </div>
@@ -516,7 +536,7 @@ function LoginSuper({ onLogin, aviso }) {
             <img src="/logo.webp" alt="Nerd do Campo" style={{ width:64, height:64, borderRadius:"50%", objectFit:"cover" }}/>
           </div>
           <div style={{ fontSize:24, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.08em" }}>Super Admin</div>
-          <div style={{ fontSize:12, color:C.gold, marginTop:4, textTransform:"uppercase", letterSpacing:"0.12em" }}>Nerd do Campo</div>
+          <div style={{ fontSize:13, color:C.gold, marginTop:4, textTransform:"uppercase", letterSpacing:"0.12em" }}>Nerd do Campo</div>
         </div>
         <form onSubmit={e=>{e.preventDefault();handleLogin();}} style={{ display:"flex", flexDirection:"column", gap:16 }}>
           <Input label="E-mail" type="email" name="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder="seu@email.com"/>
@@ -611,9 +631,9 @@ function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0,
           <div key={i} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px 0", borderBottom: i===0 ? `1px solid ${C.border}` : "none" }}>
             <div>
               <div style={{ fontSize:14, color:C.cream, fontWeight:600 }}>{x.nm}</div>
-              <div style={{ fontSize:12, color:C.dim }}>{x.sub}</div>
+              <div style={{ fontSize:13, color:C.dim }}>{x.sub}</div>
             </div>
-            <span style={{ fontSize:11, fontWeight:700, padding:"4px 10px", borderRadius:12, background:x.cor+"22", color:x.cor }}>ver</span>
+            <span style={{ fontSize:12, fontWeight:700, padding:"4px 10px", borderRadius:12, background:x.cor+"22", color:x.cor }}>ver</span>
           </div>
         ))}
         {(qtdNaoPago === 0 && solPendentes === 0) && (
@@ -624,7 +644,7 @@ function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0,
       {/* saúde da base */}
       <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:24, marginTop:16 }}>
         <h2 style={{ fontSize:14, fontWeight:700, textTransform:"uppercase", letterSpacing:"1px", color:C.cream, margin:"0 0 6px" }}>🩺 Saúde da base</h2>
-        <div style={{ fontSize:12, color:C.dim, marginBottom:18 }}>Com base na última interação de cada time com o sistema.</div>
+        <div style={{ fontSize:13, color:C.dim, marginBottom:18 }}>Com base na última interação de cada time com o sistema.</div>
         {[
           { nm:"Times ativos", sub:`Interagiram nos últimos ${faixaAtivo} dias`, cnt:nAtivos, cor:C.win, faixa:null },
           { nm:"Atenção", sub:`Entre ${faixaAtivo} e ${faixaRisco} dias sem interação`, cnt:nAtencao, cor:C.gold, faixa:null },
@@ -637,8 +657,8 @@ function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0,
           }, <>
             <span style={{ width:12, height:12, borderRadius:"50%", background:x.cor, flexShrink:0 }}/>
             <div style={{ flex:1 }}>
-              <div style={{ fontSize:14, fontWeight:600, color:C.cream }}>{x.nm}{x.faixa && onVerRisco && <span style={{ fontSize:11, color:x.cor, marginLeft:8 }}>→ ver lista</span>}</div>
-              <div style={{ fontSize:12, color:C.dim }}>{x.sub}</div>
+              <div style={{ fontSize:14, fontWeight:600, color:C.cream }}>{x.nm}{x.faixa && onVerRisco && <span style={{ fontSize:12, color:x.cor, marginLeft:8 }}>→ ver lista</span>}</div>
+              <div style={{ fontSize:13, color:C.dim }}>{x.sub}</div>
             </div>
             <div style={{ fontSize:22, fontWeight:800, color:x.cor }}>{x.cnt.toLocaleString(localeNerd())}</div>
           </>))}
@@ -802,7 +822,7 @@ function DashboardSuper() {
           <button key={a.id} onClick={() => irAba(a.id)} aria-current={aba===a.id ? "page" : undefined}
             style={{ background: corFundo, color: corTexto,
               border:`1px solid ${corBorda}`, borderRadius:8, padding:"8px 18px",
-              fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase",
+              fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase",
               animation: temPendentes && aba!==a.id ? "pulse 2s infinite" : "none" }}>
             {a.label}
           </button>
@@ -830,7 +850,7 @@ function DashboardSuper() {
         ].map(s => (
           <Card key={s.label} style={{ padding:"20px 24px", textAlign:"center" }}>
             <div style={{ fontSize:40, fontWeight:800, color:s.cor, lineHeight:1 }}>{s.value}</div>
-            <div style={{ fontSize:12, color:C.dim, marginTop:8, textTransform:"uppercase", letterSpacing:"0.08em" }}>{s.label}</div>
+            <div style={{ fontSize:13, color:C.dim, marginTop:8, textTransform:"uppercase", letterSpacing:"0.08em" }}>{s.label}</div>
           </Card>
         ))}
       </div>
@@ -838,7 +858,7 @@ function DashboardSuper() {
       {/* Times */}
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ padding:"18px 24px", borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-          <h2 style={{ fontSize:16, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:C.cream, margin:0 }}>Times Cadastrados{filtroAtividade === "risco" && <span style={{ fontSize:12, color:C.loss, marginLeft:10, textTransform:"none", letterSpacing:0 }}>⚠️ mostrando só times em risco (+{faixaRisco} dias sem atividade)</span>}</h2>
+          <h2 style={{ fontSize:16, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:C.cream, margin:0 }}>Times Cadastrados{filtroAtividade === "risco" && <span style={{ fontSize:13, color:C.loss, marginLeft:10, textTransform:"none", letterSpacing:0 }}>⚠️ mostrando só times em risco (+{faixaRisco} dias sem atividade)</span>}</h2>
           <Btn onClick={()=>setModalNovoTime(true)}>+ Novo Time</Btn>
         </div>
         <div style={{ padding:"14px 24px", borderBottom:`1px solid ${C.border}` }}>
@@ -867,7 +887,7 @@ function DashboardSuper() {
             </select>
             {(filtroUf || filtroNivel || filtroStatusTime || filtroAtividade) && (
               <button onClick={()=>{setFiltroUf("");setFiltroNivel("");setFiltroStatusTime("");setFiltroAtividade("");setLimiteTimes(LOTE_TIMES);}}
-                style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, color:C.loss, cursor:"pointer", fontSize:12, padding:"8px 14px", fontFamily:"inherit", fontWeight:700 }}>
+                style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, color:C.loss, cursor:"pointer", fontSize:13, padding:"8px 14px", fontFamily:"inherit", fontWeight:700 }}>
                 ✕ Limpar filtros
               </button>
             )}
@@ -877,7 +897,7 @@ function DashboardSuper() {
             </button>
           </div>
           {(filtroTime || filtroUf || filtroNivel || filtroStatusTime) && (
-            <div style={{ marginTop:10, fontSize:12, color:C.dim }}>
+            <div style={{ marginTop:10, fontSize:13, color:C.dim }}>
               {loading ? "buscando..." : `${(times||[]).length} resultado(s)${podeCarregarMais ? "+" : ""}`}
             </div>
           )}
@@ -889,11 +909,11 @@ function DashboardSuper() {
                 style={{ padding:0, textAlign:"left", background:C.surf2 }}>
                 {campo ? (
                   <button type="button" onClick={() => alternarOrdem(campo)} aria-label={`Ordenar por ${h}`}
-                    style={{ display:"block", width:"100%", padding:"10px 16px", background:"none", border:"none", textAlign:"left", fontSize:11, fontFamily:"inherit", color: ordemCampo===campo ? C.gold : C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, cursor:"pointer", userSelect:"none", whiteSpace:"nowrap" }}>
+                    style={{ display:"block", width:"100%", padding:"10px 16px", background:"none", border:"none", textAlign:"left", fontSize:12, fontFamily:"inherit", color: ordemCampo===campo ? C.gold : C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, cursor:"pointer", userSelect:"none", whiteSpace:"nowrap" }}>
                     {h}{ordemCampo===campo ? <span aria-hidden="true" style={{ marginLeft:4 }}>{ordemDir==="asc"?"▲":"▼"}</span> : <span aria-hidden="true" style={{ marginLeft:4, opacity:0.4 }}>⇅</span>}
                   </button>
                 ) : (
-                  <span style={{ display:"block", padding:"10px 16px", fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, whiteSpace:"nowrap" }}>{h}</span>
+                  <span style={{ display:"block", padding:"10px 16px", fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, whiteSpace:"nowrap" }}>{h}</span>
                 )}
               </th>
             ))}
@@ -905,12 +925,12 @@ function DashboardSuper() {
                   {t.nome}
                 </td>
                 <td data-label="Status" style={{ padding:"13px 16px" }}>
-                  <span style={{ color: t.status==="Inativo" ? C.loss : C.win, fontWeight:700, fontSize:12 }}>
+                  <span style={{ color: t.status==="Inativo" ? C.loss : C.win, fontWeight:700, fontSize:13 }}>
                     {t.status==="Inativo" ? "🔴 Inativo" : "🟢 Ativo"}
                   </span>
                 </td>
                 <td data-label="Nível" style={{ padding:"13px 16px", whiteSpace:"nowrap" }}>
-                  <span style={{ background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 10px", fontSize:12, fontWeight:700, whiteSpace:"nowrap" }}>
+                  <span style={{ background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 10px", fontSize:13, fontWeight:700, whiteSpace:"nowrap" }}>
                     Nível {t.nivel_mensalidade||1}
                   </span>
                 </td>
@@ -935,13 +955,13 @@ function DashboardSuper() {
                   <CelulaObservacao time={t} show={show} reload={reload} />
                 </td>
                 <td className="td-acoes" style={{ padding:"13px 16px", display:"flex", gap:6, flexWrap:"wrap" }}>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>{ setTimeSelecionado(t); setModalNovoUser(true); }}>
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px" }} onClick={()=>{ setTimeSelecionado(t); setModalNovoUser(true); }}>
                     + Admin
                   </Btn>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=> setModalNivel(t)}>
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px" }} onClick={()=> setModalNivel(t)}>
                     ⚙️ Gerenciar
                   </Btn>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px", color: t.status==="Inativo" ? C.win : C.loss }}
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px", color: t.status==="Inativo" ? C.win : C.loss }}
                     onClick={async ()=>{
                       const novo = t.status==="Inativo" ? "Ativo" : "Inativo";
                       try {
@@ -951,7 +971,7 @@ function DashboardSuper() {
                     }}>
                     {t.status==="Inativo" ? "Ativar" : "Inativar"}
                   </Btn>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px", color: t.destaque ? C.gold : C.dim }}
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px", color: t.destaque ? C.gold : C.dim }}
                     onClick={async ()=>{
                       try {
                         await api.patch(`time?id_time=eq.${t.id_time}`, { destaque: !t.destaque });
@@ -960,7 +980,7 @@ function DashboardSuper() {
                     }}>
                     {t.destaque ? "★ Destaque" : "☆ Destaque"}
                   </Btn>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px", color:C.gold }}
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px", color:C.gold }}
                       onClick={async () => {
                         const primeiroNome = (mapaSolNome[t.id_time] || "").trim().split(/\s+/)[0];
                         const saudacao = primeiroNome ? `E aí, ${primeiroNome}!` : "E aí!";
@@ -971,7 +991,7 @@ function DashboardSuper() {
                       }}>
                       👋 Boas-vindas
                     </Btn>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px", color:C.gold }}
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px", color:C.gold }}
                       onClick={async () => {
                         const msg = `E aí! Tudo certo? 👋\n\nAqui é o *Nerd do Campo* ⚽\n\nNotei que o teu time deu uma sumida do sistema (ou ainda não deu as caras) e fiquei na dúvida do que houve.\n\nSe você chegou a entrar e algo te travou, me conta que me ajuda demais:\n\n🔧 Se algo *não funcionou* ou ficou confuso, eu arrumo — o sistema evolui com esse retorno.\n\n🧭 Se pareceu *coisa demais*, dá pra usar bem simples: só o calendário de jogos, ou só a presença da galera. O resto liga quando quiser.\n\n💬 E se o time deu uma parada ou resolveram não usar, sem problema — só me diz que eu não te encho mais. 😄\n\nQualquer coisa, responde aqui mesmo. Abraço do Nerd!`;
                         // telefone do time, com fallback no telefone da solicitação original
@@ -1090,22 +1110,22 @@ function UsuariosTable({ times, reload, show, onPermissoes }) {
           style={{ width:"100%", maxWidth:420, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 14px" }}
         />
         {filtroEmail && (
-          <span style={{ marginLeft:12, fontSize:12, color:C.dim }}>
+          <span style={{ marginLeft:12, fontSize:13, color:C.dim }}>
             {(vinculos||[]).filter(v => (v.email||"").toLowerCase().includes(filtroEmail.toLowerCase())).length} resultado(s)
           </span>
         )}
       </div>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
       <thead><tr style={{ background:C.surf2 }}>
-        {["E-mail","Último Acesso","Time","Telefone","Role","Criado em","Ações"].map(h => <th key={h} style={{ padding:"10px 16px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
+        {["E-mail","Último Acesso","Time","Telefone","Role","Criado em","Ações"].map(h => <th key={h} style={{ padding:"10px 16px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
       </tr></thead>
       <tbody>
         {(vinculos||[]).filter(v => !filtroEmail || (v.email||"").toLowerCase().includes(filtroEmail.toLowerCase())).map((v,i) => (
           <tr key={v.id} style={{ background:i%2===0?C.surface:C.bg }}>
             <td className="td-titulo" style={{ padding:"12px 16px", color:C.cream, fontSize:13 }}>{v.email || v.user_id?.substring(0,8)+"..."}</td>
-            <td data-label="Último Acesso" style={{ padding:"12px 16px", color:C.dim, fontSize:12 }}>{v.last_sign_in_at ? new Date(v.last_sign_in_at).toLocaleDateString(localeNerd()) : "Nunca"}</td>
+            <td data-label="Último Acesso" style={{ padding:"12px 16px", color:C.dim, fontSize:13 }}>{v.last_sign_in_at ? new Date(v.last_sign_in_at).toLocaleDateString(localeNerd()) : "Nunca"}</td>
             <td data-label="Time" style={{ padding:"12px 16px", fontWeight:700, color:C.cream }}>{v.nome_time||"—"}</td>
-            <td data-label="Telefone" style={{ padding:"12px 16px", whiteSpace:"nowrap", fontSize:12 }}>{(() => {
+            <td data-label="Telefone" style={{ padding:"12px 16px", whiteSpace:"nowrap", fontSize:13 }}>{(() => {
               const tel = mapaTelAdmin[v.id] || mapaTelUsu[v.id_time];
               if (!tel) return <span style={{ color:C.dim }}>—</span>;
               const dig = String(tel).replace(/\D/g, "");
@@ -1113,20 +1133,20 @@ function UsuariosTable({ times, reload, show, onPermissoes }) {
               return <a href={`https://wa.me/${num}`} target="_blank" rel="noopener noreferrer" style={{ color:C.win, textDecoration:"none", fontWeight:700 }}>📱 {tel}</a>;
             })()}</td>
             <td data-label="Role" style={{ padding:"12px 16px" }}>
-              <span style={{ background:v.role==="superadmin"?C.gold+"33":v.role==="admin"?C.win+"33":C.surf2, color:v.role==="superadmin"?C.gold:v.role==="admin"?C.win:C.dim, border:`1px solid ${v.role==="superadmin"?C.gold:v.role==="admin"?C.win:C.border}55`, borderRadius:6, padding:"2px 10px", fontSize:11, fontWeight:700, textTransform:"uppercase" }}>
+              <span style={{ background:v.role==="superadmin"?C.gold+"33":v.role==="admin"?C.win+"33":C.surf2, color:v.role==="superadmin"?C.gold:v.role==="admin"?C.win:C.dim, border:`1px solid ${v.role==="superadmin"?C.gold:v.role==="admin"?C.win:C.border}55`, borderRadius:6, padding:"2px 10px", fontSize:12, fontWeight:700, textTransform:"uppercase" }}>
                 {v.role}
               </span>
             </td>
             <td data-label="Criado em" style={{ padding:"12px 16px", color:C.dim, fontSize:13 }}>{new Date(v.criado_em).toLocaleDateString(localeNerd())}</td>
             <td className="td-acoes" style={{ padding:"12px 16px", display:"flex", gap:6 }}>
               {v.role !== "superadmin" && (
-                <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }}
+                <Btn variant="secondary" style={{ fontSize:12, padding:"4px 10px" }}
                   onClick={() => onPermissoes && onPermissoes({ user_id: v.user_id, id_time: v.id_time, nome: v.email || v.user_id })}>
                   🔐 Permissões
                 </Btn>
               )}
               {v.role !== "superadmin" && (
-                <Btn variant="danger" style={{ fontSize:11, padding:"4px 10px" }} onClick={()=>revogar(v.id)}>Revogar</Btn>
+                <Btn variant="danger" style={{ fontSize:12, padding:"4px 10px" }} onClick={()=>revogar(v.id)}>Revogar</Btn>
               )}
             </td>
           </tr>
@@ -1262,7 +1282,7 @@ function FormNovoAdmin({ time, onSalvo, show }) {
         <div style={{ color:C.dim, fontSize:13 }}>Envie os dados de acesso para o time</div>
       </div>
       <Card style={{ padding:20 }}>
-        <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:12, fontWeight:700 }}>Dados de acesso</div>
+        <div style={{ fontSize:13, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:12, fontWeight:700 }}>Dados de acesso</div>
         <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
           {[
             { label:"Time", value: vinculado.time, cor: C.cream },
@@ -1433,17 +1453,17 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
       <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
         {/* Ações rápidas */}
         <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
-          <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={liberarTudo}>✅ Liberar tudo</Btn>
-          <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px", color:C.loss }} onClick={bloquearTudo}>🔒 Bloquear tudo</Btn>
+          <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px" }} onClick={liberarTudo}>✅ Liberar tudo</Btn>
+          <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px", color:C.loss }} onClick={bloquearTudo}>🔒 Bloquear tudo</Btn>
         </div>
 
         {/* Tabela de permissões */}
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
           <thead>
             <tr style={{ background:C.surf2 }}>
-              <th style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>Módulo</th>
-              <th style={{ padding:"10px 14px", textAlign:"center", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700, width:90 }}>Ver</th>
-              <th style={{ padding:"10px 14px", textAlign:"center", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700, width:90 }}>Editar</th>
+              <th style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>Módulo</th>
+              <th style={{ padding:"10px 14px", textAlign:"center", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700, width:90 }}>Ver</th>
+              <th style={{ padding:"10px 14px", textAlign:"center", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700, width:90 }}>Editar</th>
             </tr>
           </thead>
           <tbody>
@@ -1477,7 +1497,7 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
           </tbody>
         </table></div>
 
-        <div style={{ fontSize:11, color:C.dim, fontStyle:"italic" }}>
+        <div style={{ fontSize:12, color:C.dim, fontStyle:"italic" }}>
           ℹ️ Desativar "Ver" remove o módulo do menu. "Editar" desativado mantém visível mas sem botões de salvar/editar.
         </div>
 
@@ -1534,7 +1554,7 @@ function GestaoAvaliacoes({ show, onMudou }) {
           <button key={id} onClick={() => setFiltro(id)}
             style={{ background: filtro===id ? C.gold : C.surface, color: filtro===id ? "#0B3D2E" : C.dim,
               border:`1px solid ${filtro===id ? C.gold : C.border}`, borderRadius:8, padding:"7px 16px",
-              fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer" }}>{lbl}</button>
+              fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer" }}>{lbl}</button>
         ))}
       </div>
 
@@ -1555,7 +1575,7 @@ function GestaoAvaliacoes({ show, onMudou }) {
           <div key={av.id} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:12, padding:16, marginBottom:12 }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8, flexWrap:"wrap", gap:8 }}>
               <span role="img" aria-label={`Nota ${av.nota} de 5`} style={{ fontSize:20, color:C.gold, letterSpacing:2 }}>{estrelas(av.nota)}</span>
-              <span style={{ fontSize:11, fontWeight:800, color:cfg.cor, border:`1px solid ${cfg.cor}`, borderRadius:6, padding:"3px 10px" }}>{cfg.label}</span>
+              <span style={{ fontSize:12, fontWeight:800, color:cfg.cor, border:`1px solid ${cfg.cor}`, borderRadius:6, padding:"3px 10px" }}>{cfg.label}</span>
             </div>
             <div style={{ fontSize:14, color:C.cream, lineHeight:1.55, marginBottom:12 }}>"{av.texto}"</div>
             <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12, paddingBottom:12, borderBottom:`1px solid ${C.border}` }}>
@@ -1563,8 +1583,8 @@ function GestaoAvaliacoes({ show, onMudou }) {
                 ? <img src={escudo} alt="" style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }} onError={e=>{e.currentTarget.style.display="none";}}/>
                 : <div style={{ width:32, height:32, borderRadius:"50%", background:C.surface, border:`2px solid ${C.dim}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.dim }}>?</div>}
               <div style={{ flex:1 }}>
-                <div style={{ fontSize:12, color:C.cream, fontWeight:700 }}>{identidade}</div>
-                <div style={{ fontSize:11, color:C.dim }}>
+                <div style={{ fontSize:13, color:C.cream, fontWeight:700 }}>{identidade}</div>
+                <div style={{ fontSize:12, color:C.dim }}>
                   {av.publicar_identidade ? "🌐 identidade pública" : "🔒 identidade oculta"} · enviada {new Date(av.criado_em).toLocaleDateString(localeNerd())}
                 </div>
               </div>
@@ -1573,15 +1593,15 @@ function GestaoAvaliacoes({ show, onMudou }) {
             <div style={{ display:"flex", gap:8, justifyContent:"flex-end", flexWrap:"wrap" }}>
               {av.status === "pendente" && (
                 <>
-                  <Btn variant="danger" disabled={saving===av.id} onClick={() => mudarStatus(av, "recusado")} style={{ fontSize:12 }}>❌ Recusar</Btn>
-                  <Btn disabled={saving===av.id} onClick={() => mudarStatus(av, "aprovado")} style={{ fontSize:12 }}>✅ Aprovar e publicar</Btn>
+                  <Btn variant="danger" disabled={saving===av.id} onClick={() => mudarStatus(av, "recusado")} style={{ fontSize:13 }}>❌ Recusar</Btn>
+                  <Btn disabled={saving===av.id} onClick={() => mudarStatus(av, "aprovado")} style={{ fontSize:13 }}>✅ Aprovar e publicar</Btn>
                 </>
               )}
               {av.status === "aprovado" && (
-                <Btn variant="danger" disabled={saving===av.id} onClick={() => mudarStatus(av, "recusado")} style={{ fontSize:12 }}>🚫 Revogar (tirar do ar)</Btn>
+                <Btn variant="danger" disabled={saving===av.id} onClick={() => mudarStatus(av, "recusado")} style={{ fontSize:13 }}>🚫 Revogar (tirar do ar)</Btn>
               )}
               {av.status === "recusado" && (
-                <Btn disabled={saving===av.id} onClick={() => mudarStatus(av, "aprovado")} style={{ fontSize:12 }}>✅ Publicar</Btn>
+                <Btn disabled={saving===av.id} onClick={() => mudarStatus(av, "aprovado")} style={{ fontSize:13 }}>✅ Publicar</Btn>
               )}
             </div>
           </div>
@@ -1643,13 +1663,13 @@ function CrudErros({ show, onMudou }) {
         {[["abertos","🔴 Abertos"],["resolvidos","✅ Resolvidos"],["todos","Todos"]].map(([k,l]) => (
           <button key={k} onClick={() => setFiltroStatus(k)}
             style={{ background: filtroStatus===k ? C.gold : C.surface, color: filtroStatus===k ? "#0B1A2E" : C.dim,
-              border:`1px solid ${filtroStatus===k ? C.gold : C.border}`, borderRadius:8, padding:"7px 14px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>{l}</button>
+              border:`1px solid ${filtroStatus===k ? C.gold : C.border}`, borderRadius:8, padding:"7px 14px", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>{l}</button>
         ))}
         <span style={{ width:1, background:C.border, margin:"0 4px" }}/>
         {APPS.map(([k,l]) => (
           <button key={k} onClick={() => setFiltroApp(k)}
             style={{ background: filtroApp===k ? C.surf2 : "none", color: filtroApp===k ? C.cream : C.dim,
-              border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 12px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>{l}</button>
+              border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 12px", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>{l}</button>
         ))}
       </div>
 
@@ -1662,27 +1682,27 @@ function CrudErros({ show, onMudou }) {
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:12, flexWrap:"wrap" }}>
             <div style={{ flex:1, minWidth:220 }}>
               <div style={{ fontSize:14, fontWeight:800, color:C.cream, wordBreak:"break-word" }}>{g.mensagem}</div>
-              <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>
+              <div style={{ fontSize:13, color:C.dim, marginTop:6 }}>
                 {[...g.apps].join(", ")} · v{g.versao || "?"} · <b style={{color:C.cream}}>{g.qtd}×</b> · última {fmtDT(g.ultima)}
                 {g.times.size > 0 && <> · time(s): {[...g.times].join(", ")}</>}
               </div>
             </div>
-            <span style={{ fontSize:11, fontWeight:700, color: g.resolvido ? "#81C784" : "#FF9E94", border:`1px solid ${g.resolvido ? "#4CAF50" : "#F44336"}55`, background:`${g.resolvido ? "#4CAF50" : "#F44336"}18`, borderRadius:6, padding:"3px 10px", whiteSpace:"nowrap" }}>{g.resolvido ? "✅ Resolvido" : "🔴 Aberto"}</span>
+            <span style={{ fontSize:12, fontWeight:700, color: g.resolvido ? "#81C784" : "#FF9E94", border:`1px solid ${g.resolvido ? "#4CAF50" : "#F44336"}55`, background:`${g.resolvido ? "#4CAF50" : "#F44336"}18`, borderRadius:6, padding:"3px 10px", whiteSpace:"nowrap" }}>{g.resolvido ? "✅ Resolvido" : "🔴 Aberto"}</span>
           </div>
           <div style={{ display:"flex", gap:8, marginTop:12, flexWrap:"wrap" }}>
-            <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={() => setAberto(aberto === g.hash ? null : g.hash)}>
+            <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px" }} onClick={() => setAberto(aberto === g.hash ? null : g.hash)}>
               {aberto === g.hash ? "▲ Fechar detalhes" : "▼ Ver detalhes"}
             </Btn>
             {g.resolvido
-              ? <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} disabled={saving} onClick={() => marcar(g, false)}>↩️ Reabrir</Btn>
-              : <Btn style={{ fontSize:11, padding:"5px 12px" }} disabled={saving} onClick={() => marcar(g, true)}>✔ Marcar resolvido</Btn>}
+              ? <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px" }} disabled={saving} onClick={() => marcar(g, false)}>↩️ Reabrir</Btn>
+              : <Btn style={{ fontSize:12, padding:"5px 12px" }} disabled={saving} onClick={() => marcar(g, true)}>✔ Marcar resolvido</Btn>}
           </div>
           {aberto === g.hash && (
-            <div style={{ marginTop:12, background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px 14px", fontSize:12, color:C.dim, lineHeight:1.6, overflowX:"auto" }}>
+            <div style={{ marginTop:12, background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px 14px", fontSize:13, color:C.dim, lineHeight:1.6, overflowX:"auto" }}>
               <div><b style={{color:C.cream}}>URL:</b> {g.url || "—"}</div>
               <div><b style={{color:C.cream}}>Navegador:</b> {g.navegador || "—"}</div>
               <div><b style={{color:C.cream}}>Origem:</b> {g.origem || "—"} · <b style={{color:C.cream}}>Primeira vez:</b> {fmtDT(g.primeira)} · <b style={{color:C.cream}}>Versões:</b> {[...g.versoes].join(", ") || "—"}</div>
-              {g.stack && <pre style={{ marginTop:8, whiteSpace:"pre-wrap", wordBreak:"break-word", fontFamily:"monospace", fontSize:11, color:C.cream, background:"#00000033", borderRadius:8, padding:10, maxHeight:260, overflowY:"auto" }}>{g.stack}</pre>}
+              {g.stack && <pre style={{ marginTop:8, whiteSpace:"pre-wrap", wordBreak:"break-word", fontFamily:"monospace", fontSize:12, color:C.cream, background:"#00000033", borderRadius:8, padding:10, maxHeight:260, overflowY:"auto" }}>{g.stack}</pre>}
             </div>
           )}
         </Card>
@@ -1819,7 +1839,7 @@ Abraço do Nerd!`,
         {[["todos","Todos"],["pendente","⏳ Pendentes"],["aprovado","✅ Aprovados"],["recusado","❌ Recusados"],["cancelada","🚫 Canceladas"]].map(([k,l]) => (
           <button key={k} onClick={() => setFiltro(k)}
             style={{ background: filtro===k ? C.gold : C.surface, color: filtro===k ? "#0B3D2E" : C.dim,
-              border:`1px solid ${filtro===k ? C.gold : C.border}`, borderRadius:8, padding:"7px 14px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>
+              border:`1px solid ${filtro===k ? C.gold : C.border}`, borderRadius:8, padding:"7px 14px", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>
             {l} {k !== "todos" && `(${(solicitacoes||[]).filter(s=>s.status===k).length})`}
           </button>
         ))}
@@ -1832,17 +1852,17 @@ Abraço do Nerd!`,
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:12, flexWrap:"wrap" }}>
             <div>
               <div style={{ fontSize:16, fontWeight:800, color:C.cream }}>{s.email}</div>
-              <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>
+              <div style={{ fontSize:13, color:C.dim, marginTop:3 }}>
                 Time: <b style={{color:C.cream}}>{s.time?.nome || "—"}</b> · 📱 {fmtTel(s.telefone)}
               </div>
-              <div style={{ fontSize:11, color:C.dim, marginTop:2 }}>
+              <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>
                 Pedido por {s.solicitado_por || "—"} · {s.criado_em ? new Date(s.criado_em).toLocaleDateString(localeNerd()) : ""}
               </div>
             </div>
-            <span style={{ fontSize:11, fontWeight:700, color: STATUS_SOL[s.status]?.cor, border:`1px solid ${STATUS_SOL[s.status]?.cor}55`, background:`${STATUS_SOL[s.status]?.cor}18`, borderRadius:6, padding:"3px 10px", whiteSpace:"nowrap" }}>{STATUS_SOL[s.status]?.label || s.status}</span>
+            <span style={{ fontSize:12, fontWeight:700, color: STATUS_SOL[s.status]?.cor, border:`1px solid ${STATUS_SOL[s.status]?.cor}55`, background:`${STATUS_SOL[s.status]?.cor}18`, borderRadius:6, padding:"3px 10px", whiteSpace:"nowrap" }}>{STATUS_SOL[s.status]?.label || s.status}</span>
           </div>
           {/* Resumo das permissões pedidas */}
-          <div style={{ marginTop:12, fontSize:12, color:C.dim }}>
+          <div style={{ marginTop:12, fontSize:13, color:C.dim }}>
             Permissões pedidas: {(Array.isArray(s.permissoes)?s.permissoes:[]).filter(p=>p.pode_ver).length} de {MODULOS_ADMIN.length} módulos visíveis, {(Array.isArray(s.permissoes)?s.permissoes:[]).filter(p=>p.pode_editar).length} com edição.
           </div>
           {s.status === "pendente" && (
@@ -1862,7 +1882,7 @@ Abraço do Nerd!`,
               E-mail: <b style={{color:C.cream}}>{modalSol.email}</b><br/>
               Time: <b style={{color:C.cream}}>{modalSol.time?.nome || "—"}</b> · Telefone: <b style={{color:C.cream}}>{fmtTel(modalSol.telefone)}</b>
             </div>
-            <div style={{ background:C.surf2, borderRadius:8, padding:"10px 12px", fontSize:12, color:C.dim, maxHeight:200, overflowY:"auto" }}>
+            <div style={{ background:C.surf2, borderRadius:8, padding:"10px 12px", fontSize:13, color:C.dim, maxHeight:200, overflowY:"auto" }}>
               {MODULOS_ADMIN.map(m => {
                 const p = (Array.isArray(modalSol.permissoes)?modalSol.permissoes:[]).find(x=>x.modulo===m.id);
                 const ver = p ? p.pode_ver : true; const ed = p ? p.pode_editar : false;
@@ -1874,9 +1894,9 @@ Abraço do Nerd!`,
             </div>
             <div style={{ display:"flex", gap:8, alignItems:"flex-end" }}>
               <Input label="Senha provisória forte do novo admin *" value={senhaInicial} onChange={e=>setSenhaInicial(e.target.value)} style={{ flex:1 }}/>
-              <Btn variant="secondary" onClick={() => setSenhaInicial(gerarSenhaProvisoria())} style={{ fontSize:11, whiteSpace:"nowrap" }}>🎲 Gerar</Btn>
+              <Btn variant="secondary" onClick={() => setSenhaInicial(gerarSenhaProvisoria())} style={{ fontSize:12, whiteSpace:"nowrap" }}>🎲 Gerar</Btn>
             </div>
-            <div style={{ fontSize:11, color:C.dim }}>Troca obrigatória no primeiro acesso. Mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo.</div>
+            <div style={{ fontSize:12, color:C.dim }}>Troca obrigatória no primeiro acesso. Mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo.</div>
             <Input label="Observação (opcional)" value={obs} onChange={e=>setObs(e.target.value)} placeholder="Anotação interna"/>
             <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
               <Btn variant="secondary" onClick={() => setModalSol(null)}>Cancelar</Btn>
@@ -1891,7 +1911,7 @@ Abraço do Nerd!`,
         <Modal title="Acesso criado! Envie os dados" onClose={() => setEmailPronto(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
             <div style={{ fontSize:13, color:C.dim }}>Copie e envie por e-mail/WhatsApp para o novo admin:</div>
-            <div style={{ fontSize:12, color:C.gold, fontWeight:700 }}>{emailPronto.assunto}</div>
+            <div style={{ fontSize:13, color:C.gold, fontWeight:700 }}>{emailPronto.assunto}</div>
             <textarea readOnly aria-label="Mensagem para o novo admin" value={emailPronto.corpo} style={{ width:"100%", minHeight:220, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:12, boxSizing:"border-box" }}/>
             <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
               <Btn onClick={async () => { (await copiarTexto(emailPronto.corpo)) ? show("Copiado!") : show("Selecione e copie manualmente.", "error"); }}>📋 Copiar mensagem</Btn>
@@ -2121,7 +2141,7 @@ nerddocampo.com.br/admin`;
           <button key={k} onClick={() => setFiltro(k)}
             style={{ background: filtro===k ? C.gold : C.surface, color: filtro===k ? "#0B3D2E" : C.dim,
               border:`1px solid ${filtro===k ? C.gold : C.border}`, borderRadius:8, padding:"7px 16px",
-              fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
+              fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>
             {l} {k !== "todos" && `(${(solicitacoes||[]).filter(s=>s.status===k).length})`}
           </button>
         ))}
@@ -2136,7 +2156,7 @@ nerddocampo.com.br/admin`;
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {["Data","Time","Tipo","Cidade","Responsável","E-mail","Telefone","Status","Ações"].map(h => (
-                <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
               ))}
             </tr></thead>
             <tbody>
@@ -2145,27 +2165,27 @@ nerddocampo.com.br/admin`;
                 const ehSelf = s.origem === "self";
                 return (
                   <tr key={s.id} style={{ background:i%2===0?C.surface:C.bg }}>
-                    <td data-label="Data" style={{ padding:"11px 14px", color:C.dim, fontSize:11, whiteSpace:"nowrap" }}>{new Date(s.criado_em).toLocaleDateString(localeNerd())}</td>
+                    <td data-label="Data" style={{ padding:"11px 14px", color:C.dim, fontSize:12, whiteSpace:"nowrap" }}>{new Date(s.criado_em).toLocaleDateString(localeNerd())}</td>
                     <td className="td-titulo" style={{ padding:"11px 14px", fontWeight:700, color:C.cream }}>{s.nome_time}</td>
-                    <td data-label="Tipo" style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{(tipos||[]).find(t => String(t.id_tipo_time) === String(s.id_tipo_time))?.descricao || "—"}</td>
-                    <td data-label="Cidade" style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{s.cidade || "—"}</td>
+                    <td data-label="Tipo" style={{ padding:"11px 14px", color:C.dim, fontSize:13 }}>{(tipos||[]).find(t => String(t.id_tipo_time) === String(s.id_tipo_time))?.descricao || "—"}</td>
+                    <td data-label="Cidade" style={{ padding:"11px 14px", color:C.dim, fontSize:13 }}>{s.cidade || "—"}</td>
                     <td data-label="Responsável" style={{ padding:"11px 14px", color:C.dim }}>{s.nome_responsavel}</td>
-                    <td data-label="E-mail" style={{ padding:"11px 14px", color:C.gold, fontSize:12 }}>{s.email_responsavel}</td>
-                    <td data-label="Telefone" style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{s.telefone}</td>
+                    <td data-label="E-mail" style={{ padding:"11px 14px", color:C.gold, fontSize:13 }}>{s.email_responsavel}</td>
+                    <td data-label="Telefone" style={{ padding:"11px 14px", color:C.dim, fontSize:13 }}>{s.telefone}</td>
                     <td data-label="Status" style={{ padding:"11px 14px" }}>
-                      <span style={{ background:cfg.cor+"22", color:cfg.cor, border:`1px solid ${cfg.cor}44`, borderRadius:6, padding:"2px 10px", fontSize:11, fontWeight:700 }}>
+                      <span style={{ background:cfg.cor+"22", color:cfg.cor, border:`1px solid ${cfg.cor}44`, borderRadius:6, padding:"2px 10px", fontSize:12, fontWeight:700 }}>
                         {cfg.label}
                       </span>
-                      {ehSelf && <span title="Time criado por autocadastro (acesso na hora)" style={{ marginLeft:6, background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700 }}>🆕 self</span>}
+                      {ehSelf && <span title="Time criado por autocadastro (acesso na hora)" style={{ marginLeft:6, background:C.gold+"22", color:C.gold, border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px", fontSize:12, fontWeight:700 }}>🆕 self</span>}
                     </td>
                     <td className="td-acoes" style={{ padding:"11px 14px" }}>
                       {s.status === "pendente" && (
-                        <Btn style={{ fontSize:11, padding:"5px 12px" }} onClick={() => abrirAprovar(s)}>
+                        <Btn style={{ fontSize:12, padding:"5px 12px" }} onClick={() => abrirAprovar(s)}>
                           Analisar
                         </Btn>
                       )}
                       {s.status !== "pendente" && s.observacoes_admin && (
-                        <span style={{ fontSize:11, color:C.dim, fontStyle:"italic" }}>{s.observacoes_admin}</span>
+                        <span style={{ fontSize:12, color:C.dim, fontStyle:"italic" }}>{s.observacoes_admin}</span>
                       )}
                     </td>
                   </tr>
@@ -2183,8 +2203,8 @@ nerddocampo.com.br/admin`;
 
             {/* Dados da solicitação */}
             <div style={{ background:C.surf2, borderRadius:10, padding:16 }}>
-              <div style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase", marginBottom:10 }}>Dados da Solicitação</div>
-              <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, fontSize:12 }}>
+              <div style={{ fontSize:12, color:C.gold, fontWeight:700, textTransform:"uppercase", marginBottom:10 }}>Dados da Solicitação</div>
+              <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, fontSize:13 }}>
                 {[
                   ["Time",          modalSol.nome_time],
                   ["Tipo",          (tipos||[]).find(t => String(t.id_tipo_time) === String(modalSol.id_tipo_time))?.descricao || "—"],
@@ -2205,23 +2225,23 @@ nerddocampo.com.br/admin`;
 
             {/* Permissões */}
             <div>
-              <div style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase", marginBottom:8 }}>
+              <div style={{ fontSize:12, color:C.gold, fontWeight:700, textTransform:"uppercase", marginBottom:8 }}>
                 Permissões do Admin
               </div>
               <div style={{ display:"flex", gap:6, marginBottom:10 }}>
-                <Btn variant="secondary" style={{ fontSize:11, padding:"4px 12px" }}
+                <Btn variant="secondary" style={{ fontSize:12, padding:"4px 12px" }}
                   onClick={() => { const p={}; MODULOS_ADMIN.forEach(m=>{p[m.id]={ver:true,editar:true}}); setPermsForm(p); }}>
                   ✅ Liberar tudo
                 </Btn>
-                <Btn variant="secondary" style={{ fontSize:11, padding:"4px 12px", color:C.loss }}
+                <Btn variant="secondary" style={{ fontSize:12, padding:"4px 12px", color:C.loss }}
                   onClick={() => { const p={}; MODULOS_ADMIN.forEach(m=>{p[m.id]={ver:false,editar:false}}); setPermsForm(p); }}>
                   🔒 Bloquear tudo
                 </Btn>
               </div>
-              <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:12 }}>
+              <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
                 <thead><tr style={{ background:C.surf2 }}>
                   {["Módulo","Ver","Editar"].map(h => (
-                    <th key={h} style={{ padding:"8px 12px", textAlign: h==="Módulo"?"left":"center", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                    <th key={h} style={{ padding:"8px 12px", textAlign: h==="Módulo"?"left":"center", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
                   ))}
                 </tr></thead>
                 <tbody>
@@ -2257,31 +2277,31 @@ nerddocampo.com.br/admin`;
 
             {/* Senha inicial do admin do time */}
             <div>
-              <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>Senha provisória forte do acesso (gerada — passe ao responsável)</div>
+              <div style={{ fontSize:12, color:C.dim, marginBottom:4 }}>Senha provisória forte do acesso (gerada — passe ao responsável)</div>
               <div style={{ display:"flex", gap:8 }}>
                 <input aria-label="Senha provisória forte do acesso" value={senhaInicial} onChange={e => setSenhaInicial(e.target.value)}
                   placeholder="Senha inicial"
                   style={{ flex:1, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
                     color:C.cream, fontFamily:"inherit", fontSize:13, padding:"10px 12px",
                     boxSizing:"border-box" }}/>
-                <Btn variant="secondary" onClick={() => setSenhaInicial(gerarSenhaProvisoria())} style={{ fontSize:11, whiteSpace:"nowrap" }}>🎲 Gerar</Btn>
+                <Btn variant="secondary" onClick={() => setSenhaInicial(gerarSenhaProvisoria())} style={{ fontSize:12, whiteSpace:"nowrap" }}>🎲 Gerar</Btn>
               </div>
-              <div style={{ fontSize:11, color:C.dim, marginTop:4 }}>Troca obrigatória no primeiro acesso. Mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo. Anote antes de aprovar.</div>
+              <div style={{ fontSize:12, color:C.dim, marginTop:4 }}>Troca obrigatória no primeiro acesso. Mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo. Anote antes de aprovar.</div>
             </div>
 
             {/* Observações */}
             <div>
-              <div style={{ fontSize:11, color:C.dim, marginBottom:4 }}>Observações (obrigatório para recusar)</div>
+              <div style={{ fontSize:12, color:C.dim, marginBottom:4 }}>Observações (obrigatório para recusar)</div>
               <textarea aria-label="Observações para o solicitante" value={obs} onChange={e => setObs(e.target.value)} rows={3}
                 placeholder="Mensagem para o solicitante..."
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
-                  color:C.cream, fontFamily:"inherit", fontSize:12, padding:"10px 12px",
+                  color:C.cream, fontFamily:"inherit", fontSize:13, padding:"10px 12px",
                   resize:"vertical", boxSizing:"border-box" }}/>
             </div>
 
             <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
               <Btn variant="secondary" onClick={() => setModalSol(null)}>Cancelar</Btn>
-              <Btn variant="danger" onClick={recusar} disabled={saving} style={{ fontSize:12 }}>
+              <Btn variant="danger" onClick={recusar} disabled={saving} style={{ fontSize:13 }}>
                 ❌ Recusar
               </Btn>
               <Btn onClick={aprovar} disabled={saving || !senhaProvisoriaForte(senhaInicial)}>
@@ -2298,12 +2318,12 @@ nerddocampo.com.br/admin`;
           <div style={{ fontSize:13, color:C.dim, marginBottom:18, lineHeight:1.5 }}>
             Time aprovado e acesso criado! Copie o assunto e o corpo abaixo e mande pro responsável. Já vem tudo preenchido — confira antes de enviar.
           </div>
-          <div style={{ fontSize:12, color:C.gold, fontWeight:700, marginBottom:6 }}>Assunto</div>
+          <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:6 }}>Assunto</div>
           <div style={{ display:"flex", gap:8, marginBottom:16 }}>
             <div style={{ flex:1, background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 12px", fontSize:13, color:C.cream }}>{emailPronto.assunto}</div>
-            <Btn variant="secondary" onClick={async () => { (await copiarTexto(emailPronto.assunto)) ? show("Assunto copiado!") : show("Não deu pra copiar automático — selecione o texto e copie manualmente.", "error"); }} style={{ fontSize:12, whiteSpace:"nowrap" }}>📋 Copiar</Btn>
+            <Btn variant="secondary" onClick={async () => { (await copiarTexto(emailPronto.assunto)) ? show("Assunto copiado!") : show("Não deu pra copiar automático — selecione o texto e copie manualmente.", "error"); }} style={{ fontSize:13, whiteSpace:"nowrap" }}>📋 Copiar</Btn>
           </div>
-          <div style={{ fontSize:12, color:C.gold, fontWeight:700, marginBottom:6 }}>Corpo do e-mail</div>
+          <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:6 }}>Corpo do e-mail</div>
           <textarea readOnly aria-label="Corpo do e-mail" value={emailPronto.corpo}
             style={{ width:"100%", height:240, background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:12.5, padding:"12px 14px", boxSizing:"border-box", lineHeight:1.5, resize:"vertical", marginBottom:8 }}/>
           <Btn onClick={async () => { (await copiarTexto(emailPronto.corpo)) ? show("Corpo do e-mail copiado!") : show("Não deu pra copiar automático — toque no texto acima, selecione tudo e copie.", "error"); }} style={{ width:"100%", marginBottom:14 }}>📋 Copiar corpo do e-mail</Btn>
@@ -2465,10 +2485,10 @@ function ConfigSistema({ show }) {
               padding:"16px 0", borderBottom:`1px solid ${C.border}` }}>
               <div>
                 <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>{meta.icon} {meta.label}</div>
-                <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{meta.desc}</div>
+                <div style={{ fontSize:13, color:C.dim, marginTop:2 }}>{meta.desc}</div>
               </div>
               <div style={{ display:"flex", alignItems:"center", gap:10, flexShrink:0 }}>
-                <span style={{ fontSize:11, color: ativo ? C.win : C.dim, fontWeight:700 }}>{ativo ? "Ativo" : "Inativo"}</span>
+                <span style={{ fontSize:12, color: ativo ? C.win : C.dim, fontWeight:700 }}>{ativo ? "Ativo" : "Inativo"}</span>
                 <button type="button" role="switch" aria-checked={ativo} aria-label={meta.label} onClick={() => toggle(cfg)} disabled={saving === cfg.chave}
                   style={{ width:48, height:26, borderRadius:13, border:"none", cursor:"pointer",
                     background: ativo ? C.win : C.dim, position:"relative", opacity: saving === cfg.chave ? 0.5 : 1 }}>
@@ -2486,12 +2506,12 @@ function ConfigSistema({ show }) {
         <div style={{ fontSize:15, fontWeight:700, color:C.cream, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>
           🩺 Faixas de atividade dos times
         </div>
-        <div style={{ fontSize:12, color:C.dim, marginBottom:16, paddingLeft:10 }}>
+        <div style={{ fontSize:13, color:C.dim, marginBottom:16, paddingLeft:10 }}>
           Define como a "Saúde da base" classifica os times pela última interação com o sistema.
         </div>
         <div style={{ display:"flex", gap:16, flexWrap:"wrap", alignItems:"flex-end", paddingLeft:10 }}>
           <div>
-            <div style={{ fontSize:12, color:C.win, marginBottom:5 }}>● Ativo: até</div>
+            <div style={{ fontSize:13, color:C.win, marginBottom:5 }}>● Ativo: até</div>
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
               <input aria-label="Ativo até quantos dias" type="number" min="1" value={faixas.ativo} onChange={e=>setFaixas(f=>({...f, ativo:e.target.value}))}
                 style={{ width:80, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"8px 12px" }}/>
@@ -2499,7 +2519,7 @@ function ConfigSistema({ show }) {
             </div>
           </div>
           <div>
-            <div style={{ fontSize:12, color:C.loss, marginBottom:5 }}>● Em risco: acima de</div>
+            <div style={{ fontSize:13, color:C.loss, marginBottom:5 }}>● Em risco: acima de</div>
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
               <input aria-label="Em risco acima de quantos dias" type="number" min="2" value={faixas.risco} onChange={e=>setFaixas(f=>({...f, risco:e.target.value}))}
                 style={{ width:80, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"8px 12px" }}/>
@@ -2508,7 +2528,7 @@ function ConfigSistema({ show }) {
           </div>
           <Btn onClick={salvarFaixas} disabled={saving==="faixas"}>{saving==="faixas"?"Salvando...":"Salvar faixas"}</Btn>
         </div>
-        <div style={{ fontSize:11, color:C.dim, marginTop:12, paddingLeft:10 }}>
+        <div style={{ fontSize:12, color:C.dim, marginTop:12, paddingLeft:10 }}>
           Entre {faixas.ativo||"30"} e {faixas.risco||"90"} dias = "Atenção" (amarelo).
         </div>
       </Card>
@@ -2519,7 +2539,7 @@ function ConfigSistema({ show }) {
           borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>
           💰 Níveis de Mensalidade dos Times
         </div>
-        <div style={{ fontSize:12, color:C.dim, marginBottom:16, paddingLeft:10 }}>
+        <div style={{ fontSize:13, color:C.dim, marginBottom:16, paddingLeft:10 }}>
           Defina o valor mensal de cada nível. Cada time é associado a um nível no cadastro.
         </div>
         {niveisList.map(cfg => {
@@ -2537,7 +2557,7 @@ function ConfigSistema({ show }) {
                     style={{ width:120, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
                       color:C.cream, fontFamily:"inherit", fontSize:14, padding:"8px 12px" }}/>
                 </div>
-                <Btn variant="secondary" style={{ fontSize:11, padding:"6px 14px" }}
+                <Btn variant="secondary" style={{ fontSize:12, padding:"6px 14px" }}
                   disabled={saving === cfg.chave}
                   onClick={() => salvarNivel(cfg.chave)}>
                   {saving === cfg.chave ? "..." : "Salvar"}
@@ -2548,8 +2568,8 @@ function ConfigSistema({ show }) {
                   value={niveis[chaveDesc] ?? ""}
                   onChange={e => setNiveis(prev => ({ ...prev, [chaveDesc]: e.target.value }))}
                   style={{ flex:1, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
-                    color:C.dim, fontFamily:"inherit", fontSize:12, padding:"6px 10px" }}/>
-                <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }}
+                    color:C.dim, fontFamily:"inherit", fontSize:13, padding:"6px 10px" }}/>
+                <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px" }}
                   disabled={saving === chaveDesc}
                   onClick={() => salvarDescNivel(nivel)}>
                   {saving === chaveDesc ? "..." : "Salvar desc."}
@@ -2566,7 +2586,7 @@ function ConfigSistema({ show }) {
           borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>
           📏 Raio de Busca de Adversários
         </div>
-        <div style={{ fontSize:12, color:C.dim, marginBottom:16, paddingLeft:10 }}>
+        <div style={{ fontSize:13, color:C.dim, marginBottom:16, paddingLeft:10 }}>
           Raio padrão (km) com que novos times nascem. Cada time pode ajustar o seu depois, em Meu Time.
         </div>
         <div style={{ display:"flex", alignItems:"center", gap:12, padding:"10px 0" }}>
@@ -2579,7 +2599,7 @@ function ConfigSistema({ show }) {
                 color:C.cream, fontFamily:"inherit", fontSize:14, padding:"8px 12px" }}/>
             <span style={{ fontSize:13, color:C.dim }}>km</span>
           </div>
-          <Btn variant="secondary" style={{ fontSize:11, padding:"6px 14px" }}
+          <Btn variant="secondary" style={{ fontSize:12, padding:"6px 14px" }}
             disabled={saving === "raio_busca_padrao_km"}
             onClick={salvarRaioPadrao}>
             {saving === "raio_busca_padrao_km" ? "..." : "Salvar"}
@@ -2622,7 +2642,7 @@ function CelulaObservacao({ time, show, reload }) {
         onKeyDown={e => { if (e.key === "Escape") { setValor(time.observacao_super||""); setEditando(false); } }}
         rows={2}
         placeholder="Anotação interna..."
-        style={{ width:"100%", minWidth:200, background:C.surf2, border:`1px solid ${C.gold}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:12, padding:"6px 8px", resize:"vertical" }}
+        style={{ width:"100%", minWidth:200, background:C.surf2, border:`1px solid ${C.gold}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px", resize:"vertical" }}
       />
     );
   }
@@ -2676,7 +2696,7 @@ function ModalNivelMensalidade({ time, onClose, onSalvo, show }) {
                   padding:"12px", cursor:"pointer", textAlign:"left",
                   fontFamily:"inherit" }}>
                 <div style={{ fontSize:13, fontWeight:700, color: sel ? C.gold : C.cream }}>Nível {n}</div>
-                <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>
+                <div style={{ fontSize:13, color:C.dim, marginTop:2 }}>
                   R$ {valorDoNivel(n).toFixed(2).replace(".", ",")}
                 </div>
               </button>
@@ -2684,8 +2704,8 @@ function ModalNivelMensalidade({ time, onClose, onSalvo, show }) {
           })}
         </div>
         <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-          <label style={{ fontSize:12, color:C.gold, fontWeight:700 }}>📝 Observação interna (só super admin)</label>
-          <div style={{ fontSize:11, color:C.dim }}>Anotações sobre este time. Nunca visível para os admins do time.</div>
+          <label style={{ fontSize:13, color:C.gold, fontWeight:700 }}>📝 Observação interna (só super admin)</label>
+          <div style={{ fontSize:12, color:C.dim }}>Anotações sobre este time. Nunca visível para os admins do time.</div>
           <textarea aria-label="Observação interna do time" value={obsSuper} onChange={e => setObsSuper(e.target.value)} rows={3}
             placeholder="Ex: contato pelo WhatsApp, combinou desconto nos 3 primeiros meses..."
             style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"9px 12px", resize:"vertical" }}/>
@@ -3019,7 +3039,7 @@ function CrudMensalidadeTimes({ show }) {
           <button key={a.id} onClick={() => setAbaRel(a.id)} aria-current={abaRel===a.id ? "page" : undefined}
             style={{ background: abaRel===a.id ? C.gold : C.surface, color: abaRel===a.id ? "#0B3D2E" : C.dim,
               border:`1px solid ${abaRel===a.id ? C.gold : C.border}`, borderRadius:8, padding:"8px 18px",
-              fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
+              fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>
             {a.label}
           </button>
         ))}
@@ -3034,7 +3054,7 @@ function CrudMensalidadeTimes({ show }) {
               style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:6, color:C.dim, cursor:"pointer", padding:"4px 12px", fontFamily:"inherit", fontSize:16 }}>‹</button>
             <div style={{ textAlign:"center", minWidth:160 }}>
               <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>{MESES_MT[mesSel-1]} {anoSel}</div>
-              <div style={{ fontSize:11, color:C.dim }}>Mensalidade dos times ao sistema</div>
+              <div style={{ fontSize:12, color:C.dim }}>Mensalidade dos times ao sistema</div>
             </div>
             <button onClick={() => { let m=mesSel+1,a=anoSel; if(m>12){m=1;a++;} setMesSel(m); setAnoSel(a); }}
               style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:6, color:C.dim, cursor:"pointer", padding:"4px 12px", fontFamily:"inherit", fontSize:16 }}>›</button>
@@ -3047,7 +3067,7 @@ function CrudMensalidadeTimes({ show }) {
             ].map(s => (
               <div key={s.label} style={{ textAlign:"center", background:C.surf2, borderRadius:8, padding:"10px 16px" }}>
                 <div style={{ fontSize:16, fontWeight:800, color:s.cor }}>{s.valor}</div>
-                <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase" }}>{s.label}</div>
+                <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase" }}>{s.label}</div>
               </div>
             ))}
           </div>
@@ -3060,7 +3080,7 @@ function CrudMensalidadeTimes({ show }) {
           <button key={k} onClick={() => setFiltroStatus(k)}
             style={{ background: filtroStatus===k ? c+"33" : C.surface, color: filtroStatus===k ? c : C.dim,
               border:`1px solid ${filtroStatus===k ? c : C.border}`, borderRadius:8, padding:"5px 14px",
-              fontFamily:"inherit", fontWeight:700, fontSize:11, cursor:"pointer", textTransform:"uppercase" }}>
+              fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
             {l} {k !== "todos" && `(${timesComStatus.filter(t=>t.status===k).length})`}
           </button>
         ))}
@@ -3089,31 +3109,31 @@ function CrudMensalidadeTimes({ show }) {
                 placeholder="📱 Buscar por telefone"
                 style={{ width:180, background:C.surf2, border:`1px solid ${telConfirmado?C.gold:C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}
               />
-              <Btn variant="secondary" style={{ fontSize:12, padding:"8px 12px" }}
+              <Btn variant="secondary" style={{ fontSize:13, padding:"8px 12px" }}
                 onClick={() => { setTelConfirmado(buscaTel); setSelecionados(new Set()); }}>Buscar</Btn>
               {telConfirmado && (
-                <Btn variant="secondary" style={{ fontSize:12, padding:"8px 10px" }}
+                <Btn variant="secondary" style={{ fontSize:13, padding:"8px 10px" }}
                   onClick={() => { setBuscaTel(""); setTelConfirmado(""); }}>✕</Btn>
               )}
             </div>
           </div>
           {telConfirmado && idsPorTelefone && (
-            <div style={{ marginTop:10, fontSize:12, color: idsPorTelefone.size > 0 ? C.gold : C.loss }}>
+            <div style={{ marginTop:10, fontSize:13, color: idsPorTelefone.size > 0 ? C.gold : C.loss }}>
               {idsPorTelefone.size > 0
                 ? <>📱 {filtrados.length} time(s) ligado(s) ao telefone <b>{telConfirmado}</b> (pelo cadastro do time ou pela solicitação de origem).</>
                 : <>Nenhum time encontrado com o telefone <b>{telConfirmado}</b>. O número pode não estar cadastrado em nenhum time nem solicitação.</>}
             </div>
           )}
           {filtroAdmin && (
-            <div style={{ marginTop:10, fontSize:12, color:C.gold }}>
+            <div style={{ marginTop:10, fontSize:13, color:C.gold }}>
               📋 Mostrando os {filtrados.length} time(s) de <b>{filtroAdmin}</b> — marque e dê baixa em lote.
             </div>
           )}
           {filtroNomeMens && !filtroAdmin && (
-            <span style={{ marginLeft:0, fontSize:12, color:C.dim }}>{filtrados.length} resultado(s)</span>
+            <span style={{ marginLeft:0, fontSize:13, color:C.dim }}>{filtrados.length} resultado(s)</span>
           )}
           {filtroStatus !== "todos" && podeCarregarMaisMens && (
-            <span style={{ marginLeft:12, fontSize:11, color:C.gold }}>
+            <span style={{ marginLeft:12, fontSize:12, color:C.gold }}>
               ⚠️ filtrando status nos {(times||[]).length} times carregados — busque por nome ou carregue mais para abranger todos
             </span>
           )}
@@ -3124,11 +3144,11 @@ function CrudMensalidadeTimes({ show }) {
               <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:10, background:C.gold+"18", border:`1px solid ${C.gold}55`, borderRadius:10, padding:"12px 16px", marginBottom:10 }}>
                 <div style={{ fontSize:13, color:C.cream, textAlign:"left" }}>
                   <b style={{ color:C.gold }}>{timesSelec.length} time(s) selecionado(s)</b> · total esperado <b>{fmtBRL(totalSelec)}</b>
-                  <div style={{ fontSize:11, color:C.dim, marginTop:2 }}>Cada time será baixado pelo seu próprio valor, no mês {mesSel}/{anoSel}.</div>
+                  <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>Cada time será baixado pelo seu próprio valor, no mês {mesSel}/{anoSel}.</div>
                 </div>
                 <div style={{ display:"flex", gap:8 }}>
-                  <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px" }} onClick={() => setSelecionados(new Set())}>Limpar</Btn>
-                  <Btn style={{ fontSize:12, padding:"6px 14px", background:C.winBg, color:"white" }} onClick={marcarPagoLote} disabled={salvandoLote}>
+                  <Btn variant="secondary" style={{ fontSize:13, padding:"6px 12px" }} onClick={() => setSelecionados(new Set())}>Limpar</Btn>
+                  <Btn style={{ fontSize:13, padding:"6px 14px", background:C.winBg, color:"white" }} onClick={marcarPagoLote} disabled={salvandoLote}>
                     {salvandoLote ? "Dando baixa..." : `✅ Dar baixa em ${timesSelec.length}`}
                   </Btn>
                 </div>
@@ -3141,7 +3161,7 @@ function CrudMensalidadeTimes({ show }) {
                 style={{ cursor:"pointer", width:16, height:16 }}/>
             </th>
             {["Time","Admin","Nível","Status","Esperado","Pago","Comprovante","Ações"].map(h => (
-              <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+              <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
             ))}
           </tr></thead>
           <tbody>
@@ -3158,14 +3178,14 @@ function CrudMensalidadeTimes({ show }) {
                       : null}
                   </td>
                   <td className="td-titulo" style={{ padding:"11px 14px", fontWeight:700, color:C.cream }}>{t.nome}</td>
-                  <td data-label="Admin" style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{(() => {
+                  <td data-label="Admin" style={{ padding:"11px 14px", color:C.dim, fontSize:13 }}>{(() => {
                     const admins = mapaAdmins[t.id_time] || [];
                     if (admins.length === 0) return <span style={{ color:C.dim }}>—</span>;
                     return <span title={admins.join(", ")}>{admins[0]}{admins.length > 1 ? <b style={{ color:C.gold }}> +{admins.length-1}</b> : ""}</span>;
                   })()}</td>
                   <td data-label="Nível" style={{ padding:"11px 14px", color:C.dim }}>Nível {t.nivel_mensalidade||1}</td>
                   <td data-label="Status" style={{ padding:"11px 14px" }}>
-                    <span style={{ background:cfg.cor+"22", color:cfg.cor, border:`1px solid ${cfg.cor}44`, borderRadius:6, padding:"2px 10px", fontSize:11, fontWeight:700 }}>
+                    <span style={{ background:cfg.cor+"22", color:cfg.cor, border:`1px solid ${cfg.cor}44`, borderRadius:6, padding:"2px 10px", fontSize:12, fontWeight:700 }}>
                       {cfg.icon} {cfg.label}
                     </span>
                   </td>
@@ -3173,15 +3193,15 @@ function CrudMensalidadeTimes({ show }) {
                   <td data-label="Pago" style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pago>0 ? fmtBRL(pago) : "—"}</td>
                   <td data-label="Comprovante" style={{ padding:"11px 14px" }}>
                     {t.pag?.comprovante_url
-                      ? <button onClick={() => abrirComprovante(t.pag.comprovante_url)} style={{ background:"none", border:"none", color:C.gold, fontSize:12, cursor:"pointer", fontFamily:"inherit", padding:0 }}>📎 Ver</button>
-                      : <span style={{ color:C.dim, fontSize:12 }}>—</span>}
+                      ? <button onClick={() => abrirComprovante(t.pag.comprovante_url)} style={{ background:"none", border:"none", color:C.gold, fontSize:13, cursor:"pointer", fontFamily:"inherit", padding:0 }}>📎 Ver</button>
+                      : <span style={{ color:C.dim, fontSize:13 }}>—</span>}
                   </td>
                   <td className="td-acoes" style={{ padding:"11px 14px", display:"flex", gap:6 }}>
                     {t.status !== "pago" && t.status !== "isento" && (
-                      <Btn style={{ fontSize:11, padding:"4px 10px", background:C.winBg, color:"white" }}
+                      <Btn style={{ fontSize:12, padding:"4px 10px", background:C.winBg, color:"white" }}
                         onClick={() => marcarPago(t)}>✅ Pago</Btn>
                     )}
-                    <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }}
+                    <Btn variant="secondary" style={{ fontSize:12, padding:"4px 10px" }}
                       onClick={() => abrirModal(t)}>Detalhes</Btn>
                   </td>
                 </tr>
@@ -3216,7 +3236,7 @@ function CrudMensalidadeTimes({ show }) {
             <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
               <thead><tr style={{ background:C.surf2 }}>
                 {["Time","Meses em Aberto","Débito Total","Qtde"].map(h => (
-                  <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                  <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
                 ))}
               </tr></thead>
               <tbody>
@@ -3226,14 +3246,14 @@ function CrudMensalidadeTimes({ show }) {
                     <td data-label="Meses em Aberto" style={{ padding:"12px 14px" }}>
                       <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
                         {t.debitos.map(d => (
-                          <span key={d.id_mensalidade_time} style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:6, padding:"2px 8px", fontSize:11, fontWeight:700 }}>
+                          <span key={d.id_mensalidade_time} style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:6, padding:"2px 8px", fontSize:12, fontWeight:700 }}>
                             {MESES_MT[d.mes-1].slice(0,3)}/{d.ano}
                           </span>
                         ))}
                       </div>
                     </td>
                     <td data-label="Débito Total" style={{ padding:"12px 14px", color:C.loss, fontWeight:800, fontSize:15 }}>{fmtBRL(t.totalDev)}</td>
-                    <td data-label="Qtde" style={{ padding:"12px 14px", color:C.dim, fontSize:12 }}>{t.debitos.length} mês(es)</td>
+                    <td data-label="Qtde" style={{ padding:"12px 14px", color:C.dim, fontSize:13 }}>{t.debitos.length} mês(es)</td>
                   </tr>
                 ))}
               </tbody>
@@ -3256,7 +3276,7 @@ function CrudMensalidadeTimes({ show }) {
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {["Mês","Pagos","Parciais","Não Pagos","Isentos","Arrecadado","A Receber"].map(h => (
-                <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
               ))}
             </tr></thead>
             <tbody>
@@ -3288,7 +3308,7 @@ function CrudMensalidadeTimes({ show }) {
               })}
             </tbody>
           </table></div>
-          <div style={{ fontSize:11, color:C.dim, marginTop:8, fontStyle:"italic" }}>
+          <div style={{ fontSize:12, color:C.dim, marginTop:8, fontStyle:"italic" }}>
             Clique em um mês para abrir o controle detalhado daquele mês.
           </div>
         </Card>
@@ -3300,7 +3320,7 @@ function CrudMensalidadeTimes({ show }) {
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             {/* Status */}
             <div>
-              <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:8 }}>Status</div>
+              <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", marginBottom:8 }}>Status</div>
               <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
                 {Object.entries(STATUS_MT).map(([k,v]) => (
                   <button key={k} onClick={() => {
@@ -3313,7 +3333,7 @@ function CrudMensalidadeTimes({ show }) {
                       color: form.status===k ? v.cor : C.dim,
                       border:`2px solid ${form.status===k ? v.cor : C.border}`,
                       borderRadius:8, padding:"8px 16px", fontFamily:"inherit", fontWeight:700,
-                      fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
+                      fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>
                     {v.icon} {v.label}
                   </button>
                 ))}
@@ -3336,13 +3356,13 @@ function CrudMensalidadeTimes({ show }) {
             {/* Comprovante */}
             {form.status !== "isento" && form.status !== "nao_pago" && (
               <div>
-                <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:6 }}>Comprovante de Pagamento</div>
+                <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginBottom:6 }}>Comprovante de Pagamento</div>
                 {form.comprovante_url ? (
                   <div style={{ display:"flex", alignItems:"center", gap:10 }}>
                     <button onClick={() => abrirComprovante(form.comprovante_url)}
                       style={{ background:"none", border:"none", color:C.gold, fontSize:13, cursor:"pointer", fontFamily:"inherit", padding:0 }}>📎 Ver comprovante anexado</button>
                     <button onClick={() => setF("comprovante_url", "")}
-                      style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>Remover</button>
+                      style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:13 }}>Remover</button>
                   </div>
                 ) : (
                   <label style={{ display:"inline-flex", alignItems:"center", gap:8, background:C.surf2,
@@ -3416,10 +3436,10 @@ function AjudaSuper() {
             letterSpacing:"0.06em" }}>
           {baixando ? "Abrindo..." : "📕 Abrir Manual do Super"}
         </button>
-        <div style={{ fontSize:12, color:C.dim, marginTop:12 }}>
+        <div style={{ fontSize:13, color:C.dim, marginTop:12 }}>
           Documento interno: só abre logado como superadmin.
         </div>
-        {erroManual && <div role="alert" style={{ fontSize:12, color:"#FF9E94", marginTop:8 }}>{erroManual}</div>}
+        {erroManual && <div role="alert" style={{ fontSize:13, color:"#FF9E94", marginTop:8 }}>{erroManual}</div>}
       </Card>
 
       <Card style={{ padding:24 }}>
@@ -3436,7 +3456,7 @@ function AjudaSuper() {
         ].map(([p,r],i) => (
           <div key={i} style={{ borderBottom:`1px solid ${C.border}`, paddingBottom:12, marginBottom:12 }}>
             <div style={{ fontSize:13, fontWeight:700, color:C.cream, marginBottom:4 }}>▸ {p}</div>
-            <div style={{ fontSize:12, color:C.dim, lineHeight:1.6 }}>{r}</div>
+            <div style={{ fontSize:13, color:C.dim, lineHeight:1.6 }}>{r}</div>
           </div>
         ))}
       </Card>
@@ -3489,7 +3509,7 @@ function GestaoCidades({ show }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <Card style={{ padding:24 }}>
         <div style={{ fontSize:15, fontWeight:700, color:C.cream, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>📍 Cidades do Brasil</div>
-        <div style={{ fontSize:12, color:C.dim, marginBottom:16, paddingLeft:10 }}>
+        <div style={{ fontSize:13, color:C.dim, marginBottom:16, paddingLeft:10 }}>
           Base global de cidades (IBGE), compartilhada por todos os times. Usada na cidade-sede, campos e adversários.
         </div>
         <div style={{ display:"flex", gap:12, flexWrap:"wrap", alignItems:"flex-end" }}>
@@ -3499,14 +3519,14 @@ function GestaoCidades({ show }) {
           <Input label="Buscar cidade" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Digite o nome..." style={{ flex:1, minWidth:160 }} />
           <Btn onClick={abrirNovo}>+ Nova Cidade</Btn>
         </div>
-        <div style={{ fontSize:12, color:C.dim, marginTop:10 }}>{lista.length} cidade{lista.length===1?"":"s"} em {uf}</div>
+        <div style={{ fontSize:13, color:C.dim, marginTop:10 }}>{lista.length} cidade{lista.length===1?"":"s"} em {uf}</div>
       </Card>
 
       {loading ? <Spinner /> : (
         <Card style={{ padding:0, overflow:"hidden" }}>
           <div style={{ overflowX:"auto" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {["Cidade","UF","Latitude","Longitude",""].map(h => <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
+              {["Cidade","UF","Latitude","Longitude",""].map(h => <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {lista.length === 0
@@ -3515,11 +3535,11 @@ function GestaoCidades({ show }) {
                   <tr key={c.id_cidade} style={{ background:i%2===0?C.surface:C.bg }}>
                     <td className="td-titulo" style={{ padding:"10px 14px", fontWeight:700, color:C.cream }}>{c.nome}</td>
                     <td data-label="UF" style={{ padding:"10px 14px", color:C.dim }}>{c.estado}</td>
-                    <td data-label="Latitude" style={{ padding:"10px 14px", color:C.dim, fontSize:12 }}>{c.latitude ?? "—"}</td>
-                    <td data-label="Longitude" style={{ padding:"10px 14px", color:C.dim, fontSize:12 }}>{c.longitude ?? "—"}</td>
+                    <td data-label="Latitude" style={{ padding:"10px 14px", color:C.dim, fontSize:13 }}>{c.latitude ?? "—"}</td>
+                    <td data-label="Longitude" style={{ padding:"10px 14px", color:C.dim, fontSize:13 }}>{c.longitude ?? "—"}</td>
                     <td className="td-acoes" style={{ padding:"10px 14px", display:"flex", gap:6 }}>
-                      <Btn variant="secondary" style={{ fontSize:11, padding:"4px 10px" }} onClick={() => abrirEditar(c)}>Editar</Btn>
-                      <Btn variant="danger" style={{ fontSize:11, padding:"4px 10px" }} onClick={() => excluir(c)}>Excluir</Btn>
+                      <Btn variant="secondary" style={{ fontSize:12, padding:"4px 10px" }} onClick={() => abrirEditar(c)}>Editar</Btn>
+                      <Btn variant="danger" style={{ fontSize:12, padding:"4px 10px" }} onClick={() => excluir(c)}>Excluir</Btn>
                     </td>
                   </tr>
                 ))}
@@ -3539,7 +3559,7 @@ function GestaoCidades({ show }) {
               <Input label="Latitude" value={form.latitude} onChange={e => set("latitude", e.target.value)} placeholder="-29.6383" style={{ flex:1 }} />
               <Input label="Longitude" value={form.longitude} onChange={e => set("longitude", e.target.value)} placeholder="-51.0069" style={{ flex:1 }} />
             </div>
-            <div style={{ fontSize:11, color:C.dim }}>As coordenadas são usadas no cálculo de distância para a busca de adversários.</div>
+            <div style={{ fontSize:12, color:C.dim }}>As coordenadas são usadas no cálculo de distância para a busca de adversários.</div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
               <Btn variant="secondary" onClick={() => setModal(null)}>Cancelar</Btn>
               <Btn onClick={salvar} disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Btn>
@@ -3615,11 +3635,11 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
                 <div style={{ fontSize:13, color:C.cream }}>
                   {p.id_posicao_pai && <span style={{ color:C.dim }}>↳ </span>}
                   {p.nome}
-                  {p.ordem != null && <span style={{ color:C.dim, fontSize:11 }}> (ordem {p.ordem})</span>}
+                  {p.ordem != null && <span style={{ color:C.dim, fontSize:12 }}> (ordem {p.ordem})</span>}
                 </div>
                 <div style={{ display:"flex", gap:6 }}>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"3px 8px" }} onClick={() => abrirEditar(p)}>Editar</Btn>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"3px 8px", color:C.loss }} onClick={() => excluir(p)}>Excluir</Btn>
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"3px 8px" }} onClick={() => abrirEditar(p)}>Editar</Btn>
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"3px 8px", color:C.loss }} onClick={() => excluir(p)}>Excluir</Btn>
                 </div>
               </div>
             ))}
@@ -3628,7 +3648,7 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
 
         {form ? (
           <div style={{ border:`1px solid ${C.gold}`, borderRadius:8, padding:12, display:"flex", flexDirection:"column", gap:10 }}>
-            <div style={{ fontSize:12, fontWeight:700, color:C.gold, textTransform:"uppercase" }}>{form.id_posicao ? "Editar posição" : "Nova posição"}</div>
+            <div style={{ fontSize:13, fontWeight:700, color:C.gold, textTransform:"uppercase" }}>{form.id_posicao ? "Editar posição" : "Nova posição"}</div>
             <Input label="Nome *" value={form.nome} onChange={e => setForm(f => ({...f, nome:e.target.value}))} placeholder="Ex: Goleiro, Fixo, Ala, Pivô"/>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
               <Input label="Ordem" type="number" value={form.ordem} onChange={e => setForm(f => ({...f, ordem:e.target.value}))} placeholder="Ex: 1"/>
@@ -3728,7 +3748,7 @@ function CrudTipoTime({ show }) {
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {["Descrição","Status","Titulares","Períodos","Min/Período","Acrésc.","Ações"].map(h => (
-              <th key={h} style={{ padding:"10px 16px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>
+              <th key={h} style={{ padding:"10px 16px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>
             ))}
           </tr></thead>
           <tbody>
@@ -3736,7 +3756,7 @@ function CrudTipoTime({ show }) {
               <tr key={t.id_tipo_time} style={{ background:i%2===0?C.surface:C.bg }}>
                 <td className="td-titulo" style={{ padding:"13px 16px", fontWeight:700, color:C.cream }}>{t.descricao}</td>
                 <td data-label="Status" style={{ padding:"13px 16px" }}>
-                  <span style={{ color: t.status==="Ativo" ? C.win : C.dim, fontWeight:700, fontSize:12 }}>
+                  <span style={{ color: t.status==="Ativo" ? C.win : C.dim, fontWeight:700, fontSize:13 }}>
                     {t.status==="Ativo" ? "🟢 Ativo" : "🔴 Inativo"}
                   </span>
                 </td>
@@ -3745,9 +3765,9 @@ function CrudTipoTime({ show }) {
                 <td data-label="Min/Período" style={{ padding:"13px 16px", color:C.dim }}>{t.minutos_padrao_periodo} min</td>
                 <td data-label="Acréscimos" style={{ padding:"13px 16px", color:C.dim }}>{t.permite_acrescimos==="S" ? "Sim" : "Não"}</td>
                 <td className="td-acoes" style={{ padding:"13px 16px", display:"flex", gap:8 }}>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"5px 10px" }} onClick={() => abrirEditar(t)}>Editar</Btn>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"5px 10px", color:C.gold }} onClick={() => setGerenciarPos(t)}>⚽ Posições</Btn>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"5px 10px", color: t.status==="Ativo" ? C.loss : C.win }} onClick={() => alterarStatus(t)}>
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"5px 10px" }} onClick={() => abrirEditar(t)}>Editar</Btn>
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"5px 10px", color:C.gold }} onClick={() => setGerenciarPos(t)}>⚽ Posições</Btn>
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"5px 10px", color: t.status==="Ativo" ? C.loss : C.win }} onClick={() => alterarStatus(t)}>
                     {t.status==="Ativo" ? "Inativar" : "Ativar"}
                   </Btn>
                 </td>
@@ -3763,7 +3783,7 @@ function CrudTipoTime({ show }) {
             <Input label="Descrição *" value={form.descricao||""} onChange={e => set("descricao", e.target.value)}/>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <div>
-                <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>Status</div>
+                <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>Status</div>
                 <select value={form.status||"Ativo"} aria-label="Status" onChange={e => set("status", e.target.value)}
                   style={{ width:"100%", background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 12px", fontFamily:"inherit", fontSize:13 }}>
                   <option>Ativo</option>
@@ -3771,7 +3791,7 @@ function CrudTipoTime({ show }) {
                 </select>
               </div>
               <div>
-                <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>Permite Acréscimos</div>
+                <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", marginBottom:4 }}>Permite Acréscimos</div>
                 <select value={form.permite_acrescimos||"S"} aria-label="Permite acréscimos" onChange={e => set("permite_acrescimos", e.target.value)}
                   style={{ width:"100%", background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 12px", fontFamily:"inherit", fontSize:13 }}>
                   <option value="S">Sim</option>
@@ -3806,7 +3826,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.111.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.112.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {
@@ -3845,7 +3865,7 @@ export default function SuperApp() {
           .tabela-cards td{display:flex !important; align-items:center; justify-content:space-between;
             gap:12px; padding:6px 0 !important; border:none !important; text-align:right;
             white-space:normal !important; max-width:none !important; overflow-wrap:anywhere;}
-          .tabela-cards td::before{content:attr(data-label); font-size:11px; color:${C.dim};
+          .tabela-cards td::before{content:attr(data-label); font-size:12px; color:${C.dim};
             text-transform:uppercase; letter-spacing:0.06em; font-weight:700; text-align:left; flex-shrink:0;}
           .tabela-cards td:not([data-label])::before, .tabela-cards td[data-label=""]::before{content:none;}
           .tabela-cards td.td-titulo{font-size:16px; justify-content:flex-start;}
@@ -3864,14 +3884,14 @@ export default function SuperApp() {
       <header className="super-header" style={{ background:"#060F1E", borderBottom:`3px solid ${C.gold}`, padding:"0 24px", display:"flex", alignItems:"center", gap:16, height:64, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 20px #00000066" }}>
         <img src="/logo.webp" alt="Nerd do Campo" style={{ width:36, height:36, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
         <h1 className="super-header-titulo" style={{ fontSize:18, fontWeight:800, letterSpacing:"0.06em", textTransform:"uppercase", color:C.cream, margin:0 }}>Nerd do Campo</h1>
-        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px" }}>Super Admin</div>
+        <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px" }}>Super Admin</div>
         <BadgePendentes/>
         {process.env.REACT_APP_ENV === "development" && (
-          <div style={{ fontSize:11, color:"#FF9E94", textTransform:"uppercase", background:"#ff6b6b22", border:"1px solid #ff6b6b44", borderRadius:6, padding:"2px 8px", fontWeight:700 }}>🧪 DEV</div>
+          <div style={{ fontSize:12, color:"#FF9E94", textTransform:"uppercase", background:"#ff6b6b22", border:"1px solid #ff6b6b44", borderRadius:6, padding:"2px 8px", fontWeight:700 }}>🧪 DEV</div>
         )}
-        <div className="super-header-versao" style={{ fontSize:11, color:C.dim }}>v{APP_VERSION}</div>
+        <div className="super-header-versao" style={{ fontSize:12, color:C.dim }}>v{APP_VERSION}</div>
         <div style={{ marginLeft:"auto" }}>
-          <Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={async ()=>{ await revogarSessaoSuper(); SESSION_TOKEN=null; REFRESH_TOKEN=null; sessionStorage.removeItem("ndc_super_token"); sessionStorage.removeItem("ndc_super_refresh"); setSession(null); try { aplicarHistorico("replace", urlComParams(window.location.href, { aba: null })); } catch (e) { /* best-effort */ } }}>Sair</Btn>
+          <Btn variant="danger" style={{ fontSize:12, padding:"6px 12px" }} onClick={async ()=>{ await revogarSessaoSuper(); SESSION_TOKEN=null; REFRESH_TOKEN=null; sessionStorage.removeItem("ndc_super_token"); sessionStorage.removeItem("ndc_super_refresh"); setSession(null); try { aplicarHistorico("replace", urlComParams(window.location.href, { aba: null })); } catch (e) { /* best-effort */ } }}>Sair</Btn>
         </div>
       </header>
       <AvisoErroLeitura/>

@@ -194,7 +194,8 @@ describe("T-7 soft-404", () => {
     for (const rota of ["admin", "super", "conheca", "confirmar", "craque"]) {
       expect(classificarRota("/" + rota)).toBe(rota);
       expect(fontes).toContain("/" + rota);
-      expect(fontes).toContain(`/${rota}/:path*`);
+      // v1.112 (B-T4): subrota inexistente e 404 de verdade, sem :path*
+      expect(fontes).not.toContain(`/${rota}/:path*`);
     }
     // catch-all final serve o shell com status 404 de verdade
     const ultimo = vercel.rewrites[vercel.rewrites.length - 1];
