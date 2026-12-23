@@ -97,7 +97,7 @@ describe("v1.121 freio de link + B6 + contrato de resposta + trava RLS", () => {
     expect(sql).toContain("grant select (id_link, tipo, id_ref, id_time, expira_em, criado_em)");
     expect(sql).not.toContain("grant select (token_hash)");
     const cadeia = JSON.parse(ler("docs/banco/cadeia.json")).cadeia;
-    expect(cadeia[cadeia.length - 1]).toBe("v1121-freio-link-token-hash.sql.txt");
+    expect(cadeia).toContain("v1121-freio-link-token-hash.sql.txt"); // v1.122 entrou depois
   });
 
   test("front grava link so com select=id_link (nunca le token_hash)", () => {

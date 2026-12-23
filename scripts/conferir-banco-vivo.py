@@ -323,6 +323,12 @@ select jsonb_build_object(
 """
 
 # v1.118 (auditoria v1.115 banco M3): invariante de objeto futuro.
+# v1.122 (auditoria v1.121 banco M1): a invariante cobre tambem o
+# default GLOBAL de EXECUTE (funcao nova nascia executavel por
+# PUBLIC pelo default embutido do Postgres, mesmo com o
+# default_acl de postgres/public/f enxuto), funcao em public com
+# EXECUTE via PUBLIC (proacl nula ou entrada =X) e SECURITY
+# DEFINER sem search_path -- regerar a base nao abencoa nenhum.
 # O default_acl de supabase_admin em public concede tudo a
 # anon/authenticated e nao da p/ revogar (42501, gerenciado pelo
 # Supabase); tabela criada pelo painel nasce aberta. A conferencia
@@ -344,7 +350,33 @@ select jsonb_build_object(
    from pg_default_acl d
    join pg_namespace n on n.oid=d.defaclnamespace
   where n.nspname='public'
-    and pg_get_userbyid(d.defaclrole)='postgres')
+    and pg_get_userbyid(d.defaclrole)='postgres'),
+ -- v1.122 M1: default global de funcao do papel postgres. Sem
+ -- linha em pg_default_acl (null aqui) vale o embutido do
+ -- Postgres: EXECUTE p/ PUBLIC em funcao nova. O delta v1122
+ -- grava a linha fechada ({postgres=X}); acl com =X/anon/
+ -- authenticated reprova.
+ 'default_acl_global_funcoes', (select
+   case when d.defaclacl is null then '{"acl_nula":true}'::jsonb
+        else coalesce((select jsonb_agg(x::text order by x::text)
+                         from unnest(d.defaclacl) x),'[]'::jsonb) end
+   from pg_default_acl d
+  where d.defaclnamespace = 0 and d.defaclobjtype = 'f'
+    and pg_get_userbyid(d.defaclrole)='postgres'),
+ 'funcoes_public_execute', (select coalesce(jsonb_agg(
+   p.proname||'('||pg_get_function_identity_arguments(p.oid)||')'
+   order by 1),'[]')
+   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public'
+    and (p.proacl is null or exists (select 1 from unnest(p.proacl) a
+          where split_part(a::text,'=',1)=''))),
+ 'definer_sem_search_path', (select coalesce(jsonb_agg(
+   p.proname||'('||pg_get_function_identity_arguments(p.oid)||')'
+   order by 1),'[]')
+   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.prosecdef
+    and coalesce(array_to_string(p.proconfig,','),'')
+        not ilike '%search_path%')
 ) as invariantes;
 """
 
@@ -370,6 +402,36 @@ def avaliar_invariantes(ambiente, bruto):
                     f"invariante {ambiente}: default_acl postgres/"
                     f"public/{objtype} concede a "
                     f"{grantee or 'PUBLIC'} ({item})")
+    # v1.122 (banco M1): default global de EXECUTE. Chave ausente
+    # = consulta antiga (teste de logica), nao alarma; presente e
+    # null = sem linha global = default embutido aberto.
+    if "default_acl_global_funcoes" in bruto:
+        acl_global = bruto.get("default_acl_global_funcoes")
+        if acl_global is None:
+            divergencias.append(
+                f"invariante {ambiente}: default global de EXECUTE "
+                f"ausente (funcao nova nasce executavel por PUBLIC; "
+                f"delta v1122 nao aplicado?)")
+        elif isinstance(acl_global, dict):
+            divergencias.append(
+                f"invariante {ambiente}: default global de EXECUTE "
+                f"com acl nula (default aberto do Postgres)")
+        else:
+            for item in acl_global or []:
+                grantee = str(item).split("=", 1)[0]
+                if grantee in ("anon", "authenticated", ""):
+                    divergencias.append(
+                        f"invariante {ambiente}: default global de "
+                        f"EXECUTE concede a {grantee or 'PUBLIC'} "
+                        f"({item})")
+    for funcao in bruto.get("funcoes_public_execute") or []:
+        divergencias.append(
+            f"invariante {ambiente}: funcao public.{funcao} "
+            f"executavel via PUBLIC (revoke + grant nomeado)")
+    for funcao in bruto.get("definer_sem_search_path") or []:
+        divergencias.append(
+            f"invariante {ambiente}: SECURITY DEFINER "
+            f"public.{funcao} sem search_path fixo")
     return divergencias
 
 

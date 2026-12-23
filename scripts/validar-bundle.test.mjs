@@ -65,3 +65,18 @@ test("v1.116 B1: sourcemap fora de static/js tambem quebra", () => {
   const { erros } = validarBundle(dir);
   assert.ok(erros.some((e) => /sourcemap no build: static\/css/.test(e)));
 });
+
+test("v1.122 B3: midia em static/ fora js/css entra no total geral", () => {
+  const dir = buildFake();
+  mkdirSync(join(dir, "static", "media"), { recursive: true });
+  // conteudo incompressivel o bastante p/ gzip nao sumir com ele
+  writeFileSync(join(dir, "static", "media", "foto.png"),
+    Buffer.from(Array.from({ length: 4000 }, (_, i) => (i * 37) % 251)));
+  const { erros, medidas } = validarBundle(dir);
+  assert.deepEqual(erros, []);
+  assert.equal(medidas.arquivosMidia, 1);
+  assert.ok(medidas.midiaGzip > 0);
+  assert.equal(medidas.totalGeralGzip,
+    medidas.totalJsGzip + medidas.totalCssGzip
+    + medidas.publicoGzip + medidas.midiaGzip);
+});

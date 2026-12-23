@@ -462,13 +462,24 @@ Processo ao redor do banco (v1.100):
 - **E2E real de RLS no dev (v1.110)**: `scripts/e2e-rls-dev.py`
   prova comportamento anon/authenticated/demo via REST/Auth contra o
   banco dev (leitura pública, escrita anon barrada, isolamento entre
-  times, demo somente leitura; 23 cenários). Não roda no push:
-  workflow `.github/workflows/e2e-dev.yml` agendado semanal + manual
-  (v1.111), com secrets só do
-  dev (`E2E_*`) ou local; o script recusa o ref de produção. No CI
-  de push rodam só os testes de lógica dele, sem rede. Desde a
-  v1.113 SKIP de cenário obrigatório **falha** a rodada (exit 1):
-  demo fora do ar não deixa mais o workflow verde sem prova.
+  times, demo somente leitura; 23 cenários). Desde a v1.121 roda
+  **no push** quando o banco muda (job `e2e-rls-dev` do `ci.yml`,
+  na trava de deploy; v1.122 diff contra `before`/base + `ci.yml`
+  nos gatilhos) e segue no workflow `.github/workflows/e2e-dev.yml`
+  agendado semanal + manual (v1.111) como rede de fundo, com secrets
+  só do dev (`E2E_*`) ou local; o script recusa o ref de produção.
+  Desde a v1.113 SKIP de cenário obrigatório **falha** a rodada
+  (exit 1): demo fora do ar não deixa mais o workflow verde sem prova.
+- **Carimbo `versao_banco` (v1.122)**: todo delta a partir do
+  `v1122-barata` grava `config_sistema.versao_banco` com a versão
+  dele (chave pública de leitura na policy `sel_config_sistema`);
+  o vigia de deploy exige carimbo ≥ versão do commit e sonda a
+  Edge `manual-super`. Delta novo atualiza o carimbo junto.
+  Invariantes da conferência (v1.118 + v1.122): tabela public sem
+  RLS, `default_acl` de postgres/public permissivo, default
+  **global** de EXECUTE ausente/permissivo (função nova nasce
+  executável por PUBLIC), função em public via PUBLIC e SECURITY
+  DEFINER sem `search_path` reprovam mesmo regerando a base.
 - **Deploy que pula não é mais silencioso**: trava com poll de 30s,
   espera de 22min, token opcional `GITHUB_TOKEN_READONLY` nas envs da
   Vercel e ALERTA destacado no log; workflow `conferir-deploy.yml`

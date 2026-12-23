@@ -327,6 +327,53 @@ begin
        not ilike '%muitas_respostas%' then
     raise exception 'RPC de link sem freio de rajada (v1.121)';
   end if;
+  -- v1.122 barata: default EXECUTE fechado (funcao nova nao nasce
+  -- executavel por PUBLIC/anon), carimbo versao_banco, barrier nas
+  -- 11 views legiveis, grants residuais revogados e retencao
+  -- completa no limpar_logs_antigos.
+  execute 'create function public.__prova_default_v1122() returns int language sql as $prova$ select 1 $prova$';
+  if has_function_privilege('anon', 'public.__prova_default_v1122()', 'execute')
+     or has_function_privilege('authenticated', 'public.__prova_default_v1122()', 'execute') then
+    raise exception 'funcao nova nasce executavel por anon/authenticated (v1.122 M1)';
+  end if;
+  execute 'drop function public.__prova_default_v1122()';
+  select count(*) into n from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace
+   where ns.nspname='public'
+     and (p.proacl is null or exists (select 1 from unnest(p.proacl) a
+           where split_part(a::text,'=',1)=''));
+  if n <> 0 then raise exception 'funcoes com EXECUTE via PUBLIC: % (v1.122 M1)', n; end if;
+  if (select valor from public.config_sistema where chave='versao_banco')
+       is distinct from '1.122.0' then
+    raise exception 'versao_banco ausente/divergente (v1.122 M3)';
+  end if;
+  if not exists (select 1 from pg_policies where schemaname='public'
+                  and tablename='config_sistema'
+                  and policyname='sel_config_sistema'
+                  and qual ilike '%versao_banco%') then
+    raise exception 'sel_config_sistema sem versao_banco (v1.122 M3)';
+  end if;
+  select count(*) into n from pg_class c
+   join pg_namespace ns on ns.oid=c.relnamespace
+   where ns.nspname='public' and c.relkind='v'
+     and c.relname in ('avaliacao_publica','vw_craque_ano',
+       'vw_estatisticas_jogadores','vw_gols_partida',
+       'vw_premiacao_lavagem','vw_premiacao_rodizio',
+       'vw_stats_temporada','vw_turma_aproveitamento',
+       'vw_turma_goleadas','vw_turma_jogador','vw_turma_lavagens')
+     and coalesce(c.reloptions::text,'') ilike '%security_barrier=true%';
+  if n <> 11 then
+    raise exception 'views security_barrier=% (esperado 11; v1.122 B1)', n;
+  end if;
+  if has_table_privilege('authenticated','public.avaliacao','delete')
+     or has_table_privilege('authenticated','public.voto_craque','select') then
+    raise exception 'grant residual avaliacao/voto_craque (v1.122 B2)';
+  end if;
+  if pg_get_functiondef('public.limpar_logs_antigos()'::regprocedure)
+       not ilike '%tentativa_autocadastro%'
+     or pg_get_functiondef('public.limpar_logs_antigos()'::regprocedure)
+       not ilike '%contato_admin_log%' then
+    raise exception 'limpar_logs_antigos sem retencao completa (v1.122 B7)';
+  end if;
   raise notice 'asserts ensaio ok';
 end $$;
 SQL

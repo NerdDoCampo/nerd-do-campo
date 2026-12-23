@@ -32,7 +32,8 @@
     "v1118-token-hash.sql.txt",
     "v1119-barata.sql.txt",
     "v1120-super-filtro.sql.txt",
-    "v1121-freio-link-token-hash.sql.txt"
+    "v1121-freio-link-token-hash.sql.txt",
+    "v1122-barata.sql.txt"
   ],
   "fora_da_cadeia": {
     "schema.sql.txt": "snapshot DEV antigo (v1.74); fonte e o de producao",

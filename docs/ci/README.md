@@ -1,7 +1,8 @@
 # CI (integração contínua)
 
 Ativo em `.github/workflows/ci.yml`: push em qualquer branch e pull
-request rodam os três jobs. Push novo cancela a rodada anterior da
+request rodam os quatro jobs (`testes-e-build`, `sql-executado`,
+`e2e-navegador`, `e2e-rls-dev`). Push novo cancela a rodada anterior da
 mesma branch/PR; push e PR da mesma branch caem no mesmo grupo de
 concurrency (v1.112, B4), então o mesmo commit não roda em dobro —
 sobrevive a rodada mais nova. `permissions: contents: read`.
@@ -21,7 +22,7 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
   testes dos scripts de processo (`node --test` de
   validar-contrato/cadeia-banco/conferir-deploy/trava-deploy/
   validar-manuais/validar-pins/validar-versao/validar-bundle/
-  importar-cidades-ibge/podar-i18n/validar-raiz/sw/e2e-navegador `.test.mjs`,
+  importar-cidades-ibge/podar-i18n/validar-raiz/sw/e2e-navegador/mudanca-banco `.test.mjs`,
   negativos de rename, lista hardcoded, chunk 404, CI vermelho, pin
   frouxo, versão esquecida, SQL na raiz, SW lento/offline e contagem
   IBGE fora da faixa), manifest de hashes dos
@@ -46,9 +47,9 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
 - `npm audit`: **critical bloqueia**; high é aviso no resumo (CRA
   encerrado, teto assumido do dono) + Dependabot.
 - Testes com **cobertura mínima travada** (threshold no `package.json`
-  — é a fonte da trava, não este README; medido na auditoria da
-  v1.115: 92,34/83,35/91,55/94,66 statements/branches/functions/lines,
-  trava global então 92/83/91/94 + trava por arquivo nos fracos
+  — é a fonte da trava, não este README; medido na v1.121:
+  93,35/84,43/92,81/95,70 statements/branches/functions/lines,
+  trava global no `package.json` + trava por arquivo nos fracos
   históricos: configuracao, Confirmar, Craque, Admin, publico,
   Conheca, acompanhar, modalAcessivel) e build com warning virando
   erro.
@@ -70,7 +71,7 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
   403, testado em 2026-12-21). A trava equivalente é
   `scripts/trava-deploy.mjs` como `ignoreCommand` da Vercel: em
   produção espera `testes-e-build` + `sql-executado` + `e2e-navegador`
-  verdes no commit
+  + `e2e-rls-dev` (v1.121) verdes no commit
   e pula o deploy (fail-closed) se vermelho/cancelado/timeout.
   Escape do dono: `TRAVA_DEPLOY=off` nas envs da Vercel (desde a
   v1.113 grita ALERTA no log do build; fetch da API com timeout de
@@ -117,7 +118,8 @@ Vercel), rodando a cada push: conheça + service worker registrado +
 demo→login, rota inexistente 404, confirmar presença de ponta a
 ponta (escolher nome → vou → registrado, corpo da RPC conferido),
 link inválido explicado, voto do craque de ponta a ponta e login do
-admin com credencial errada. A API é interceptada na rede
+admin com credencial errada e login autenticado salvando jogador
+(v1.120, corpo da escrita conferido). A API é interceptada na rede
 (`e2e/apoio.js`): o build do job usa
 `REACT_APP_SUPABASE_URL=https://e2e.supabase.co` e chave falsa —
 nenhum segredo, nenhum banco tocado, recurso externo abortado
@@ -139,11 +141,14 @@ resumo separa PASS/SKIP/FAIL e, desde a v1.113, SKIP de cenário
 obrigatório **falha** a rodada — demo fora do ar não sai verde).
 Exige secrets `E2E_*` só do dev no GitHub (lista no arquivo do
 workflow); sem eles o job falha dizendo o que falta, e o script
-recusa o ref de produção. Limite honesto: não é trava de merge —
-regressão de RLS aparece em até 7 dias, na rodada agendada. Por isso
-(v1.115 M3, registrado na v1.117): delta que toca policy/RPC/Edge
-roda este E2E por `workflow_dispatch` como passo da bateria
-pré-produção, antes do sim de promoção — não espera a segunda-feira. A
+recusa o ref de produção. Desde a v1.121 o mesmo E2E roda **na
+trava**: job `e2e-rls-dev` do `ci.yml` em todo push/PR — sem
+mudança de banco passa direto com aviso; com mudança em
+`docs/banco/`, `supabase/`, no próprio E2E ou no `ci.yml`
+(v1.122: diff contra o `before` do push/base do PR via
+`scripts/mudanca-banco.mjs`, não só o último commit), executa
+contra o dev antes do build de produção. O semanal segue como
+rede de fundo (pega mudança fora do repo, ex.: painel). A
 conferência banco vivo completa (grants de coluna, buckets, default
 ACL, Auth, Edge × repo) roda no cron semanal da máquina do dono
 (`scripts/conferir-banco-vivo.py`), também fora do CI por exigir o
@@ -158,5 +163,11 @@ baixando, bundle com o projeto Supabase do ambiente e anon key
 extraível, e a API pública do Supabase respondendo dado
 (`tipo_time` com a anon do bundle, ou secret de leitura por ambiente
 `SUPABASE_ANON_KEY_LEITURA_MAIN`/`_DEV` se o dono cadastrar).
+Desde a v1.122 (cruzamento M3) o vigia também exige o carimbo
+`config_sistema.versao_banco` ≥ versão do commit (só cobrado de
+commit ≥ 1.122.0, p/ não alarmar a produção v1.121 antes da
+promoção) e sonda a Edge `manual-super` sem token esperando
+401/403 (404 = Edge não deployada): delta/Edge esquecidos na
+janela de promoção não passam verdes.
 Falhou = e-mail do GitHub. Lógica testada sem rede em
 `scripts/conferir-deploy.test.mjs` (CI de push).

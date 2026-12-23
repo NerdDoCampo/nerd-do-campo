@@ -53,6 +53,7 @@ export function validarBundle(dirBuild, orcamento = ORCAMENTO) {
   if (!main) erros.push("asset-manifest sem main.js");
   let totalJsGzip = 0, arquivosJs = 0, totalCssGzip = 0, arquivosCss = 0;
   let publicoCru = 0, publicoGzip = 0, arquivosPublico = 0;
+  let midiaGzip = 0, arquivosMidia = 0; // v1.122: static/ fora js/css
   for (const caminho of arquivosRecursivos(dirBuild)) {
     const rel = relative(dirBuild, caminho);
     if (rel.endsWith(".map")) {
@@ -71,10 +72,13 @@ export function validarBundle(dirBuild, orcamento = ORCAMENTO) {
       arquivosPublico++;
       publicoCru += dados.length;
       publicoGzip += gzipSync(dados).length;
+    } else {
+      // v1.122 (auditoria v1.121 cruzamento B3): midia importada em
+      // static/ (imagem/fonte) entra no total geral -- antes um
+      // import grande escapava de todos os tetos.
+      arquivosMidia++;
+      midiaGzip += gzipSync(dados).length;
     }
-    // static/ fora de js/css (midia importada) fica fora dos tetos
-    // parciais de proposito; nao existe hoje -- se aparecer, entra
-    // na revisao do orcamento.
   }
   let shellCru = 0;
   for (const entrada of manifesto.entrypoints || []) {
@@ -82,11 +86,11 @@ export function validarBundle(dirBuild, orcamento = ORCAMENTO) {
     const t = tamanho(entrada);
     if (t) shellCru += t.cru;
   }
-  const totalGeralGzip = totalJsGzip + totalCssGzip + publicoGzip;
+  const totalGeralGzip = totalJsGzip + totalCssGzip + publicoGzip + midiaGzip;
   const medidas = {
     mainGzip: main?.gzip ?? 0, totalJsGzip, totalCssGzip, shellCru,
-    publicoCru, publicoGzip, totalGeralGzip,
-    arquivosJs, arquivosCss, arquivosPublico,
+    publicoCru, publicoGzip, midiaGzip, totalGeralGzip,
+    arquivosJs, arquivosCss, arquivosPublico, arquivosMidia,
   };
   const confere = (nome, medido, teto) => {
     if (medido > teto) erros.push(`${nome} ${medido} > orcamento ${teto}`);

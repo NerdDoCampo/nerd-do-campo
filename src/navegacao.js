@@ -100,8 +100,8 @@ export function capturarCamposFormulario(doc = document) {
   });
   return saida;
 }
-export function restaurarCamposFormulario(campos, doc = document) {
-  if (!Array.isArray(campos) || !campos.length) return 0;
+function restaurarCamposInterno(campos, doc) {
+  if (!Array.isArray(campos) || !campos.length) return [];
   const contagem = {};
   const porChave = {};
   camposDoFormulario(doc).forEach((el) => {
@@ -111,26 +111,76 @@ export function restaurarCamposFormulario(campos, doc = document) {
     contagem[rotulo] = ocorrencia + 1;
     porChave[`${rotulo}#${ocorrencia}`] = el;
   });
-  let restaurados = 0;
+  const restaurados = [];
   campos.forEach((c) => {
     const el = porChave[`${c.rotulo}#${c.ocorrencia}`];
     if (!el) return;
     try {
       if (c.tipo === "checkbox" || c.tipo === "radio") {
-        if (el.checked !== c.marcado) el.click();
+        if (el.checked === c.marcado) return;
+        el.click();
+      } else if (el.tagName === "SELECT") {
+        // Select nasce com a 1a opcao: "vazio" nao existe; restaura
+        // uma vez se difere (o agendamento nao repete campo feito).
+        if (String(el.value ?? "") === String(c.valor ?? "")) return;
+        const setter = Object.getOwnPropertyDescriptor(
+          window.HTMLSelectElement.prototype, "value")?.set;
+        if (setter) setter.call(el, c.valor); else el.value = c.valor;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
       } else {
+        // v1.122 (auditoria v1.121 telas M-T3): so campo VAZIO.
+        // Antes restaurava 3x por cima: correcao digitada em <3s
+        // apos o relogin era revertida pelo timer seguinte e o
+        // toast repetia. Campo ja preenchido (servidor ou
+        // correcao do usuario) nunca e sobrescrito.
+        if (String(el.value ?? "") !== "") return;
         const proto = el.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype
-          : el.tagName === "SELECT" ? window.HTMLSelectElement.prototype
           : window.HTMLInputElement.prototype;
         const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
         if (setter) setter.call(el, c.valor); else el.value = c.valor;
         el.dispatchEvent(new Event("input", { bubbles: true }));
         el.dispatchEvent(new Event("change", { bubbles: true }));
       }
-      restaurados++;
+      restaurados.push(c);
     } catch (e) { /* campo sumiu no caminho: segue os outros */ }
   });
   return restaurados;
+}
+export function restaurarCamposFormulario(campos, doc = document) {
+  return restaurarCamposInterno(campos, doc).length;
+}
+// v1.122 (M-T3): agenda a restauracao do rascunho UMA vez por
+// campo. As tentativas (modulo lazy pode montar depois do login)
+// so preenchem campo ainda vazio e param quando tudo restaurou;
+// aoRestaurar (toast) dispara uma unica vez e aoTerminar (limpar
+// o rascunho) tambem. Correcao digitada entre tentativas fica.
+export function agendarRestauracaoRascunho(campos, {
+  aoRestaurar, aoTerminar, intervalos = [600, 1500, 3000],
+  doc = document, agendar = setTimeout,
+} = {}) {
+  const total = Array.isArray(campos) ? campos.length : 0;
+  if (!total) { if (aoTerminar) aoTerminar(0); return; }
+  let restaurados = 0;
+  let avisou = false;
+  let pendentes = [...campos];
+  const tentar = (i) => {
+    // Campo ja restaurado sai da lista: select/checkbox corrigidos
+    // pelo usuario depois nao sao revertidos na tentativa seguinte.
+    const feitos = restaurarCamposInterno(pendentes, doc);
+    restaurados += feitos.length;
+    pendentes = pendentes.filter((c) => !feitos.includes(c));
+    if (restaurados > 0 && !avisou) {
+      avisou = true;
+      if (aoRestaurar) aoRestaurar(restaurados);
+    }
+    if (restaurados >= total || i >= intervalos.length - 1) {
+      if (aoTerminar) aoTerminar(restaurados);
+      return;
+    }
+    agendar(() => tentar(i + 1), intervalos[i + 1] - intervalos[i]);
+  };
+  agendar(() => tentar(0), intervalos[0]);
 }
 export function salvarRascunhoSessao(dados, storage = sessionStorage) {
   try { storage.setItem(RASCUNHO_SESSAO_CHAVE, JSON.stringify({ ...dados, em: Date.now() })); return true; }
@@ -148,4 +198,20 @@ export function lerRascunhoSessao(storage = sessionStorage) {
 }
 export function limparRascunhoSessao(storage = sessionStorage) {
   try { storage.removeItem(RASCUNHO_SESSAO_CHAVE); } catch (e) { /* best-effort */ }
+}
+
+// v1.122 (auditoria v1.121 telas B-T6): mes/ano "atual" pela parede
+// America/Sao_Paulo (mesma referencia do hojeLocalYMD), nao pelo
+// relogio/fuso do aparelho -- gestor viajando ou com fuso errado
+// abria mensalidades/visao geral no mes errado na virada.
+export function mesAnoParede(agora = new Date()) {
+  try {
+    const partes = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit",
+    }).formatToParts(agora);
+    const ano = Number(partes.find((x) => x.type === "year")?.value);
+    const mes = Number(partes.find((x) => x.type === "month")?.value);
+    if (ano && mes) return { mes, ano };
+  } catch (e) { /* sem Intl/fuso: cai no relogio local abaixo */ }
+  return { mes: agora.getMonth() + 1, ano: agora.getFullYear() };
 }

@@ -7,7 +7,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.121.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.122.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1899,7 +1899,8 @@ export function Login({ onLogin, aviso }) {
   const enviandoRecRef = useRef(false); // v1.119: Enter disparava 2x
 
   async function handleLogin(emailArg, senhaArg) {
-    const mail = typeof emailArg === "string" ? emailArg : email;
+    // v1.122 (B-T9): espaco colado/caixa alta nao vira "credenciais erradas"
+    const mail = (typeof emailArg === "string" ? emailArg : email).trim().toLowerCase();
     const pass = typeof senhaArg === "string" ? senhaArg : senha;
     setErro(""); setLoading(true);
     let res;

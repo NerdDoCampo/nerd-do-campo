@@ -228,6 +228,48 @@ class ConteudoTest(unittest.TestCase):
         self.assertTrue(any("repo mudou desde a base" in d for d in div))
 
 
+class InvariantesV1122Test(unittest.TestCase):
+    # v1.122 (banco M1): default global de EXECUTE, funcao via
+    # PUBLIC e definer sem search_path reprovam mesmo com a base
+    # regerada; estado fechado passa.
+    def test_default_global_ausente_ou_aberto_alarma(self):
+        base = {"tabelas_sem_rls": [],
+                "default_acl_postgres_public": {}}
+        ausente = cbv.avaliar_invariantes(
+            "producao", {**base, "default_acl_global_funcoes": None})
+        self.assertEqual(len(ausente), 1)
+        self.assertIn("default global de EXECUTE ausente", ausente[0])
+        aberto = cbv.avaliar_invariantes(
+            "dev", {**base, "default_acl_global_funcoes":
+                    ["=X/postgres", "postgres=X/postgres"]})
+        self.assertEqual(len(aberto), 1)
+        self.assertIn("concede a PUBLIC", aberto[0])
+        anon = cbv.avaliar_invariantes(
+            "dev", {**base, "default_acl_global_funcoes":
+                    ["anon=X/postgres"]})
+        self.assertEqual(len(anon), 1)
+        fechado = cbv.avaliar_invariantes(
+            "dev", {**base, "default_acl_global_funcoes":
+                    ["postgres=X/postgres"]})
+        self.assertEqual(fechado, [])
+
+    def test_funcao_public_e_definer_sem_search_path_alarmam(self):
+        div = cbv.avaliar_invariantes("dev", {
+            "tabelas_sem_rls": [],
+            "default_acl_postgres_public": {},
+            "default_acl_global_funcoes": ["postgres=X/postgres"],
+            "funcoes_public_execute": ["nova()"],
+            "definer_sem_search_path": ["perigosa(integer)"]})
+        self.assertEqual(len(div), 2)
+        self.assertTrue(any("executavel via PUBLIC" in d for d in div))
+        self.assertTrue(any("sem search_path" in d for d in div))
+        # A consulta coleta os tres sinais novos.
+        for trecho in ("default_acl_global_funcoes",
+                       "funcoes_public_execute",
+                       "definer_sem_search_path", "defaclnamespace = 0"):
+            self.assertIn(trecho, cbv.INVARIANTES_SQL)
+
+
 if __name__ == "__main__":
     unittest.main()
 
