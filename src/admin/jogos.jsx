@@ -1987,7 +1987,7 @@ export function ToggleCell({ pa, field, reload, show, readOnly = false, exclusiv
     finally { setSaving(false); }
   }
   return (
-    <button onClick={toggle} disabled={saving || readOnly} aria-pressed={val === "S"} aria-label={field === "titular" ? tr("jogos.col_titular") : tr("jogos.col_capitao")} style={{ background: val === "S" ? C.win + "33" : C.surf2, border: `1px solid ${val === "S" ? C.win : C.border}`, borderRadius: 6, padding: "3px 10px", color: val === "S" ? C.win : C.dim, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+    <button className="ndc-toggle-denso" onClick={toggle} disabled={saving || readOnly} aria-pressed={val === "S"} aria-label={field === "titular" ? tr("jogos.col_titular") : tr("jogos.col_capitao")} style={{ background: val === "S" ? C.win + "33" : C.surf2, border: `1px solid ${val === "S" ? C.win : C.border}`, borderRadius: 6, padding: "3px 10px", color: val === "S" ? C.win : C.dim, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
       {val === "S" ? tr("comum.sim") : tr("comum.nao")}
     </button>
   );

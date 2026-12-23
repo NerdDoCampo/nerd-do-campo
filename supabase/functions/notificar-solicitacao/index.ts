@@ -12,11 +12,22 @@ const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
 const DESTINO = "nerddocampo10@gmail.com";
 const REMETENTE = "Nerd do Campo <naoresponda@nerddocampo.com.br>";
 export function segredoConfere(recebido: string, segredo: string): boolean {
-  let igual = segredo.length > 0 && recebido.length === segredo.length;
-  for (let i = 0; igual && i < segredo.length; i++) {
-    if (recebido.charCodeAt(i) !== segredo.charCodeAt(i)) igual = false;
+  // v1.116 (B4): sem saida antecipada -- percorre sempre o maior
+  // comprimento acumulando a diferenca (inclusive a de tamanho), p/
+  // nao vazar posicao do primeiro erro nem comprimento pelo tempo.
+  let diff = recebido.length ^ segredo.length;
+  const n = Math.max(recebido.length, segredo.length);
+  for (let i = 0; i < n; i++) {
+    diff |= (recebido.charCodeAt(i) || 0) ^ (segredo.charCodeAt(i) || 0);
   }
-  return igual;
+  return segredo.length > 0 && diff === 0;
+}
+// v1.116 (B4): dedupe do aviso sem schema novo -- a Idempotency-Key
+// do Resend (janela de 24h) faz replay do mesmo id nao reenviar o
+// e-mail ao dono. O tipo entra na chave: pendente e autocadastro sao
+// avisos diferentes p/ a mesma solicitacao.
+export function chaveIdempotenciaAviso(idSol: unknown, ehSelf: boolean): string {
+  return `notificar-solicitacao-${String(idSol)}-${ehSelf ? "self" : "pendente"}`;
 }
 const esc = (v: unknown)=>String(v ?? "—").replace(/[<>&]/g, (c: string)=>({
       "<": "&lt;",
@@ -33,7 +44,7 @@ export async function handler(req: Request): Promise<Response> {
     if (!segredoConfere(recebido, segredo)) return new Response("Nao autorizado", { status: 401 });
     const payload = await req.json();
     const idSol = payload?.record?.id;
-    if (!idSol) return new Response("Sem dados", {
+    if (!/^\d+$/.test(String(idSol ?? ""))) return new Response("Sem dados", {
       status: 400
     });
     // Conteudo vem do banco, nunca do payload: mesmo com o segredo,
@@ -93,12 +104,17 @@ export async function handler(req: Request): Promise<Response> {
           <p style="color:#7A9ABF;font-size:11px;margin-top:24px;">Nerd do Campo · aviso automático de solicitação</p>
         </div>`;
     }
-    if (!RESEND_API_KEY) return new Response(JSON.stringify({ ok: false, erro: "RESEND_API_KEY ausente" }), { status: 500, headers: { "Content-Type": "application/json" } });
+    if (!RESEND_API_KEY) {
+      // v1.116 (B4): detalhe so no log interno, resposta generica.
+      console.error("notificar-solicitacao: RESEND_API_KEY ausente");
+      return new Response(JSON.stringify({ ok: false, erro: "envio_indisponivel" }), { status: 500, headers: { "Content-Type": "application/json" } });
+    }
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${RESEND_API_KEY}`,
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "Idempotency-Key": chaveIdempotenciaAviso(idSol, ehSelf)
       },
       body: JSON.stringify({
         from: REMETENTE,
@@ -109,16 +125,17 @@ export async function handler(req: Request): Promise<Response> {
         html
       })
     });
-    if (!res.ok) return new Response("Falha no envio: " + await res.text(), {
-      status: 500
-    });
+    if (!res.ok) {
+      // v1.116 (B4): corpo do Resend so no log interno.
+      console.error("notificar-solicitacao: Resend recusou:", await res.text().catch(() => ""));
+      return new Response("Falha no envio", { status: 500 });
+    }
     return new Response("ok", {
       status: 200
     });
   } catch (e) { const _e = e as Error;
-    return new Response("erro: " + String(_e?.message || e), {
-      status: 500
-    });
+    console.error("notificar-solicitacao erro inesperado:", String(_e?.message || e));
+    return new Response("erro", { status: 500 });
   }
 }
 if (import.meta.main) serve(handler);

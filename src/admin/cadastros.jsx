@@ -107,15 +107,15 @@ export function CrudJogadores({ idTime, show, readOnly }) {
   }), [_jogadoresRaw]);
   async function gravarDadosPrivados(idJogador, dados) {
     const agora = new Date().toISOString();
-    await sb(`jogador_contato?on_conflict=id_jogador`, { method:"POST",
-      prefer:"resolution=merge-duplicates",
+    exigirLinhas(await sb(`jogador_contato?on_conflict=id_jogador`, { method:"POST",
+      prefer:"resolution=merge-duplicates,return=representation",
       body: JSON.stringify({ id_jogador:Number(idJogador), id_time:Number(idTime),
-        telefone: dados.telefone || null, email: dados.email || null, atualizado_em: agora }) });
-    await sb(`jogador_dados_privados?on_conflict=id_jogador`, { method:"POST",
-      prefer:"resolution=merge-duplicates",
+        telefone: dados.telefone || null, email: dados.email || null, atualizado_em: agora }) }), t("comum.nada_alterado"));
+    exigirLinhas(await sb(`jogador_dados_privados?on_conflict=id_jogador`, { method:"POST",
+      prefer:"resolution=merge-duplicates,return=representation",
       body: JSON.stringify({ id_jogador:Number(idJogador), id_time:Number(idTime),
         data_nascimento: dados.data_nascimento || null,
-        observacoes: dados.observacoes || null, atualizado_em: agora }) });
+        observacoes: dados.observacoes || null, atualizado_em: agora }) }), t("comum.nada_alterado"));
   }
   // Todas as posições (para resolver nome do grupo pai no front) e só as do tipo (para o select)
   const { data: todasPosicoes } = useQuery(() => api.get(`posicao?select=id_posicao,nome&order=nome.asc`));
@@ -139,10 +139,10 @@ export function CrudJogadores({ idTime, show, readOnly }) {
     return (exc===undefined || exc===null) ? null : exc;
   };
   async function gravarExcecao(idJogador, valor, ano, mes) {
-    await sb(`jogador_mensalidade_vigencia?on_conflict=id_jogador,ano_inicio,mes_inicio`, { method:"POST",
-      prefer:"resolution=merge-duplicates",
+    exigirLinhas(await sb(`jogador_mensalidade_vigencia?on_conflict=id_jogador,ano_inicio,mes_inicio`, { method:"POST",
+      prefer:"resolution=merge-duplicates,return=representation",
       body: JSON.stringify({ id_time:Number(idTime), id_jogador:Number(idJogador),
-        ano_inicio:ano, mes_inicio:mes, valor, origem:"cadastro" }) });
+        ano_inicio:ano, mes_inicio:mes, valor, origem:"cadastro" }) }), t("comum.nada_alterado"));
   }
   const [modal, setModal] = useState(null);
   const [form, setForm]   = useState({});
@@ -1003,9 +1003,9 @@ export function CrudTimesInternos({ idTime, show, readOnly }) {
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label={tr("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} placeholder={tr("timesint.nome_placeholder")} />
             <div>
-              <label style={{ display:"block", fontSize:13, color:C.dim, marginBottom:6 }}>{tr("timesint.cor")}</label>
+              <label htmlFor="timesint-cor" style={{ display:"block", fontSize:13, color:C.dim, marginBottom:6 }}>{tr("timesint.cor")}</label>
               <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                <input type="color" aria-label={tr("timesint.cor_aria")} value={form.cor||"#E8A020"} onChange={e => set("cor", e.target.value)} style={{ width:48, height:38, border:`1px solid ${C.border}`, borderRadius:8, background:C.surf2, cursor:"pointer" }} />
+                <input id="timesint-cor" type="color" aria-label={tr("timesint.cor_aria")} value={form.cor||"#E8A020"} onChange={e => set("cor", e.target.value)} style={{ width:48, height:38, border:`1px solid ${C.border}`, borderRadius:8, background:C.surf2, cursor:"pointer" }} />
                 <Input value={form.cor||""} onChange={e => set("cor", e.target.value)} placeholder="#E8A020" style={{ flex:1 }} />
               </div>
             </div>

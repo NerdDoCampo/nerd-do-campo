@@ -168,6 +168,17 @@ def rodar(cliente, cfg):
         "PATCH", f"/rest/v1/time?id_time=eq.{id_time}",
         {"nome": "E2E ANON NAO DEVE"}, prefer="return=representation")
     registrar("anon_nao_altera_time", _barrado(st, dados), f"status={st}")
+    # v1.116 (M1+B1): canal de contato nao e enumeravel por anon e
+    # avaliacao_resumo nao e legivel sem service_role.
+    st, dados = cliente.chamar(
+        "POST", "/rest/v1/rpc/contato_canal_disponivel",
+        {"p_id_time": id_outro})
+    registrar("anon_canal_contato_recusado", st in (401, 403),
+              f"status={st}")
+    st, dados = cliente.chamar(
+        "GET", "/rest/v1/avaliacao_resumo?select=*&limit=1")
+    registrar("anon_avaliacao_resumo_recusada", st in (401, 403),
+              f"status={st}")
 
     # --- token invalido: confirmar/craque nao vazam nem aceitam -----
     for nome, rpc in (("anon_token_confirmar_invalido_recusado",
@@ -195,7 +206,9 @@ def rodar(cliente, cfg):
                      "auth_nao_le_financeiro_outro_time",
                      "auth_rpc_financeira_outro_time_barrada",
                      "auth_rpc_time_admin_proprio_e_outro_negado",
-                     "auth_edge_contato_recusada_sem_enviar"):
+                     "auth_edge_contato_recusada_sem_enviar",
+                     "auth_avaliacao_resumo_recusada",
+                     "auth_canal_contato_responde"):
             registrar(nome, False, "sem login")
     else:
         st, dados = cliente.chamar(
@@ -296,6 +309,20 @@ def rodar(cliente, cfg):
         registrar("auth_rpc_time_admin_proprio_e_outro_negado",
                   proprio_ok and outro_negado,
                   f"proprio={st_prop} outro={st_out}")
+        # v1.116 (M1+B1): logado consulta o canal (200, canal ou
+        # null) mas nao le avaliacao_resumo.
+        st, dados = cliente.chamar(
+            "POST", "/rest/v1/rpc/contato_canal_disponivel",
+            {"p_id_time": id_outro}, token=token,
+            prefer="return=representation")
+        registrar("auth_canal_contato_responde",
+                  st == 200 and dados in (None, "whatsapp", "email"),
+                  f"status={st}")
+        st, dados = cliente.chamar(
+            "GET", "/rest/v1/avaliacao_resumo?select=*&limit=1",
+            token=token)
+        registrar("auth_avaliacao_resumo_recusada", st in (401, 403),
+                  f"status={st}")
         # Edge contato-email: destino sem opt-in recusa sem enviar.
         # No dev a Edge pode recusar antes (500 envio_indisponivel sem
         # RESEND_API_KEY, rodada real v1.114): o que se prova aqui e

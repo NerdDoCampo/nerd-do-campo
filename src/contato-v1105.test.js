@@ -63,15 +63,11 @@ describe("BotaoContatoAdmin (perfil publico)", () => {
     sessionStorage.clear();
   });
 
-  test("visitante clica e ganha convite p/ entrar, sem RPC de contato", async () => {
+  test("visitante nao ve botao nem consulta o canal (v1.116 M1)", async () => {
     const { container, chamadas } = await montarBotao();
-    const btn = botaoPorTexto(container, PT["contato.chamar_email"]);
-    expect(btn).toBeTruthy();
-    await act(async () => { btn.click(); });
-    await assentar();
-    expect(container.textContent).toContain(PT["contato.precisa_login_email"]);
-    expect(container.querySelector('a[href="/admin"]')).toBeTruthy();
-    expect(chamadas.some((u) => u.includes("contato_admin_time"))).toBe(false);
+    expect(botaoPorTexto(container, PT["contato.chamar_email"])).toBeFalsy();
+    expect(container.textContent).not.toContain(PT["contato.erro_consulta"]);
+    expect(chamadas.some((u) => u.includes("contato_canal_disponivel"))).toBe(false);
     expect(container.querySelector("textarea")).toBeNull();
   });
 
@@ -86,6 +82,7 @@ describe("BotaoContatoAdmin (perfil publico)", () => {
   });
 
   test("erro de consulta mostra aviso com tentar de novo (nao some)", async () => {
+    sessionStorage.setItem("ndc_token", jwt("gestor@time.com", "u-1"));
     const { container } = await montarBotao({ erroConsulta: true });
     expect(container.textContent).toContain(PT["contato.erro_consulta"]);
     expect(botaoPorTexto(container, PT["contato.tentar_de_novo"])).toBeTruthy();

@@ -1,17 +1,31 @@
 // Cache versionado: muda a cada release, forçando atualização.
-const CACHE_NAME = 'nerd-do-campo-1.115.0';
+const CACHE_NAME = 'nerd-do-campo-1.116.0';
 const STATIC_ASSETS = ['/manifest.json', '/index.html', '/logo.webp'];
 // v1.101 (T-1): teto do cache de imagens/estaticos (antes sem limite).
 const MAX_ESTATICOS = 120;
+// v1.116 (auditoria v1.115 cruzamento M5): teto tambem p/ JS/CSS de
+// runtime (antes chunks acumulavam sem limite dentro da versao; hoje
+// sao ~20 arquivos, teto com folga) e prazo da rede antes de cair p/
+// cache em navegacao/JS/CSS (antes rede lenta = tela esperando, o
+// offline so valia sem rede nenhuma).
+const MAX_CODIGO = 80;
+const TIMEOUT_REDE_MS = 3000;
 
 async function podarCache(cache) {
   const chaves = await cache.keys();
-  const estaticos = chaves.filter((r) => {
-    const p = new URL(r.url).pathname;
-    return !p.endsWith('.js') && !p.endsWith('.css') && !p.endsWith('.html');
-  });
-  for (const r of estaticos.slice(0, Math.max(0, estaticos.length - MAX_ESTATICOS))) {
-    await cache.delete(r);
+  const grupos = [
+    [chaves.filter((r) => /\.(js|css)$/.test(new URL(r.url).pathname)), MAX_CODIGO],
+    [chaves.filter((r) => {
+      const p = new URL(r.url).pathname;
+      return !p.endsWith('.js') && !p.endsWith('.css') && !p.endsWith('.html');
+    }), MAX_ESTATICOS],
+  ];
+  for (const [grupo, teto] of grupos) {
+    // keys() vem em ordem de insercao: poda os mais antigos. HTML
+    // (shell) nunca poda -- e o fallback de navegacao offline.
+    for (const r of grupo.slice(0, Math.max(0, grupo.length - teto))) {
+      await cache.delete(r);
+    }
   }
 }
 
@@ -37,7 +51,12 @@ async function precacheShell(cache) {
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(async (cache) => { await cache.addAll(STATIC_ASSETS); await precacheShell(cache); })
+      .then(async (cache) => {
+        // v1.116 (M5): allSettled -- um 404 (ex. /logo.webp) nao
+        // reprova o install inteiro como o addAll fazia.
+        await Promise.allSettled(STATIC_ASSETS.map((a) => cache.add(a)));
+        await precacheShell(cache);
+      })
   );
   self.skipWaiting();
 });
@@ -66,26 +85,42 @@ self.addEventListener('fetch', event => {
   // HTML e JS/CSS — rede primeiro (deploy novo aparece na hora);
   // v1.99 (M6): resposta boa entra no cache p/ recarregar offline
   // abrir o shell em vez da tela de erro do navegador.
+  // v1.116 (M5): rede com prazo -- passou de TIMEOUT_REDE_MS e ha
+  // cache, responde o cache (a rede segue e atualiza o cache ao
+  // chegar); sem cache, espera a rede de verdade em vez de falhar.
   if (event.request.mode === 'navigate' || url.pathname.endsWith('.html') ||
       url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
+    const daRede = fetch(event.request)
+      .then(response => {
+        if (response && response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then(async (cache) => {
+            await cache.put(event.request, clone);
+            await podarCache(cache);
+          });
+        }
+        return response;
+      });
+    daRede.catch(() => {}); // consumida abaixo; sem unhandled se o cache responder
+    const comPrazo = Promise.race([
+      daRede,
+      new Promise((_, rejeitar) =>
+        setTimeout(() => rejeitar(new Error('rede-lenta')), TIMEOUT_REDE_MS)),
+    ]);
     event.respondWith(
-      fetch(event.request)
-        .then(response => {
-          if (response && response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(async () => {
-          const hit = await caches.match(event.request);
-          if (hit) return hit;
+      comPrazo.catch(async () => {
+        const hit = await caches.match(event.request);
+        if (hit) return hit;
+        try {
+          return await daRede;
+        } catch (e) {
           if (event.request.mode === 'navigate') {
             const shell = await caches.match('/index.html');
             if (shell) return shell;
           }
           throw new Error('offline');
-        })
+        }
+      })
     );
     return;
   }

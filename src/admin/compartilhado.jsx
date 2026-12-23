@@ -7,7 +7,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.115.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.116.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1966,7 +1966,8 @@ export function fmtNumeroExport(v, idioma) {
 }
 
 export function _corAvatar(txt) {
-  const cores = ["#c0392b","#2c3e50","#27ae60","#8e44ad","#d35400","#16a085","#2980b9","#b03a5b"];
+  // v1.116 (B-T2): tons escuros o bastante p/ iniciais brancas >= 4,5:1
+  const cores = ["#c0392b","#2c3e50","#1e8449","#8e44ad","#ba4a00","#117a65","#2471a3","#b03a5b"];
   let h = 0; for (const c of String(txt||"?")) h = (h*31 + c.charCodeAt(0)) >>> 0;
   return cores[h % cores.length];
 }

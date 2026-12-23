@@ -1,5 +1,5 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { fetchComTimeoutECorpo, criarErroBanco } from "./regras";
 import { IdiomaProvider, useIdioma, SeletorIdioma, localeAtual, traduzirSalvo } from "./i18n";
 import { confirmacaoVencida } from "./regras";
@@ -52,6 +52,16 @@ function ConfirmarInner() {
   const [obs, setObs] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [okMsg, setOkMsg] = useState("");
+  const tituloPasso1Ref = useRef(null);
+  const tituloPasso2Ref = useRef(null);
+  const focoPendenteRef = useRef(false);
+  // v1.116 (B-T4): troca de passo move o foco ao titulo do passo novo
+  // (escolher nome, voltar, sucesso que volta ao passo 1 apos recarregar).
+  useEffect(() => {
+    if (!focoPendenteRef.current || loading) return;
+    const alvo = escolhido ? tituloPasso2Ref.current : tituloPasso1Ref.current;
+    if (alvo) { alvo.focus(); focoPendenteRef.current = false; }
+  }, [escolhido, okMsg, loading]);
 
   const token = new URLSearchParams(window.location.search).get("t") || "";
 
@@ -86,6 +96,7 @@ function ConfirmarInner() {
         const msgs = { link_expirado: t("confirmar.link_expirou"), link_invalido: t("confirmar.link_invalido"), nome_convidado_obrigatorio: t("confirmar.nome_convidado_obrig"), jogador_invalido: t("confirmar.jogador_invalido"), status_invalido: t("confirmar.resposta_invalida"), limite_convidados: t("confirmar.limite_convidados") };
         setErro(msgs[r.erro] || t("confirmar.erro_registrar"));
       } else {
+        focoPendenteRef.current = true;
         setOkMsg(t("confirmar.registrada"));
         setEscolhido(null); setNomeConvidado(""); setStatus(""); setObs("");
         carregar();
@@ -165,17 +176,21 @@ function ConfirmarInner() {
         {/* Passo 1: escolher quem é */}
         {!escolhido && !expirado && (
           <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            <div ref={tituloPasso1Ref} tabIndex={-1} style={{ fontSize:15, fontWeight:700 }}>{t("confirmar.quem_e_voce")}</div>
+            {jogadores.length === 0 && (
+              <div role="status" style={{ color:C.dim, fontSize:14, lineHeight:1.6 }}>{t("confirmar.sem_jogadores")}</div>
+            )}
             {jogadores.map(j => {
               const conf = confirmacoesPorJogador[j.id_jogador];
               return (
-                <button key={j.id_jogador} onClick={() => { setEscolhido({ id_jogador:j.id_jogador }); setStatus(conf?.status||""); setObs(conf?.observacao||""); }}
+                <button key={j.id_jogador} onClick={() => { focoPendenteRef.current = true; setEscolhido({ id_jogador:j.id_jogador }); setStatus(conf?.status||""); setObs(conf?.observacao||""); }}
                   style={{ display:"flex", alignItems:"center", gap:10, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px 14px", color:C.cream, fontSize:15, fontFamily:"inherit", cursor:"pointer", textAlign:"left" }}>
                   <span style={{ fontWeight:700, flex:1 }}>{j.apelido || j.nome}</span>
                   {conf && <span style={{ fontSize:13, color:STATUS_CFG[conf.status]?.cor }}>{STATUS_CFG[conf.status]?.emoji} {STATUS_CFG[conf.status] ? t(STATUS_CFG[conf.status].chave) : ""}</span>}
                 </button>
               );
             })}
-            <button onClick={() => { setEscolhido({ convidado:true }); setStatus(""); setObs(""); }}
+            <button onClick={() => { focoPendenteRef.current = true; setEscolhido({ convidado:true }); setStatus(""); setObs(""); }}
               style={{ background:"transparent", border:`1px dashed ${C.gold}`, borderRadius:10, padding:"12px 14px", color:C.gold, fontSize:14, fontFamily:"inherit", cursor:"pointer", fontWeight:700 }}>
               {t("confirmar.sou_convidado")}
             </button>
@@ -185,7 +200,7 @@ function ConfirmarInner() {
         {/* Passo 2: responder */}
         {escolhido && !expirado && (
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <div style={{ fontSize:15, fontWeight:700 }}>
+            <div ref={tituloPasso2Ref} tabIndex={-1} style={{ fontSize:15, fontWeight:700 }}>
               {escolhido.convidado ? t("confirmar.convidado") : (jogadores.find(j => j.id_jogador===escolhido.id_jogador)?.apelido || jogadores.find(j => j.id_jogador===escolhido.id_jogador)?.nome)}
             </div>
             {escolhido.convidado && (
@@ -203,7 +218,7 @@ function ConfirmarInner() {
             <input value={obs} onChange={e => setObs(e.target.value)} placeholder={t("confirmar.obs_ph")} aria-label={t("confirmar.obs_ph")}
               style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontSize:14, padding:"11px 13px", fontFamily:"inherit" }} />
             <div style={{ display:"flex", gap:8 }}>
-              <button onClick={() => { setEscolhido(null); setErro(""); }} style={{ flex:1, background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px", fontFamily:"inherit", fontWeight:700, cursor:"pointer" }}>{t("confirmar.voltar")}</button>
+              <button onClick={() => { focoPendenteRef.current = true; setEscolhido(null); setErro(""); }} style={{ flex:1, background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px", fontFamily:"inherit", fontWeight:700, cursor:"pointer" }}>{t("confirmar.voltar")}</button>
               <button onClick={enviar} disabled={enviando} style={{ flex:2, background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px", fontFamily:"inherit", fontWeight:800, cursor:"pointer" }}>{enviando ? t("confirmar.enviando") : t("confirmar.confirmar")}</button>
             </div>
           </div>

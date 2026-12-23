@@ -1,0 +1,400 @@
+-- v1.116 barata da auditoria v1.115 frente banco/Edge (M1 + B1 + B5
+-- + B7 neste delta; B4 vai nas Edge Functions, sem schema novo: o
+-- dedupe do aviso notificar-solicitacao usa a Idempotency-Key do
+-- Resend). Idempotente. Ordem: depois de v1113-contato-senha-provisoria.
+-- NAO aplicado ainda: promover dev -> teste negativo -> producao so
+-- com o sim do dono (ordem completa no fim).
+--
+-- M1 contato enumeravel: contato_canal_disponivel perde o anon (o
+-- botao so faz sentido p/ admin logado; o front passa a nao consultar
+-- sem sessao). Teto global de revelacoes zap por destino (10/24h,
+-- trava contato-destino): JA existia desde a v1.108 -- a auditoria
+-- v1.115 nao viu; o corpo da v1.108 e reafirmado verbatim abaixo p/
+-- a cadeia provar o teto e o ensaio travar. definir_contato_admin
+-- passa a barrar demo e senha provisoria (padrao das outras travas)
+-- e ganha o null = manter canal/telefone que o front da v1.114 ja
+-- manda ao desligar (a RPC da v1.108 recusava canal null: desligar
+-- pelo caminho novo falhava canal_invalido).
+-- B1: avaliacao_resumo sem grant p/ authenticated (nem anon/public);
+-- sem uso no src, agregado global nao e p/ qualquer logado.
+-- B5: idempotencia do contato guarda o hash sha256 da mensagem
+-- (calculado na Edge contato-email, que passa p_hash_mensagem);
+-- mesma chave com mensagem diferente e recusada
+-- (idempotencia_conflito) em vez de sucesso silencioso. Registro
+-- antigo sem hash nao da p/ conferir e segue aceito como antes.
+-- B7: storage_pode_escrever limita o prefixo a 9 digitos no regex --
+-- prefixo gigante nega (false) em vez de estourar o cast ::integer.
+--
+-- Ordem de promocao: (1) aplicar no DEV; (2) deploy das Edge no dev
+-- (contato-email manda p_hash_mensagem: banco velho recusaria a
+-- chamada; Edge velha no banco novo segue ok, o parametro novo tem
+-- default null); (3) teste negativo no dev (anon em
+-- contato_canal_disponivel -> 401/403, logado segue; anon/auth em
+-- avaliacao_resumo -> 401/403; demo e admin com deve_trocar_senha
+-- em definir_contato_admin -> sem_permissao 42501; desligar com
+-- p_canal/p_telefone null preserva canal/telefone; mesma chave de
+-- idempotencia com mensagem diferente -> idempotencia_conflito 409
+-- na Edge, mesma mensagem -> ja_enviado sem duplicar; upload com
+-- prefixo de 20 digitos nega sem erro 500); (4) rodar de novo no
+-- dev (idempotencia); (5) com o sim do dono, aplicar em PRODUCAO
+-- (SQL antes das Edge, pelo default acima), deploy das Edge e do
+-- front na mesma janela, repetir o negativo com conta de teste;
+-- (6) regerar docs/banco/conteudo-conhecido.json no fluxo da versao
+-- (a conferencia do banco vivo hasheia definicoes e grants).
+
+begin;
+
+-- ============ M1: canal do contato so p/ logado ============
+revoke all on function public.contato_canal_disponivel(integer)
+  from public, anon;
+grant execute on function public.contato_canal_disponivel(integer)
+  to authenticated, service_role;
+
+-- ============ M1: zap com teto global por destino (corpo v1.108
+-- verbatim, reafirmado) ============
+create or replace function public.contato_admin_time(p_id_time integer)
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_telefone text;
+  v_dia integer;
+  v_dia_destino integer;
+  v_recebidos integer;
+begin
+  if v_uid is null or not public.eh_admin_de_algum_time() then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.usuario_time
+             where user_id = v_uid and id_time = p_id_time) then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  -- v1.105 (B7): trava ANTES de ler o destino -- desligar o opt-in
+  -- enquanto espera na fila nao revela mais o telefone ja resolvido.
+  perform pg_advisory_xact_lock(hashtext('contato:' || v_uid::text));
+  -- v1.108: destino depois do chamador (mesma ordem do e-mail, sem
+  -- deadlock) -- serializa o teto global de revelacoes do time.
+  perform pg_advisory_xact_lock(hashtext('contato-destino:' || p_id_time::text));
+
+  select ut.telefone into v_telefone
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  where ut.id_time = p_id_time
+    and ut.role = 'admin'
+    and ut.aceita_contato is true
+    and ut.canal_contato = 'whatsapp'
+    and ut.telefone is not null
+    and length(regexp_replace(ut.telefone, '\D', '', 'g')) >= 10
+    and t.publico is true
+    and coalesce(t.interno, false) is false
+    and t.status is distinct from 'Inativo'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+  if v_telefone is null then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  select count(*) into v_dia from public.contato_admin_log
+   where user_id = v_uid and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  select count(*) into v_dia_destino from public.contato_admin_log
+   where user_id = v_uid and id_time_destino = p_id_time
+     and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  -- v1.108: teto global do destino no zap (N admins nao revelam o
+  -- mesmo telefone sem limite no mesmo dia; igual ao e-mail).
+  select count(*) into v_recebidos from public.contato_admin_log
+   where id_time_destino = p_id_time and canal = 'whatsapp'
+     and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  if v_dia >= 10 or v_dia_destino >= 3 or v_recebidos >= 10 then
+    raise exception 'limite_contato' using errcode = 'P0001';
+  end if;
+
+  insert into public.contato_admin_log (user_id, id_time_destino, canal, estado)
+  values (v_uid, p_id_time, 'whatsapp', 'enviado');
+  delete from public.contato_admin_log
+   where user_id = v_uid and criado_em < now() - interval '90 days';
+
+  return json_build_object('ok', true, 'canal', 'whatsapp',
+    'telefone', regexp_replace(v_telefone, '\D', '', 'g'));
+end $$;
+revoke all on function public.contato_admin_time(integer) from public, anon;
+grant execute on function public.contato_admin_time(integer) to authenticated, service_role;
+
+-- ============ M1: definir_contato_admin barra demo/senha
+-- provisoria + null = manter (front v1.114) ============
+create or replace function public.definir_contato_admin(
+  p_id_time integer, p_aceita boolean, p_canal text, p_telefone text)
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_tel text := nullif(regexp_replace(coalesce(p_telefone, ''), '\D', '', 'g'), '');
+  v_canal_atual text;
+  v_tel_atual text;
+  v_canal text;
+  v_tel_final text;
+begin
+  -- v1.116 (M1): demo e senha provisoria fora, como nas outras
+  -- escritas (senha_provisoria_pendente ja exclui superadmin).
+  if v_uid is null or public.eh_conta_demo()
+     or public.senha_provisoria_pendente() then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  -- v1.116: canal null = manter o do banco (desligar sem ler o
+  -- vinculo, front v1.114); canal digitado segue validado.
+  if p_canal is not null and p_canal not in ('whatsapp', 'email') then
+    raise exception 'canal_invalido' using errcode = '22023';
+  end if;
+  -- Telefone digitado sempre validado (mesmo fora do zap); vazio
+  -- apaga de verdade (B2 da v1.105), null mantem o do banco.
+  if v_tel is not null and (length(v_tel) < 10 or length(v_tel) > 13) then
+    raise exception 'telefone_invalido' using errcode = '22023';
+  end if;
+  -- v1.108 (M4): mesmo lock do destino de quem revela/envia --
+  -- desligar/trocar serializa com a chamada em curso p/ este time
+  -- (quem ja leu o destino termina; a proxima ja ve o aceite novo).
+  perform pg_advisory_xact_lock(hashtext('contato-destino:' || p_id_time::text));
+  select canal_contato, telefone into v_canal_atual, v_tel_atual
+  from public.usuario_time
+  where user_id = v_uid and id_time = p_id_time and role = 'admin';
+  if not found then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  v_canal := coalesce(p_canal, v_canal_atual);
+  v_tel_final := case when p_telefone is null then v_tel_atual
+                      else v_tel end;
+  if coalesce(p_aceita, false) and v_canal = 'whatsapp'
+     and length(regexp_replace(coalesce(v_tel_final, ''), '\D', '', 'g'))
+         not between 10 and 13 then
+    raise exception 'telefone_invalido' using errcode = '22023';
+  end if;
+  update public.usuario_time
+     set aceita_contato = coalesce(p_aceita, false),
+         canal_contato = v_canal,
+         telefone = v_tel_final
+   where user_id = v_uid and id_time = p_id_time and role = 'admin';
+  return json_build_object('ok', true);
+end $$;
+revoke all on function public.definir_contato_admin(integer, boolean, text, text)
+  from public, anon;
+grant execute on function public.definir_contato_admin(integer, boolean, text, text)
+  to authenticated, service_role;
+
+-- ============ B1: avaliacao_resumo fora do alcance de logado ====
+revoke all on table public.avaliacao_resumo
+  from public, anon, authenticated;
+grant select on table public.avaliacao_resumo to service_role;
+
+-- ============ B5: hash da mensagem no log + registrar 4 args ====
+alter table public.contato_admin_log
+  add column if not exists hash_mensagem text;
+do $$
+begin
+  if not exists (select 1 from pg_constraint
+                 where conname = 'ck_contato_log_hash_mensagem') then
+    alter table public.contato_admin_log
+      add constraint ck_contato_log_hash_mensagem
+      check (hash_mensagem is null
+             or hash_mensagem ~ '^[0-9a-f]{64}$');
+  end if;
+end $$;
+-- Assinatura nova com p_hash_mensagem (default null): a antiga de 3
+-- args sai p/ nao ficar ambiguidade de overload no PostgREST.
+drop function if exists public.registrar_contato_email(uuid, integer, text);
+create or replace function public.registrar_contato_email(
+  p_user_id uuid, p_id_time integer, p_idempotencia text default null,
+  p_hash_mensagem text default null)
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_email_destino text;
+  v_nome_destino text;
+  v_email_chamador text;
+  v_nome_chamador text;
+  v_dia integer;
+  v_dia_destino integer;
+  v_recebidos integer;
+  v_log record;
+  v_id_log bigint;
+  -- v1.116 (B5): hash sha256 (hex) da mensagem, calculado na Edge;
+  -- a mensagem em si nunca entra no log.
+  v_hash text := nullif(lower(trim(coalesce(p_hash_mensagem, ''))), '');
+begin
+  if v_hash is not null and v_hash !~ '^[0-9a-f]{64}$' then
+    raise exception 'hash_invalido' using errcode = '22023';
+  end if;
+  if p_user_id is null or p_id_time is null then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+
+  select u.email into v_email_chamador
+  from auth.users u where u.id = p_user_id;
+  if v_email_chamador is null
+     or lower(v_email_chamador) = 'vemtestar@nerddocampo.com.br'
+     -- v1.113 (M1): senha provisoria barra tambem no e-mail. Aqui
+     -- auth.uid() e nulo (service_role), entao a checagem e por
+     -- p_user_id, espelhando senha_provisoria_pendente(): marca em
+     -- algum vinculo, superadmin fora (como na funcao original).
+     or (exists (select 1 from public.usuario_time
+                 where user_id = p_user_id
+                   and deve_trocar_senha is true)
+         and not exists (select 1 from public.usuario_time
+                         where user_id = p_user_id
+                           and role = 'superadmin'))
+     or not exists (select 1 from public.usuario_time
+                    where user_id = p_user_id and role = 'admin'
+                      and id_time is not null) then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.usuario_time
+             where user_id = p_user_id and id_time = p_id_time) then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  -- Travas antes de ler o destino e de contar (B7 + M1): chamador
+  -- primeiro, destino depois -- ordem fixa nos dois canais, sem
+  -- deadlock. A do destino serializa o teto global de recebidos.
+  perform pg_advisory_xact_lock(hashtext('contato:' || p_user_id::text));
+  perform pg_advisory_xact_lock(hashtext('contato-destino:' || p_id_time::text));
+
+  -- v1.108 (M4): pendente orfao expira. Edge morta apos registrar (ou
+  -- finalizar falhando) nao trava a chave nem segura o teto por 24h:
+  -- pendente com mais de 15 min vira 'falhou' (estorna) e a mesma
+  -- chave reativa abaixo. Limitado a chamador/destino desta chamada.
+  update public.contato_admin_log
+     set estado = 'falhou'
+   where estado = 'pendente'
+     and criado_em < now() - interval '15 minutes'
+     and (user_id = p_user_id or id_time_destino = p_id_time);
+
+  -- Idempotencia: mesma chave do mesmo chamador nao duplica. Ja
+  -- enviado = sucesso sem reenviar; pendente recente = outra
+  -- tentativa em curso (a Edge devolve envio_falhou e o front tenta
+  -- de novo com a mesma chave); falhou = reativa o mesmo registro.
+  if p_idempotencia is not null and length(trim(p_idempotencia)) > 0 then
+    select id, estado, id_time_destino, criado_em, hash_mensagem into v_log
+    from public.contato_admin_log
+    where user_id = p_user_id and idempotencia = p_idempotencia
+    limit 1;
+    if found then
+      if v_log.id_time_destino <> p_id_time then
+        raise exception 'contato_indisponivel' using errcode = 'P0002';
+      end if;
+      -- v1.116 (B5): mesma chave com OUTRA mensagem nao e retry --
+      -- recusar em vez de fingir sucesso e perder a mensagem nova.
+      -- So barra o que ja saiu/esta saindo; 'falhou' nunca enviou,
+      -- reativa abaixo com o hash novo. Hash null no log (registro
+      -- anterior a v1.116) nao da p/ conferir: aceita como antes.
+      if v_log.estado in ('enviado', 'pendente')
+         and v_log.hash_mensagem is not null and v_hash is not null
+         and v_log.hash_mensagem <> v_hash then
+        raise exception 'idempotencia_conflito' using errcode = 'P0001';
+      end if;
+      if v_log.estado = 'enviado' then
+        return json_build_object('ok', true, 'canal', 'email',
+          'ja_enviado', true, 'id_log', v_log.id);
+      end if;
+      if v_log.estado = 'pendente'
+         and v_log.criado_em > now() - interval '15 minutes' then
+        raise exception 'envio_em_curso' using errcode = 'P0001';
+      end if;
+      -- falhou (ou pendente expirado pelo reaper acima): segue o
+      -- fluxo e reativa abaixo (sem cobrar de novo o estornado).
+    end if;
+  end if;
+
+  select u.email, t.nome into v_email_destino, v_nome_destino
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  join auth.users u on u.id = ut.user_id
+  where ut.id_time = p_id_time
+    and ut.role = 'admin'
+    and ut.aceita_contato is true
+    and ut.canal_contato = 'email'
+    and u.email is not null
+    and length(trim(u.email)) > 0
+    and t.publico is true
+    and coalesce(t.interno, false) is false
+    and t.status is distinct from 'Inativo'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+  if v_email_destino is null then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  select t.nome into v_nome_chamador
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  where ut.user_id = p_user_id and ut.role = 'admin'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+
+  -- Tetos (pendente conta: segura a vaga ate confirmar/estornar;
+  -- falhou nao conta). Chamador 10/24h e 3/24h/destino somando os
+  -- canais; destino 10 e-mails recebidos/24h somando chamadores.
+  select count(*) into v_dia from public.contato_admin_log
+   where user_id = p_user_id and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  select count(*) into v_dia_destino from public.contato_admin_log
+   where user_id = p_user_id and id_time_destino = p_id_time
+     and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  select count(*) into v_recebidos from public.contato_admin_log
+   where id_time_destino = p_id_time and canal = 'email'
+     and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  if v_dia >= 10 or v_dia_destino >= 3 or v_recebidos >= 10 then
+    raise exception 'limite_contato' using errcode = 'P0001';
+  end if;
+
+  if v_log.id is not null then
+    update public.contato_admin_log
+       set estado = 'pendente', criado_em = now(),
+           hash_mensagem = coalesce(v_hash, hash_mensagem)
+     where id = v_log.id
+    returning id into v_id_log;
+  else
+    insert into public.contato_admin_log
+      (user_id, id_time_destino, canal, estado, idempotencia,
+       hash_mensagem)
+    values (p_user_id, p_id_time, 'email', 'pendente',
+            nullif(trim(coalesce(p_idempotencia, '')), ''), v_hash)
+    returning id into v_id_log;
+  end if;
+  delete from public.contato_admin_log
+   where user_id = p_user_id and criado_em < now() - interval '90 days';
+
+  return json_build_object('ok', true, 'canal', 'email',
+    'id_log', v_id_log,
+    'email_destino', v_email_destino,
+    'nome_time_destino', v_nome_destino,
+    'email_chamador', v_email_chamador,
+    'nome_time_chamador', v_nome_chamador);
+end $$;
+revoke all on function public.registrar_contato_email(uuid, integer, text, text)
+  from public, anon, authenticated;
+grant execute on function public.registrar_contato_email(uuid, integer, text, text)
+  to service_role;
+
+-- ============ B7: prefixo gigante nega sem estourar o cast ======
+-- Corpo da v1.87 verbatim, unica mudanca: regex {1,9} digitos (id de
+-- time real e pequeno; 10+ digitos poderia passar do integer).
+create or replace function public.storage_pode_escrever(p_bucket text, p_name text)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+declare v_time integer;
+begin
+  if auth.role() <> 'authenticated' or public.senha_provisoria_pendente() then return false; end if;
+  if public.is_superadmin() then return true; end if;
+  if p_name !~ '^[0-9]{1,9}/[^/]+$' then return false; end if;
+  v_time := split_part(p_name, '/', 1)::integer;
+  return case p_bucket
+    when 'jogadores' then public.pode_modulo(v_time, 'jogadores', 'editar')
+    when 'uniformes' then public.pode_modulo(v_time, 'temporadas', 'editar')
+    when 'escudos' then public.pode_modulo(v_time, 'temporadas', 'editar')
+                      or public.pode_modulo(v_time, 'time', 'editar')
+    else false end;
+end $$;
+revoke all on function public.storage_pode_escrever(text, text) from public, anon;
+grant execute on function public.storage_pode_escrever(text, text) to authenticated;
+
+commit;

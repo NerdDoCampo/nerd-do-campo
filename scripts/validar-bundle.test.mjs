@@ -39,3 +39,29 @@ test("sem build quebra com mensagem clara", () => {
   const { erros } = validarBundle(join(tmpdir(), "nao-existe-ndc"));
   assert.ok(erros.some((e) => /build nao rodou/.test(e)));
 });
+
+test("v1.116 B1: CSS e publico entram no total e tem teto proprio", () => {
+  const dir = buildFake();
+  writeFileSync(join(dir, "manual.pdf"), "p".repeat(5000));
+  writeFileSync(join(dir, "sw.js"), "s".repeat(500));
+  const { erros, medidas } = validarBundle(dir);
+  assert.deepEqual(erros, []);
+  assert.ok(medidas.totalCssGzip > 0 && medidas.arquivosCss === 1);
+  assert.equal(medidas.publicoCru, 5500);
+  assert.equal(medidas.totalGeralGzip,
+    medidas.totalJsGzip + medidas.totalCssGzip + medidas.publicoGzip);
+  const apertado = validarBundle(dir, {
+    mainGzip: 1e9, totalJsGzip: 1e9, totalCssGzip: 1, shellCru: 1e9,
+    publicoCru: 100, totalGeralGzip: 1,
+  });
+  assert.ok(apertado.erros.some((e) => /total CSS gzip .* > orcamento/.test(e)));
+  assert.ok(apertado.erros.some((e) => /publico cru .* > orcamento/.test(e)));
+  assert.ok(apertado.erros.some((e) => /total geral gzip .* > orcamento/.test(e)));
+});
+
+test("v1.116 B1: sourcemap fora de static/js tambem quebra", () => {
+  const dir = buildFake();
+  writeFileSync(join(dir, "static", "css", "main.abc.css.map"), "{}");
+  const { erros } = validarBundle(dir);
+  assert.ok(erros.some((e) => /sourcemap no build: static\/css/.test(e)));
+});

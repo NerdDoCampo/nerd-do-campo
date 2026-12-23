@@ -1,11 +1,11 @@
 // v1.89 recusas das Edge Functions (comportamento, sem rede/banco):
 // sem secret -> 401, nao-super -> 403, demo -> 403, senha curta -> 400,
 // CORS so para origem oficial/dev.
-import { handler as notificar, segredoConfere } from "./notificar-solicitacao/index.ts";
+import { handler as notificar, segredoConfere, chaveIdempotenciaAviso } from "./notificar-solicitacao/index.ts";
 import { handler as manualSuper, corsHeaders } from "./manual-super/index.ts";
 import { validarEntradasAutocadastro, ipCliente } from "./criar-time-self/index.ts";
 import { handler as criarUsuario } from "./criar-usuario-time/index.ts";
-import { handler as contatoEmail, type EmailContato } from "./contato-email/index.ts";
+import { handler as contatoEmail, hashMensagem, type EmailContato } from "./contato-email/index.ts";
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error(msg);
@@ -29,6 +29,14 @@ Deno.test("notificar com secret errado recusa (401) e comparacao e exata", async
   assert(segredoConfere("abc", "abc"), "igual confere");
   assert(!segredoConfere("abc", "abd"), "diferente nao confere");
   assert(!segredoConfere("", ""), "vazio nunca confere (fail-closed)");
+  // v1.116 (B4): prefixo igual com tamanho diferente nao confere
+  assert(!segredoConfere("segredo-certo", "segredo"), "prefixo maior nao confere");
+  assert(!segredoConfere("segredo", "segredo-certo"), "prefixo menor nao confere");
+  assert(!segredoConfere("abc", ""), "segredo vazio nunca confere");
+  // v1.116 (B4): chave de dedupe estavel por id+tipo, distinta entre tipos
+  assert(chaveIdempotenciaAviso(42, false) === chaveIdempotenciaAviso(42, false), "replay mesma chave");
+  assert(chaveIdempotenciaAviso(42, false) !== chaveIdempotenciaAviso(42, true), "tipo muda a chave");
+  assert(chaveIdempotenciaAviso(42, false) !== chaveIdempotenciaAviso(43, false), "id muda a chave");
   Deno.env.delete("NOTIFICACAO_SECRET");
 });
 
@@ -178,4 +186,79 @@ Deno.test("contato-email: sucesso envia com reply-to do chamador e nao expoe des
     })));
   assert(retry.status === 200, `retry ja enviado: ${retry.status}`);
   assert(enviados.length === antes, "retry nao duplica e-mail");
+});
+
+Deno.test("notificar: id nao numerico 400 e erro de envio generico sem detalhe (v1.116 B4)", async () => {
+  Deno.env.set("NOTIFICACAO_SECRET", "segredo-certo");
+  Deno.env.set("SUPABASE_URL", "http://banco-teste");
+  const fetchOriginal = globalThis.fetch;
+  const cabecalhosResend: Array<Record<string, string>> = [];
+  globalThis.fetch = ((url: string, init?: RequestInit) => {
+    if (String(url).includes("api.resend.com")) {
+      cabecalhosResend.push((init?.headers ?? {}) as Record<string, string>);
+      return Promise.resolve(new Response("detalhe-interno-resend", { status: 500 }));
+    }
+    return Promise.resolve(new Response(JSON.stringify([{
+      id: 42, origem: "manual", status: "pendente", nome_time: "Time Teste",
+      cidade: "Cidade", nome_responsavel: "Resp", email_responsavel: "r@exemplo.com",
+      telefone: "51999998888", criado_em: "2026-12-23T12:00:00Z",
+    }]), { status: 200, headers: { "Content-Type": "application/json" } }));
+  }) as typeof fetch;
+  try {
+    const auth = { "x-notificacao-secret": "segredo-certo", "Content-Type": "application/json" };
+    const idRuim = await notificar(req("http://x/notificar", {
+      method: "POST", headers: auth, body: JSON.stringify({ record: { id: "42 or 1=1" } }),
+    }));
+    assert(idRuim.status === 400, `id nao numerico: ${idRuim.status}`);
+    const r = await notificar(req("http://x/notificar", {
+      method: "POST", headers: auth, body: JSON.stringify({ record: { id: 42 } }),
+    }));
+    assert(r.status === 500, `falha de envio: ${r.status}`);
+    const texto = await r.text();
+    assert(!texto.includes("detalhe-interno-resend"), "corpo do Resend nao vaza");
+    assert(!texto.includes("RESEND_API_KEY"), "nome do secret nao vaza");
+    // se a chave estava configurada na carga do modulo, o envio sai
+    // com a Idempotency-Key de dedupe do aviso
+    if (cabecalhosResend.length) {
+      assert(cabecalhosResend[0]["Idempotency-Key"] === "notificar-solicitacao-42-pendente",
+        "dedupe via Idempotency-Key do Resend");
+    }
+  } finally {
+    globalThis.fetch = fetchOriginal;
+    Deno.env.delete("NOTIFICACAO_SECRET");
+    Deno.env.delete("SUPABASE_URL");
+  }
+});
+
+Deno.test("contato-email: hash da mensagem amarra a idempotencia; conflito vira 409 (v1.116 B5)", async () => {
+  const hashes: string[] = [];
+  const deps = (registrar: () => Promise<never> | Promise<{
+    id_log?: number; ja_enviado?: boolean;
+    email_destino: string; nome_time_destino: string;
+    email_chamador: string; nome_time_chamador: string;
+  }>) => ({
+    getUser: () => Promise.resolve({ email: "chamador@exemplo.com", id: "u1" }),
+    registrar: (_u: string, _t: number, _i: string, hash: string) => {
+      hashes.push(hash); return registrar();
+    },
+    finalizar: () => Promise.resolve(),
+    enviar: () => Promise.resolve(),
+    resendApiKey: "chave-teste",
+  });
+  const auth = { Authorization: "Bearer token", "Content-Type": "application/json" };
+  const mensagem = "Olá! Bora marcar um jogo amistoso?";
+  const corpo = JSON.stringify({ id_time: 7, mensagem, idempotencia: "form-999" });
+  const ok = await contatoEmail(req("http://x/contato-email", { method: "POST", headers: auth, body: corpo }),
+    deps(() => Promise.resolve({
+      id_log: 44,
+      email_destino: "destino@exemplo.com", nome_time_destino: "Time Destino",
+      email_chamador: "chamador@exemplo.com", nome_time_chamador: "Time Chamador",
+    })));
+  assert(ok.status === 200, `sucesso: ${ok.status}`);
+  assert(hashes[0] === await hashMensagem(mensagem), "hash sha256 da mensagem repassado a RPC");
+  assert(/^[0-9a-f]{64}$/.test(hashes[0]), "hash em hex de 64");
+  const conflito = await contatoEmail(req("http://x/contato-email", { method: "POST", headers: auth, body: corpo }),
+    deps(() => Promise.reject(new Error("idempotencia_conflito"))));
+  assert(conflito.status === 409, `conflito: ${conflito.status}`);
+  assert((await conflito.json()).erro === "idempotencia_conflito", "codigo idempotencia_conflito");
 });
