@@ -1,0 +1,108 @@
+-- v1.112 baixos da auditoria v1.110 frente banco (itens 6 e 7), SOMENTE o
+-- seguro, provado no dev em 2026-12-23. Idempotente (rodar 2x no dev: ok).
+-- A conferencia do banco vivo hasheia opcoes da view e convalidated:
+-- depois de aplicar (dev e, com o sim do dono, producao), regerar a base
+-- docs/banco/conteudo-conhecido.json no fluxo normal da versao.
+--
+-- ITEM 6 -- views sem security_invoker (26/27 prod; 25/26 dev).
+-- security_invoker faz a view ler as tabelas com o grant + RLS de quem
+-- chama (inclusive atraves de view externa definer: o invoker propaga).
+-- Teste no dev (transacao com rollback, contagem de linhas das 25 views
+-- x anon/authenticated-teste/demo/service_role = 100 combinacoes):
+-- ligar invoker em TODAS quebra a leitura legitima; ligar so nas 10
+-- *_base abaixo = 0 diferencas nas 100 combinacoes (somas antes:
+-- anon 2940, authenticated 78, demo 2723, service_role 4049).
+-- As *_base nao tem grant p/ anon/authenticated: quem le e a view
+-- externa (definer, com filtro publico/pode_modulo no WHERE) e
+-- service_role. Com invoker, a base ganha a segunda barreira: grant de
+-- coluna + RLS das tabelas (policies de vitrine sel_*_pub) de quem chama.
+--
+-- ENTRAM (10): vw_craque_ano_base, vw_estatisticas_jogadores_base,
+-- vw_estatisticas_jogadores_publica_base, vw_gols_partida_base,
+-- vw_premiacao_lavagem_base, vw_premiacao_rodizio_base,
+-- vw_stats_temporada_base, vw_turma_aproveitamento_base,
+-- vw_turma_goleadas_base, vw_turma_jogador_base.
+--
+-- NAO ENTRAM, por view (provado no dev, nao e achismo):
+-- * Publicas anon+auth (9) -- avaliacao_publica, vw_craque_ano,
+--   vw_estatisticas_jogadores, vw_gols_partida, vw_stats_temporada,
+--   vw_turma_aproveitamento, vw_turma_goleadas, vw_turma_jogador,
+--   vw_turma_lavagens: invoker = "permission denied" p/ anon E p/
+--   authenticated (leem *_base sem grant p/ nenhum dos dois;
+--   avaliacao_publica le avaliacao, sem grant anon). Quebraria site
+--   publico/demo/admin. Consertar exigiria grant nas *_base (superficie
+--   nova sem filtro de publico) -- redesenho, nao baixo barato.
+-- * Authenticated (3) -- vw_premiacao_base, vw_premiacao_lavagem,
+--   vw_premiacao_rodizio: idem, permission denied na *_base interna
+--   (provado: premiacao_base auth 14 -> erro; lavagem/rodizio idem).
+-- * avaliacao_resumo (auth): nao quebra (auth 1 -> 1, anon ja negado),
+--   mas MUDA o numero: hoje qualquer logado le total/media global das
+--   avaliacoes aprovadas; com invoker, a RLS de avaliacao (propria ou
+--   super) restringe o resumo as proprias. Sem uso no src hoje; mudanca
+--   de semantica silenciosa so com decisao do dono.
+-- * vw_premiacao_base_base: invoker quebra a cadeia
+--   vw_premiacao_base -> base_base -> vw_craque_ano_base (authenticated/
+--   demo sem grant na craque_base; provado 14/255 -> erro). Fica
+--   definer atras do pode_modulo da vw_premiacao_base.
+-- * vw_turma_lavagens_base: invoker quebra anon (permission denied em
+--   encontro: anon nao tem grant da coluna id_responsavel_lavagem).
+--   Com grant dessa 1 coluna ao anon passaria (provado 0 diffs), mas e
+--   superficie nova em tabela p/ fechar um baixo; opcao do dono.
+-- * vw_calendario: so existe em producao (legado, item medio 2), sem
+--   grant anon/authenticated e sem reproducao no dev p/ testar; fora.
+-- * vw_usuarios_time: ja tem security_invoker=true.
+--
+-- ITEM 7 -- constraints nao validadas (8 prod / 7 dev, todas CHECK).
+-- Violacoes conferidas linha a linha (leitura) prod+dev em 2026-12-23:
+-- as 7 comuns tem 0 violacoes nos dois bancos -> VALIDATE seguro
+-- (lock SHARE UPDATE EXCLUSIVE, tabelas pequenas).
+-- ck_temporada_datas: dev ja validada; PRODUCAO tem 2 linhas violando
+-- (id_temporada 43/time 51: 2026-12-31 > 2026-01-01; id_temporada
+-- 46/time 50: 2028-12-31 > 2028-01-01 -- cara de data placeholder).
+-- VALIDATE direto falharia em producao e derrubaria a transacao, por
+-- isso ela vai guardada: so valida se nao houver violacao; senao emite
+-- NOTICE e segue nao validada ate o dono corrigir as datas e rodar de
+-- novo. Nenhum dado e alterado por este delta.
+
+begin;
+
+-- ============ item 6: security_invoker nas 10 *_base seguras ============
+alter view public.vw_craque_ano_base set (security_invoker = true);
+alter view public.vw_estatisticas_jogadores_base set (security_invoker = true);
+alter view public.vw_estatisticas_jogadores_publica_base set (security_invoker = true);
+alter view public.vw_gols_partida_base set (security_invoker = true);
+alter view public.vw_premiacao_lavagem_base set (security_invoker = true);
+alter view public.vw_premiacao_rodizio_base set (security_invoker = true);
+alter view public.vw_stats_temporada_base set (security_invoker = true);
+alter view public.vw_turma_aproveitamento_base set (security_invoker = true);
+alter view public.vw_turma_goleadas_base set (security_invoker = true);
+alter view public.vw_turma_jogador_base set (security_invoker = true);
+
+-- ============ item 7: VALIDATE das 7 sem violacao (prod+dev) ============
+alter table public.avaliacao validate constraint ck_avaliacao_textos;
+alter table public.encontro validate constraint ck_encontro_observacao;
+alter table public.evento validate constraint ck_evento_observacoes;
+alter table public.jogador validate constraint ck_jogador_forca_faixa;
+alter table public.partida validate constraint ck_partida_observacoes;
+alter table public.solicitacao_admin validate constraint ck_solicitacao_admin_tamanho;
+alter table public.usuario_permissao validate constraint ck_usuario_permissao_modulo;
+
+-- ck_temporada_datas guardada (producao tem 2 violacoes; ver cabecalho)
+do $$
+declare v_viol bigint;
+begin
+  if exists (select 1 from pg_constraint
+             where conrelid = 'public.temporada'::regclass
+               and conname = 'ck_temporada_datas' and not convalidated) then
+    select count(*) into v_viol from public.temporada
+     where data_inicio is not null and data_fim is not null
+       and data_inicio > data_fim;
+    if v_viol = 0 then
+      alter table public.temporada validate constraint ck_temporada_datas;
+    else
+      raise notice 'ck_temporada_datas NAO validada: % linha(s) com data_inicio > data_fim (corrigir e rodar de novo)', v_viol;
+    end if;
+  end if;
+end $$;
+
+commit;

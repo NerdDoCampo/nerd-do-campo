@@ -29,12 +29,12 @@ de demonstracao divulgada no login do app (src/admin/compartilhado
 DEMO_EMAIL/DEMO_SENHA) -- e publica por desenho, nao e segredo.
 
 CI: nao roda no push (exigiria segredo no GitHub e banco vivo no
-caminho de todo commit). Roda no workflow manual
-.github/workflows/e2e-dev.yml (workflow_dispatch) com secrets SO do
+caminho de todo commit). Roda no workflow .github/workflows/e2e-dev.yml
+agendado semanal + manual (workflow_dispatch, v1.111) com secrets SO do
 dev (E2E_*), ou local na maquina do dono. Os testes de logica deste
 script (scripts/e2e-rls-dev.test.py, transporte mockado) rodam no CI
-de push. Limite honesto: entre rodadas manuais, regressao de RLS so
-aparece na proxima rodada -- nao e trava de merge.
+de push. Limite honesto: regressao de RLS aparece em ate 7 dias --
+nao e trava de merge.
 
 Saida: PASS/FAIL/SKIP por cenario; exit 1 se algum FAIL, 2 se falta
 configuracao. Nunca imprime token/senha/chave.
@@ -89,10 +89,23 @@ class Cliente:
 
 def _barrado(status, dados):
     """Escrita barrada: 401/403, ou 2xx com representacao vazia
-    (RLS filtrou todas as linhas -- nada foi alterado)."""
+    (RLS filtrou todas as linhas -- nada foi alterado). 204 vem sem
+    corpo (dados None) e tambem e barrado (v1.112, B6); 200/201 sem
+    representacao continua reprovando, por ser ambiguo."""
     if status in (401, 403):
         return True
-    return status in (200, 201, 204) and dados == []
+    if status == 204:
+        return dados in (None, [], "")
+    return status in (200, 201) and dados == []
+
+
+def resumo(resultados):
+    """Resumo honesto (v1.112, B6): SKIP nao conta como ok no total."""
+    passou = sum(1 for _, ok, _ in resultados if ok is True)
+    pulou = sum(1 for _, ok, _ in resultados if ok is None)
+    falhou = sum(1 for _, ok, _ in resultados if ok is False)
+    return (f"E2E RLS dev: {passou} PASS, {pulou} SKIP, {falhou} FAIL "
+            f"de {len(resultados)} cenarios")
 
 
 def rodar(cliente, cfg):
@@ -274,9 +287,7 @@ def main():
         rotulo = "PASS" if ok else ("SKIP" if ok is None else "FAIL")
         falhas += ok is False
         print(f"{rotulo} {nome}" + (f" ({detalhe})" if detalhe else ""))
-    total = len(resultados)
-    print(f"E2E RLS dev: {total - falhas}/{total} sem falha "
-          f"({falhas} FAIL)")
+    print(resumo(resultados))
     return 1 if falhas else 0
 
 

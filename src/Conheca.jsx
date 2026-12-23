@@ -28,12 +28,12 @@ function BlocoDemo({ titulo, texto, rodape }) {
       <div style={{ fontSize:14, fontWeight:800, color:C.gold, marginBottom:5 }}>{titulo}</div>
       <div style={{ fontSize:12.5, color:C.cream, lineHeight:1.5, marginBottom:10 }}>{texto}</div>
       <div style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 11px", marginBottom:10 }}>
-        <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>{t("publico.demo_aviso")}</div>
+        <div style={{fontSize:13,color:C.dim,lineHeight:1.5}}>{t("publico.demo_aviso")}</div>
       </div>
       <a href="/admin" style={{ display:"block", background:C.gold, color:"#0B3D2E", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, textAlign:"center", textDecoration:"none" }}>
         {t("publico.demo_abrir")}
       </a>
-      {rodape && <div style={{ fontSize:11, color:C.dim, marginTop:8, fontStyle:"italic", lineHeight:1.4 }}>{rodape}</div>}
+      {rodape && <div style={{ fontSize:12, color:C.dim, marginTop:8, fontStyle:"italic", lineHeight:1.4 }}>{rodape}</div>}
     </div>
   );
 }
@@ -251,7 +251,7 @@ function BlocoDepoimentos() {
                 <div style={{ fontSize:14, fontWeight:800, color:C.cream }}>{av.publicar_identidade ? (av.nome_exibicao || t("aval.gestor")) : t("aval.gestor_amador")}</div>
                 <div style={{ fontSize:13, color:C.dim }}>{av.publicar_identidade ? (av.nome_time || "") : t("aval.identidade_oculta")}</div>
               </div>
-              <div style={{ fontSize:12, color:C.dim, whiteSpace:"nowrap" }}>{tempoRel(av.criado_em)}</div>
+              <div style={{ fontSize:13, color:C.dim, whiteSpace:"nowrap" }}>{tempoRel(av.criado_em)}</div>
             </div>
           </div>
         );
@@ -309,7 +309,7 @@ function ConhecaConteudo() {
           .tabela-cards td{display:flex !important; align-items:center; justify-content:space-between;
             gap:12px; padding:6px 0 !important; border:none !important; text-align:right;
             white-space:normal !important; max-width:none !important; overflow-wrap:anywhere;}
-          .tabela-cards td::before{content:attr(data-label); font-size:11px; color:${C.dim};
+          .tabela-cards td::before{content:attr(data-label); font-size:12px; color:${C.dim};
             text-transform:uppercase; letter-spacing:0.06em; font-weight:700; text-align:left; flex-shrink:0;}
           .tabela-cards td:not([data-label])::before, .tabela-cards td[data-label=""]::before{content:none;}
           .tabela-cards td.td-titulo{font-size:16px; justify-content:flex-start;}
@@ -436,7 +436,7 @@ function ConhecaConteudo() {
             <span style={{ fontSize:24 }}>📖</span>
             <span style={{ textAlign:"left" }}>
               <span style={{ display:"block", color:C.gold }}>{t("conheca.manual.titulo")}</span>
-              <span style={{ display:"block", fontSize:12, color:C.dim, fontWeight:400 }}>{t("conheca.manual.sub")} · {t("ajuda.manual_idioma")}</span>
+              <span style={{ display:"block", fontSize:13, color:C.dim, fontWeight:400 }}>{t("conheca.manual.sub")} · {t("ajuda.manual_idioma")}</span>
             </span>
           </a>
         </div>

@@ -167,23 +167,23 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
         {/* Totais */}
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))", gap:10 }}>
           <div style={{ background:C.surf2, borderRadius:8, padding:"10px 12px" }}>
-            <div style={{ fontSize:11, color:C.dim }}>{tr("eventos.unidades_vendidas")}</div>
+            <div style={{ fontSize:12, color:C.dim }}>{tr("eventos.unidades_vendidas")}</div>
             <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>{tot.cartoes}</div>
           </div>
           <div style={{ background:C.surf2, borderRadius:8, padding:"10px 12px" }}>
-            <div style={{ fontSize:11, color:C.dim }}>{tr("eventos.arrecadado")}</div>
+            <div style={{ fontSize:12, color:C.dim }}>{tr("eventos.arrecadado")}</div>
             <div style={{ fontSize:18, fontWeight:800, color:C.win }}>{fm(tot.arrecadado)}</div>
           </div>
           <div style={{ background:C.surf2, borderRadius:8, padding:"10px 12px" }}>
-            <div style={{ fontSize:11, color:C.dim }}>{tr("eventos.bateram_meta")}</div>
+            <div style={{ fontSize:12, color:C.dim }}>{tr("eventos.bateram_meta")}</div>
             <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>{tot.bateram}</div>
           </div>
           <div style={{ background:C.surf2, borderRadius:8, padding:"10px 12px" }}>
-            <div style={{ fontSize:11, color:C.dim }}>{tr("eventos.em_aberto")}</div>
+            <div style={{ fontSize:12, color:C.dim }}>{tr("eventos.em_aberto")}</div>
             <div style={{ fontSize:18, fontWeight:800, color: tot.abertos>0?C.gold:C.cream }}>{tot.abertos}</div>
           </div>
         </div>
-        <div style={{ fontSize:12, color:C.dim }}>{tr("eventos.valor_unidade")} <b style={{ color:C.cream }}>{fm(valorUnit)}</b>{metaPadrao>0 && <> · {tr("eventos.meta_padrao")} <b style={{ color:C.cream }}>{metaPadrao} {tr("eventos.un_abrev")}</b></>}</div>
+        <div style={{ fontSize:13, color:C.dim }}>{tr("eventos.valor_unidade")} <b style={{ color:C.cream }}>{fm(valorUnit)}</b>{metaPadrao>0 && <> · {tr("eventos.meta_padrao")} <b style={{ color:C.cream }}>{metaPadrao} {tr("eventos.un_abrev")}</b></>}</div>
 
         {/* Adicionar vendedor */}
         {!readOnly && !eventoEncerrado && (
@@ -223,33 +223,33 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, marginBottom:8 }}>
                 <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>
                   {nomeVend(v)}
-                  {v.nome_convidado && <span style={{ fontSize:11, color:C.gold, marginLeft:6 }}>{tr("eventos.convidado_tag")}</span>}
-                  {acertado && <span style={{ fontSize:11, color:C.win, marginLeft:6 }}>{tr("eventos.acertado_tag")}</span>}
+                  {v.nome_convidado && <span style={{ fontSize:12, color:C.gold, marginLeft:6 }}>{tr("eventos.convidado_tag")}</span>}
+                  {acertado && <span style={{ fontSize:12, color:C.win, marginLeft:6 }}>{tr("eventos.acertado_tag")}</span>}
                 </div>
                 <div style={{ fontSize:15, fontWeight:800, color:C.win }}>{fm(c.entregue)}</div>
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, marginBottom:8 }}>
                 <div>
-                  <div style={{ fontSize:11, color:C.dim, marginBottom:2 }}>{tr("eventos.vendidos")}</div>
+                  <div style={{ fontSize:12, color:C.dim, marginBottom:2 }}>{tr("eventos.vendidos")}</div>
                   <input key={`vend-${v.id_evento_vendedor}-${v.vendidos}-${v.status}`} type="number" min="0" step="1" disabled={travado} defaultValue={v.vendidos||0}
                     aria-label={`${tr("eventos.vendidos")} — ${nomeVend(v)}`} onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.vendidos||0)) atualizarCampo(v,"vendidos",n); }}
                     style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
                 </div>
                 <div>
-                  <div style={{ fontSize:11, color:C.dim, marginBottom:2 }}>{tr("eventos.meta_un")}</div>
+                  <div style={{ fontSize:12, color:C.dim, marginBottom:2 }}>{tr("eventos.meta_un")}</div>
                   <input key={`meta-${v.id_evento_vendedor}-${v.meta_unidades}-${v.status}`} type="number" min="0" step="1" disabled={travado} defaultValue={v.meta_unidades||0}
                     aria-label={`${tr("eventos.meta_un")} — ${nomeVend(v)}`} onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.meta_unidades||0)) atualizarCampo(v,"meta_unidades",n); }}
                     style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
                 </div>
                 <div>
-                  <div style={{ fontSize:11, color:C.dim, marginBottom:2 }}>{tr("eventos.complemento_rs")}</div>
+                  <div style={{ fontSize:12, color:C.dim, marginBottom:2 }}>{tr("eventos.complemento_rs")}</div>
                   <input key={`comp-${v.id_evento_vendedor}-${v.complemento}-${v.status}`} type="number" min="0" step="0.01" disabled={travado} defaultValue={v.complemento||0}
                     aria-label={`${tr("eventos.complemento_rs")} — ${nomeVend(v)}`} onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.complemento||0)) atualizarCampo(v,"complemento",n); }}
                     style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
                 </div>
               </div>
               {/* linha informativa de meta/faltante */}
-              <div style={{ fontSize:11, color:C.dim, marginBottom: travado&&!acertado?0:8 }}>
+              <div style={{ fontSize:12, color:C.dim, marginBottom: travado&&!acertado?0:8 }}>
                 {c.metaValor>0
                   ? <>{tr("eventos.venda_complemento_meta", { venda: fm(c.arrecadadoVenda), complemento: fm(c.complemento), meta: fm(c.metaValor) })}{c.faltante>0 ? <span style={{ color:C.loss }}> {tr("eventos.faltam", { valor: fm(c.faltante) })}</span> : <span style={{ color:C.win }}> {tr("eventos.meta_ok")}</span>}</>
                   : <>{tr("eventos.venda_complemento_sem_meta", { venda: fm(c.arrecadadoVenda), complemento: fm(c.complemento) })}</>}
@@ -257,10 +257,10 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
               {/* ações */}
               {!readOnly && !eventoEncerrado && (
                 <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
-                  {!acertado && <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>remover(v)}>{tr("comum.remover")}</Btn>}
+                  {!acertado && <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px" }} onClick={()=>remover(v)}>{tr("comum.remover")}</Btn>}
                   {acertado
-                    ? <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>reabrir(v)}>{tr("eventos.reabrir_btn")}</Btn>
-                    : <Btn style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>acertar(v)}>{tr("eventos.acertar")}</Btn>}
+                    ? <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px" }} onClick={()=>reabrir(v)}>{tr("eventos.reabrir_btn")}</Btn>
+                    : <Btn style={{ fontSize:12, padding:"5px 12px" }} onClick={()=>acertar(v)}>{tr("eventos.acertar")}</Btn>}
                 </div>
               )}
             </div>
@@ -357,11 +357,11 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
       style={{ padding:0, textAlign: alin||"left", background:C.surf2 }}>
       {k ? (
         <button type="button" onClick={()=>setOrdem(k)} aria-label={tr("publico.ordenar_por", { coluna: children })}
-          style={{ display:"block", width:"100%", padding:"8px 10px", background:"none", border:"none", textAlign: alin||"left", fontSize:11, fontFamily:"inherit", color: ordem===k ? C.cream : C.dim, textTransform:"uppercase", fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
+          style={{ display:"block", width:"100%", padding:"8px 10px", background:"none", border:"none", textAlign: alin||"left", fontSize:12, fontFamily:"inherit", color: ordem===k ? C.cream : C.dim, textTransform:"uppercase", fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
           {children}{ordem===k ? <span aria-hidden="true"> ▾</span> : ""}
         </button>
       ) : (
-        <span style={{ display:"block", padding:"8px 10px", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{children}</span>
+        <span style={{ display:"block", padding:"8px 10px", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{children}</span>
       )}
     </th>
   );
@@ -402,7 +402,7 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
             { l:tr("eventos.em_aberto"), v:tot.abertos, c: tot.abertos>0?C.gold:C.cream },
           ].map((x,i)=>(
             <div key={i} style={{ background:C.surf2, borderRadius:8, padding:"10px 12px" }} className="clr">
-              <div style={{ fontSize:11, color:C.dim }} className="clr">{x.l}</div>
+              <div style={{ fontSize:12, color:C.dim }} className="clr">{x.l}</div>
               <div style={{ fontSize:17, fontWeight:800, color:x.c }} className="clr">{x.v}</div>
             </div>
           ))}
@@ -428,7 +428,7 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
                 {ordenadas.map((l,i) => (
                   <tr key={l.v.id_evento_vendedor} style={{ background: i%2===0?C.surface:C.bg }} className="clr">
                     <td data-label={tr("eventos.vendedor")} className="clr td-titulo" style={{ padding:"8px 10px", color:C.cream, fontWeight:600 }}>
-                      {l.nome}{l.v.nome_convidado && <span style={{ fontSize:11, color:C.gold, marginLeft:5 }}>{tr("eventos.convidado_tag")}</span>}
+                      {l.nome}{l.v.nome_convidado && <span style={{ fontSize:12, color:C.gold, marginLeft:5 }}>{tr("eventos.convidado_tag")}</span>}
                     </td>
                     <td data-label={tr("eventos.vendidos")} className="clr" style={{ padding:"8px 10px", textAlign:"right", color:C.cream }}>{l.v.vendidos||0}</td>
                     <td data-label={tr("eventos.venda")} className="clr" style={{ padding:"8px 10px", textAlign:"right", color:C.dim }}>{fm(l.venda)}</td>
@@ -438,8 +438,8 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
                     <td data-label={tr("eventos.falta")} className="clr" style={{ padding:"8px 10px", textAlign:"right", color: l.faltante>0?C.loss:C.dim }}>{l.faltante>0?fm(l.faltante):"—"}</td>
                     <td data-label={tr("comum.status")} className="clr" style={{ padding:"8px 10px" }}>
                       {l.v.status==="acertado"
-                        ? <span style={{ color:C.win, fontSize:12, fontWeight:700 }}>{tr("eventos.acertado_tag")}</span>
-                        : <span style={{ color:C.gold, fontSize:12 }}>{tr("eventos.aberto")}</span>}
+                        ? <span style={{ color:C.win, fontSize:13, fontWeight:700 }}>{tr("eventos.acertado_tag")}</span>
+                        : <span style={{ color:C.gold, fontSize:13 }}>{tr("eventos.aberto")}</span>}
                     </td>
                   </tr>
                 ))}
@@ -688,19 +688,19 @@ export function CrudEventos({ idTime, show, readOnly }) {
           encerrado: (eventos||[]).filter(e=>e.status==="encerrado").length,
         };
         const chip = (ativo, label, onClick, key) => (
-          <button key={key} onClick={onClick} style={{ background: ativo?C.gold:C.surf2, color: ativo?"#0B3D2E":C.dim, border:`1px solid ${ativo?C.gold:C.border}`, borderRadius:7, padding:"6px 12px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>{label}</button>
+          <button key={key} onClick={onClick} style={{ background: ativo?C.gold:C.surf2, color: ativo?"#0B3D2E":C.dim, border:`1px solid ${ativo?C.gold:C.border}`, borderRadius:7, padding:"6px 12px", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>{label}</button>
         );
         return (
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
             <Input placeholder={tr("eventos.buscar_ph")} value={buscaEv} onChange={e=>setBuscaEv(e.target.value)} aria-label={tr("eventos.buscar_aria")} style={{ maxWidth:320 }} />
             <div style={{ display:"flex", gap:8, flexWrap:"wrap", alignItems:"center" }}>
-              <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>{tr("eventos.filtro_tipo")}</span>
+              <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>{tr("eventos.filtro_tipo")}</span>
               {chip(filtroTipo==="todos", tr("eventos.todos_n", { n: cnt.todos }), ()=>setFiltroTipo("todos"), "t-todos")}
               {chip(filtroTipo==="financeiro", tr("eventos.arrecadacao_n", { n: cnt.financeiro }), ()=>setFiltroTipo("financeiro"), "t-fin")}
               {chip(filtroTipo==="presenca", tr("eventos.presenca_n", { n: cnt.presenca }), ()=>setFiltroTipo("presenca"), "t-pres")}
             </div>
             <div style={{ display:"flex", gap:8, flexWrap:"wrap", alignItems:"center" }}>
-              <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>{tr("eventos.filtro_situacao")}</span>
+              <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, marginRight:2 }}>{tr("eventos.filtro_situacao")}</span>
               {chip(filtroStatus==="todos", tr("comum.todas"), ()=>setFiltroStatus("todos"), "s-todos")}
               {chip(filtroStatus==="andamento", tr("eventos.em_andamento_n", { n: cnt.andamento }), ()=>setFiltroStatus("andamento"), "s-and")}
               {chip(filtroStatus==="encerrado", tr("eventos.encerrados_n", { n: cnt.encerrado }), ()=>setFiltroStatus("encerrado"), "s-enc")}
@@ -752,7 +752,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
             <Card key={ev.id_evento} style={{ padding:14, display:"flex", gap:13, opacity: encerrado ? 0.72 : 1 }}>
               {/* Tile de data */}
               <div style={{ width:52, flexShrink:0, borderRadius:10, overflow:"hidden", border:`1px solid ${C.border}`, textAlign:"center", alignSelf:"flex-start" }}>
-                <div style={{ background:C.gold, color:"#0B3D2E", fontSize:11, fontWeight:800, textTransform:"uppercase", padding:"2px 0", letterSpacing:"0.05em" }}>{d ? nomeMes(idioma, d.getMonth()+1, "short") : "—"}</div>
+                <div style={{ background:C.gold, color:"#0B3D2E", fontSize:12, fontWeight:800, textTransform:"uppercase", padding:"2px 0", letterSpacing:"0.05em" }}>{d ? nomeMes(idioma, d.getMonth()+1, "short") : "—"}</div>
                 <div style={{ background:C.surf2, color:C.cream, fontSize:22, fontWeight:800, padding:"5px 0 6px" }}>{d ? String(d.getDate()).padStart(2,"0") : "—"}</div>
               </div>
 
@@ -760,9 +760,9 @@ export function CrudEventos({ idTime, show, readOnly }) {
                 {/* Nome + badge */}
                 <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                   <span style={{ fontSize:16, fontWeight:800, color:C.cream }}>{ev.nome}</span>
-                  <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:badge.bg, color:badge.cor, border:`1px solid ${badge.bd}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{badge.txt}</span>
+                  <span style={{ fontSize:12, fontWeight:700, padding:"2px 8px", borderRadius:5, background:badge.bg, color:badge.cor, border:`1px solid ${badge.bd}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{badge.txt}</span>
                 </div>
-                <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>
+                <div style={{ fontSize:13, color:C.dim, marginTop:3 }}>
                   {ev.temporada?.nome || tr("comum.sem_temporada")}
                   {ev.reaberto_em && <> · {tr("eventos.reaberto_em", { data: new Date(ev.reaberto_em).toLocaleDateString(localeAtual(idioma)), quem: ev.reaberto_por || "—" })}</>}
                   {ehFin && ` · ${tr(ev.modo==="direto" ? "eventos.resultado_direto_curto" : "eventos.detalhado_curto")}`}
@@ -772,20 +772,20 @@ export function CrudEventos({ idTime, show, readOnly }) {
                 {ehFin && meta>0 && (
                   <div style={{ marginTop:11 }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:5 }}>
-                      <span style={{ fontSize:17, fontWeight:800, color:C.cream }}>{fm(resultado)} <span style={{ fontSize:12, fontWeight:600, color:C.dim }}>/ {fm(meta)}</span></span>
-                      <span style={{ fontSize:12, fontWeight:800, color: atingiu?C.win:C.gold }}>{pct}%</span>
+                      <span style={{ fontSize:17, fontWeight:800, color:C.cream }}>{fm(resultado)} <span style={{ fontSize:13, fontWeight:600, color:C.dim }}>/ {fm(meta)}</span></span>
+                      <span style={{ fontSize:13, fontWeight:800, color: atingiu?C.win:C.gold }}>{pct}%</span>
                     </div>
                     <div style={{ height:9, background:C.surf2, borderRadius:6, overflow:"hidden" }}>
                       <div style={{ height:"100%", width:`${Math.min(Math.max(pct,0),100)}%`, borderRadius:6, background: atingiu ? "linear-gradient(90deg,#4CAF50,#6FCF73)" : "linear-gradient(90deg,#E8A020,#f0b84a)" }}/>
                     </div>
-                    <div style={{ fontSize:11, fontWeight:700, marginTop:6, color: atingiu?C.win:C.dim }}>
+                    <div style={{ fontSize:12, fontWeight:700, marginTop:6, color: atingiu?C.win:C.dim }}>
                       {atingiu ? (resultado>meta ? tr("eventos.meta_superada", { valor: fm(resultado-meta) }) : tr("eventos.meta_atingida")) : tr("eventos.faltam_meta", { valor: fm(meta-resultado) })}
                     </div>
                   </div>
                 )}
                 {/* Financeiro sem meta definida: mostra só o resultado */}
                 {ehFin && meta<=0 && (
-                  <div style={{ fontSize:18, fontWeight:800, color: resultado>=0?C.win:C.loss, marginTop:8 }}>{fm(resultado)} <span style={{ fontSize:11, color:C.dim, fontWeight:600 }}>{tr("eventos.sem_meta")}</span></div>
+                  <div style={{ fontSize:18, fontWeight:800, color: resultado>=0?C.win:C.loss, marginTop:8 }}>{fm(resultado)} <span style={{ fontSize:12, color:C.dim, fontWeight:600 }}>{tr("eventos.sem_meta")}</span></div>
                 )}
 
                 {/* Presença: contador de confirmados */}
@@ -805,7 +805,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
                 {ehFin && ev.modo==="detalhado" && movs.length>0 && (
                   <div style={{ marginTop:12, background:C.surf2, borderRadius:8, padding:"10px 14px" }}>
                     {movs.map(m => (
-                      <div key={m.id_movimento} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"4px 0", fontSize:12 }}>
+                      <div key={m.id_movimento} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"4px 0", fontSize:13 }}>
                         <span style={{ color:C.dim }}>{nomeTipoMovExibicao(tr, m.tipo_movimento?.descricao)}{m.observacao?` — ${m.observacao}`:""}</span>
                         <span style={{ display:"flex", gap:10, alignItems:"center" }}>
                           <span style={{ color: m.natureza==="receita"?C.win:C.loss, fontWeight:700 }}>{m.natureza==="receita"?"+":"−"} {fm(m.valor)}</span>
@@ -819,10 +819,10 @@ export function CrudEventos({ idTime, show, readOnly }) {
                 {/* Ações */}
                 {(
                   <div style={{ display:"flex", gap:8, marginTop:13, flexWrap:"wrap", alignItems:"center" }}>
-                    {!readOnly && ehFin && !encerrado && ev.modo==="detalhado" && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>abrirLancar(ev)}>{tr("eventos.lancar_btn")}</Btn>}
-                    {ehFin && ev.controla_venda && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setVendedoresDe(ev)}>{tr("eventos.vendedores_btn")}</Btn>}
-                    {ehFin && ev.controla_venda && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setRelatorioDe(ev)}>{tr("eventos.relatorio_btn")}</Btn>}
-                    <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={()=>setLinkEvento(ev)}>{tr("eventos.link_confirmacao_btn")}</Btn>
+                    {!readOnly && ehFin && !encerrado && ev.modo==="detalhado" && <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px" }} onClick={()=>abrirLancar(ev)}>{tr("eventos.lancar_btn")}</Btn>}
+                    {ehFin && ev.controla_venda && <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px" }} onClick={()=>setVendedoresDe(ev)}>{tr("eventos.vendedores_btn")}</Btn>}
+                    {ehFin && ev.controla_venda && <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px" }} onClick={()=>setRelatorioDe(ev)}>{tr("eventos.relatorio_btn")}</Btn>}
+                    <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px" }} onClick={()=>setLinkEvento(ev)}>{tr("eventos.link_confirmacao_btn")}</Btn>
                     {!readOnly && <span style={{ marginLeft:"auto" }}>
                       <MenuAcoes acoes={[
                         !encerrado && { label:tr("eventos.editar_evento"), onClick:()=>abrirEditar(ev) },
@@ -844,13 +844,13 @@ export function CrudEventos({ idTime, show, readOnly }) {
           <>
             {emAndamento.length > 0 && (
               <div>
-                <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{tr("eventos.em_andamento", { n: emAndamento.length })}</div>
+                <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{tr("eventos.em_andamento", { n: emAndamento.length })}</div>
                 <div style={{ display:"flex", flexDirection:"column", gap:12 }}>{emAndamento.map(renderEventoCard)}</div>
               </div>
             )}
             {encerrados.length > 0 && (
               <div>
-                <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{tr("eventos.encerrados", { n: encerrados.length })}</div>
+                <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{tr("eventos.encerrados", { n: encerrados.length })}</div>
                 <div style={{ display:"flex", flexDirection:"column", gap:12 }}>{encerrados.map(renderEventoCard)}</div>
               </div>
             )}
@@ -875,7 +875,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
               <input type="checkbox" checked={form.eh_financeiro!==false} onChange={e=>set("eh_financeiro", e.target.checked)} style={{ width:18, height:18, marginTop:1, cursor:"pointer", flexShrink:0 }}/>
               <div>
                 <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>{tr("eventos.controla_dinheiro")}</div>
-                <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{tr("eventos.controla_dinheiro_desc")}</div>
+                <div style={{ fontSize:13, color:C.dim, marginTop:2 }}>{tr("eventos.controla_dinheiro_desc")}</div>
               </div>
             </label>
 
@@ -894,7 +894,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
                 <input type="checkbox" checked={!!form.controla_venda} onChange={e=>set("controla_venda", e.target.checked)} style={{ width:18, height:18, marginTop:1, cursor:"pointer", flexShrink:0 }}/>
                 <div>
                   <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>{tr("eventos.controlar_venda")}</div>
-                  <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{tr("eventos.controlar_venda_desc")}</div>
+                  <div style={{ fontSize:13, color:C.dim, marginTop:2 }}>{tr("eventos.controlar_venda_desc")}</div>
                 </div>
               </label>
               {form.controla_venda && (
@@ -926,7 +926,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
         <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.6)", zIndex:9999, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:16 }}>
           <div style={{ width:48, height:48, border:`4px solid ${C.surf2}`, borderTopColor:C.gold, borderRadius:"50%", animation:"ndcspin 0.8s linear infinite" }}/>
           <div style={{ color:C.cream, fontSize:15, fontWeight:700, textAlign:"center", maxWidth:300, padding:"0 20px" }}>{processando}</div>
-          <div style={{ color:C.dim, fontSize:12 }}>{tr("fin.aguardando")}</div>
+          <div style={{ color:C.dim, fontSize:13 }}>{tr("fin.aguardando")}</div>
           <style>{`@keyframes ndcspin { to { transform: rotate(360deg); } }`}</style>
         </div>
       )}

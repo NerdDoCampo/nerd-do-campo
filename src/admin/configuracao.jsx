@@ -76,11 +76,11 @@ export function ModalSolicitarAdmin({ idTime, onClose, show }) {
         <Input label={t("soladmin.email_label")} type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder={t("soladmin.email_placeholder")}/>
         <Input label={t("soladmin.telefone_label")} value={telefone} onChange={e=>setTelefone(e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={13} placeholder={t("soladmin.telefone_placeholder")}/>
         <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
-          <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={()=>todos(true,true)}>{t("soladmin.liberar_tudo")}</Btn>
-          <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px", color:C.loss }} onClick={()=>todos(false,false)}>{t("soladmin.bloquear_tudo")}</Btn>
+          <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px" }} onClick={()=>todos(true,true)}>{t("soladmin.liberar_tudo")}</Btn>
+          <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px", color:C.loss }} onClick={()=>todos(false,false)}>{t("soladmin.bloquear_tudo")}</Btn>
         </div>
         <div style={{ border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
-          <div style={{ display:"flex", background:C.surf2, padding:"8px 12px", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>
+          <div style={{ display:"flex", background:C.surf2, padding:"8px 12px", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>
             <span style={{ flex:1 }}>{t("soladmin.modulo")}</span><span style={{ width:60, textAlign:"center" }}>{t("soladmin.ver")}</span><span style={{ width:60, textAlign:"center" }}>{t("comum.editar")}</span>
           </div>
           {MODULOS_ADMIN.map((m,i) => (
@@ -141,6 +141,11 @@ export function ContatoAdmins({ idTime, show, onAlterado }) {
     || telefoneAtual.replace(/\D/g, "") !== String(vinculo.telefone || "").replace(/\D/g, ""));
   useEffect(() => { if (onAlterado) onAlterado(contatoAlterado); },
     [contatoAlterado, onAlterado]);
+  // v1.112 (B-T2): desmontar limpa a pendencia no pai (modulo contato
+  // avulso nao tem o cleanup do ConfigTime).
+  const onAlteradoRef = React.useRef(onAlterado);
+  onAlteradoRef.current = onAlterado;
+  useEffect(() => () => { if (onAlteradoRef.current) onAlteradoRef.current(false); }, []);
   useEffect(() => {
     if (!contatoAlterado) return undefined;
     const avisar = (e) => { e.preventDefault(); e.returnValue = ""; };
@@ -157,7 +162,11 @@ export function ContatoAdmins({ idTime, show, onAlterado }) {
     try {
       await api.post("rpc/definir_contato_admin", {
         p_id_time: Number(idTime), p_aceita: aceitaSalvar,
-        p_canal: canalAtual, p_telefone: telefoneAtual || null,
+        p_canal: canalAtual,
+        // v1.112 (B-T3): desligar nao grava telefone invalido digitado
+        // e nao salvo; mantem o que ja estava no banco.
+        p_telefone: (!aceitaSalvar && telefoneAtual.trim() && !telefoneValido(telefoneAtual))
+          ? (vinculo?.telefone || null) : (telefoneAtual || null),
       });
       show(t("contato.salvo"));
       reload();
@@ -181,7 +190,7 @@ export function ContatoAdmins({ idTime, show, onAlterado }) {
   }
   return (
     <div style={{ marginTop:24, paddingTop:20, borderTop:`1px solid ${C.border}` }}>
-      <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("contato.titulo")}</div>
+      <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("contato.titulo")}</div>
       <div style={{ fontSize:13, color:C.dim, lineHeight:1.5, marginBottom:12 }}>{t("contato.desc")}</div>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:16, marginBottom:12 }}>
         <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>{t("contato.aceito")}</div>
@@ -200,7 +209,7 @@ export function ContatoAdmins({ idTime, show, onAlterado }) {
           {canalAtual === "whatsapp"
             ? <Input label={t("contato.meu_telefone")} value={telefoneAtual} inputMode="tel" autoComplete="tel"
                 onChange={e => setTelefone(e.target.value.replace(/[^\d()\s-]/g, ""))}/>
-            : <div style={{ fontSize:12, color:C.dim, lineHeight:1.5, alignSelf:"end", paddingBottom:4 }}>{t("contato.canal_email_desc")}</div>}
+            : <div style={{ fontSize:13, color:C.dim, lineHeight:1.5, alignSelf:"end", paddingBottom:4 }}>{t("contato.canal_email_desc")}</div>}
         </div>
       )}
       {contatoAlterado && (
@@ -469,12 +478,12 @@ export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
       <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
 
         {/* Identidade do Time */}
-        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.identidade")}</div>
+        <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.identidade")}</div>
         <div className="identidade-row">
           <ImageUpload readOnly={readOnly} label={t("temporada.escudo")} value={form.escudo_url||""} onUpload={url => set("escudo_url", url)} bucket="escudos" nomeArquivo={`time_${form.id_time}`}/>
           <div className="cfg-grid-2">
             <Input disabled={readOnly} label={t("config.nome_time")} value={form.nome||""} onChange={e => set("nome", e.target.value)}/>
-            <div><Input disabled={readOnly} label={t("config.telefone")} value={form.telefone||""} onChange={e => set("telefone", e.target.value)}/>{form.publico!==false&&<div style={{fontSize:11,color:C.gold,marginTop:4}}>{t("config.telefone_publico")}</div>}</div>
+            <div><Input disabled={readOnly} label={t("config.telefone")} value={form.telefone||""} onChange={e => set("telefone", e.target.value)}/>{form.publico!==false&&<div style={{fontSize:12,color:C.gold,marginTop:4}}>{t("config.telefone_publico")}</div>}</div>
             <Input disabled={readOnly} label={t("config.data_fundacao")} type="date" value={form.data_fundacao||""} onChange={e => set("data_fundacao", e.target.value)}/>
             <Select disabled={readOnly} label={t("config.estado_uf")} value={ufSede} onChange={e => { setUfSede(e.target.value); set("id_cidade_sede", ""); }}>
               {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
@@ -494,7 +503,7 @@ export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
                   <Input disabled={readOnly} label={t("config.vigencia_mes")} type="number" min="1" max="12" value={vigenciaForm.mes} onChange={e=>{ setVigenciaForm(f=>({...f,mes:e.target.value})); setDirty(true); }}/>
                   <Input disabled={readOnly} label={t("config.vigencia_ano")} type="number" min="2000" max="2100" value={vigenciaForm.ano} onChange={e=>{ setVigenciaForm(f=>({...f,ano:e.target.value})); setDirty(true); }}/>
                 </div>)}
-              {vigencias?.length>0 && <div style={{ fontSize:11, color:C.dim, marginTop:6 }}>
+              {vigencias?.length>0 && <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>
                 {t("config.vigencias_historico")}: {vigencias.map(v=>`${String(v.mes_inicio).padStart(2,"0")}/${v.ano_inicio}: ${fmtMoeda(v.valor)}`).join(" · ")}
               </div>}
             </div>
@@ -511,13 +520,13 @@ export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
         </div>
 
         {/* Tipo de Time */}
-        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.tipo_time")}</div>
+        <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.tipo_time")}</div>
         <div className="cfg-grid-2" style={{ alignItems:"end" }}>
           <Select disabled={readOnly} label={t("config.tipo_time")} value={form.id_tipo_time||""} onChange={e => aplicarTipo(e.target.value)}>
             <option value="">{t("comum.selecione")}</option>
             {tiposDoSelect.map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
           </Select>
-          <div style={{ fontSize:11, color:C.dim, fontStyle:"italic", paddingBottom:4 }}>
+          <div style={{ fontSize:12, color:C.dim, fontStyle:"italic", paddingBottom:4 }}>
             {t("config.tipo_dica")}
           </div>
         </div>
@@ -528,14 +537,14 @@ export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
               <option value="">{t("config.selecione_modalidade")}</option>
               {subtiposDisponiveis.map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
             </Select>
-            <div style={{ fontSize:11, color:C.dim, fontStyle:"italic", paddingBottom:4 }}>
+            <div style={{ fontSize:12, color:C.dim, fontStyle:"italic", paddingBottom:4 }}>
               {t("config.modalidade_dica")}
             </div>
           </div>
         )}
 
         {/* Regras do Jogo */}
-        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.regras_jogo")}</div>
+        <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.regras_jogo")}</div>
         <div className="cfg-grid-auto">
           <Input disabled={readOnly} label={t("config.num_titulares")}    type="number" min="1" value={form.numero_titulares||""} onChange={e => set("numero_titulares", e.target.value)} />
           <Input disabled={readOnly} label={t("config.qtd_periodos")}   type="number" min="1" value={form.quantidade_periodos||""} onChange={e => set("quantidade_periodos", e.target.value)} />
@@ -547,7 +556,7 @@ export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
         </div>
 
         <details open={!!(form.tecnico||form.presidente||form.vice_presidente||form.financeiro||form.vice_financeiro||form.marca_jogos||form.resp_redes_sociais||form.resp_eventos)}>
-          <summary style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4, borderLeft:`3px solid ${C.gold}`, paddingLeft:10, cursor:"pointer", listStyle:"none" }}>
+          <summary style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4, borderLeft:`3px solid ${C.gold}`, paddingLeft:10, cursor:"pointer", listStyle:"none" }}>
             {t("config.comissao_atual")} <span style={{ color:C.dim, fontWeight:400, textTransform:"none" }}>{t("config.toque_expandir")}</span>
           </summary>
           <div className="cfg-grid-2" style={{ marginTop:14 }}>
@@ -568,7 +577,7 @@ export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
             <div style={{ fontWeight:700, fontSize:14, color: form.publico !== false ? C.win : C.loss, marginBottom:4 }}>
               {form.publico !== false ? t("config.perfil_publico") : t("config.perfil_privado")}
             </div>
-            <div style={{ fontSize:12, color:C.dim, lineHeight:1.5 }}>
+            <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>
               {form.publico !== false
                 ? t("config.perfil_publico_desc")
                 : t("config.perfil_privado_desc")}
@@ -625,14 +634,14 @@ export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
             borderTop:`1px solid ${C.gold}`, borderRadius:"0 0 12px 12px", padding:"12px 16px",
             display:"flex", alignItems:"center", justifyContent:"flex-end", gap:10, zIndex:50,
             margin:"16px -24px 0 -24px" }}>
-            <span style={{ marginRight:"auto", fontSize:12, color:C.gold, fontWeight:700 }}>{contatoPendente ? t("contato.nao_salvo") : t("config.alteracoes_nao_salvas")}</span>
+            <span style={{ marginRight:"auto", fontSize:13, color:C.gold, fontWeight:700 }}>{contatoPendente ? t("contato.nao_salvo") : t("config.alteracoes_nao_salvas")}</span>
             {!readOnly && <Btn onClick={salvar} disabled={saving}>{saving ? t("comum.salvando") : t("config.salvar_config")}</Btn>}
           </div>
         ) : null}
 
       {!readOnly && (
         <div style={{ marginTop:24, paddingTop:20, borderTop:`1px solid ${C.border}` }}>
-          <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.admins_time")}</div>
+          <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("config.admins_time")}</div>
           <div style={{ fontSize:13, color:C.dim, lineHeight:1.5, marginBottom:12 }}>
             {t("config.admins_desc")}
           </div>
@@ -640,7 +649,7 @@ export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
           {(solicitacoesPend||[]).map(sol=>(
             <div key={sol.id} style={{display:"flex",gap:10,alignItems:"center",marginTop:10,fontSize:13,color:C.dim}}>
               <span>{t("config.solicitacao_pendente")} <b style={{color:C.cream}}>{sol.email}</b></span>
-              <Btn variant="secondary" style={{fontSize:11,padding:"4px 10px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(t("config.cancelar_solicitacao_q", { email: sol.email }), { perigoso:true, textoOk:t("config.cancelar_solicitacao") })))return; try{ await api.patch(`solicitacao_admin?id=eq.${sol.id}&status=eq.pendente`,{status:"cancelada"}); show(t("config.solicitacao_cancelada")); reloadSolic(); }catch(e){ show(t("config.erro_cancelar_solicitacao"),"error"); } }}>{t("config.cancelar_solicitacao")}</Btn>
+              <Btn variant="secondary" style={{fontSize:12,padding:"4px 10px",color:C.loss}} onClick={async()=>{ if(!(await confirmar(t("config.cancelar_solicitacao_q", { email: sol.email }), { perigoso:true, textoOk:t("config.cancelar_solicitacao") })))return; try{ await api.patch(`solicitacao_admin?id=eq.${sol.id}&status=eq.pendente`,{status:"cancelada"}); show(t("config.solicitacao_cancelada")); reloadSolic(); }catch(e){ show(t("config.erro_cancelar_solicitacao"),"error"); } }}>{t("config.cancelar_solicitacao")}</Btn>
             </div>
           ))}
         </div>

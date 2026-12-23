@@ -1,6 +1,13 @@
 # Banco de dados — snapshot versionável da estrutura
 
-## O que é
+> **Fonte de restauração (desde a v1.74):** [`schema-producao.sql.txt`](schema-producao.sql.txt)
+> (fotografia da produção) + [`seed.sql.txt`](seed.sql.txt) + deltas
+> `v*.sql.txt` na ordem da cadeia (a mesma do ensaio
+> `scripts/ensaiar-sql.sh`, executada no CI). O `schema.sql.txt`
+> descrito abaixo é a fotografia histórica do **dev** de 2026-12-16 —
+> referência de comparação, **não** é a fonte para restaurar produção.
+
+## O que é o snapshot do dev (`schema.sql.txt`)
 
 [`schema.sql.txt`](schema.sql.txt) é a fotografia da **estrutura** do banco do
 Nerd do Campo (DDL = comandos que criam tabelas, funções, policies etc.).
@@ -337,14 +344,6 @@ de 10/24h e 3/24h por destino. Cadeia: snapshot v1.74 → … → v1.103 →
 **v1.104**.
 
 **Atualização v1.105 (2026-12-21):** delta
-[`v1108-medios-auditoria.sql.txt`](v1108-medios-auditoria.sql.txt)
-depois do v1.105 — médios da auditoria v1.107 no contato: pendente
-órfão expira em 15 min (reaper + mesma chave reativa), zap com teto
-global por destino (10 revelações/24h/time + lock `contato-destino:`)
-e `definir_contato_admin` serializando no lock do destino. Ordem em
-produção: delta v1.108 → deploy Edge `contato-email` → código →
-regerar a base de conteúdo (abaixo). Cadeia: … → v1.105 → **v1.108**.
-
 [`v1105-medios-contato.sql.txt`](v1105-medios-contato.sql.txt) depois do
 v1.104 — médios do contato da auditoria v1.104: teto de e-mail por
 destino (10 recebidos/24h/time, lock `contato-destino:` além do lock do
@@ -355,6 +354,15 @@ leitura do destino, canal NULL validado, telefone apagável e RPC órfã
 `contato_disponivel` removida. Ordem em produção: delta v1.105 →
 deploy das Edges `contato-email` + `manual-super` → código. Cadeia:
 snapshot v1.74 → … → v1.104 → **v1.105**.
+
+**Atualização v1.108 (2026-12-22):** delta
+[`v1108-medios-auditoria.sql.txt`](v1108-medios-auditoria.sql.txt)
+depois do v1.105 — médios da auditoria v1.107 no contato: pendente
+órfão expira em 15 min (reaper + mesma chave reativa), zap com teto
+global por destino (10 revelações/24h/time + lock `contato-destino:`)
+e `definir_contato_admin` serializando no lock do destino. Ordem em
+produção: delta v1.108 → deploy Edge `contato-email` → código →
+regerar a base de conteúdo (abaixo). Cadeia: … → v1.105 → **v1.108**.
 
 Processo ao redor do banco (v1.100):
 - **Backup semanal criptografado** (`scripts/backup_semanal.py`, cópia
@@ -403,7 +411,8 @@ Processo ao redor do banco (v1.100):
   prova comportamento anon/authenticated/demo via REST/Auth contra o
   banco dev (leitura pública, escrita anon barrada, isolamento entre
   times, demo somente leitura; 17 cenários). Não roda no push:
-  workflow manual `.github/workflows/e2e-dev.yml` com secrets só do
+  workflow `.github/workflows/e2e-dev.yml` agendado semanal + manual
+  (v1.111), com secrets só do
   dev (`E2E_*`) ou local; o script recusa o ref de produção. No CI
   de push rodam só os testes de lógica dele, sem rede.
 - **Deploy que pula não é mais silencioso**: trava com poll de 30s,

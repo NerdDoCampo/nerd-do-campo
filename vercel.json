@@ -79,15 +79,7 @@
             "destination": "/"
         },
         {
-            "source": "/admin/:path*",
-            "destination": "/"
-        },
-        {
             "source": "/super",
-            "destination": "/"
-        },
-        {
-            "source": "/super/:path*",
             "destination": "/"
         },
         {
@@ -95,23 +87,11 @@
             "destination": "/"
         },
         {
-            "source": "/conheca/:path*",
-            "destination": "/"
-        },
-        {
             "source": "/confirmar",
             "destination": "/"
         },
         {
-            "source": "/confirmar/:path*",
-            "destination": "/"
-        },
-        {
             "source": "/craque",
-            "destination": "/"
-        },
-        {
-            "source": "/craque/:path*",
             "destination": "/"
         },
         {

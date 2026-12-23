@@ -208,7 +208,7 @@ export function AniversariantesDoMes({ idTime }) {
               <div style={{ fontSize:14, fontWeight:700, color:C.cream, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
                 {j.apelido || j.nome}{j.camisa ? <span style={{ color:C.dim, fontWeight:400 }}> · #{j.camisa}</span> : ""}
               </div>
-              <div style={{ fontSize:12, color: ehHoje(j) ? C.gold : C.dim }}>
+              <div style={{ fontSize:13, color: ehHoje(j) ? C.gold : C.dim }}>
                 {String(j.dia).padStart(2,"0")}/{String(j.mes).padStart(2,"0")} {ehHoje(j) ? t("inicio.aniv_hoje") : `· ${mesNome(j.mes)}`}
 
               </div>
@@ -331,7 +331,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
       {/* ── Card herói: o próximo compromisso do time ── */}
       {(!ehTurmaFechada ? proximaPartida : proximoEncontro) ? (
         <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#14422E)", border:`1px solid ${C.gold}55` }}>
-          <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>
+          <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>
             {ehTurmaFechada ? t("inicio.proximo_encontro") : t("inicio.proxima_partida")}
           </div>
           {!ehTurmaFechada ? (
@@ -350,14 +350,14 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
           )}
           <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
             <Btn onClick={() => onNavegar("partidas")}>{ehTurmaFechada ? t("inicio.abrir_encontro") : t("inicio.abrir_partida")}</Btn>
-            {!readOnly && <span style={{ alignSelf:"center", fontSize:12, color:C.dim }}>
+            {!readOnly && <span style={{ alignSelf:"center", fontSize:13, color:C.dim }}>
               {ehTurmaFechada ? t("inicio.organize_presenca") : t("inicio.convoque")}
             </span>}
           </div>
         </Card>
       ) : (
         <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#14422E)" }}>
-          <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>{t("inicio.agenda")}</div>
+          <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>{t("inicio.agenda")}</div>
           <div style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:12 }}>{ehTurmaFechada ? t("inicio.nenhum_encontro") : t("inicio.nenhuma_partida")}</div>
           <Btn onClick={() => onNavegar("partidas")}>{readOnly ? t(ehTurmaFechada ? "inicio.abrir_encontro" : "inicio.abrir_partida") : <>+ {ehTurmaFechada ? t("inicio.registrar_encontro") : t("inicio.marcar_partida")}</>}</Btn>
         </Card>
@@ -372,7 +372,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
           <span style={{ fontSize:24 }} aria-hidden="true">⚠️</span>
           <span style={{ flex:1 }}>
             <span style={{ fontWeight:800, color:C.gold }}>{t(pendentesPlacar.length === 1 ? "inicio.sem_placar_sing" : "inicio.sem_placar_plur", { n: pendentesPlacar.length })}</span>
-            {!readOnly && <span style={{ display:"block", fontSize:12, color:C.dim, marginTop:2 }}>{t("inicio.lancar_resultados")}</span>}
+            {!readOnly && <span style={{ display:"block", fontSize:13, color:C.dim, marginTop:2 }}>{t("inicio.lancar_resultados")}</span>}
           </span>
           <span style={{ color:C.gold, fontSize:20 }} aria-hidden="true">›</span>
         </button>
@@ -382,19 +382,19 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
       {!ehTurmaFechada && ultimoResultado && (
         <Card style={{ padding:"18px 22px", display:"flex", alignItems:"center", gap:16, flexWrap:"wrap" }}>
           <div style={{ flex:1, minWidth:180 }}>
-            <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>{t("inicio.ultimo_resultado")}</div>
+            <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>{t("inicio.ultimo_resultado")}</div>
             <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>
               <span style={{ color:resUlt.cor }}>{ultimoResultado.gols_marcados} × {ultimoResultado.gols_sofridos}</span>
               {" "}vs {ultimoResultado.adversario?.nome || t("inicio.adversario")}
             </div>
-            <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{fmtData(ultimoResultado.data)}</div>
+            <div style={{ fontSize:13, color:C.dim, marginTop:2 }}>{fmtData(ultimoResultado.data)}</div>
           </div>
           <Badge label={resUlt.label} cor={resUlt.cor} />
         </Card>
       )}
       {ehTurmaFechada && ultimoEncontro && (
         <Card style={{ padding:"18px 22px" }}>
-          <div style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>{t("inicio.ultimo_encontro")}</div>
+          <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>{t("inicio.ultimo_encontro")}</div>
           <div style={{ fontSize:18, fontWeight:800, color:C.cream }}>📅 {fmtDataA(ultimoEncontro.data)}</div>
         </Card>
       )}
@@ -407,7 +407,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
 
       {/* Checklist de configuração: recolhido, para consulta */}
       <details>
-        <summary style={{ cursor:"pointer", fontSize:12, color:C.dim, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", listStyle:"none", padding:"4px 0" }}>
+        <summary style={{ cursor:"pointer", fontSize:13, color:C.dim, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", listStyle:"none", padding:"4px 0" }}>
           {t("inicio.rever_etapas")} <span style={{ color:C.win }}>({concluidas}/{etapas.length} ✓)</span>
         </summary>
         <div style={{ display:"flex", flexDirection:"column", gap:6, marginTop:10 }}>
@@ -449,7 +449,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
 
       {/* Header de boas-vindas */}
       <Card style={{ padding:"24px 28px", background:"linear-gradient(135deg,#103D2A,#14422E)" }}>
-        <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>
+        <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>
           {t("inicio.bemvindo")}
         </div>
         <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:12 }}>
@@ -528,20 +528,20 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
                     {etapa.numero}. {etapa.titulo}
                   </span>
                   {etapa.concluido && (
-                    <span style={{ fontSize: 11, color: C.win, background: C.win+"22", border:`1px solid ${C.win}44`, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>
+                    <span style={{ fontSize: 12, color: C.win, background: C.win+"22", border:`1px solid ${C.win}44`, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>
                       {t("inicio.concluido")}
                     </span>
                   )}
                   {!etapa.concluido && !bloqueado && proxima?.numero === etapa.numero && (
-                    <span style={{ fontSize: 11, color: C.gold, background: C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>
+                    <span style={{ fontSize: 12, color: C.gold, background: C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>
                       {t("inicio.proximo_badge")}
                     </span>
                   )}
                 </div>
                 <div style={{ fontSize: 13, color: C.dim, marginBottom: 3 }}>{etapa.descricao}{etapa.detalhe ? <> · <span style={{ color: etapa.concluido ? C.win : C.gold, fontWeight:700 }}>{etapa.detalhe}</span></> : null}</div>
-                <div style={{ fontSize: 11, color: C.dim, fontStyle: "italic" }}>{etapa.exemplo}</div>
+                <div style={{ fontSize: 12, color: C.dim, fontStyle: "italic" }}>{etapa.exemplo}</div>
                 {!etapa.concluido && !bloqueado && (
-                  <div style={{ fontSize: 11, color: C.gold, marginTop: 4 }}>ℹ️ {etapa.dica}</div>
+                  <div style={{ fontSize: 12, color: C.gold, marginTop: 4 }}>ℹ️ {etapa.dica}</div>
                 )}
               </div>
 
@@ -668,13 +668,13 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, rea
           </button>
         ))}
       </div>
-      <div style={{ fontSize:12, color:C.dim, marginBottom:24 }}>{nota ? t("avaliar.deu_nota", { n: nota }) : t("avaliar.toque_estrelas")}</div>
+      <div style={{ fontSize:13, color:C.dim, marginBottom:24 }}>{nota ? t("avaliar.deu_nota", { n: nota }) : t("avaliar.toque_estrelas")}</div>
 
       <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>{t("avaliar.experiencia")}</div>
       <textarea aria-label={t("avaliar.experiencia")} disabled={readOnly} value={texto} onChange={e => setTexto(e.target.value.slice(0,500))} rows={4}
         placeholder={t("avaliar.placeholder")}
         style={{ width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"14px 16px", resize:"vertical", boxSizing:"border-box", lineHeight:1.5 }}/>
-      <div style={{ fontSize:11, color:C.dim, textAlign:"right", marginTop:4, marginBottom:22 }}>{texto.length} / 500</div>
+      <div style={{ fontSize:12, color:C.dim, textAlign:"right", marginTop:4, marginBottom:22 }}>{texto.length} / 500</div>
 
       <label style={{ display:"flex", alignItems:"flex-start", gap:12, background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, padding:16, marginBottom:14, cursor:"pointer" }}>
         <input type="checkbox" disabled={readOnly} checked={publicar} onChange={e => setPublicar(e.target.checked)} style={{ width:20, height:20, marginTop:2, flexShrink:0, accentColor:C.gold }}/>
@@ -685,7 +685,7 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, rea
             {publicar && escudoUrl
               ? <img src={escudoUrl} alt="" style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }} onError={e => { e.currentTarget.style.display="none"; }}/>
               : <div style={{ width:32, height:32, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.dim}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:15, fontWeight:900, color:C.cream }}>{publicar ? (nomeTime[0]||"?").toUpperCase() : "?"}</div>}
-            <div style={{ fontSize:12, color:C.dim }}>
+            <div style={{ fontSize:13, color:C.dim }}>
               {t("avaliar.aparecer_como")} <b style={{ color:C.cream }}>{publicar ? `${nomeExib} · ${nomeTime}` : t("aval.gestor_amador")}</b>
             </div>
           </div>
@@ -739,7 +739,7 @@ export function PaginaIndique({ show }) {
           <div key={tit} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 14px", textAlign:"left" }}>
             <div style={{ fontSize:24, marginBottom:6 }}>{ic}</div>
             <div style={{ fontSize:13, fontWeight:800, color:C.gold, marginBottom:4 }}>{tit}</div>
-            <div style={{ fontSize:12, color:C.dim, lineHeight:1.5 }}>{desc}</div>
+            <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>{desc}</div>
           </div>
         ))}
       </div>
@@ -752,7 +752,7 @@ export function PaginaIndique({ show }) {
           <span style={{ fontSize:26, fontWeight:900, color:C.cream }}>,00</span>
           <span style={{ fontSize:14, color:C.gold, fontWeight:800, marginLeft:6 }}>{t("home.preco.zero")}</span>
         </div>
-        <div style={{ fontSize:12, color:C.dim }}>{t("home.preco.legenda")}</div>
+        <div style={{ fontSize:13, color:C.dim }}>{t("home.preco.legenda")}</div>
       </div>
 
       <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
@@ -764,7 +764,7 @@ export function PaginaIndique({ show }) {
           {t("indique.solicitar_time")}
         </a>
       </div>
-      <div style={{ textAlign:"center", marginTop:18, fontSize:12, color:C.dim, fontStyle:"italic" }}>
+      <div style={{ textAlign:"center", marginTop:18, fontSize:13, color:C.dim, fontStyle:"italic" }}>
         {t("indique.rodape")}
       </div>
     </Card>
@@ -810,10 +810,10 @@ export function DicasDoDia({ ehTurmaFechada, onNavegar, quantas = 2 }) {
   return (
     <Card style={{ padding:"14px 18px", border:`1px solid ${C.gold}55` }}>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:8 }}>
-        <span style={{ fontSize:11, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em" }}>{t("dicas.voce_sabia")}</span>
+        <span style={{ fontSize:12, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em" }}>{t("dicas.voce_sabia")}</span>
         {onNavegar && (
           <button onClick={() => onNavegar("dicas")}
-            style={{ background:"none", border:"none", color:C.dim, fontSize:11, textDecoration:"underline", cursor:"pointer", fontFamily:"inherit", padding:0 }}>
+            style={{ background:"none", border:"none", color:C.dim, fontSize:12, textDecoration:"underline", cursor:"pointer", fontFamily:"inherit", padding:0 }}>
             {t("dicas.ver_todas")}
           </button>
         )}
@@ -823,11 +823,11 @@ export function DicasDoDia({ ehTurmaFechada, onNavegar, quantas = 2 }) {
           <span style={{ fontSize:20, flexShrink:0, lineHeight:1.2 }} aria-hidden="true">{dica.ic}</span>
           <div>
             <div style={{ fontSize:13, fontWeight:700, color:C.gold, marginBottom:2 }}>{t(`dicas.${dica.id}_tit`)}</div>
-            <div style={{ fontSize:12, color:C.cream, lineHeight:1.45 }}>{t(`dicas.${dica.id}_curta`)}</div>
+            <div style={{ fontSize:13, color:C.cream, lineHeight:1.45 }}>{t(`dicas.${dica.id}_curta`)}</div>
           </div>
         </div>
       ))}
-      <div style={{ borderTop:`1px solid ${C.border}`, marginTop:4, paddingTop:9, fontSize:11, color:C.dim, textAlign:"center", fontStyle:"italic" }}>
+      <div style={{ borderTop:`1px solid ${C.border}`, marginTop:4, paddingTop:9, fontSize:12, color:C.dim, textAlign:"center", fontStyle:"italic" }}>
         {t("dicas.volte_amanha")}
       </div>
     </Card>
@@ -972,16 +972,16 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
   if (erroPremiacao) return <ErroLeitura onRetry={() => { reloadCfg && reloadCfg(); reloadBase && reloadBase(); }} />;
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-      <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>🏆 {t("premio.titulo")}</div>
+      <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>🏆 {t("premio.titulo")}</div>
 
       {/* CONFIG */}
       <Card style={{ padding:"14px 16px" }}>
-        <div style={{ fontSize:11, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>{t("premio.peso_titulo")}</div>
-        <div style={{ fontSize:12, color:C.dim, marginBottom:10, lineHeight:1.4 }}>{t("premio.peso_explica")}</div>
+        <div style={{ fontSize:12, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>{t("premio.peso_titulo")}</div>
+        <div style={{ fontSize:13, color:C.dim, marginBottom:10, lineHeight:1.4 }}>{t("premio.peso_explica")}</div>
         {PREMIO_CATS.filter(c => !c.tf || ehTurmaFechada).map(cat => (
           <div key={cat.id} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 0", borderBottom:`1px solid ${C.border}` }}>
             <span style={{ fontSize:19, width:26, textAlign:"center", flexShrink:0 }} aria-hidden="true">{cat.ic}</span>
-            <span style={{ flex:1, fontSize:13.5, color:C.cream, fontWeight:600 }}>{t(`premio.${cat.id}.nome`)}<small style={{ display:"block", color:C.dim, fontSize:11, fontWeight:400 }}>{t(`premio.${cat.id}.sub`)}</small></span>
+            <span style={{ flex:1, fontSize:13.5, color:C.cream, fontWeight:600 }}>{t(`premio.${cat.id}.nome`)}<small style={{ display:"block", color:C.dim, fontSize:12, fontWeight:400 }}>{t(`premio.${cat.id}.sub`)}</small></span>
             <Stepper campo={cat.peso}/>
           </div>
         ))}
@@ -1011,7 +1011,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
                 <div key={j.id_jogador} style={{ flex:1, textAlign:"center", background:C.surf2, borderRadius:"10px 10px 0 0", padding: k===1?"16px 4px 8px":"10px 4px 8px" }}>
                   <div style={{ fontSize:24 }}>{k===1?"🥇":k===0?"🥈":"🥉"}</div>
                   <div style={{ margin:"4px auto" }}>{avatar(j, k===1?48:40)}</div>
-                  <div style={{ fontSize:12, fontWeight:700, color:C.cream, lineHeight:1.15 }}>{nomeJ(j)}</div>
+                  <div style={{ fontSize:13, fontWeight:700, color:C.cream, lineHeight:1.15 }}>{nomeJ(j)}</div>
                   <div style={{ fontSize:13, fontWeight:800, color:C.gold, marginTop:3 }}>{j._total}</div>
                 </div>
               ) : <div key={k} style={{ flex:1 }}/>) }
@@ -1029,7 +1029,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
 
       {/* CATEGORIAS */}
       {catsAtivas.length > 0 && (
-        <div style={{ fontSize:11, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", margin:"2px 4px" }}>{t("premio.melhor_categoria")}</div>
+        <div style={{ fontSize:12, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", margin:"2px 4px" }}>{t("premio.melhor_categoria")}</div>
       )}
       {catsAtivas.map(cat => {
         const rank = porCategoria[cat.id] || [];
@@ -1040,16 +1040,16 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
               style={{ width:"100%", display:"flex", alignItems:"center", gap:8, padding:"11px 14px", background:C.surf2, border:"none", cursor:"pointer", fontFamily:"inherit" }}>
               <span style={{ fontSize:17 }}>{cat.ic}</span>
               <span style={{ flex:1, textAlign:"left", fontSize:13.5, fontWeight:700, color:C.cream }}>{t(`premio.${cat.id}.nome`)}</span>
-              <span style={{ fontSize:11, color:C.gold, fontWeight:800, background:"rgba(232,160,32,.14)", borderRadius:20, padding:"2px 9px" }}>{t("premio.peso_n", { n: cfg[cat.peso] })}</span>
-              <span style={{ color:C.dim, fontSize:12 }}>{aberto?"▲":"▼"}</span>
+              <span style={{ fontSize:12, color:C.gold, fontWeight:800, background:"rgba(232,160,32,.14)", borderRadius:20, padding:"2px 9px" }}>{t("premio.peso_n", { n: cfg[cat.peso] })}</span>
+              <span style={{ color:C.dim, fontSize:13 }}>{aberto?"▲":"▼"}</span>
             </button>
             {aberto && (
               <div style={{ padding:"4px 14px 8px" }}>
-                {rank.length === 0 ? <div style={{ fontSize:12, color:C.dim, padding:"8px 0" }}>{temPontuacaoSemMinimo(cat) ? t("premio.ninguem_minimo",{n:cfg.minimo_jogos}) : t("premio.ninguem")}</div> :
+                {rank.length === 0 ? <div style={{ fontSize:13, color:C.dim, padding:"8px 0" }}>{temPontuacaoSemMinimo(cat) ? t("premio.ninguem_minimo",{n:cfg.minimo_jogos}) : t("premio.ninguem")}</div> :
                   rank.map((j, i) => (
                     <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:9, padding:"7px 0", borderBottom: i===rank.length-1?"none":`1px solid ${C.border}`, fontSize:13 }}>
                       <span style={{ width:22, textAlign:"center", fontWeight:800, color: i===0?C.gold:C.dim }}>{(1+rank.filter(x=>x._valor>j._valor).length)===1?"🥇":1+rank.filter(x=>x._valor>j._valor).length}</span>
-                      <span style={{ flex:1, color:C.cream, fontWeight:600 }}>{nomeJ(j)} <span style={{ color:C.dim, fontSize:12 }}>· {j._valor}{cat.unidade==="%"?"%":` ${t(j._valor!==1 ? `premio.${cat.id}.un_p` : `premio.${cat.id}.un_s`)}`}</span></span>
+                      <span style={{ flex:1, color:C.cream, fontWeight:600 }}>{nomeJ(j)} <span style={{ color:C.dim, fontSize:13 }}>· {j._valor}{cat.unidade==="%"?"%":` ${t(j._valor!==1 ? `premio.${cat.id}.un_p` : `premio.${cat.id}.un_s`)}`}</span></span>
                       <span style={{ color:C.gold, fontWeight:800 }}>{j._pts}</span>
                     </div>
                   ))}
@@ -1063,7 +1063,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
       {cavalo.length > 0 && (
         <div style={{ border:`1px dashed ${C.loss}`, background:"rgba(229,57,53,.08)", borderRadius:12, padding:"13px 15px" }}>
           <div style={{ fontSize:14, fontWeight:800, color:"#ff6b66", marginBottom:3 }}>🐴 {t("premio.cavalo_titulo")}</div>
-          <div style={{ fontSize:11, color:C.dim, marginBottom:10 }}>{t("premio.cavalo_sub")} {t("premio.cavalo_minimo",{n:cfg.minimo_jogos})}</div>
+          <div style={{ fontSize:12, color:C.dim, marginBottom:10 }}>{t("premio.cavalo_sub")} {t("premio.cavalo_minimo",{n:cfg.minimo_jogos})}</div>
           {cavalo.map((j, i) => (
             <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:9, padding:"7px 0", borderBottom: i===cavalo.length-1?"none":"1px solid rgba(229,57,53,.2)", fontSize:13 }}>
               <span style={{ width:22, textAlign:"center", fontWeight:800, color:"#ff6b66" }}>{i===0?"🐴":i+1}</span>
@@ -1139,13 +1139,13 @@ export function PaginaAjuda() {
         ].map(([p, resp], i) => (
           <div key={i} style={{ borderBottom:`1px solid ${C.border}`, paddingBottom:12, marginBottom:12 }}>
             <div style={{ fontSize:13, fontWeight:700, color:C.cream, marginBottom:4 }}>❓ {p}</div>
-            <div style={{ fontSize:12, color:C.dim, lineHeight:1.6 }}>{resp}</div>
+            <div style={{ fontSize:13, color:C.dim, lineHeight:1.6 }}>{resp}</div>
           </div>
         ))}
       </Card>
 
       <Card style={{ padding:20, textAlign:"center" }}>
-        <div style={{ fontSize:12, color:C.dim }}>
+        <div style={{ fontSize:13, color:C.dim }}>
           {t("ajuda.ainda_duvidas")}
         </div>
         <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginTop:6 }}>

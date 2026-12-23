@@ -236,7 +236,7 @@ function AdminAppConteudo() {
             && (pendenteRef.current.config || pendenteRef.current.contato)) || saindoNova) {
           const ok = await guardaRef.current(destino);
           if (!ok) {
-            try { aplicarHistorico("push", urlComParams(window.location.href, saindoNova
+            try { aplicarHistorico("replace", urlComParams(window.location.href, saindoNova
               ? { modulo: "partidas", partida: null, nova: 1 }
               : { modulo: atual, partida: null, nova: null })); } catch (e) { /* best-effort */ }
             return;
@@ -638,7 +638,7 @@ function AdminAppConteudo() {
     // v1.109 (M-1): sem ver Meu Time, o admin ganha item proprio p/
     // alcancar o opt-in pessoal (revogar consentimento sempre pode).
     if (canVer("contato") && !canVer("time")) {
-      base.splice(1, 0, { id:"contato", label:"Contato de outros admins", icon:"📞", grupo:"Configurar", hint:"" });
+      base.splice(1, 0, { id:"contato", label:t("contato.titulo"), icon:"📞", grupo:"Configurar", hint:"" });
     }
     return base;
   })();
@@ -726,7 +726,7 @@ function AdminAppConteudo() {
           .tabela-cards td{display:flex !important; align-items:center; justify-content:space-between;
             gap:12px; padding:6px 0 !important; border:none !important; text-align:right;
             white-space:normal !important; max-width:none !important;}
-          .tabela-cards td::before{content:attr(data-label); font-size:11px; color:${C.dim};
+          .tabela-cards td::before{content:attr(data-label); font-size:12px; color:${C.dim};
             text-transform:uppercase; letter-spacing:0.06em; font-weight:700; text-align:left; flex-shrink:0;}
           .tabela-cards td:not([data-label])::before, .tabela-cards td[data-label=""]::before{content:none;}
           .tabela-cards td.td-titulo{font-size:16px; justify-content:flex-start;}
@@ -749,7 +749,7 @@ function AdminAppConteudo() {
           box-shadow:0 -4px 20px #00000066;}
         .barra-inferior button{flex:1; min-height:52px; background:none; border:none; cursor:pointer;
           display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
-          font-family:inherit; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:${C.dim};}
+          font-family:inherit; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:${C.dim};}
         .barra-inferior button.ativo{color:${C.gold};}
         /* ── Empilhamento de campos: só telas realmente estreitas (retrato/celular pequeno) ── */
         @media(max-width:560px){
@@ -776,24 +776,24 @@ function AdminAppConteudo() {
           style={{ display:"none", background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontSize:20, lineHeight:1, padding:"5px 11px", cursor:"pointer", flexShrink:0 }}>☰</button>
         <img src="/logo.webp" alt="Nerd do Campo" style={{ width:36, height:36, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
         <h1 className="header-titulo" style={{ fontSize:18, fontWeight:800, letterSpacing:"0.06em", textTransform:"uppercase", color:C.cream, margin:0 }}>Nerd do Campo</h1>
-        <div className="header-badge" style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px" }}>Admin</div>
+        <div className="header-badge" style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:6, padding:"2px 8px" }}>Admin</div>
         {process.env.REACT_APP_ENV === "development" && (
-          <div className="header-badge" style={{ fontSize:11, color:"#FF9E94", textTransform:"uppercase", letterSpacing:"0.1em", background:"#ff6b6b22", border:"1px solid #ff6b6b44", borderRadius:6, padding:"2px 8px", fontWeight:700 }}>
+          <div className="header-badge" style={{ fontSize:12, color:"#FF9E94", textTransform:"uppercase", letterSpacing:"0.1em", background:"#ff6b6b22", border:"1px solid #ff6b6b44", borderRadius:6, padding:"2px 8px", fontWeight:700 }}>
             🧪 DEV
           </div>
         )}
-        <div className="header-versao" style={{ fontSize:11, color:C.dim, letterSpacing:"0.05em" }}>
+        <div className="header-versao" style={{ fontSize:12, color:C.dim, letterSpacing:"0.05em" }}>
           v{APP_VERSION}
         </div>
         {emailUsuarioLogado()===DEMO_EMAIL && (
-          <div className="header-badge" title={t("header.demonstracao_titulo")} style={{ fontSize:11, color:"#0B3D2E", textTransform:"uppercase", letterSpacing:"0.05em", background:C.gold, borderRadius:6, padding:"2px 8px", fontWeight:800 }}>{t("header.demonstracao")}</div>
+          <div className="header-badge" title={t("header.demonstracao_titulo")} style={{ fontSize:12, color:"#0B3D2E", textTransform:"uppercase", letterSpacing:"0.05em", background:C.gold, borderRadius:6, padding:"2px 8px", fontWeight:800 }}>{t("header.demonstracao")}</div>
         )}
         <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:12 }}>
           {isSuperadmin && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-              <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>👑 Super</span>
+              <span className="header-badge" style={{ fontSize:12, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>👑 Super</span>
               <select className="header-time-select" aria-label={t("header.selecione_time")} value={idTime||""} onChange={e => trocarTime(e.target.value)}
-                style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
+                style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:13, fontWeight:700 }}>
                 <option value="">{t("header.selecione_time")}</option>
                 {(todosTimesSuper||[]).map(tm=>{
                   const obs = (tm.observacao_super||"").trim();
@@ -805,9 +805,9 @@ function AdminAppConteudo() {
           )}
           {!isSuperadmin && meusTimes.length > 1 && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-              <span className="header-badge" style={{ fontSize:11, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>{t("header.meus_times")}</span>
+              <span className="header-badge" style={{ fontSize:12, color:C.gold, fontWeight:700, textTransform:"uppercase" }}>{t("header.meus_times")}</span>
               <select className="header-time-select" aria-label={t("header.selecione_time")} value={idTime||""} onChange={e => trocarTime(e.target.value)}
-                style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700 }}>
+                style={{ background:C.surf2, color: idTime?C.cream:C.gold, border:`1px solid ${idTime?C.border:C.gold}`, borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontSize:13, fontWeight:700 }}>
                 <option value="">{t("header.selecione_time")}</option>
                 {meusTimes.map(ut=><option key={ut.id_time} value={ut.id_time}>{ut.time?.nome || t("shell.time_n", { n: ut.id_time })}</option>)}
               </select>
@@ -817,16 +817,16 @@ function AdminAppConteudo() {
             ? <img src={time.escudo_url} alt={time.nome} style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
             : null
           }
-          <span className={(isSuperadmin || meusTimes.length > 1) ? "header-time-nome" : "header-time-nome header-time-unico"} style={{ fontSize:12, color:C.dim }}>{time?.nome || ""}</span>
+          <span className={(isSuperadmin || meusTimes.length > 1) ? "header-time-nome" : "header-time-nome header-time-unico"} style={{ fontSize:13, color:C.dim }}>{time?.nome || ""}</span>
           {isSuperadmin && observacaoSuperAtual && (
             <span title={observacaoSuperAtual}
-              style={{ fontSize:11, color:C.gold, background:C.gold+"22", border:`1px solid ${C.gold}66`, borderRadius:6, padding:"2px 8px", maxWidth:260, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", cursor:"help" }}>
+              style={{ fontSize:12, color:C.gold, background:C.gold+"22", border:`1px solid ${C.gold}66`, borderRadius:6, padding:"2px 8px", maxWidth:260, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", cursor:"help" }}>
               📝 {observacaoSuperAtual}
             </span>
           )}
           <span className="header-idioma-desktop"><SeletorIdioma C={C} tamanho={12}/></span>
-          <a className="header-link-publico" href="/" target="_blank" rel="noopener noreferrer" title={t("header.abrir_site_publico")} style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:11, fontWeight:700, padding:"6px 12px", textDecoration:"none", whiteSpace:"nowrap" }}>{t("header.ver_site_publico")}</a>
-          <span className="header-sair-desktop"><Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={sair}>{t("menu.sair")}</Btn></span>
+          <a className="header-link-publico" href="/" target="_blank" rel="noopener noreferrer" title={t("header.abrir_site_publico")} style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:12, fontWeight:700, padding:"6px 12px", textDecoration:"none", whiteSpace:"nowrap" }}>{t("header.ver_site_publico")}</a>
+          <span className="header-sair-desktop"><Btn variant="danger" style={{ fontSize:12, padding:"6px 12px" }} onClick={sair}>{t("menu.sair")}</Btn></span>
         </div>
       </header>
 
@@ -848,7 +848,7 @@ function AdminAppConteudo() {
               background: menu===m.id ? C.gold+"22" : "transparent",
               borderLeft: menu===m.id ? `3px solid ${C.gold}` : "3px solid transparent",
               borderTop:"none", borderRight:"none", borderBottom:"none", color: menu===m.id ? C.gold : C.cream,
-              fontFamily:"inherit", fontWeight:700, fontSize:12, textTransform:"uppercase",
+              fontFamily:"inherit", fontWeight:700, fontSize:13, textTransform:"uppercase",
               letterSpacing:"0.06em", cursor:"pointer", textAlign:"left", transition:"all 0.15s",
             }}>
               <span aria-hidden="true">{m.icon}</span><span>{t(MENU_LABEL_KEY[m.id] || m.id)}</span>
@@ -860,14 +860,14 @@ function AdminAppConteudo() {
             if (!itens.length) return null;
             return (
               <div key={grupo} className="menu-grupo">
-                <div className="menu-grupo-titulo" style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.12em", fontWeight:700, padding:"12px 20px 6px" }}>{t(MENU_GRUPO_KEY[grupo] || grupo)}</div>
+                <div className="menu-grupo-titulo" style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.12em", fontWeight:700, padding:"12px 20px 6px" }}>{t(MENU_GRUPO_KEY[grupo] || grupo)}</div>
                 {itens.map(m => (
                   <button key={m.id} onClick={() => navMenu(m.id)} title={t("menu.hint." + m.id)} aria-current={menu===m.id ? "page" : undefined} style={{
                     display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 20px",
                     background: menu===m.id ? C.gold+"22" : "transparent",
                     borderLeft: menu===m.id ? `3px solid ${C.gold}` : "3px solid transparent",
                     borderTop:"none", borderRight:"none", borderBottom:"none", color: menu===m.id ? C.gold : C.dim,
-                    fontFamily:"inherit", fontWeight:700, fontSize:12, textTransform:"uppercase",
+                    fontFamily:"inherit", fontWeight:700, fontSize:13, textTransform:"uppercase",
                     letterSpacing:"0.06em", cursor:"pointer", textAlign:"left", transition:"all 0.15s",
                   }}>
                     <span aria-hidden="true">{m.icon}</span><span>{t(MENU_LABEL_KEY[m.id] || m.id)}</span>
@@ -878,12 +878,12 @@ function AdminAppConteudo() {
           })}
           {/* Rodapé da gaveta: Sair sempre acessível no mobile (no desktop fica no header) */}
           <div className="menu-gaveta-footer" style={{ display:"none", padding:"14px 16px", borderTop:`1px solid ${C.border}`, marginTop:8 }}>
-            {time?.nome && <div style={{ fontSize:12, color:C.dim, marginBottom:10 }}>{t("header.time")} <span style={{ color:C.cream, fontWeight:700 }}>{time.nome}</span></div>}
-            <div style={{ fontSize:11, color:C.dim, lineHeight:1.5, marginBottom:10 }}>{t("footer.bug_curto_antes")} <b style={{color:C.cream}}>{t("footer.bug_negrito")}</b>{t("footer.bug_curto_depois")}<br/><a href="mailto:nerddocampo10@gmail.com?subject=Feedback%20Nerd%20do%20Campo" style={{ color:C.gold, fontWeight:700, textDecoration:"none" }}>nerddocampo10@gmail.com</a></div>
-            <div style={{ fontSize:11, color:C.dim, lineHeight:1.5, marginBottom:10 }}>📱 WhatsApp: <a href="https://wa.me/5551994418950" target="_blank" rel="noopener noreferrer" style={{ color:C.win, fontWeight:700, textDecoration:"none" }}>(51) 99441-8950</a></div>
+            {time?.nome && <div style={{ fontSize:13, color:C.dim, marginBottom:10 }}>{t("header.time")} <span style={{ color:C.cream, fontWeight:700 }}>{time.nome}</span></div>}
+            <div style={{ fontSize:12, color:C.dim, lineHeight:1.5, marginBottom:10 }}>{t("footer.bug_curto_antes")} <b style={{color:C.cream}}>{t("footer.bug_negrito")}</b>{t("footer.bug_curto_depois")}<br/><a href="mailto:nerddocampo10@gmail.com?subject=Feedback%20Nerd%20do%20Campo" style={{ color:C.gold, fontWeight:700, textDecoration:"none" }}>nerddocampo10@gmail.com</a></div>
+            <div style={{ fontSize:12, color:C.dim, lineHeight:1.5, marginBottom:10 }}>📱 WhatsApp: <a href="https://wa.me/5551994418950" target="_blank" rel="noopener noreferrer" style={{ color:C.win, fontWeight:700, textDecoration:"none" }}>(51) 99441-8950</a></div>
             <div style={{ marginBottom:12 }}><SeletorIdioma C={C} tamanho={13}/></div>
-            <a href="/" target="_blank" rel="noopener noreferrer" style={{ display:"block", textAlign:"center", background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontSize:12, fontWeight:700, padding:"9px 12px", textDecoration:"none", marginBottom:8 }}>{t("header.ver_site_publico")}</a>
-            <Btn variant="danger" style={{ width:"100%", fontSize:12 }} onClick={sair}>{t("menu.sair")}</Btn>
+            <a href="/" target="_blank" rel="noopener noreferrer" style={{ display:"block", textAlign:"center", background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontSize:13, fontWeight:700, padding:"9px 12px", textDecoration:"none", marginBottom:8 }}>{t("header.ver_site_publico")}</a>
+            <Btn variant="danger" style={{ width:"100%", fontSize:13 }} onClick={sair}>{t("menu.sair")}</Btn>
           </div>
         </nav>
 
@@ -913,13 +913,13 @@ function AdminAppConteudo() {
               padding:"10px 16px", marginBottom:16, display:"flex", alignItems:"center", gap:10, fontSize:13, flexWrap:"wrap" }}>
               <span style={{ color:C.cream, fontWeight:600 }}>{t("demo.banner")}</span>
               <a href="/?cadastro=1" style={{ marginLeft:"auto", background:C.gold, color:"#0B3D2E", borderRadius:8,
-                padding:"7px 14px", fontWeight:800, fontSize:12, textDecoration:"none", textTransform:"uppercase" }}>{t("demo.criar_time")}</a>
+                padding:"7px 14px", fontWeight:800, fontSize:13, textDecoration:"none", textTransform:"uppercase" }}>{t("demo.criar_time")}</a>
             </div>
           )}
           {/* Badge somente leitura */}
           {menu !== "inicio" && menu !== "app" && menu !== "dicas" && menu !== "ajuda" && menu !== "indique" && menu !== "contato" && !canEdit(permDoModulo(menu)) && (
             <div style={{ background:C.gold+"22", border:`1px solid ${C.gold}44`, borderRadius:8,
-              padding:"8px 16px", marginBottom:16, display:"flex", alignItems:"center", gap:8, fontSize:12 }}>
+              padding:"8px 16px", marginBottom:16, display:"flex", alignItems:"center", gap:8, fontSize:13 }}>
               <span style={{ fontSize:16 }}>👁️</span>
               <span style={{ color:C.gold, fontWeight:700 }}>{t("shell.somente_leitura")}</span>
               <span style={{ color:C.dim }}>{t("shell.somente_leitura_desc")}</span>
@@ -965,7 +965,7 @@ function AdminAppConteudo() {
               </div>
               {canEdit("temporadas")
                 ? <Btn onClick={() => navMenu("temporadas")}>{t("shell.criar_primeira_temporada")}</Btn>
-                : <div style={{ fontSize:12, color:C.dim }}>{t("shell.pedir_admin_temporada")}</div>}
+                : <div style={{ fontSize:13, color:C.dim }}>{t("shell.pedir_admin_temporada")}</div>}
             </Card>
           )}
           {menuLiberado && menu === "partidas" && !ehTurmaFechada && !partida && !novaPartida && temporadaSel && (<>
@@ -977,7 +977,7 @@ function AdminAppConteudo() {
           {menuLiberado && menu === "partidas" && !ehTurmaFechada && novaPartida && temporadaSel && (<>
             <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
               {secTitle(t("tela.nova_partida"))}
-              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={fecharFicha}>{t("comum.voltar")}</Btn>
+              <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px", marginTop:-20 }} onClick={fecharFicha}>{t("comum.voltar")}</Btn>
             </div>
             <Card style={{ padding:24 }}>
               <FormNovaPartida temporada={temporadaSel} onSalvo={fecharFicha} onCancelar={fecharFicha} readOnly={!canEdit("partidas")} onPendenteSemSalvar={(pend) => { pendenteRef.current = { ...pendenteRef.current, partida: pend }; }} />
@@ -987,7 +987,7 @@ function AdminAppConteudo() {
           {menuLiberado && menu === "partidas" && !ehTurmaFechada && partida && !novaPartida && (<>
             <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
               {secTitle(t("tela.ficha_partida"))}
-              <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", marginTop:-20 }} onClick={fecharFicha}>{t("comum.voltar")}</Btn>
+              <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px", marginTop:-20 }} onClick={fecharFicha}>{t("comum.voltar")}</Btn>
             </div>
             <FichaPartida partida={partida} onVoltar={fecharFicha} readOnly={!canEdit("partidas")} idTime={idTime} temporada={temporadaSel}/>
           </>)}
@@ -1015,7 +1015,7 @@ function AdminAppConteudo() {
         </main>
       </div>
       <footer className="admin-footer" style={{ position:"sticky", bottom:0, zIndex:90, background:"#091F15", borderTop:`1px solid ${C.border}`,
-        padding:"8px 20px", textAlign:"center", fontSize:12, color:C.dim, lineHeight:1.5 }}>
+        padding:"8px 20px", textAlign:"center", fontSize:13, color:C.dim, lineHeight:1.5 }}>
         <div>
           {t("footer.bug_antes")} <b style={{color:C.cream}}>{t("footer.bug_negrito")}</b>{t("footer.bug_depois")}{" "}
           <a href="mailto:nerddocampo10@gmail.com?subject=Feedback%20Nerd%20do%20Campo" style={{ color:C.gold, fontWeight:700, textDecoration:"none" }}>nerddocampo10@gmail.com</a>

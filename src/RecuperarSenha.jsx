@@ -117,11 +117,11 @@ function RecuperarSenhaConteudo() {
           <form onSubmit={e => { e.preventDefault(); salvar(); }} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ fontSize: 13, color: C.dim }}>{t("recuperar.escolha")}</div>
             <div>
-              <label htmlFor="rec-nova-senha" style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{t("recuperar.nova_senha")}</label>
+              <label htmlFor="rec-nova-senha" style={{ fontSize: 12, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{t("recuperar.nova_senha")}</label>
               <input id="rec-nova-senha" name="nova-senha" autoComplete="new-password" type="password" value={senha} onChange={e => setSenha(e.target.value)} placeholder={t("recuperar.minimo")} style={{ ...inputStyle, marginTop: 6, minHeight: 44, boxSizing: "border-box" }} />
             </div>
             <div>
-              <label htmlFor="rec-confirma-senha" style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{t("recuperar.confirmar")}</label>
+              <label htmlFor="rec-confirma-senha" style={{ fontSize: 12, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{t("recuperar.confirmar")}</label>
               <input id="rec-confirma-senha" name="confirma-senha" autoComplete="new-password" type="password" value={confirma} onChange={e => setConfirma(e.target.value)} placeholder={t("recuperar.repita")} style={{ ...inputStyle, marginTop: 6, minHeight: 44, boxSizing: "border-box" }} />
             </div>
             {erro && (

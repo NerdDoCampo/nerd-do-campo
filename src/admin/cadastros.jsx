@@ -10,7 +10,7 @@ export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar
   const inativoGrupo = grupo === "Inativos";
   return (
     <div>
-      <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{inativoGrupo ? t("cadjogadores.grupo_inativos") : grupo === "Ativos" ? t("cadjogadores.grupo_ativos") : grupo} ({lista.length})</div>
+      <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{inativoGrupo ? t("cadjogadores.grupo_inativos") : grupo === "Ativos" ? t("cadjogadores.grupo_ativos") : grupo} ({lista.length})</div>
       <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
         {lista.map((j) => {
           const nomeExib = j.apelido || j.nome;
@@ -43,19 +43,19 @@ export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar
                     ? <img src={j.foto_url} alt={nomeExib} style={{ width:50, height:50, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.border}` }}/>
                     : <div style={{ width:50, height:50, borderRadius:"50%", background:_corAvatar(j.nome), display:"flex", alignItems:"center", justifyContent:"center", color:"#fff", fontWeight:800, fontSize:17 }}>{_iniciais(j.nome)}</div>}
                   {j.camisa != null && j.camisa !== "" && (
-                    <span style={{ position:"absolute", bottom:-3, right:-3, background:C.gold, color:"#0B3D2E", fontSize:11, fontWeight:800, minWidth:22, height:22, borderRadius:11, display:"flex", alignItems:"center", justifyContent:"center", border:`2px solid ${C.surface}`, padding:"0 4px" }}>{j.camisa}</span>)}
+                    <span style={{ position:"absolute", bottom:-3, right:-3, background:C.gold, color:"#0B3D2E", fontSize:12, fontWeight:800, minWidth:22, height:22, borderRadius:11, display:"flex", alignItems:"center", justifyContent:"center", border:`2px solid ${C.surface}`, padding:"0 4px" }}>{j.camisa}</span>)}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{nomeExib}</span>
-                    {posTxt && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{posTxt}</span>}
-                    <span title={nomeForcaJ || undefined} style={{ color:C.gold, letterSpacing:"1px", fontSize:12 }}>{NIVEIS_FORCA[j.forca||2]?.estrelas || "⭐⭐"}</span>
+                    {posTxt && <span style={{ fontSize:12, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{posTxt}</span>}
+                    <span title={nomeForcaJ || undefined} style={{ color:C.gold, letterSpacing:"1px", fontSize:13 }}>{NIVEIS_FORCA[j.forca||2]?.estrelas || "⭐⭐"}</span>
                   </div>
                 </div>
                 <div style={{ display:"flex", flexDirection:"column", gap:8, flexShrink:0 }}>
-                  <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => onEditar(j)}>{readOnly ? t("comum.ver") : t("comum.editar")}</Btn>
-                  {!j.data_fim && !readOnly && <Btn variant="danger" style={{ fontSize:11, padding:"6px 12px" }} onClick={() => onInativar(j)}>{t("comum.inativar")}</Btn>}
-                  {j.data_fim && !readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", color:C.win, borderColor:C.win }} onClick={() => onReativar(j)}>{t("comum.reativar")}</Btn>}
+                  <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px" }} onClick={() => onEditar(j)}>{readOnly ? t("comum.ver") : t("comum.editar")}</Btn>
+                  {!j.data_fim && !readOnly && <Btn variant="danger" style={{ fontSize:12, padding:"6px 12px" }} onClick={() => onInativar(j)}>{t("comum.inativar")}</Btn>}
+                  {j.data_fim && !readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px", color:C.win, borderColor:C.win }} onClick={() => onReativar(j)}>{t("comum.reativar")}</Btn>}
                 </div>
               </div>
 
@@ -63,14 +63,14 @@ export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar
               <div style={{ marginTop:12, paddingTop:12, borderTop:`1px solid ${C.border}`, display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(150px, 1fr))", gap:"8px 14px" }}>
                 {campos.map(([label, valor]) => (
                   <div key={label} style={{ minWidth:0 }}>
-                    <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{label}</span>
+                    <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{label}</span>
                     <span style={{ fontSize:13, color:C.cream, display:"block", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={String(valor)}>{valor}</span>
                   </div>
                 ))}
               </div>
               {/* Observações em largura cheia */}
               <div style={{ marginTop:8 }}>
-                <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{t("comum.observacoes")}</span>
+                <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{t("comum.observacoes")}</span>
                 <span style={{ fontSize:13, color: j.observacoes ? C.cream : C.dim, display:"block" }}>{j.observacoes || "—"}</span>
               </div>
             </Card>
@@ -365,10 +365,10 @@ export function CrudJogadores({ idTime, show, readOnly }) {
       <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       {(ativos.length > 0 || inativos.length > 0) && (
         <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-          <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{t("comum.ordenar")}</span>
+          <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{t("comum.ordenar")}</span>
           {[["camisa",t("cadjogadores.ord_camisa")],["apelido",t("cadjogadores.ord_nome")],["idade_sort",t("cadjogadores.ord_idade")],["forca",t("cadjogadores.lbl_forca")]].map(([k,lbl]) => (
             <button key={k} onClick={()=>{ if(_sk===k)_setAsc(a=>!a); else {_setSk(k); _setAsc(true);} }}
-              style={{ background:_sk===k?C.gold:C.surf2, color:_sk===k?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:11, fontWeight:700, cursor:"pointer" }}>
+              style={{ background:_sk===k?C.gold:C.surf2, color:_sk===k?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>
               {lbl}{_sk===k ? (_asc?" ↑":" ↓") : ""}
             </button>
           ))}
@@ -399,7 +399,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
                 fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none", resize:"vertical" }}/>
             {nomesColados.length > 0 && (
               <>
-                <div style={{ fontSize:12, color:C.dim }}>
+                <div style={{ fontSize:13, color:C.dim }}>
                   {t("cadjogadores.colar_resumo", { novos: novosColados.length, duplicados: nomesColados.length - novosColados.length })}
                 </div>
                 <div style={{ maxHeight:220, overflowY:"auto", display:"flex", flexDirection:"column", gap:4 }}>
@@ -409,7 +409,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
                       background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 10px" }}>
                       <span aria-hidden="true">{item.duplicado ? "⚠️" : "✅"}</span>
                       <span style={{ flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{item.nome}</span>
-                      {item.duplicado && <span style={{ fontSize:11, color:C.gold, flexShrink:0 }}>{t("cadjogadores.colar_duplicado")}</span>}
+                      {item.duplicado && <span style={{ fontSize:12, color:C.gold, flexShrink:0 }}>{t("cadjogadores.colar_duplicado")}</span>}
                     </div>
                   ))}
                 </div>
@@ -460,7 +460,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
               <Input disabled={readOnly} label={t("cadjogadores.data_nascimento")} type="date" value={form.data_nascimento ? String(form.data_nascimento).split("T")[0] : ""} onChange={e => set("data_nascimento", e.target.value)} />
             </div>
             {posicoes.length === 0 && (
-              <div style={{ fontSize:12, color:C.gold, marginTop:-4 }}>
+              <div style={{ fontSize:13, color:C.gold, marginTop:-4 }}>
                 {t("cadjogadores.sem_posicao")}
               </div>
             )}
@@ -474,7 +474,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
                 placeholder={_timeInfo?.[0]?.valor_mensalidade != null ? fmtMoeda(_timeInfo[0].valor_mensalidade, idioma) : ""}
                 value={form.mensalidade_individual ?? ""} onChange={e => set("mensalidade_individual", e.target.value)} />
             </div>
-            <div style={{ fontSize:12, color:C.dim, marginTop:-6, lineHeight:1.5 }}>{t("cadjogadores.mensalidade_ajuda")}</div>
+            <div style={{ fontSize:13, color:C.dim, marginTop:-6, lineHeight:1.5 }}>{t("cadjogadores.mensalidade_ajuda")}</div>
             <Input disabled={readOnly} label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
               <Btn variant="secondary" onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
@@ -650,19 +650,19 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{a.nome}</span>
-                    {a.cidade && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{a.cidade.nome}/{a.cidade.estado}</span>}
-                    {inativo && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativo")}</span>}
+                    {a.cidade && <span style={{ fontSize:12, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{a.cidade.nome}/{a.cidade.estado}</span>}
+                    {inativo && <span style={{ fontSize:12, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativo")}</span>}
                   </div>
                   {(a.campo?.nome || a.contato) && (
-                    <div style={{ display:"flex", gap:14, flexWrap:"wrap", marginTop:4, fontSize:12, color:C.dim }}>
+                    <div style={{ display:"flex", gap:14, flexWrap:"wrap", marginTop:4, fontSize:13, color:C.dim }}>
                       {a.campo?.nome && <span>📍 {a.campo.nome}</span>}
                       {a.contato && <span>📞 {a.contato}</span>}
                     </div>
                   )}
-                  {a.observacoes && <div style={{ fontSize:12, color:C.dim, marginTop:3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={a.observacoes}>{a.observacoes}</div>}
+                  {a.observacoes && <div style={{ fontSize:13, color:C.dim, marginTop:3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={a.observacoes}>{a.observacoes}</div>}
                 </div>
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(a)}>{t("comum.editar")}</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"adversario",idCol:"id_adversario",id:a.id_adversario,nome:a.nome,show,reload,confirmar,tr:t})}>{t("comum.excluir")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(a)}>{t("comum.editar")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"adversario",idCol:"id_adversario",id:a.id_adversario,nome:a.nome,show,reload,confirmar,tr:t})}>{t("comum.excluir")}</Btn>}
               </Card>
             );
           })}
@@ -821,14 +821,14 @@ export function CrudCampos({ idTime, show, readOnly }) {
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{c.nome}</span>
-                    {c.cidade && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{c.cidade.nome}/{c.cidade.estado}</span>}
-                    {inativo && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativo")}</span>}
+                    {c.cidade && <span style={{ fontSize:12, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{c.cidade.nome}/{c.cidade.estado}</span>}
+                    {inativo && <span style={{ fontSize:12, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativo")}</span>}
                   </div>
-                  {c.endereco && <div style={{ fontSize:12, color:C.dim, marginTop:4 }}>{c.endereco}</div>}
-                  {c.link_local && <a href={c.link_local} target="_blank" rel="noopener noreferrer" style={{ fontSize:12, color:C.gold, marginTop:4, display:"inline-block", textDecoration:"none" }}>🔗 {t("comum.abrir_mapa")}</a>}
+                  {c.endereco && <div style={{ fontSize:13, color:C.dim, marginTop:4 }}>{c.endereco}</div>}
+                  {c.link_local && <a href={c.link_local} target="_blank" rel="noopener noreferrer" style={{ fontSize:13, color:C.gold, marginTop:4, display:"inline-block", textDecoration:"none" }}>🔗 {t("comum.abrir_mapa")}</a>}
                 </div>
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(c)}>{t("comum.editar")}</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"campo",idCol:"id_campo",id:c.id_campo,nome:c.nome,show,reload,confirmar,tr:t})}>{t("comum.excluir")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(c)}>{t("comum.editar")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"campo",idCol:"id_campo",id:c.id_campo,nome:c.nome,show,reload,confirmar,tr:t})}>{t("comum.excluir")}</Btn>}
               </Card>
             );
           })}
@@ -840,7 +840,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
             <Input label={t("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} />
             <Input label={t("cadcampos.endereco")} value={form.endereco||""} onChange={e => set("endereco", e.target.value)} />
             <Input label={t("cadcampos.link_label")} value={form.link_local||""} onChange={e => set("link_local", e.target.value)} placeholder="https://maps.google.com/..." />
-            <div style={{ fontSize:11, color:C.dim, marginTop:-4 }}>{t("cadcampos.link_dica")}</div>
+            <div style={{ fontSize:12, color:C.dim, marginTop:-4 }}>{t("cadcampos.link_dica")}</div>
             <Select label={t("comum.estado_uf")} value={ufCampo} onChange={e => { setUfCampo(e.target.value); set("id_cidade", ""); }}>
               {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
             </Select>
@@ -929,7 +929,7 @@ export function CrudTimesInternos({ idTime, show, readOnly }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
         {dialogo}
-        <div style={{ fontSize:12, color:C.dim }}>{tr("timesint.descricao")}</div>
+        <div style={{ fontSize:13, color:C.dim }}>{tr("timesint.descricao")}</div>
         <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
           <BotoesImportExport readOnly={readOnly}
             onExportar={() => exportarExcel(
@@ -981,18 +981,18 @@ export function CrudTimesInternos({ idTime, show, readOnly }) {
                   <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{ti.nome}</span>
                     {inativo
-                      ? <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{tr("timesint.encerrado")}</span>
-                      : <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.win+"22", color:C.win, border:`1px solid ${C.win}` }}>{tr("comum.ativo")}</span>}
+                      ? <span style={{ fontSize:12, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{tr("timesint.encerrado")}</span>
+                      : <span style={{ fontSize:12, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.win+"22", color:C.win, border:`1px solid ${C.win}` }}>{tr("comum.ativo")}</span>}
                   </div>
-                  <div style={{ fontSize:12, color:C.dim, marginTop:4 }}>
+                  <div style={{ fontSize:13, color:C.dim, marginTop:4 }}>
                     {inativo
                       ? `${ti.data_inicio ? fmtDataParede(ti.data_inicio) : "—"} — ${fmtDataParede(ti.data_fim)}`
                       : (ti.data_inicio ? tr("timesint.desde_data", { data: fmtDataParede(ti.data_inicio) }) : "—")}
                   </div>
                 </div>
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(ti)}>{tr("comum.editar")}</Btn>}
-                {!readOnly && !ti.data_fim && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={async()=>{ if(!(await confirmar(tr("timesint.encerrar_confirma", { nome: ti.nome }), { perigoso:true, textoOk:tr("timesint.encerrar") })))return; try{ exigirLinhas(await api.patch(`time_interno?id_time_interno=eq.${ti.id_time_interno}`,{data_fim:hojeLocalYMD()}), tr("timesint.encerrar_erro_sem_permissao")); show(tr("timesint.encerrado_msg")); reload(); }catch(e){ show(tr("timesint.encerrar_erro", { msg: e.message }),"error"); } }}>{tr("timesint.encerrar")}</Btn>}
-                {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"time_interno",idCol:"id_time_interno",id:ti.id_time_interno,nome:ti.nome,show,reload,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px", flexShrink:0 }} onClick={() => abrirEditar(ti)}>{tr("comum.editar")}</Btn>}
+                {!readOnly && !ti.data_fim && <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={async()=>{ if(!(await confirmar(tr("timesint.encerrar_confirma", { nome: ti.nome }), { perigoso:true, textoOk:tr("timesint.encerrar") })))return; try{ exigirLinhas(await api.patch(`time_interno?id_time_interno=eq.${ti.id_time_interno}`,{data_fim:hojeLocalYMD()}), tr("timesint.encerrar_erro_sem_permissao")); show(tr("timesint.encerrado_msg")); reload(); }catch(e){ show(tr("timesint.encerrar_erro", { msg: e.message }),"error"); } }}>{tr("timesint.encerrar")}</Btn>}
+                {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"6px 12px", flexShrink:0, color:C.loss }} onClick={() => excluirCadastro({tabela:"time_interno",idCol:"id_time_interno",id:ti.id_time_interno,nome:ti.nome,show,reload,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
               </Card>
             );
           })}
@@ -1003,7 +1003,7 @@ export function CrudTimesInternos({ idTime, show, readOnly }) {
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label={tr("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} placeholder={tr("timesint.nome_placeholder")} />
             <div>
-              <label style={{ display:"block", fontSize:12, color:C.dim, marginBottom:6 }}>{tr("timesint.cor")}</label>
+              <label style={{ display:"block", fontSize:13, color:C.dim, marginBottom:6 }}>{tr("timesint.cor")}</label>
               <div style={{ display:"flex", alignItems:"center", gap:10 }}>
                 <input type="color" aria-label={tr("timesint.cor_aria")} value={form.cor||"#E8A020"} onChange={e => set("cor", e.target.value)} style={{ width:48, height:38, border:`1px solid ${C.border}`, borderRadius:8, background:C.surf2, cursor:"pointer" }} />
                 <Input value={form.cor||""} onChange={e => set("cor", e.target.value)} placeholder="#E8A020" style={{ flex:1 }} />
@@ -1089,7 +1089,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
         ℹ️ {t("cadposicoes.info_antes")}{_tipoNomeP ? <> (<b style={{color:C.cream}}>{_tipoNomeP}</b>)</> : ""} {t("cadposicoes.info_depois")}
       </div>
       {qtdOcultas > 0 && (
-        <div style={{ fontSize:12, color:C.dim }}>ℹ️ {t("cadposicoes.ocultas", { n: qtdOcultas })}</div>
+        <div style={{ fontSize:13, color:C.dim }}>ℹ️ {t("cadposicoes.ocultas", { n: qtdOcultas })}</div>
       )}
       {posicoesAtivas.length === 0 && (
         <div style={{ fontSize:13, color:C.gold, background:C.gold+"18", border:`1px solid ${C.gold}55`, borderRadius:8, padding:"10px 12px" }}>{t("cadposicoes.nenhuma_ativa")}</div>
@@ -1099,7 +1099,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
         if (!lista.length) return null;
         return (
           <div key={titulo}>
-            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{titulo}</div>
+            <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{titulo}</div>
             <Card style={{ padding:0, overflow:"hidden" }}>
               <div style={{ display:"flex", flexDirection:"column", gap:8, padding:14 }}>
                 {lista.map((p) => {
@@ -1110,10 +1110,10 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
                       <div style={{ flex:1, minWidth:0 }}>
                         <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                           <span style={{ fontWeight:700, fontSize:15, color:C.cream }}>{nomePosicaoExibicao(t, p.nome)}</span>
-                          {mapaPosicoes[p.id_posicao_pai] && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{nomePosicaoExibicao(t, mapaPosicoes[p.id_posicao_pai])}</span>}
-                          {inativo && <span style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativa")}</span>}
+                          {mapaPosicoes[p.id_posicao_pai] && <span style={{ fontSize:12, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.gold, border:`1px solid ${C.border}`, textTransform:"uppercase", letterSpacing:"0.04em" }}>{nomePosicaoExibicao(t, mapaPosicoes[p.id_posicao_pai])}</span>}
+                          {inativo && <span style={{ fontSize:12, fontWeight:700, padding:"2px 8px", borderRadius:5, background:C.surf2, color:C.dim, border:`1px solid ${C.border}` }}>{t("comum.inativa")}</span>}
                         </div>
-                        {p.descricao && <div style={{ fontSize:12, color:C.dim, marginTop:2 }}>{descricaoPosicaoExibicao(t, p.descricao)}</div>}
+                        {p.descricao && <div style={{ fontSize:13, color:C.dim, marginTop:2 }}>{descricaoPosicaoExibicao(t, p.descricao)}</div>}
                       </div>
                     </div>
                   );
@@ -1282,10 +1282,10 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
         {/* Ordenação compacta */}
         {(temporadas||[]).length > 1 && (
           <div style={{ display:"flex", alignItems:"center", gap:8, padding:"12px 16px", borderBottom:`1px solid ${C.border}` }}>
-            <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{tr("comum.ordenar")}</span>
-            <button onClick={()=>{_setSk("data_inicio"); _setAsc(false);}} style={{ background: _sk==="data_inicio"&&!_asc?C.gold:C.surf2, color: _sk==="data_inicio"&&!_asc?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:11, fontWeight:700, cursor:"pointer" }}>{tr("temporada.mais_recentes")}</button>
-            <button onClick={()=>{_setSk("data_inicio"); _setAsc(true);}} style={{ background: _sk==="data_inicio"&&_asc?C.gold:C.surf2, color: _sk==="data_inicio"&&_asc?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:11, fontWeight:700, cursor:"pointer" }}>{tr("temporada.mais_antigas")}</button>
-            <button onClick={()=>{_setSk("nome"); _setAsc(true);}} style={{ background: _sk==="nome"?C.gold:C.surf2, color: _sk==="nome"?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:11, fontWeight:700, cursor:"pointer" }}>{tr("comum.nome_label").replace(" *","")}</button>
+            <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{tr("comum.ordenar")}</span>
+            <button onClick={()=>{_setSk("data_inicio"); _setAsc(false);}} style={{ background: _sk==="data_inicio"&&!_asc?C.gold:C.surf2, color: _sk==="data_inicio"&&!_asc?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>{tr("temporada.mais_recentes")}</button>
+            <button onClick={()=>{_setSk("data_inicio"); _setAsc(true);}} style={{ background: _sk==="data_inicio"&&_asc?C.gold:C.surf2, color: _sk==="data_inicio"&&_asc?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>{tr("temporada.mais_antigas")}</button>
+            <button onClick={()=>{_setSk("nome"); _setAsc(true);}} style={{ background: _sk==="nome"?C.gold:C.surf2, color: _sk==="nome"?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>{tr("comum.nome_label").replace(" *","")}</button>
           </div>
         )}
 
@@ -1318,13 +1318,13 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                       <span style={{ fontWeight:800, fontSize:17, color:C.gold }}>{t.nome}</span>
-                      {atual && <span style={{ fontSize:11, background:C.gold+"22", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>{tr("temporada.atual")}</span>}
+                      {atual && <span style={{ fontSize:12, background:C.gold+"22", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>{tr("temporada.atual")}</span>}
                       <span title={t.publico !== false ? tr("temporada.publica") : tr("temporada.privada")} style={{ fontSize:13 }}>{t.publico !== false ? "🌐" : "🔒"}</span>
                     </div>
-                    <div style={{ fontSize:12, color:C.dim, marginTop:3 }}>{fmt(t.data_inicio)} &nbsp;—&nbsp; {fmt(t.data_fim)}</div>
+                    <div style={{ fontSize:13, color:C.dim, marginTop:3 }}>{fmt(t.data_inicio)} &nbsp;—&nbsp; {fmt(t.data_fim)}</div>
                   </div>
-                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0 }} onClick={() => abrirEditar(t)}>{tr("comum.editar")}</Btn>}
-                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirTemporada({id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
+                  {!readOnly && <Btn variant="secondary" style={{ fontSize:13, padding:"7px 14px", flexShrink:0 }} onClick={() => abrirEditar(t)}>{tr("comum.editar")}</Btn>}
+                  {!readOnly && <Btn variant="secondary" style={{ fontSize:13, padding:"7px 14px", flexShrink:0, color:C.loss }} onClick={() => excluirTemporada({id:t.id_temporada,nome:t.nome,show,reload,onMudou,confirmar,tr})}>{tr("comum.excluir")}</Btn>}
                 </div>
 
                 {/* Linha 2 — uniformes em destaque + comissão */}
@@ -1335,7 +1335,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                         {uniformes.map((u,ui) => (
                           <div key={ui} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:4 }}>
                             <img src={u.url} alt={u.label} style={{ width:46, height:46, objectFit:"contain", background:C.surf2, borderRadius:8, border:`1px solid ${C.border}`, padding:3 }}/>
-                            <span style={{ fontSize:11, color:C.dim }}>{u.curto}</span>
+                            <span style={{ fontSize:12, color:C.dim }}>{u.curto}</span>
                           </div>
                         ))}
                       </div>
@@ -1344,7 +1344,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                       <div style={{ flex:1, minWidth:180, display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(130px, 1fr))", gap:"6px 14px" }}>
                         {comissao.map(([label,val]) => (
                           <div key={label} style={{ minWidth:0 }}>
-                            <span style={{ fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{label}</span>
+                            <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700, display:"block" }}>{label}</span>
                             <span style={{ fontSize:13, color:C.cream, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", display:"block" }} title={val}>{val}</span>
                           </div>
                         ))}
@@ -1365,7 +1365,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
               <Input label={tr("temporada.data_inicio")} type="date" value={form.data_inicio||""} onChange={e => set("data_inicio", e.target.value)} />
               <Input label={tr("temporada.data_fim")}   type="date" value={form.data_fim||""}    onChange={e => set("data_fim",    e.target.value)} />
             </div>
-            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>{tr("temporada.comissao")}</div>
+            <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>{tr("temporada.comissao")}</div>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <Input label={tr("temporada.tecnico")}          value={form.tecnico||""}          onChange={e => set("tecnico",          e.target.value)} />
               <Input label={tr("temporada.presidente")}       value={form.presidente||""}       onChange={e => set("presidente",       e.target.value)} />
@@ -1379,56 +1379,56 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
             <Input label={tr("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
 
             {/* Escudo da temporada */}
-            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>{tr("temporada.escudo_temporada")}</div>
+            <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>{tr("temporada.escudo_temporada")}</div>
             <div style={{ display:"flex", alignItems:"center", gap:16 }}>
               {form.escudo_url
                 ? <img src={form.escudo_url} alt={tr("temporada.escudo")} style={{ width:64, height:64, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
                 : <div style={{ width:64, height:64, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:24 }}>🏆</div>
               }
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                <ImageUpload readOnly={readOnly} bucket="escudos" onUpload={url => set("escudo_url", url)} style={{ fontSize:11 }}/>
-                {form.escudo_url && !readOnly && <button onClick={() => set("escudo_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>}
-                <div style={{ fontSize:11, color:C.dim }}>{tr("temporada.escudo_opcional")}</div>
+                <ImageUpload readOnly={readOnly} bucket="escudos" onUpload={url => set("escudo_url", url)} style={{ fontSize:12 }}/>
+                {form.escudo_url && !readOnly && <button onClick={() => set("escudo_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>✕ {tr("comum.remover")}</button>}
+                <div style={{ fontSize:12, color:C.dim }}>{tr("temporada.escudo_opcional")}</div>
               </div>
             </div>
 
             {/* Uniformes */}
-            <div style={{ fontSize:11, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>{tr("temporada.uniformes")}</div>
+            <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>{tr("temporada.uniformes")}</div>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(90px, 1fr))", gap:12 }}>
               {/* Uniforme 1 */}
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                <div style={{ fontSize:11, color:C.dim, fontWeight:700 }}>👕 {tr("temporada.uniforme_n", { n: 1 })}</div>
+                <div style={{ fontSize:12, color:C.dim, fontWeight:700 }}>👕 {tr("temporada.uniforme_n", { n: 1 })}</div>
                 {form.uniforme_1_url && (
                   <img src={form.uniforme_1_url} alt={tr("temporada.uniforme_n", { n: 1 })}
                     style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
                 )}
                 <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_1_url} onUpload={url => set("uniforme_1_url", url)} nomeArquivo={`uniforme_1_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_1_url && (
-                  <button onClick={() => !readOnly && set("uniforme_1_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>
+                  <button onClick={() => !readOnly && set("uniforme_1_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>✕ {tr("comum.remover")}</button>
                 )}
               </div>
               {/* Uniforme 2 */}
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                <div style={{ fontSize:11, color:C.dim, fontWeight:700 }}>👕 {tr("temporada.uniforme_n", { n: 2 })}</div>
+                <div style={{ fontSize:12, color:C.dim, fontWeight:700 }}>👕 {tr("temporada.uniforme_n", { n: 2 })}</div>
                 {form.uniforme_2_url && (
                   <img src={form.uniforme_2_url} alt={tr("temporada.uniforme_n", { n: 2 })}
                     style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
                 )}
                 <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_2_url} onUpload={url => set("uniforme_2_url", url)} nomeArquivo={`uniforme_2_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_2_url && (
-                  <button onClick={() => !readOnly && set("uniforme_2_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>
+                  <button onClick={() => !readOnly && set("uniforme_2_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>✕ {tr("comum.remover")}</button>
                 )}
               </div>
               {/* Uniforme 3 */}
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                <div style={{ fontSize:11, color:C.dim, fontWeight:700 }}>🧤 {tr("temporada.uniforme_n", { n: 3 })}</div>
+                <div style={{ fontSize:12, color:C.dim, fontWeight:700 }}>🧤 {tr("temporada.uniforme_n", { n: 3 })}</div>
                 {form.uniforme_3_url && (
                   <img src={form.uniforme_3_url} alt={tr("temporada.uniforme_n", { n: 3 })}
                     style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
                 )}
                 <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_3_url} onUpload={url => set("uniforme_3_url", url)} nomeArquivo={`uniforme_3_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_3_url && (
-                  <button onClick={() => !readOnly && set("uniforme_3_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:11 }}>✕ {tr("comum.remover")}</button>
+                  <button onClick={() => !readOnly && set("uniforme_3_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>✕ {tr("comum.remover")}</button>
                 )}
               </div>
             </div>
@@ -1439,7 +1439,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                 <div style={{ fontWeight:700, fontSize:13, color: form.publico !== false ? C.win : C.loss, marginBottom:2 }}>
                   {form.publico !== false ? tr("temporada.publica_titulo") : tr("temporada.privada_titulo")}
                 </div>
-                <div style={{ fontSize:11, color:C.dim }}>
+                <div style={{ fontSize:12, color:C.dim }}>
                   {form.publico !== false ? tr("temporada.aparece_publico") : tr("temporada.nao_aparece_publico")}
                 </div>
               </div>

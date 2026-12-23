@@ -39,27 +39,27 @@ export function ListaEncontros({ idTime, temporada, show, readOnly }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
-        <div style={{ fontSize:12, color:C.dim }}>{tr("encontro.lista_desc", { temporada: temporada.nome || "" })}</div>
+        <div style={{ fontSize:13, color:C.dim }}>{tr("encontro.lista_desc", { temporada: temporada.nome || "" })}</div>
         {!readOnly && <Btn onClick={() => setNovo(true)}>{tr("encontro.novo_btn")}</Btn>}
       </div>
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
-            {[tr("comum.data"),tr("comum.local"),tr("encontro.col_jogos"),tr("encontro.col_lavagem"),tr("encontro.col_situacao"),""].map((h,hi) => <th key={hi} style={{ padding:"10px 14px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
+            {[tr("comum.data"),tr("comum.local"),tr("encontro.col_jogos"),tr("encontro.col_lavagem"),tr("encontro.col_situacao"),""].map((h,hi) => <th key={hi} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
           </tr></thead>
           <tbody>
             {(encontros||[]).map((e,i) => (
               <tr key={e.id_encontro} style={{ background: i%2===0?C.surface:C.bg, cursor:"pointer" }} onClick={() => setEncontroSel(e)} tabIndex={0} aria-label={tr("encontro.abrir_aria", { data: fmtData(e.data) })} onKeyDown={ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setEncontroSel(e); } }}>
                 <td className="td-titulo" style={{ padding:"11px 14px", fontWeight:700, whiteSpace:"nowrap" }}>{fmtData(e.data)} {fmtHora(e.data)}</td>
-                <td data-label={tr("comum.local")} style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{e.campo?.nome || "—"}</td>
-                <td data-label={tr("encontro.col_jogos")} style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{e.encontro_jogo?.[0]?.count ?? 0}</td>
-                <td data-label={tr("encontro.col_lavagem")} style={{ padding:"11px 14px", color:C.dim, fontSize:12 }}>{nomeResponsavel(e.id_responsavel_lavagem) || "—"}</td>
-                <td data-label={tr("encontro.col_situacao")} style={{ padding:"11px 14px", fontSize:12 }}>
+                <td data-label={tr("comum.local")} style={{ padding:"11px 14px", color:C.dim, fontSize:13 }}>{e.campo?.nome || "—"}</td>
+                <td data-label={tr("encontro.col_jogos")} style={{ padding:"11px 14px", color:C.dim, fontSize:13 }}>{e.encontro_jogo?.[0]?.count ?? 0}</td>
+                <td data-label={tr("encontro.col_lavagem")} style={{ padding:"11px 14px", color:C.dim, fontSize:13 }}>{nomeResponsavel(e.id_responsavel_lavagem) || "—"}</td>
+                <td data-label={tr("encontro.col_situacao")} style={{ padding:"11px 14px", fontSize:13 }}>
                   {e.status === "pendente_conferencia"
-                    ? <span style={{ background:C.gold+"22", color:C.gold, fontWeight:700, padding:"2px 8px", borderRadius:5, fontSize:11 }}>{tr("encontro.pendente_conferencia")}</span>
+                    ? <span style={{ background:C.gold+"22", color:C.gold, fontWeight:700, padding:"2px 8px", borderRadius:5, fontSize:12 }}>{tr("encontro.pendente_conferencia")}</span>
                     : <span style={{ color:C.win }}>OK</span>}
                 </td>
-                <td className="td-acoes" style={{ padding:"11px 14px" }}><Btn variant="secondary" style={{ fontSize:11, padding:"5px 10px" }} onClick={(ev) => { ev.stopPropagation(); setEncontroSel(e); }}>{tr("encontro.abrir")}</Btn></td>
+                <td className="td-acoes" style={{ padding:"11px 14px" }}><Btn variant="secondary" style={{ fontSize:12, padding:"5px 10px" }} onClick={(ev) => { ev.stopPropagation(); setEncontroSel(e); }}>{tr("encontro.abrir")}</Btn></td>
               </tr>
             ))}
             {(encontros||[]).length === 0 && (
@@ -74,7 +74,7 @@ export function ListaEncontros({ idTime, temporada, show, readOnly }) {
           <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase", letterSpacing:"0.06em" }}>{tr("encontro.ranking_lavagens")}</div>
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {["#",tr("comum.jogador"),tr("encontro.col_lavagens")].map((h,i) => <th key={i} style={{ padding:"8px 12px", textAlign:i===0?"center":"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
+              {["#",tr("comum.jogador"),tr("encontro.col_lavagens")].map((h,i) => <th key={i} style={{ padding:"8px 12px", textAlign:i===0?"center":"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {(lavagens||[]).map((j,i) => (
@@ -399,7 +399,7 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
                   <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:8, padding:"6px 4px", borderBottom:`1px solid ${C.border}33` }}>
                     <input type="checkbox" aria-label={tr("encontro.incluir_jogador_aria", { nome: j.apelido || j.nome })} checked={!!selecionados[j.id_jogador]} onChange={e => setSelecionados(s => ({ ...s, [j.id_jogador]: e.target.checked }))} />
                     <span style={{ flex:1, fontSize:13, color:C.cream }}>{j.apelido || j.nome}</span>
-                    <span style={{ fontSize:12, color:C.dim }}>{NIVEIS_FORCA[forcaDe(j.id_jogador)]?.estrelas}</span>
+                    <span style={{ fontSize:13, color:C.dim }}>{NIVEIS_FORCA[forcaDe(j.id_jogador)]?.estrelas}</span>
                   </div>
                 ))}
               </div>
@@ -418,11 +418,11 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
                   <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 4px", borderBottom:`1px solid ${C.border}33` }}>
                     <span style={{ flex:1, fontSize:13, color:C.cream }}>{j.apelido || j.nome}</span>
                     <select value={forcaDe(j.id_jogador)} aria-label={tr("encontro.forca_aria", { nome: j.apelido || j.nome })} onChange={e => setAjustes(a => ({ ...a, [j.id_jogador]: { ...a[j.id_jogador], forca: Number(e.target.value) } }))}
-                      style={{ background:C.bg, color:C.cream, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 6px", fontSize:12, fontFamily:"inherit" }}>
+                      style={{ background:C.bg, color:C.cream, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 6px", fontSize:13, fontFamily:"inherit" }}>
                       {[1,2,3,4].map(n => <option key={n} value={n}>{tr("cadjogadores.forca_nome_" + n)}</option>)}
                     </select>
                     <select value={posicaoDe(j.id_jogador)||""} aria-label={tr("encontro.posicao_aria", { nome: j.apelido || j.nome })} onChange={e => setAjustes(a => ({ ...a, [j.id_jogador]: { ...a[j.id_jogador], id_posicao: e.target.value?Number(e.target.value):null } }))}
-                      style={{ background:C.bg, color:C.cream, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 6px", fontSize:12, fontFamily:"inherit", maxWidth:120 }}>
+                      style={{ background:C.bg, color:C.cream, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 6px", fontSize:13, fontFamily:"inherit", maxWidth:120 }}>
                       <option value="">{tr("encontro.posicao_placeholder")}</option>
                       {posicoesSelecionaveis(posicoes).map(p => <option key={p.id_posicao} value={p.id_posicao}>{nomePosicaoExibicao(tr, p.nome)}</option>)}
                     </select>
@@ -439,7 +439,7 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
           {passo === "resultado" && resultado && (
             <div>
               {ajustadoManual && (
-                <div style={{ background:`${C.gold}22`, border:`1px solid ${C.gold}`, borderRadius:8, padding:"8px 12px", marginBottom:12, fontSize:12, color:C.gold, fontWeight:700, textAlign:"center" }}>
+                <div style={{ background:`${C.gold}22`, border:`1px solid ${C.gold}`, borderRadius:8, padding:"8px 12px", marginBottom:12, fontSize:13, color:C.gold, fontWeight:700, textAlign:"center" }}>
                   {tr("encontro.card_ajustados_manual")}
                 </div>
               )}
@@ -453,12 +453,12 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
                       {time.jogadores.map(j => (
                         <div key={j.id_jogador} style={{ fontSize:13, color:C.cream, padding:"3px 0", display:"flex", justifyContent:"space-between", alignItems:"center", gap:6 }}>
                           <span style={{ flex:1 }}>{j.nome}</span>
-                          <span style={{ color:C.dim, fontSize:11 }}>{NIVEIS_FORCA[j.forca]?.estrelas}</span>
+                          <span style={{ color:C.dim, fontSize:12 }}>{NIVEIS_FORCA[j.forca]?.estrelas}</span>
                           {/* mover para outro time */}
                           {resultado.length > 1 && (
                             <select value="" onChange={e => { if (e.target.value) moverJogador(j.id_jogador, time.id_time_interno, Number(e.target.value)); }}
                               title={tr("encontro.mover_time_title")} aria-label={tr("encontro.mover_time_aria", { nome: j.nome })}
-                              style={{ background:C.bg, color:C.dim, border:`1px solid ${C.border}`, borderRadius:5, fontSize:11, padding:"2px 4px", cursor:"pointer", fontFamily:"inherit" }}>
+                              style={{ background:C.bg, color:C.dim, border:`1px solid ${C.border}`, borderRadius:5, fontSize:12, padding:"2px 4px", cursor:"pointer", fontFamily:"inherit" }}>
                               <option value="">↔</option>
                               {resultado.filter(eq => eq.id_time_interno !== time.id_time_interno).map(eq => (
                                 <option key={eq.id_time_interno} value={eq.id_time_interno}>→ {mapaTI[eq.id_time_interno]?.nome}</option>
@@ -467,7 +467,7 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
                           )}
                         </div>
                       ))}
-                      <div style={{ fontSize:11, color:C.dim, marginTop:8, textAlign:"center", borderTop:`1px solid ${C.border}`, paddingTop:6 }}>{tr(time.jogadores.length === 1 ? "encontro.jogadores_forca_sing" : "encontro.jogadores_forca_plur", { n: time.jogadores.length, forca: somaForca })}</div>
+                      <div style={{ fontSize:12, color:C.dim, marginTop:8, textAlign:"center", borderTop:`1px solid ${C.border}`, paddingTop:6 }}>{tr(time.jogadores.length === 1 ? "encontro.jogadores_forca_sing" : "encontro.jogadores_forca_plur", { n: time.jogadores.length, forca: somaForca })}</div>
                     </div>
                   );
                 })}
@@ -477,7 +477,7 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
               </div>
               <Btn onClick={() => prepararCard()} style={{ width:"100%", marginBottom:8, background:"#25D366", color:"#0B3D2E" }}>{tr("encontro.enviar_whatsapp")}</Btn>
               <Btn variant="secondary" onClick={() => salvar()} disabled={salvando} style={{ width:"100%" }}>{salvando?tr("comum.salvando"):tr("encontro.confirmar_salvar_times")}</Btn>
-              <div style={{ fontSize:11, color:C.dim, marginTop:10, textAlign:"center", lineHeight:1.5 }}>{tr("encontro.sorteio_nota")}<br/>{tr("encontro.sorteio_nota2")}</div>
+              <div style={{ fontSize:12, color:C.dim, marginTop:10, textAlign:"center", lineHeight:1.5 }}>{tr("encontro.sorteio_nota")}<br/>{tr("encontro.sorteio_nota2")}</div>
             </div>
           )}
         </Modal>
@@ -645,7 +645,7 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
                   <div style={{ fontSize:13, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700 }}>
                     {tr("jogos.fin_encontro_titulo")}
                   </div>
-                  {!readOnly && <Btn variant="secondary" style={{ fontSize:11, padding:"5px 12px" }} onClick={abrirMovEnc}>{tr("jogos.lancar_receita_despesa")}</Btn>}
+                  {!readOnly && <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px" }} onClick={abrirMovEnc}>{tr("jogos.lancar_receita_despesa")}</Btn>}
                 </div>
                 {(movsEnc||[]).length === 0 ? (
                   <div style={{ color:C.dim, fontSize:13 }}>{tr("jogos.nenhum_lancamento_encontro")}</div>
@@ -810,11 +810,11 @@ export function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload
           <span style={{ display:"inline-block", width:12, height:12, borderRadius:"50%", background:mapaTI[j.id_time_interno_a]?.cor||C.dim }} />
           <span style={{ fontSize:13 }}>{mapaTI[j.id_time_interno_a]?.nome || "?"}</span>
           <span style={{ fontWeight:800, color:C.gold, fontSize:15 }}>{j.placar_a}</span>
-          <span style={{ color:C.dim, fontSize:11 }}>x</span>
+          <span style={{ color:C.dim, fontSize:12 }}>x</span>
           <span style={{ fontWeight:800, color:C.gold, fontSize:15 }}>{j.placar_b}</span>
           <span style={{ fontSize:13 }}>{mapaTI[j.id_time_interno_b]?.nome || "?"}</span>
           <span style={{ display:"inline-block", width:12, height:12, borderRadius:"50%", background:mapaTI[j.id_time_interno_b]?.cor||C.dim }} />
-          {!readOnly && <button aria-label={tr("encontro.remover_jogo_aria")} style={{ marginLeft:"auto", background:C.surf2, border:"none", borderRadius:8, color:C.cream, fontFamily:"inherit", fontWeight:700, fontSize:11, padding:"4px 8px", cursor:"pointer" }} onClick={() => removerJogo(j.id_encontro_jogo)}>✕</button>}
+          {!readOnly && <button aria-label={tr("encontro.remover_jogo_aria")} style={{ marginLeft:"auto", background:C.surf2, border:"none", borderRadius:8, color:C.cream, fontFamily:"inherit", fontWeight:700, fontSize:12, padding:"4px 8px", cursor:"pointer" }} onClick={() => removerJogo(j.id_encontro_jogo)}>✕</button>}
         </div>
       ))}
       {jogos.length === 0 && <div style={{ color:C.dim, fontSize:13, marginBottom:8 }}>{tr("encontro.nenhum_jogo")}</div>}
@@ -831,7 +831,7 @@ export function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload
           <Btn onClick={addJogo} disabled={saving}>{tr("encontro.add_jogo_btn")}</Btn>
         </div>
       )}
-      <div style={{ fontSize:12, color:C.dim, marginTop:10 }}>{tr("encontro.total_gols_placares")} <b style={{ color:C.gold }}>{totalPlacares}</b></div>
+      <div style={{ fontSize:13, color:C.dim, marginTop:10 }}>{tr("encontro.total_gols_placares")} <b style={{ color:C.gold }}>{totalPlacares}</b></div>
     </Card>
   );
 }
@@ -974,23 +974,23 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving} readOnly={readOnly}/>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
         <thead><tr style={{ background:C.surf2 }}>
-          {[[tr("comum.jogador"),null],[tr("encontro.col_time_interno"),null],[tr("comum.gols"),null],[tr("comum.assist_curta"),null],[tr("encontro.col_g_contra"),tr("jogos.col_gc_title")],["🟨",tr("jogos.col_amarelo_title")],["🟥",tr("jogos.col_vermelho_title")],["",null]].map(([h,tit],hi) => <th key={hi} title={tit || undefined} style={{ padding:"7px 8px", textAlign:"left", fontSize:11, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
+          {[[tr("comum.jogador"),null],[tr("encontro.col_time_interno"),null],[tr("comum.gols"),null],[tr("comum.assist_curta"),null],[tr("encontro.col_g_contra"),tr("jogos.col_gc_title")],["🟨",tr("jogos.col_amarelo_title")],["🟥",tr("jogos.col_vermelho_title")],["",null]].map(([h,tit],hi) => <th key={hi} title={tit || undefined} style={{ padding:"7px 8px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
         </tr></thead>
         <tbody>
           {(parts||[]).map(p => (
             <tr key={p.id_encontro_part} style={{ borderBottom:`1px solid ${C.border}` }}>
               <td className="td-titulo" style={{ padding:"6px 8px", fontWeight:700, whiteSpace:"nowrap" }}>{p.jogador?.apelido || p.jogador?.nome || "?"}</td>
               <td data-label={tr("encontro.col_time_interno")} style={{ padding:"6px 8px" }}>
-                <select disabled={readOnly} value={p.id_time_interno||""} aria-label={tr("encontro.time_interno_de_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} onChange={e => atualizarCampo(p, "id_time_interno", e.target.value)} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:12 }}>
+                <select disabled={readOnly} value={p.id_time_interno||""} aria-label={tr("encontro.time_interno_de_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} onChange={e => atualizarCampo(p, "id_time_interno", e.target.value)} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:13 }}>
                   <option value="">—</option>{timesInternos.map(ti => <option key={ti.id_time_interno} value={ti.id_time_interno}>{ti.nome}</option>)}
                 </select>
               </td>
               {["gols","assistencias","gols_contra","cartao_amarelo","cartao_vermelho"].map(campo => (
                 <td key={campo} data-label={{ gols: tr("comum.gols"), assistencias: tr("comum.assist_curta"), gols_contra: tr("encontro.col_g_contra"), cartao_amarelo: "🟨", cartao_vermelho: "🟥" }[campo] || campo} style={{ padding:"6px 8px" }}>
-                  <input disabled={readOnly} type="number" min="0" defaultValue={p[campo]||0} aria-label={tr("encontro.campo_de_aria", { campo: { gols: tr("comum.gols"), assistencias: tr("comum.assistencias"), gols_contra: tr("jogos.col_gc_title"), cartao_amarelo: tr("jogos.col_amarelo_title"), cartao_vermelho: tr("jogos.col_vermelho_title") }[campo] || campo, nome: p.jogador?.apelido || p.jogador?.nome || "" })} onBlur={e => atualizarCampo(p, campo, e.target.value)} style={{ width:46, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:12 }} />
+                  <input disabled={readOnly} type="number" min="0" defaultValue={p[campo]||0} aria-label={tr("encontro.campo_de_aria", { campo: { gols: tr("comum.gols"), assistencias: tr("comum.assistencias"), gols_contra: tr("jogos.col_gc_title"), cartao_amarelo: tr("jogos.col_amarelo_title"), cartao_vermelho: tr("jogos.col_vermelho_title") }[campo] || campo, nome: p.jogador?.apelido || p.jogador?.nome || "" })} onBlur={e => atualizarCampo(p, campo, e.target.value)} style={{ width:46, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:13 }} />
                 </td>
               ))}
-              <td className="td-acoes" style={{ padding:"6px 8px" }}>{!readOnly && <button aria-label={tr("encontro.remover_presenca_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} style={{ background:C.surf2, border:"none", borderRadius:8, color:C.cream, fontFamily:"inherit", fontWeight:700, fontSize:11, padding:"3px 7px", cursor:"pointer" }} onClick={() => removerPresenca(p.id_encontro_part)}>✕</button>}</td>
+              <td className="td-acoes" style={{ padding:"6px 8px" }}>{!readOnly && <button aria-label={tr("encontro.remover_presenca_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} style={{ background:C.surf2, border:"none", borderRadius:8, color:C.cream, fontFamily:"inherit", fontWeight:700, fontSize:12, padding:"3px 7px", cursor:"pointer" }} onClick={() => removerPresenca(p.id_encontro_part)}>✕</button>}</td>
             </tr>
           ))}
           {(parts||[]).length === 0 && <tr><td className="td-vazio" colSpan={8} style={{ padding:"14px 8px", textAlign:"center", color:C.dim, fontSize:13 }}>{tr("encontro.ninguem_registrado")}</td></tr>}
@@ -1007,25 +1007,25 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
           <Btn variant="secondary" onClick={trazerConfirmados} disabled={saving}>{tr("comum.trazer_confirmados")}</Btn>
         </div>
       )}
-      <div style={{ fontSize:12, color:C.dim, marginTop:6 }}>{tr("encontro.presenca_nota")}</div>
+      <div style={{ fontSize:13, color:C.dim, marginTop:6 }}>{tr("encontro.presenca_nota")}</div>
 
       {/* Validações */}
       <div style={{ marginTop:16, display:"flex", flexDirection:"column", gap:8 }}>
-        <div style={{ fontSize:12, color:C.dim }}>
+        <div style={{ fontSize:13, color:C.dim }}>
           {tr("encontro.totais_linha")} <b style={{ color:C.gold }}>{totais.totalPlacares}</b> · {tr("encontro.totais_jogadores")} <b style={{ color:C.gold }}>{totais.totalGolsJog}</b> {tr("encontro.totais_gols")} <b style={{ color:C.gold }}>{totais.totalGolsContra}</b> {tr(totais.totalGolsContra === 1 ? "encontro.totais_gol_contra_sing" : "encontro.totais_gol_contra_plur")} <b style={{ color:C.gold }}>{totais.totalGolsJog + totais.totalGolsContra}</b> · {tr("encontro.totais_assist")} <b style={{ color:C.gold }}>{totais.totalAssist}</b>
         </div>
         {totais.assistExcede && (
-          <div style={{ background:C.loss+"18", border:`1px solid ${C.loss}`, borderRadius:7, padding:"10px 12px", fontSize:12, color:"#ff8a87" }}>
+          <div style={{ background:C.loss+"18", border:`1px solid ${C.loss}`, borderRadius:7, padding:"10px 12px", fontSize:13, color:"#ff8a87" }}>
             {tr("encontro.assist_excede_aviso", { assist: totais.totalAssist, gols: totais.totalGolsJog })}
           </div>
         )}
         {!totais.somaConfere && !totais.assistExcede && (
-          <div style={{ background:C.gold+"18", border:`1px solid ${C.gold}`, borderRadius:7, padding:"10px 12px", fontSize:12, color:C.gold }}>
+          <div style={{ background:C.gold+"18", border:`1px solid ${C.gold}`, borderRadius:7, padding:"10px 12px", fontSize:13, color:C.gold }}>
             {tr("encontro.soma_nao_fecha_aviso", { placares: totais.totalPlacares, soma: totais.totalGolsJog + totais.totalGolsContra })}
           </div>
         )}
         {totais.somaConfere && !totais.assistExcede && (
-          <div style={{ background:C.win+"18", border:`1px solid ${C.win}`, borderRadius:7, padding:"10px 12px", fontSize:12, color:C.win }}>{tr("encontro.conta_fecha")}</div>
+          <div style={{ background:C.win+"18", border:`1px solid ${C.win}`, borderRadius:7, padding:"10px 12px", fontSize:13, color:C.win }}>{tr("encontro.conta_fecha")}</div>
         )}
         {!readOnly && (
           <div><Btn onClick={salvarConferencia} disabled={salvandoStatus || totais.assistExcede}>{salvandoStatus ? tr("comum.salvando") : tr("encontro.salvar_conferencia")}</Btn></div>
