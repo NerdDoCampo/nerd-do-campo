@@ -1,6 +1,6 @@
 {
   "name": "nerd-do-campo",
-  "version": "1.113.0",
+  "version": "1.114.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -29,16 +29,16 @@
   "jest": {
     "coverageThreshold": {
       "global": {
-        "statements": 91,
-        "branches": 82,
-        "functions": 90,
-        "lines": 93
+        "statements": 92,
+        "branches": 83,
+        "functions": 91,
+        "lines": 94
       },
       "./src/admin/configuracao.jsx": {
-        "statements": 87,
-        "branches": 83,
-        "functions": 80,
-        "lines": 89
+        "statements": 89,
+        "branches": 84,
+        "functions": 84,
+        "lines": 90
       },
       "./src/Confirmar.jsx": {
         "statements": 88,
@@ -71,16 +71,70 @@
         "lines": 87
       },
       "./src/admin/acompanhar.jsx": {
-        "statements": 68,
-        "branches": 50,
-        "functions": 58,
-        "lines": 74
+        "statements": 73,
+        "branches": 55,
+        "functions": 63,
+        "lines": 81
       },
       "./src/modalAcessivel.js": {
         "statements": 88,
         "branches": 85,
         "functions": 95,
         "lines": 86
+      },
+      "./src/entrada.js": {
+        "statements": 95,
+        "branches": 90,
+        "functions": 95,
+        "lines": 95
+      },
+      "./src/modalBase.jsx": {
+        "statements": 90,
+        "branches": 85,
+        "functions": 95,
+        "lines": 95
+      },
+      "./src/Super.jsx": {
+        "statements": 95,
+        "branches": 85,
+        "functions": 94,
+        "lines": 96
+      },
+      "./src/App.jsx": {
+        "statements": 92,
+        "branches": 83,
+        "functions": 96,
+        "lines": 94
+      },
+      "./src/admin/cadastros.jsx": {
+        "statements": 86,
+        "branches": 81,
+        "functions": 80,
+        "lines": 88
+      },
+      "./src/admin/jogos.jsx": {
+        "statements": 90,
+        "branches": 77,
+        "functions": 88,
+        "lines": 93
+      },
+      "./src/admin/compartilhado.jsx": {
+        "statements": 94,
+        "branches": 90,
+        "functions": 94,
+        "lines": 96
+      },
+      "./src/contato.jsx": {
+        "statements": 92,
+        "branches": 87,
+        "functions": 81,
+        "lines": 99
+      },
+      "./src/i18n.js": {
+        "statements": 83,
+        "branches": 76,
+        "functions": 84,
+        "lines": 94
       }
     }
   },

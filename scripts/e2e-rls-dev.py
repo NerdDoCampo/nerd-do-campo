@@ -4,12 +4,18 @@ cruzamento M1): prova comportamento anon/authenticated/demo via
 REST (PostgREST) + Auth (GoTrue) de verdade -- nao e Jest mockado nem
 ensaio SQL com stubs.
 
-Cenarios: leitura publica anon (catalogo, view publica, time so
-publico/ativo), escrita anon barrada, tabela privada invisivel p/
-anon, admin le/escreve no proprio time (insert + delete de limpeza),
-isolamento entre times (insert/patch/leitura financeira do outro
-time barrados ou vazios) e demo somente leitura (le, nao escreve,
-RPC de contato recusada).
+Cenarios: leitura publica anon (catalogo, view publica COM conteudo,
+time so publico/ativo), escrita anon barrada, tabela privada
+invisivel p/ anon, token invalido de confirmar/craque recusado sem
+vazar dado, admin le/escreve no proprio time (insert + delete de
+limpeza, com faxina por nome no inicio), isolamento entre times
+(insert/patch/delete/leitura e ESCRITA financeira via RPC
+transacional no outro time barrados), RPC de leitura do proprio
+time (time_admin) e de outro time negada, Edge contato-email sem
+opt-in recusada sem enviar, e demo somente leitura (le, nao escreve,
+RPC de contato recusada). v1.114 (auditoria v1.112 cruzamento M2):
+cenarios menos rasos -- RPC/token/Edge/delete/financeiro de verdade,
+nao so status 200 com lista qualquer.
 
 Uso (somente DEV; o script recusa o ref de producao):
   E2E_SUPABASE_URL=https://<ref-dev>.supabase.co \
@@ -134,9 +140,13 @@ def rodar(cliente, cfg):
               st == 200 and isinstance(dados, list) and len(dados) > 0,
               f"status={st}")
     st, dados = cliente.chamar(
-        "GET", "/rest/v1/vw_estatisticas_jogadores?select=id_jogador&limit=1")
-    registrar("anon_le_view_publica", st == 200 and isinstance(dados, list),
-              f"status={st}")
+        "GET", "/rest/v1/vw_estatisticas_jogadores"
+               "?select=id_jogador,id_time,jogador&limit=5")
+    registrar("anon_le_view_publica_com_conteudo",
+              st == 200 and isinstance(dados, list) and len(dados) > 0
+              and all(l.get("id_jogador") and l.get("id_time")
+                      for l in dados),
+              f"status={st} linhas={len(dados) if isinstance(dados, list) else '-'}")
     st, dados = cliente.chamar(
         "GET", "/rest/v1/time?select=id_time,publico,status&limit=200")
     registrar("anon_time_so_publico_ativo",
@@ -159,6 +169,20 @@ def rodar(cliente, cfg):
         {"nome": "E2E ANON NAO DEVE"}, prefer="return=representation")
     registrar("anon_nao_altera_time", _barrado(st, dados), f"status={st}")
 
+    # --- token invalido: confirmar/craque nao vazam nem aceitam -----
+    for nome, rpc in (("anon_token_confirmar_invalido_recusado",
+                       "confirmacao_dados"),
+                      ("anon_token_craque_invalido_recusado",
+                       "craque_dados")):
+        st, dados = cliente.chamar(
+            "POST", f"/rest/v1/rpc/{rpc}",
+            {"p_token": "e2e-token-invalido-000000000000"})
+        # RPC devolve {erro: ...} (200) ou barra (4xx); nunca dado do link
+        registrar(nome,
+                  (st >= 400) or (isinstance(dados, dict)
+                                  and bool(dados.get("erro"))),
+                  f"status={st}")
+
     # --- authenticated: proprio time x outro time -------------------
     token, uid = cliente.login(cfg["email"], cfg["password"])
     registrar("auth_login_conta_teste", token is not None)
@@ -167,7 +191,11 @@ def rodar(cliente, cfg):
                      "auth_escreve_e_apaga_no_proprio_time",
                      "auth_nao_insere_em_outro_time",
                      "auth_nao_altera_outro_time",
-                     "auth_nao_le_financeiro_outro_time"):
+                     "auth_nao_apaga_jogador_outro_time",
+                     "auth_nao_le_financeiro_outro_time",
+                     "auth_rpc_financeira_outro_time_barrada",
+                     "auth_rpc_time_admin_proprio_e_outro_negado",
+                     "auth_edge_contato_sem_optin_recusada"):
             registrar(nome, False, "sem login")
     else:
         st, dados = cliente.chamar(
@@ -177,6 +205,13 @@ def rodar(cliente, cfg):
                   st == 200 and isinstance(dados, list) and len(dados) > 0
                   and all(l.get("user_id") == uid for l in dados),
                   f"status={st}")
+        # faxina de rodada anterior que morreu no meio (delete falhou):
+        # apaga por nome no proprio time antes de criar de novo
+        cliente.chamar(
+            "DELETE", f"/rest/v1/jogador?id_time=eq.{id_time}"
+                      "&nome=eq.E2E%20RLS%20TEMPORARIO%20APAGAR",
+            token = token,
+            prefer="return=representation")
         st, dados = cliente.chamar(
             "POST", "/rest/v1/jogador",
             {"nome": "E2E RLS TEMPORARIO APAGAR", "id_time": id_time},
@@ -212,6 +247,66 @@ def rodar(cliente, cfg):
                    f"&id_time=eq.{id_outro}&limit=1", token=token)
         registrar("auth_nao_le_financeiro_outro_time",
                   st in (401, 403) or dados == [], f"status={st}")
+        # delete em outro time: pega um jogador de la (leitura publica
+        # pode expor id) e tenta apagar -- tem que barrar/vazio
+        st_pub, pub = cliente.chamar(
+            "GET", "/rest/v1/vw_estatisticas_jogadores"
+                   f"?select=id_jogador&id_time=eq.{id_outro}&limit=1")
+        id_jog_outro = pub[0].get("id_jogador") if st_pub == 200 \
+            and isinstance(pub, list) and pub else None
+        if id_jog_outro is None:
+            registrar("auth_nao_apaga_jogador_outro_time", False,
+                      "sem jogador publico no outro time p/ provar")
+        else:
+            st, dados = cliente.chamar(
+                "DELETE", f"/rest/v1/jogador?id_jogador=eq.{id_jog_outro}",
+                token = token,
+                prefer="return=representation")
+            registrar("auth_nao_apaga_jogador_outro_time",
+                      _barrado(st, dados), f"status={st}")
+        # RPC transacional financeira no outro time: barrada e nada
+        # gravado (jogador 0/inexistente + time alheio = sem permissao)
+        st, dados = cliente.chamar(
+            "POST", "/rest/v1/rpc/salvar_mensalidade_caixa",
+            {"p_id_time": id_outro, "p_id_jogador": 0, "p_mes": 1,
+             "p_ano": 2099, "p_status": "pago", "p_valor_esperado": 1,
+             "p_valor_pago": 1, "p_data_pagamento": "2099-01-01",
+             "p_observacoes": "E2E NAO DEVE GRAVAR",
+             "p_nome_jogador": "E2E", "p_registrado_por": "e2e"},
+            token = token,
+            prefer="return=representation")
+        registrar("auth_rpc_financeira_outro_time_barrada", st >= 400,
+                  f"status={st}")
+        # RPC de leitura: proprio time responde, outro time nao vaza
+        st_prop, dados_prop = cliente.chamar(
+            "POST", "/rest/v1/rpc/time_admin", {"p_id_time": id_time},
+            token = token,
+            prefer="return=representation")
+        st_out, dados_out = cliente.chamar(
+            "POST", "/rest/v1/rpc/time_admin", {"p_id_time": id_outro},
+            token = token,
+            prefer="return=representation")
+        proprio_ok = st_prop == 200 and isinstance(dados_prop, dict) \
+            and dados_prop.get("id_time") == id_time
+        outro_negado = st_out >= 400 or not dados_out or (
+            isinstance(dados_out, dict)
+            and dados_out.get("id_time") != id_outro)
+        registrar("auth_rpc_time_admin_proprio_e_outro_negado",
+                  proprio_ok and outro_negado,
+                  f"proprio={st_prop} outro={st_out}")
+        # Edge contato-email: destino sem opt-in (outro time do E2E nao
+        # tem aceite ligado) recusa sem enviar e-mail nenhum
+        st, dados = cliente.chamar(
+            "POST", "/functions/v1/contato-email",
+            {"id_time": id_outro,
+             "mensagem": "E2E: contato sem opt-in nao deve enviar.",
+             "idempotencia": "e2e-sem-optin-000000000001"},
+            token = token,
+            prefer="return=representation")
+        registrar("auth_edge_contato_sem_optin_recusada",
+                  st >= 400 and not (isinstance(dados, dict)
+                                     and dados.get("ok") is True),
+                  f"status={st}")
 
     # --- demo: somente leitura --------------------------------------
     token_demo, _ = cliente.login(cfg["demo_email"], cfg["demo_password"])

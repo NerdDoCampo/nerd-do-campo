@@ -1,0 +1,194 @@
+// v1.114 (auditoria v1.112 telas M-T1+M-T7): Modal/Toast/Spinner/
+// useConfirm/useToast UNICOS p/ Admin e Super. Antes cada copia
+// corrigia separado (guarda de descarte existia 2x). Paleta, textos
+// e Btn/Card entram por parametro: Admin passa i18n, Super passa pt
+// fixo (fora do i18n por decisao do dono). Logica mora so aqui.
+import React, { useState, useEffect, useRef } from "react";
+import { useModalAcessivel } from "./modalAcessivel";
+
+export function SpinnerBase({ paleta, rotulo, alinharCentro = false }) {
+  return (
+    <div role="status" aria-label={rotulo} style={{ display: "flex", justifyContent: "center", alignItems: alinharCentro ? "center" : undefined, padding: 60 }}>
+      <div style={{ width: 36, height: 36, border: `3px solid ${paleta.border}`, borderTop: `3px solid ${paleta.gold}`, borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+    </div>
+  );
+}
+
+export function ToastBase({ msg, type, onClose, paleta, fecharRotulo, paisagemBaixa = false }) {
+  if (!msg) return null;
+  const cor = type === "error" ? paleta.loss : paleta.win;
+  return (
+    <div role={type === "error" ? "alert" : "status"} aria-live={type === "error" ? "assertive" : "polite"} className="ndc-toast"
+      style={{ position: "fixed", bottom: "calc(24px + env(safe-area-inset-bottom))", right: 16, left: 16, margin: "0 0 0 auto", maxWidth: 480, width: "fit-content",
+        background: paleta.surf2, border: `1px solid ${cor}`, borderRadius: 10, padding: "12px 16px", color: cor,
+        fontWeight: 700, fontSize: 14, zIndex: 9999, boxShadow: "0 4px 20px #00000088",
+        display: "flex", alignItems: "center", gap: 12 }}>
+      <style>{paisagemBaixa
+        ? `@media (max-width:768px), (max-height:600px) and (orientation:landscape){.ndc-toast{bottom:calc(88px + env(safe-area-inset-bottom)) !important;}}`
+        : `@media (max-width:768px){.ndc-toast{bottom:calc(88px + env(safe-area-inset-bottom)) !important;}}`}</style>
+      <span>{type === "error" ? "❌" : "✅"} {msg}</span>
+      {onClose && (
+        <button onClick={onClose} aria-label={fecharRotulo}
+          style={{ background: "none", border: "none", color: paleta.dim, fontSize: 16, cursor: "pointer", padding: 4, lineHeight: 1, flexShrink: 0, minWidth: 44, minHeight: 44 }}>
+          ✕
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function useToastBase() {
+  const [toast, setToast] = useState(null);
+  const timerRef = useRef(null);
+  const close = () => { if (timerRef.current) clearTimeout(timerRef.current); setToast(null); };
+  const show = (msg, type = "success") => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setToast({ msg, type });
+    // Erros ficam mais tempo; mensagens longas ganham tempo proporcional à leitura.
+    const base = type === "error" ? 7000 : 4000;
+    const leitura = String(msg || "").length * 60;
+    const dur = Math.min(base + leitura, type === "error" ? 16000 : 9000);
+    timerRef.current = setTimeout(() => setToast(null), dur);
+  };
+  return { toast, show, close };
+}
+
+// Valor comparavel de um campo da guarda (switch/checkbox/radio/texto).
+function valorCampo(el) {
+  if (el.getAttribute && el.getAttribute("role") === "switch") return String(el.getAttribute("aria-checked"));
+  if (el.type === "checkbox" || el.type === "radio") return String(el.checked);
+  return String(el.value ?? "");
+}
+function ehCampoGuarda(el) {
+  return el && el.type !== "search" && !(el.dataset && el.dataset.semGuarda);
+}
+
+export function ModalBase({ title, children, onClose, size = "md", bloqueado = false, paleta, textos, Btn, Card }) {
+  const ref = useRef(null);
+  const titleId = React.useId();
+  const larguras = { sm: 420, md: 560, lg: 760 };
+  // v1.77: fechar não perde alteração em silêncio. bloqueado (salvando)
+  // nem fecha. v1.114 (M-T1): foto VIVA por elemento (WeakMap, chave
+  // estavel sem posicao/nome): campo que nasce depois da foto (condicional
+  // "controlar venda" revela valor/meta, async) registra o valor de
+  // nascimento via MutationObserver; editar esse campo tambem marca
+  // pendencia. Campo tardio pre-preenchido e intacto nao alarma (v1.112).
+  const fotoRef = useRef(null); // WeakMap elemento -> valor inicial
+  const mexeuRef = useRef(false);
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  const campos = () => [...(ref.current?.querySelectorAll("input, select, textarea, [role=\"switch\"]") || [])].filter(ehCampoGuarda);
+  const registrarNovos = () => {
+    if (!fotoRef.current) fotoRef.current = new WeakMap();
+    campos().forEach((el) => { if (!fotoRef.current.has(el)) fotoRef.current.set(el, valorCampo(el)); });
+  };
+  const mudouDesdeFoto = () => {
+    if (!fotoRef.current) return false;
+    // Campo ainda sem registro (nasceu e foi editado antes do observer
+    // rodar) conta como pendencia se houve interacao: nao da p/ provar
+    // que esta intacto, e fechar descartaria digitacao em silencio.
+    return campos().some((el) => !fotoRef.current.has(el) || fotoRef.current.get(el) !== valorCampo(el));
+  };
+  useEffect(() => {
+    registrarNovos();
+    if (typeof MutationObserver === "undefined" || !ref.current) return undefined;
+    const obs = new MutationObserver(() => registrarNovos());
+    obs.observe(ref.current, { childList: true, subtree: true });
+    return () => obs.disconnect();
+  }, []);
+  // v1.112 (B-T5): Enter num campo submete pelo botao primario do
+  // modal (nunca danger/secundario, nunca em textarea/select).
+  const enterSubmete = (e) => {
+    if (e.key !== "Enter" || bloqueado || confirmarDescarte) return;
+    const alvo = e.target;
+    if (!alvo || alvo.tagName !== "INPUT" || ["checkbox", "radio", "file", "search"].includes(alvo.type)) return;
+    const botoes = [...(ref.current?.querySelectorAll('button[data-variant="primary"]:not([disabled])') || [])];
+    if (!botoes.length) return;
+    e.preventDefault();
+    botoes[botoes.length - 1].click();
+  };
+  const tentarFechar = () => {
+    if (bloqueado) return;
+    if (mexeuRef.current && mudouDesdeFoto()) {
+      setConfirmarDescarte(true);
+      return;
+    }
+    onClose();
+  };
+  // v1.69: foco inicial, armadilha de Tab, Escape e devolução de foco.
+  useModalAcessivel(ref, tentarFechar);
+
+  return (
+    <div onClick={(e) => { if (e.target === e.currentTarget) tentarFechar(); }} className="ndc-modal-overlay"
+      style={{ position: "fixed", inset: 0, background: "#00000088", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 500, padding: 24 }}>
+      <style>{`
+        @media(max-width:768px){
+          .ndc-modal-card{ max-width:92vw !important; width:100% !important; max-height:90dvh !important; }
+          .ndc-modal-overlay{ padding:12px !important; }
+          .ndc-modal-fechar{min-width:44px; min-height:44px;}
+        }
+      `}</style>
+      <Card className="ndc-modal-card" style={{ width: "100%", maxWidth: larguras[size] || 560, maxHeight: "90vh", overflowY: "auto" }}>
+        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline: "none" }} className="ndc-modal-card-inner"
+          onFocusCapture={() => registrarNovos()}
+          onClickCapture={(e) => { if (e.target.closest?.('[role="switch"]') || (e.target.type === "checkbox" || e.target.type === "radio")) mexeuRef.current = true; }}
+          onKeyDownCapture={enterSubmete}
+          onInputCapture={() => { mexeuRef.current = true; }}
+          onChangeCapture={() => { mexeuRef.current = true; }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: `1px solid ${paleta.border}` }}>
+            <span id={titleId} style={{ fontWeight: 700, fontSize: 16, textTransform: "uppercase", letterSpacing: "0.06em", color: paleta.cream }}>{title}</span>
+            <button className="ndc-modal-fechar" onClick={tentarFechar} disabled={bloqueado} aria-label={textos.fechar} style={{ background: "none", border: "none", color: paleta.dim, fontSize: 20, cursor: bloqueado ? "not-allowed" : "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
+          </div>
+          <div style={{ padding: 20 }}>
+            {confirmarDescarte && (
+              <div role="alert" style={{ background: "#E5393522", border: "1px solid #E5393555", borderRadius: 8, padding: "12px 16px", marginBottom: 16 }}>
+                <div style={{ color: "#FF9E94", fontWeight: 700, marginBottom: 10 }}>⚠️ {textos.descartarTitulo}</div>
+                <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                  <Btn variant="secondary" onClick={() => setConfirmarDescarte(false)}>{textos.continuarEditando}</Btn>
+                  <Btn variant="danger" onClick={() => { setConfirmarDescarte(false); onClose(); }}>{textos.descartar}</Btn>
+                </div>
+              </div>
+            )}
+            {children}
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+// ── Confirmação estilizada: substitui o window.confirm() nativo ──
+// Modal/Btn/paleta/textos do chamador (Admin i18n x Super pt fixo).
+export function useConfirmBase({ Modal, Btn, paleta, textos }) {
+  const [estado, setEstado] = useState(null); // { msg, resolve, titulo?, perigoso?, textoOk? }
+  const estadoRef = useRef(null);
+  // v1.77: segunda confirmação resolve a anterior com false — nenhuma
+  // Promise fica pendurada esperando um diálogo que já foi trocado.
+  const confirmar = (msg, opts = {}) => new Promise((resolve) => {
+    estadoRef.current?.resolve(false);
+    const novo = { msg, resolve, ...opts };
+    estadoRef.current = novo;
+    setEstado(novo);
+  });
+  const responder = (ok) => {
+    const e = estadoRef.current;
+    estadoRef.current = null;
+    setEstado(null);
+    e?.resolve(ok);
+  };
+  useEffect(() => () => { estadoRef.current?.resolve(false); estadoRef.current = null; }, []);
+  const dialogo = estado ? (
+    <Modal title={estado.titulo || textos.titulo} onClose={() => responder(false)} size="sm">
+      <div style={{ fontSize: 14, color: paleta.cream, whiteSpace: "pre-line", marginBottom: 20, lineHeight: 1.5 }}>
+        {estado.msg}
+      </div>
+      <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+        <Btn variant="secondary" onClick={() => responder(false)}>{textos.cancelar}</Btn>
+        <Btn variant={estado.perigoso ? "danger" : "primary"} onClick={() => responder(true)}>
+          {estado.textoOk || textos.confirmar}
+        </Btn>
+      </div>
+    </Modal>
+  ) : null;
+  return { confirmar, dialogo };
+}

@@ -28,7 +28,8 @@ def transporte_saudavel(metodo, url, cabecalhos, corpo):
     if "tipo_time" in url:
         return 200, json.dumps([{"id_tipo_time": 2}])
     if "vw_estatisticas_jogadores" in url:
-        return 200, json.dumps([{"id_jogador": 1}])
+        return 200, json.dumps([{"id_jogador": 1, "id_time": 60,
+                                 "jogador": "Ze"}])
     if metodo == "GET" and "/rest/v1/time?" in url and "limit=200" in url:
         return 200, json.dumps([{"id_time": 10, "publico": True,
                                  "status": "Ativo"}])
@@ -42,18 +43,36 @@ def transporte_saudavel(metodo, url, cabecalhos, corpo):
         if token == "Bearer tok-uid-1" and dados.get("id_time") == 59:
             return 201, json.dumps([{"id_jogador": 999}])
         return 403, json.dumps({"code": "42501"})
-    if metodo == "DELETE" and "jogador" in url:
+    if metodo == "DELETE" and "id_jogador=eq.999" in url:
         return 200, json.dumps([{"id_jogador": 999}])
+    if metodo == "DELETE" and "jogador" in url:
+        return 200, "[]"
     if metodo == "GET" and "jogador?id_jogador=eq.999" in url:
         return 200, "[]"
     if metodo == "PATCH" and "/rest/v1/time" in url:
         return 200, "[]"
-    if "mensalidade" in url:
+    if "rpc/salvar_mensalidade_caixa" in url:
+        return 403, json.dumps({"code": "42501"})
+    if "/rest/v1/mensalidade" in url:
         return 200, "[]"
     if metodo == "GET" and "/rest/v1/time?" in url:
         return 200, json.dumps([{"id_time": 59, "nome": "[DEMO] X"}])
     if "rpc/definir_contato_admin" in url:
         return 403, json.dumps({"code": "42501"})
+    if "rpc/confirmacao_dados" in url or "rpc/craque_dados" in url:
+        return 200, json.dumps({"erro": "link_invalido"})
+    if "rpc/salvar_mensalidade_caixa" in url:
+        return 403, json.dumps({"code": "42501"})
+    if "rpc/time_admin" in url:
+        if dados.get("p_id_time") == 59:
+            return 200, json.dumps({"id_time": 59, "nome": "Teste"})
+        return 200, "null"
+    if "/functions/v1/contato-email" in url:
+        return 403, json.dumps({"ok": False, "erro": "sem_optin"})
+    if metodo == "DELETE" and "jogador" in url:
+        return 200, "[]"
+    if metodo == "GET" and "jogador?id_jogador" in url:
+        return 200, "[]"
     return 500, "{}"
 
 
@@ -64,7 +83,7 @@ class E2ETest(unittest.TestCase):
         resultados = e2e.rodar(cliente, CFG)
         falhas = [n for n, ok, _ in resultados if ok is not True]
         self.assertEqual(falhas, [])
-        self.assertGreaterEqual(len(resultados), 15)
+        self.assertGreaterEqual(len(resultados), 23)
 
     def test_rls_aberta_falha(self):
         # Se anon conseguir inserir, o cenario tem que FAIL (nao PASS).
@@ -76,6 +95,19 @@ class E2ETest(unittest.TestCase):
         cliente = e2e.Cliente(CFG["url"], CFG["anon"], aberto)
         resultados = dict((n, ok) for n, ok, _ in e2e.rodar(cliente, CFG))
         self.assertFalse(resultados["anon_nao_insere_jogador"])
+
+    def test_token_invalido_vazando_e_edge_aberta_falham(self):
+        def vazando(metodo, url, cabecalhos, corpo):
+            if "rpc/confirmacao_dados" in url:
+                return 200, json.dumps({"id_time": 59, "jogadores": []})
+            if "/functions/v1/contato-email" in url:
+                return 200, json.dumps({"ok": True})
+            return transporte_saudavel(metodo, url, cabecalhos, corpo)
+        cliente = e2e.Cliente(CFG["url"], CFG["anon"], vazando)
+        resultados = dict((n, ok) for n, ok, _ in e2e.rodar(cliente, CFG))
+        self.assertFalse(resultados["anon_token_confirmar_invalido_recusado"])
+        self.assertTrue(resultados["anon_token_craque_invalido_recusado"])
+        self.assertFalse(resultados["auth_edge_contato_sem_optin_recusada"])
 
     def test_producao_recusada_e_config_faltando(self):
         env = {"E2E_SUPABASE_URL":

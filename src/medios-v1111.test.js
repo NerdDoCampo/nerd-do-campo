@@ -126,10 +126,12 @@ describe("guarda fora do caminho principal (v1.111)", () => {
     const cfg = ler("src/admin/configuracao.jsx");
     const trecho = cfg.slice(cfg.indexOf("function aplicarSubtipo"), cfg.indexOf("function aplicarSubtipo") + 300);
     expect(trecho).toContain("setDirty(true)");
+    // v1.114: guarda unica em modalBase (Admin e Super importam)
     for (const arq of ["src/admin/compartilhado.jsx", "src/Super.jsx"]) {
-      expect(ler(arq)).toContain('[role=\\"switch\\"]');
-      expect(ler(arq)).toContain("aria-checked");
+      expect(ler(arq)).toContain("modalBase");
     }
+    expect(ler("src/modalBase.jsx")).toContain('[role=\\"switch\\"]');
+    expect(ler("src/modalBase.jsx")).toContain("aria-checked");
     for (const dic of [PT, EN, ES]) expect(dic["jogos.sair_sem_salvar"]).toBeTruthy();
   });
 });

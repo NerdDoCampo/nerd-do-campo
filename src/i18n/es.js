@@ -2041,6 +2041,8 @@ export default {
     "contato.erro_consulta": "No pude verificar si este equipo acepta contacto ahora.",
     "contato.tentar_de_novo": "Intentar de nuevo",
     "contato.nao_salvo": "Cambio de contacto aún no guardado: tocá Guardar contacto para que valga.",
+    "contato.erro_leitura": "No pude cargar tu aceptación de contacto ahora. Sigue como estaba en el sistema: si aceptás contacto y querés desactivarlo, intentá de nuevo hasta que cargue esta sección.",
+    "contato.desligar_sem_leitura": "Desactivar mi aceptación ahora",
     "contato.sair_sem_salvar": "Cambiaste el contacto de otros admins y aún no guardaste. Salir ahora descarta el cambio y sigue el canal anterior. ¿Salir igual?",
     "config.sair_sem_salvar": "Cambiaste la configuración del equipo y aún no guardaste. Salir ahora descarta los cambios. ¿Salir igual?",
     "jogos.sair_sem_salvar": "Empezaste a cargar un partido y aún no guardaste. Salir ahora descarta lo que escribiste. ¿Salir igual?",

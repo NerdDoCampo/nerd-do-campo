@@ -2048,6 +2048,8 @@ export default {
     "contato.erro_consulta": "Não consegui verificar se este time aceita contato agora.",
     "contato.tentar_de_novo": "Tentar de novo",
     "contato.nao_salvo": "Alteração de contato ainda não salva: toque em Salvar contato para valer.",
+    "contato.erro_leitura": "Não consegui carregar seu aceite de contato agora. Ele continua como estava no sistema — se você aceita ser chamado e quer desligar, tente de novo até a seção carregar.",
+    "contato.desligar_sem_leitura": "Desligar meu aceite agora",
     "contato.sair_sem_salvar": "Você alterou o contato de outros admins e ainda não salvou. Sair agora descarta a alteração e vale o canal antigo. Sair mesmo assim?",
     "config.sair_sem_salvar": "Você alterou a configuração do time e ainda não salvou. Sair agora descarta as alterações. Sair mesmo assim?",
     "jogos.sair_sem_salvar": "Você começou a cadastrar uma partida e ainda não salvou. Sair agora descarta o que foi digitado. Sair mesmo assim?",

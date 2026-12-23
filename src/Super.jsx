@@ -1,6 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import React, { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { useModalAcessivel } from "./modalAcessivel";
+import { ModalBase, ToastBase, SpinnerBase, useConfirmBase, useToastBase } from "./modalBase";
 import { montarCsv, planoPaginacao, caminhoPagina, fetchComTimeoutECorpo, criarErroSuper } from "./regras";
 import { urlComParams, aplicarHistorico, abaSuperValida } from "./navegacao";
 
@@ -244,143 +245,26 @@ function Select({ label, children, style:s={}, ...p }) {
     </div>
   );
 }
+// v1.114 (M-T7): implementacao unica em ./modalBase.jsx (Admin x
+// Super); aqui so paleta azul e textos pt fixos (Super fora do i18n).
 function Spinner() {
-  return (
-    <div role="status" aria-label="Carregando" style={{ display:"flex", justifyContent:"center", padding:60 }}>
-      <div style={{ width:36, height:36, border:`3px solid ${C.border}`, borderTop:`3px solid ${C.gold}`, borderRadius:"50%", animation:"spin 0.8s linear infinite" }}/>
-      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-    </div>
-  );
+  return <SpinnerBase paleta={C} rotulo="Carregando" />;
 }
 function Toast({ msg, type, onClose }) {
-  if (!msg) return null;
-  const cor = type==="error"?C.loss:C.win;
-  return (
-    <div role={type==="error"?"alert":"status"} aria-live={type==="error"?"assertive":"polite"} className="ndc-toast"
-      style={{ position:"fixed", bottom:"calc(24px + env(safe-area-inset-bottom))", right:16, left:16, margin:"0 0 0 auto", maxWidth:480, width:"fit-content",
-        background:C.surf2, border:`1px solid ${cor}`, borderRadius:10, padding:"12px 16px", color:cor,
-        fontWeight:700, fontSize:14, zIndex:9999, boxShadow:"0 4px 20px #00000088", display:"flex", alignItems:"center", gap:12 }}>
-      <style>{`@media (max-width:768px){.ndc-toast{bottom:calc(88px + env(safe-area-inset-bottom)) !important;}}`}</style>
-      <span>{type==="error"?"❌":"✅"} {msg}</span>
-      {onClose && (
-        <button onClick={onClose} aria-label="Fechar aviso"
-          style={{ background:"none", border:"none", color:C.dim, fontSize:16, cursor:"pointer", padding:4, lineHeight:1, flexShrink:0, minWidth:44, minHeight:44 }}>✕</button>
-      )}
-    </div>
-  );
+  return <ToastBase msg={msg} type={type} onClose={onClose} paleta={C} fecharRotulo="Fechar aviso" />;
 }
 function Modal({ title, children, onClose, size="md", bloqueado=false }) {
-  const ref = useRef(null);
-  const titleId = useId();
-  const larguras = { sm:420, md:560, lg:760 };
-  // v1.77: fechar com campo alterado pede confirmação; bloqueado não fecha.
-  const fotoRef = useRef(null);
-  const mexeuRef = useRef(false);
-  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
-  // v1.111: switch role=switch entra no snapshot (aria-checked);
-  // antes mexer em permissao e fechar descartava sem perguntar.
-  // v1.112 (B-T6): snapshot por chave estavel do campo; campo que
-  // aparece depois (async/condicional) nao gera descarte falso.
-  const lerCampos = () => Object.fromEntries([...(ref.current?.querySelectorAll("input, select, textarea, [role=\"switch\"]") || [])]
-    .filter(el => el.type !== "search" && !el.dataset.semGuarda)
-    .map((el, i) => [el.name || el.id || el.getAttribute("aria-label") || `campo-${i}`,
-      el.getAttribute("role") === "switch" ? String(el.getAttribute("aria-checked"))
-      : el.type === "checkbox" || el.type === "radio" ? String(el.checked) : String(el.value ?? "")]));
-  const mudouDesdeFoto = () => {
-    if (!fotoRef.current) return false;
-    const agora = lerCampos();
-    if (!Object.keys(fotoRef.current).length) return Object.keys(agora).length > 0;
-    return Object.entries(fotoRef.current).some(([k, v]) => k in agora && agora[k] !== v);
-  };
-  // v1.112 (B-T5): Enter num campo submete pelo botao primario do
-  // modal (nunca danger/secundario, nunca em textarea/select).
-  const enterSubmete = (e) => {
-    if (e.key !== "Enter" || bloqueado || confirmarDescarte) return;
-    const alvo = e.target;
-    if (!alvo || alvo.tagName !== "INPUT" || ["checkbox","radio","file","search"].includes(alvo.type)) return;
-    const botoes = [...(ref.current?.querySelectorAll('button[data-variant="primary"]:not([disabled])') || [])];
-    if (!botoes.length) return;
-    e.preventDefault();
-    botoes[botoes.length - 1].click();
-  };
-  const tentarFechar = () => {
-    if (bloqueado) return;
-    if (mexeuRef.current && mudouDesdeFoto()) {
-      setConfirmarDescarte(true);
-      return;
-    }
-    onClose();
-  };
-  // v1.69: foco inicial, armadilha de Tab, Escape e devolução de foco.
-  useModalAcessivel(ref, tentarFechar);
-
   return (
-    <div onClick={(e) => { if (e.target === e.currentTarget) tentarFechar(); }} className="ndc-modal-overlay"
-      style={{ position:"fixed", inset:0, background:"#00000088", display:"flex", alignItems:"center", justifyContent:"center", zIndex:500, padding:24 }}>
-      <style>{`
-        @media(max-width:768px){
-          .ndc-modal-card{ max-width:92vw !important; width:100% !important; max-height:90dvh !important; }
-          .ndc-modal-overlay{ padding:12px !important; }
-          .ndc-modal-fechar{min-width:44px; min-height:44px;}
-        }
-      `}</style>
-      <Card className="ndc-modal-card" style={{ width:"100%", maxWidth:larguras[size]||560, maxHeight:"90vh", overflowY:"auto" }}>
-        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline:"none" }}
-          onFocusCapture={() => { if (!fotoRef.current) fotoRef.current = lerCampos(); }}
-          onClickCapture={(e) => { if (e.target.closest?.('[role="switch"]') || (e.target.type === "checkbox" || e.target.type === "radio")) mexeuRef.current = true; }}
-          onKeyDownCapture={enterSubmete}
-          onInputCapture={() => { mexeuRef.current = true; }}
-          onChangeCapture={() => { mexeuRef.current = true; }}>
-          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 20px", borderBottom:`1px solid ${C.border}` }}>
-            <span id={titleId} style={{ fontWeight:700, fontSize:16, textTransform:"uppercase", letterSpacing:"0.06em", color:C.cream }}>{title}</span>
-            <button className="ndc-modal-fechar" onClick={tentarFechar} disabled={bloqueado} aria-label="Fechar" style={{ background:"none", border:"none", color:C.dim, fontSize:20, cursor:bloqueado?"not-allowed":"pointer", lineHeight:1, padding:8, margin:-8 }}>✕</button>
-          </div>
-          <div style={{ padding:20 }}>
-            {confirmarDescarte && (
-              <div role="alert" style={{ background:"#E5393522", border:"1px solid #E5393555", borderRadius:8, padding:"12px 16px", marginBottom:16 }}>
-                <div style={{ color:"#FF9E94", fontWeight:700, marginBottom:10 }}>⚠️ Você alterou campos desta janela. Fechar agora descarta as alterações não salvas.</div>
-                <div style={{ display:"flex", gap:10, justifyContent:"flex-end", flexWrap:"wrap" }}>
-                  <Btn variant="secondary" onClick={() => setConfirmarDescarte(false)}>Continuar editando</Btn>
-                  <Btn variant="danger" onClick={() => { setConfirmarDescarte(false); onClose(); }}>Descartar alterações</Btn>
-                </div>
-              </div>
-            )}
-            {children}
-          </div>
-        </div>
-      </Card>
-    </div>
+    <ModalBase title={title} onClose={onClose} size={size} bloqueado={bloqueado} paleta={C} Btn={Btn} Card={Card}
+      textos={{ fechar: "Fechar", descartarTitulo: "Você alterou campos desta janela. Fechar agora descarta as alterações não salvas.", continuarEditando: "Continuar editando", descartar: "Descartar alterações" }}>
+      {children}
+    </ModalBase>
   );
 }
 // ── Confirmação estilizada: substitui o window.confirm() nativo ──
 // Uso: const { confirmar, dialogo } = useConfirm();  →  renderize {dialogo} no JSX
 function useConfirm() {
-  const [estado, setEstado] = useState(null); // { msg, resolve, titulo, perigoso, textoOk }
-  const estadoRef = useRef(null);
-  // v1.77: segunda confirmação resolve a anterior com false.
-  const confirmar = (msg, opts = {}) => new Promise((resolve) => {
-    estadoRef.current?.resolve(false);
-    const novo = { msg, resolve, ...opts };
-    estadoRef.current = novo;
-    setEstado(novo);
-  });
-  const responder = (ok) => {
-    const e = estadoRef.current;
-    estadoRef.current = null;
-    setEstado(null);
-    e?.resolve(ok);
-  };
-  useEffect(() => () => { estadoRef.current?.resolve(false); estadoRef.current = null; }, []);
-  const dialogo = estado ? (
-    <Modal title={estado.titulo || "Confirmar"} onClose={() => responder(false)}>
-      <div style={{ fontSize:14, color:C.cream, whiteSpace:"pre-line", marginBottom:20, lineHeight:1.5 }}>{estado.msg}</div>
-      <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
-        <Btn variant="secondary" onClick={() => responder(false)}>Cancelar</Btn>
-        <Btn variant={estado.perigoso ? "danger" : "primary"} onClick={() => responder(true)}>{estado.textoOk || "Confirmar"}</Btn>
-      </div>
-    </Modal>
-  ) : null;
-  return { confirmar, dialogo };
+  return useConfirmBase({ Modal, Btn, paleta: C, textos: { titulo: "Confirmar", cancelar: "Cancelar", confirmar: "Confirmar" } });
 }
 // ── Copiar com fallback: clipboard falha em contexto não-seguro/iOS antigo ──
 async function copiarTexto(texto) {
@@ -464,19 +348,7 @@ function AvisoErroLeitura() {
     </div>
   );
 }
-function useToast() {
-  const [toast, setToast] = useState(null);
-  const timerRef = useRef(null);
-  const close = () => { if (timerRef.current) clearTimeout(timerRef.current); setToast(null); };
-  const show = (msg, type="success") => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    setToast({msg,type});
-    const base = type === "error" ? 7000 : 4000;
-    const dur = Math.min(base + String(msg||"").length * 60, type === "error" ? 16000 : 9000);
-    timerRef.current = setTimeout(()=>setToast(null), dur);
-  };
-  return { toast, show, close };
-}
+function useToast() { return useToastBase(); }
 
 // ── LOGIN SUPER ───────────────────────────────────────────────
 
@@ -3826,7 +3698,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.113.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.114.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

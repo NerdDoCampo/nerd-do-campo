@@ -111,7 +111,7 @@ export function ModalSolicitarAdmin({ idTime, onClose, show }) {
 export function ContatoAdmins({ idTime, show, onAlterado }) {
   const { t } = useIdioma();
   const uid = idUsuarioLogado();
-  const { data: vinculos, reload } = useQuery(
+  const { data: vinculos, loading: carregandoVinculo, error: erroVinculo, reload } = useQuery(
     () => uid && idTime && !ehDemoLogado()
       ? api.get(`usuario_time?user_id=eq.${uid}&id_time=eq.${idTime}&select=role,telefone,aceita_contato,canal_contato&limit=1`)
       : Promise.resolve([]),
@@ -122,6 +122,11 @@ export function ContatoAdmins({ idTime, show, onAlterado }) {
   const [canal, setCanal] = useState(null);
   const [telefone, setTelefone] = useState(null);
   const [salvando, setSalvando] = useState(false);
+  // v1.114 (M-T6): verdade local pos-salvar. O sucesso limpa a
+  // pendencia sem depender do reload (reload falho mantinha o aviso
+  // "nao salvo" mentindo); o reload depois confirma do banco.
+  const [salvoLocal, setSalvoLocal] = useState(null);
+  useEffect(() => { setSalvoLocal(null); }, [idTime]);
   useEffect(() => {
     if (vinculo) {
       setAceita(!!vinculo.aceita_contato);
@@ -136,9 +141,14 @@ export function ContatoAdmins({ idTime, show, onAlterado }) {
   // do aviso, sair/fechar/recarregar com pendencia pede confirmacao
   // (beforeunload) e o pai (ConfigTime) sabe da pendencia p/ avisar na
   // barra de salvar principal. Desligar o switch salva na hora (abaixo).
-  const contatoAlterado = !!vinculo && (aceitaAtual !== !!vinculo.aceita_contato
-    || canalAtual !== (vinculo.canal_contato || "whatsapp")
-    || telefoneAtual.replace(/\D/g, "") !== String(vinculo.telefone || "").replace(/\D/g, ""));
+  const baseContato = salvoLocal || (vinculo ? {
+    aceita: !!vinculo.aceita_contato,
+    canal: vinculo.canal_contato || "whatsapp",
+    telefone: String(vinculo.telefone || "").replace(/\D/g, ""),
+  } : null);
+  const contatoAlterado = !!vinculo && !!baseContato && (aceitaAtual !== baseContato.aceita
+    || canalAtual !== baseContato.canal
+    || telefoneAtual.replace(/\D/g, "") !== baseContato.telefone);
   useEffect(() => { if (onAlterado) onAlterado(contatoAlterado); },
     [contatoAlterado, onAlterado]);
   // v1.112 (B-T2): desmontar limpa a pendencia no pai (modulo contato
@@ -152,7 +162,42 @@ export function ContatoAdmins({ idTime, show, onAlterado }) {
     window.addEventListener("beforeunload", avisar);
     return () => window.removeEventListener("beforeunload", avisar);
   }, [contatoAlterado]);
-  if (ehDemoLogado() || !vinculo || vinculo.role !== "admin") return null;
+  if (ehDemoLogado()) return null;
+  // v1.114 (M-T6): leitura falhou != secao some. Erro local com retry
+  // e revogar acessivel mesmo sem ler o vinculo: desligar so precisa
+  // do id do time (RPC valida o vinculo no banco) e grava so
+  // aceita=false preservando canal/telefone do banco (null = manter,
+  // ver definir_contato_admin). Quem quer sair nunca fica preso.
+  if (!vinculo && (erroVinculo || carregandoVinculo)) {
+    return (
+      <div style={{ marginTop:24, paddingTop:20, borderTop:`1px solid ${C.border}` }}>
+        <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:8, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{t("contato.titulo")}</div>
+        {carregandoVinculo && !erroVinculo
+          ? <div role="status" style={{ fontSize:13, color:C.dim }}>{t("geral.carregando")}</div>
+          : (
+            <div role="alert" style={{ display:"flex", flexDirection:"column", gap:10, alignItems:"flex-start" }}>
+              <div style={{ fontSize:13, color:C.loss, lineHeight:1.5 }}>⚠️ {t("contato.erro_leitura")}</div>
+              <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
+                <Btn variant="secondary" onClick={() => reload()}>{t("contato.tentar_de_novo")}</Btn>
+                <Btn variant="danger" disabled={salvando} onClick={async () => {
+                  setSalvando(true);
+                  try {
+                    await api.post("rpc/definir_contato_admin", {
+                      p_id_time: Number(idTime), p_aceita: false, p_canal: null, p_telefone: null,
+                    });
+                    show(t("contato.salvo"));
+                    reload();
+                  } catch (e) {
+                    show(t(chaveErroContato(e?.message || e)), "error");
+                  } finally { setSalvando(false); }
+                }}>{t("contato.desligar_sem_leitura")}</Btn>
+              </div>
+            </div>
+          )}
+      </div>
+    );
+  }
+  if (!vinculo || vinculo.role !== "admin") return null;
   async function salvarContato(aceitaOverride) {
     const aceitaSalvar = aceitaOverride === undefined ? aceitaAtual : aceitaOverride;
     if (aceitaSalvar && canalAtual === "whatsapp" && (!telefoneAtual.trim() || !telefoneValido(telefoneAtual))) {
@@ -160,15 +205,26 @@ export function ContatoAdmins({ idTime, show, onAlterado }) {
     }
     setSalvando(true);
     try {
+      // v1.114 (M-T6): DESLIGAR grava so aceita=false (canal/telefone
+      // null = preservar o do banco na RPC): edicao nao salva de
+      // canal/telefone nao vaza junto com o desligamento. Ligar/salvar
+      // grava canal/telefone da tela como antes.
       await api.post("rpc/definir_contato_admin", {
         p_id_time: Number(idTime), p_aceita: aceitaSalvar,
-        p_canal: canalAtual,
-        // v1.112 (B-T3): desligar nao grava telefone invalido digitado
-        // e nao salvo; mantem o que ja estava no banco.
-        p_telefone: (!aceitaSalvar && telefoneAtual.trim() && !telefoneValido(telefoneAtual))
-          ? (vinculo?.telefone || null) : (telefoneAtual || null),
+        p_canal: aceitaSalvar ? canalAtual : null,
+        p_telefone: aceitaSalvar ? (telefoneAtual || null) : null,
       });
       show(t("contato.salvo"));
+      setSalvoLocal({
+        aceita: aceitaSalvar,
+        canal: aceitaSalvar ? canalAtual : (vinculo?.canal_contato || "whatsapp"),
+        telefone: (aceitaSalvar ? telefoneAtual : String(vinculo?.telefone || "")).replace(/\D/g, ""),
+      });
+      if (!aceitaSalvar) {
+        // tela volta ao que o banco preservou (edicao descartada some)
+        setCanal(vinculo?.canal_contato || "whatsapp");
+        setTelefone(vinculo?.telefone || "");
+      }
       reload();
       return true;
     } catch (e) {
