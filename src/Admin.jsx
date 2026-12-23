@@ -3,7 +3,7 @@ import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, ehDemoLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, timeAdmin, temporadasAdmin, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, useConfirm, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
 import { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./admin/menu";
 import { resolverPermissoes } from "./regras";
-import { urlComParams, aplicarHistorico, capturarCamposFormulario, restaurarCamposFormulario, salvarRascunhoSessao, lerRascunhoSessao, limparRascunhoSessao } from "./navegacao";
+import { urlComParams, aplicarHistorico, capturarCamposFormulario, agendarRestauracaoRascunho, salvarRascunhoSessao, lerRascunhoSessao, limparRascunhoSessao } from "./navegacao";
 
 // v1.71 pacote por módulo: cada área do painel baixa só quando o gestor
 // entra nela (antes o Admin era um chunk monolítico com tudo dentro).
@@ -555,11 +555,12 @@ function AdminAppConteudo() {
       if (rascunho.menu) setMenu(rascunho.menu);
       if (rascunho.idTime) { try { sessionStorage.setItem("ndc_id_time", rascunho.idTime); } catch (e) { /* best-effort */ } setIdTime(Number(rascunho.idTime)); }
       try { aplicarHistorico("replace", window.location.pathname + (rascunho.busca || "")); } catch (e) { /* best-effort */ }
-      [600, 1500, 3000].forEach((ms, i) => setTimeout(() => {
-        const n = restaurarCamposFormulario(rascunho.campos);
-        if (n > 0 || i === 2) limparRascunhoSessao();
-        if (n > 0) show(t("shell.rascunho_restaurado"));
-      }, ms));
+      // v1.122 (M-T3): restaura 1x por campo, so em campo vazio,
+      // toast uma vez (antes 3x revertia correcao feita em <3s).
+      agendarRestauracaoRascunho(rascunho.campos, {
+        aoRestaurar: () => show(t("shell.rascunho_restaurado")),
+        aoTerminar: () => limparRascunhoSessao(),
+      });
     } else if (rascunho) {
       limparRascunhoSessao();
     }

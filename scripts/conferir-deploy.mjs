@@ -13,6 +13,15 @@
 //     SUPABASE_ANON_KEY_LEITURA, secret de leitura opcional, se o
 //     dono preferir nao depender da extracao). Projeto pausado/RLS
 //     quebrado nao passa mais. A chave nunca e impressa.
+// v1.122 (auditoria v1.121 cruzamento M3): alem do front, o vigia
+// prova que SQL e Edge pousaram na mesma janela -- le o carimbo
+// config_sistema.versao_banco com a anon do bundle e exige
+// versao_banco >= versao do commit, e sonda a Edge manual-super
+// sem token esperando 401/403 (404 = Edge nao deployada; a sonda
+// prova existencia, o conteudo/hash segue na conferencia banco
+// vivo). O carimbo so e cobrado de commit >= 1.122.0: producao
+// ainda na v1.121 (sem a chave) nao alarma falso antes da
+// promocao; a partir da v1.122 todo delta atualiza o carimbo.
 // Versao servida MAIOR que a esperada passa (release seguinte pousou;
 // nao alarma versao superada). Janela ~25min (25 tentativas x 60s):
 // cota/fila da Vercel pode gerar e-mail falso -- conferir o dominio e
@@ -25,6 +34,8 @@ export const AMBIENTES = {
   dev: { dominio: "https://nerd-do-campo-dev.vercel.app", ref: "rvkzzmguvooeqjossjzb" },
 };
 export const TIMEOUT_MS = 20 * 1000;
+// Primeira versao com carimbo versao_banco no banco (delta v1122).
+export const VERSAO_BANCO_DESDE = "1.122.0";
 
 // "1.113.0" >= "1.112.0"? Comparacao numerica por parte.
 export function versaoMaiorOuIgual(servida, esperada) {
@@ -34,6 +45,12 @@ export function versaoMaiorOuIgual(servida, esperada) {
     if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
   }
   return true;
+}
+
+// Commit anterior ao carimbo nao cobra versao_banco (compatibilidade
+// com producao v1.121 vigente antes da promocao da v1.122).
+export function exigeVersaoBanco(versaoEsperada) {
+  return versaoMaiorOuIgual(versaoEsperada, VERSAO_BANCO_DESDE);
 }
 
 export function versaoDoSw(texto) {
@@ -116,8 +133,34 @@ export async function conferirUmaVez({ dominio, ref, versaoEsperada, anonLeitura
     if (api.status !== 200 || !Array.isArray(linhas) || !linhas.length)
       return falha(`API publica do Supabase nao respondeu dado (status ${api.status})`);
 
+    // v1.122 M3: carimbo do banco >= versao do commit. Delta
+    // esquecido/atrasado na promocao reprova aqui, nao na tela.
+    let carimbo = "";
+    if (exigeVersaoBanco(versaoEsperada)) {
+      const cfg = await buscar(fetchImpl,
+        `https://${ref}.supabase.co/rest/v1/config_sistema?chave=eq.versao_banco&select=valor&limit=1`,
+        { headers: { apikey: anon, Authorization: `Bearer ${anon}` } });
+      let rows = null;
+      try { rows = JSON.parse(cfg.texto); } catch { /* nao-json cai abaixo */ }
+      const versaoBanco = Array.isArray(rows) ? rows[0]?.valor : null;
+      if (cfg.status !== 200 || !versaoBanco
+          || !/^\d+\.\d+\.\d+$/.test(String(versaoBanco))
+          || !versaoMaiorOuIgual(versaoBanco, versaoEsperada))
+        return falha(`versao_banco '${versaoBanco ?? "ausente"}' menor que v${versaoEsperada} (delta SQL nao pousou?)`);
+      carimbo = ` + versao_banco v${versaoBanco}`;
+    }
+
+    // v1.122 M3: sonda da Edge manual-super sem token. Deployada
+    // com verify_jwt responde 401 (handler tambem); 404 e Edge
+    // ausente, 200 sem token seria manual vazando -- os dois
+    // reprovam. Nenhum segredo envolvido.
+    const edge = await buscar(fetchImpl,
+      `https://${ref}.supabase.co/functions/v1/manual-super`);
+    if (edge.status !== 401 && edge.status !== 403)
+      return falha(`Edge manual-super respondeu ${edge.status} sem token (esperado 401/403; 404 = nao deployada)`);
+
     return { ok: true, servida,
-             motivo: `${arquivos.length} chunks + API publica ok` };
+             motivo: `${arquivos.length} chunks + API publica${carimbo} + Edge manual-super ok` };
   } catch (e) {
     return falha(`erro conferindo app (${e.message})`);
   }

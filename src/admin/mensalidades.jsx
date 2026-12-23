@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useIdioma } from "../i18n";
 import { normalizarStatusMensalidade, saldoJogadorMensalidade, anoMesDeNumero, valorVigenteMensalidade, valorVigenteJogador, excecaoVigenteJogador, mesNumero } from "../regras";
+import { mesAnoParede } from "../navegacao";
 import { C, emailUsuarioLogado, api, timeAdmin, sb, exigirLinhas, hojeLocalYMD, f, Card, Btn, Input, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeMes, fmtMoeda, obterTipoMovimentoSistema, sincronizarMovimentoUnico } from "./compartilhado";
 
 export const STATUS_CFG = {
@@ -15,15 +16,16 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
   const { t: tr, idioma } = useIdioma();
   const fm = (v) => fmtMoeda(v, idioma);
   const hoje = new Date();
-  const [mesSel, setMesSel]   = useState(hoje.getMonth() + 1);
-  const [anoSel, setAnoSel]   = useState(hoje.getFullYear());
+  const parede = mesAnoParede(hoje); // v1.122 B-T6: mes da parede SP
+  const [mesSel, setMesSel]   = useState(parede.mes);
+  const [anoSel, setAnoSel]   = useState(parede.ano);
   const [filtroStatus, setFiltroStatus] = useState("todos");
   const [modalJog, setModalJog] = useState(null);
   const [formPag, setFormPag]   = useState({});
   const [saving, setSaving]     = useState(false);
   const [abaRel, setAbaRel]     = useState("mensal"); // mensal | inadimplentes
   const [modalMarco, setModalMarco] = useState(false);
-  const [marcoForm, setMarcoForm] = useState({ mes:1, ano:hoje.getFullYear() });
+  const [marcoForm, setMarcoForm] = useState({ mes:1, ano:parede.ano });
   const { confirmar, dialogo } = useConfirm();
 
   const { data: times }     = useQuery(() => idTime ? timeAdmin(idTime) : Promise.resolve([]), [idTime]);

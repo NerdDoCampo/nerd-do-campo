@@ -1,0 +1,142 @@
+-- v1.122.0 barata da auditoria v1.121 (banco M1 + cruzamento M3 +
+-- baixos P de banco B1/B2/B7). Idempotente (ensaio reaplica o
+-- ultimo delta; aplicado 2x no dev). Ordem: depois de
+-- v1121-freio-link-token-hash.
+--
+-- M1 default EXECUTE fechado na raiz: funcao nova criada por delta
+-- sem revoke explicito nascia executavel por PUBLIC (provado no
+-- dev: ACL {=X/postgres,postgres=X,service_role=X}, anon executa),
+-- mesmo com o default_acl de postgres/public/f ja enxuto -- o
+-- EXECUTE de PUBLIC e o default embutido do Postgres e so sai com
+-- revoke explicito no default. Hoje as 103 funcoes estao revogadas
+-- (0 via PUBLIC): e risco de processo, nao exposicao atual. O
+-- delta revoga o default global E o do schema public (defesa nos
+-- dois escopos); funcao nova nasce {postgres=X,service_role=X} e
+-- quem precisa de anon/authenticated ganha grant nomeado no
+-- proprio delta, como ja e a convencao. A invariante nova em
+-- scripts/conferir-banco-vivo.py reprova default global ausente/
+-- permissivo, funcao em public com EXECUTE via PUBLIC e SECURITY
+-- DEFINER sem search_path -- inclusive ao regerar a base conhecida.
+--
+-- M3 carimbo versao_banco: config_sistema.versao_banco = '1.122.0'
+-- (chave publica de leitura, entra na policy sel_config_sistema
+-- junto das 3 chaves publicas existentes; valor e so o numero da
+-- versao do banco, sem dado sensivel). O vigia de deploy
+-- (scripts/conferir-deploy.mjs) le a chave com a anon do bundle e
+-- exige versao_banco >= versao do commit, e sonda a Edge
+-- manual-super sem token esperando 401/403 (nao 404): delta ou
+-- Edge esquecidos na janela de promocao nao passam mais verdes.
+-- Compatibilidade: o vigia novo so cobra o carimbo de versao
+-- >= 1.122.0; producao na v1.121 (sem a chave) nao alarma falso
+-- antes da promocao. A partir desta versao, todo delta futuro
+-- atualiza o carimbo para a versao dele.
+--
+-- B1 security_barrier nas 11 views legiveis por anon/authenticated
+-- que ainda nao tinham (filtro da view roda antes de funcao do
+-- chamador; wrappers security_invoker=false). As *_base seguem
+-- security_invoker=true sem grant, como estavam.
+-- B2 grants residuais mais largos que a RLS: avaliacao perde
+-- DELETE de authenticated (front so modera por UPDATE; nao havia
+-- policy de DELETE) e voto_craque perde SELECT de authenticated
+-- (sem policy, voto so entra/le pela RPC definer). service_role
+-- intacto (backup/restauracao).
+-- B7 retencao sem depender de escrita nova: limpar_logs_antigos
+-- passa a apagar tambem tentativa_autocadastro > 30 dias e
+-- contato_admin_log > 90 dias (mesmos prazos das faxinas
+-- oportunistas na escrita, que seguem existindo). A funcao roda
+-- no ciclo diario do backup; retorno ganha as duas contagens.
+--
+-- Faxina das 9 fotos legadas (banco M2): NAO entra neste delta.
+-- Dry-run relatado na v1.122; mover objeto e atualizar URL so com
+-- sim separado do dono (scripts/faxina_fotos_legadas.py --aplicar
+-- com service_role no ambiente de quem executa).
+--
+-- Ordem de promocao: (1) aplicar no DEV; (2) negativo no dev
+-- (funcao nova de prova nao nasce executavel por PUBLIC/anon,
+-- versao_banco legivel por anon e = 1.122.0, views com barrier,
+-- avaliacao DELETE / voto_craque SELECT autenticados = 42501);
+-- (3) rodar de novo no dev (idempotencia); (4) com o sim do dono,
+-- SQL em PRODUCAO (front velho nao quebra: nada que ele chama
+-- muda de formato; o carimbo so passa a existir), faxina das
+-- fotos SOMENTE se sim separado, Edge manual-super, push unico
+-- main, smoke e regerar a base do banco vivo.
+--
+-- Nota de restauracao: alter default privileges e estado do
+-- cluster/banco, nao viaja em dump de schema public; numa
+-- restauracao completa este delta reaplica o fechamento (ele esta
+-- na cadeia). O ensaio SQL prova funcao nova fechada apos a cadeia.
+
+begin;
+
+-- ============ M1: default EXECUTE fechado (global + public) ====
+alter default privileges for role postgres
+  revoke execute on functions from public;
+alter default privileges for role postgres in schema public
+  revoke execute on functions from public;
+
+-- ============ M3: carimbo versao_banco ========================
+insert into public.config_sistema (chave, valor, descricao, atualizado_em)
+values ('versao_banco', '1.122.0',
+        'Versao do banco (carimbo do ultimo delta aplicado; vigia de deploy confere)',
+        now())
+on conflict (chave) do update
+  set valor = excluded.valor,
+      descricao = excluded.descricao,
+      atualizado_em = excluded.atualizado_em;
+
+-- Leitura publica da chave (vigia usa a anon do bundle): policy
+-- recriada com versao_banco somada as 3 chaves publicas atuais.
+drop policy if exists sel_config_sistema on public.config_sistema;
+create policy sel_config_sistema on public.config_sistema
+  for select to public
+  using (is_superadmin() or chave = any (array[
+    'cadastro_time_ativo', 'filtro_data_publico_ativo',
+    'sistema_manutencao', 'versao_banco']));
+
+-- ============ B1: security_barrier nas views legiveis ==========
+alter view public.avaliacao_publica set (security_barrier = true);
+alter view public.vw_craque_ano set (security_barrier = true);
+alter view public.vw_estatisticas_jogadores set (security_barrier = true);
+alter view public.vw_gols_partida set (security_barrier = true);
+alter view public.vw_premiacao_lavagem set (security_barrier = true);
+alter view public.vw_premiacao_rodizio set (security_barrier = true);
+alter view public.vw_stats_temporada set (security_barrier = true);
+alter view public.vw_turma_aproveitamento set (security_barrier = true);
+alter view public.vw_turma_goleadas set (security_barrier = true);
+alter view public.vw_turma_jogador set (security_barrier = true);
+alter view public.vw_turma_lavagens set (security_barrier = true);
+
+-- ============ B2: grants residuais sem policy ==================
+revoke delete on table public.avaliacao from public, anon, authenticated;
+revoke select on table public.voto_craque from public, anon, authenticated;
+
+-- ============ B7: retencao completa no limpar_logs_antigos =====
+create or replace function public.limpar_logs_antigos()
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare v_acao integer; v_erro integer; v_tent integer; v_contato integer;
+begin
+  if auth.uid() is not null and not public.is_superadmin() then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  delete from public.log_acao where data_hora < now() - interval '180 days';
+  get diagnostics v_acao = row_count;
+  delete from public.log_erro where criado_em < now() - interval '90 days';
+  get diagnostics v_erro = row_count;
+  -- v1.122 (B7): mesmos prazos das faxinas oportunistas, sem
+  -- depender de escrita nova p/ a retencao andar.
+  delete from public.tentativa_autocadastro
+   where criado_em < now() - interval '30 days';
+  get diagnostics v_tent = row_count;
+  delete from public.contato_admin_log
+   where criado_em < now() - interval '90 days';
+  get diagnostics v_contato = row_count;
+  return jsonb_build_object(
+    'log_acao_apagados', v_acao, 'log_erro_apagados', v_erro,
+    'tentativa_autocadastro_apagados', v_tent,
+    'contato_admin_log_apagados', v_contato);
+end $$;
+revoke all on function public.limpar_logs_antigos() from public, anon;
+grant execute on function public.limpar_logs_antigos()
+  to authenticated, service_role;
+
+commit;

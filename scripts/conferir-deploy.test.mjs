@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  arquivosDoManifest, conferirUmaVez, extrairAnon, versaoMaiorOuIgual,
+  arquivosDoManifest, conferirUmaVez, exigeVersaoBanco, extrairAnon,
+  versaoMaiorOuIgual,
 } from "./conferir-deploy.mjs";
 
 const REF = "rvkzzmguvooeqjossjzb";
@@ -31,6 +32,10 @@ function fetchSaudavel(quebrar = {}) {
     if (url.includes("main.abc.js"))
       return responder(200, `url=https://${REF}.supabase.co key=${ANON}`);
     if (url.includes("/static/")) return responder(200, "chunk-ok");
+    if (url.includes("/rest/v1/config_sistema"))
+      return responder(200, '[{"valor":"1.122.0"}]');
+    if (url.includes("/functions/v1/manual-super"))
+      return responder(401, '{"message":"sem token"}');
     if (url.includes("/rest/v1/tipo_time")) {
       // API so responde dado com a anon certa nos dois cabecalhos
       const ok = opts.headers?.apikey === ANON
@@ -71,7 +76,7 @@ test("anon: extrai JWT e sb_publishable, ausente vira null", () => {
 test("app saudavel passa (chunks + API com anon do bundle)", async () => {
   const r = await conferir(fetchSaudavel());
   assert.equal(r.ok, true, r.motivo);
-  assert.match(r.motivo, /3 chunks \+ API publica ok/);
+  assert.match(r.motivo, /3 chunks \+ API publica \+ Edge manual-super ok/);
 });
 
 test("chunk lazy 404 reprova", async () => {
@@ -116,4 +121,59 @@ test("versao velha no sw.js reprova sem baixar chunk", async () => {
   assert.equal(r.ok, false);
   assert.equal(r.servida, "1.112.0");
   assert.equal(baixouChunk, false);
+});
+
+// v1.122 (cruzamento M3): carimbo versao_banco + sonda Edge.
+test("versao_banco: so cobra de commit >= 1.122.0 (v1.121 nao alarma)", async () => {
+  assert.equal(exigeVersaoBanco("1.121.0"), false);
+  assert.equal(exigeVersaoBanco("1.122.0"), true);
+  assert.equal(exigeVersaoBanco("1.123.0"), true);
+  // Commit v1.121 contra banco sem carimbo: passa (producao vigente).
+  const r121 = await conferir(fetchSaudavel({
+    "/rest/v1/config_sistema": [200, "[]"],
+  }));
+  assert.equal(r121.ok, true, r121.motivo);
+});
+
+test("versao_banco ausente/menor reprova commit v1.122 (delta esquecido)", async () => {
+  const sw122 = { "/sw.js": [200, "nerd-do-campo-1.122.0"] };
+  const conferir122 = (f) => conferirUmaVez({
+    dominio: "https://dev.example", ref: REF,
+    versaoEsperada: "1.122.0", fetchImpl: f,
+  });
+  const ok = await conferir122(fetchSaudavel(sw122));
+  assert.equal(ok.ok, true, ok.motivo);
+  assert.match(ok.motivo, /versao_banco v1\.122\.0/);
+  const ausente = await conferir122(fetchSaudavel({
+    ...sw122, "/rest/v1/config_sistema": [200, "[]"],
+  }));
+  assert.equal(ausente.ok, false);
+  assert.match(ausente.motivo, /versao_banco 'ausente'/);
+  const menor = await conferir122(fetchSaudavel({
+    ...sw122,
+    "/rest/v1/config_sistema": [200, '[{"valor":"1.121.0"}]'],
+  }));
+  assert.equal(menor.ok, false);
+  assert.match(menor.motivo, /delta SQL nao pousou/);
+  const maior = await conferir122(fetchSaudavel({
+    ...sw122,
+    "/rest/v1/config_sistema": [200, '[{"valor":"1.123.0"}]'],
+  }));
+  assert.equal(maior.ok, true, maior.motivo);
+});
+
+test("Edge manual-super 404/200 sem token reprova, 401/403 passa", async () => {
+  const semEdge = await conferir(fetchSaudavel({
+    "/functions/v1/manual-super": [404, "not found"],
+  }));
+  assert.equal(semEdge.ok, false);
+  assert.match(semEdge.motivo, /Edge manual-super respondeu 404/);
+  const vazando = await conferir(fetchSaudavel({
+    "/functions/v1/manual-super": [200, "<html>manual</html>"],
+  }));
+  assert.equal(vazando.ok, false);
+  const proibido = await conferir(fetchSaudavel({
+    "/functions/v1/manual-super": [403, "acesso negado"],
+  }));
+  assert.equal(proibido.ok, true, proibido.motivo);
 });

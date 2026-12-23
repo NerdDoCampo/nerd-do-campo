@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo, useId } from 
 import { useModalAcessivel } from "./modalAcessivel";
 import { ModalBase, ToastBase, SpinnerBase, useConfirmBase, useToastBase } from "./modalBase";
 import { montarCsv, planoPaginacao, caminhoPagina, fetchComTimeoutECorpo, criarErroSuper } from "./regras";
-import { urlComParams, aplicarHistorico, abaSuperValida, capturarCamposFormulario, restaurarCamposFormulario, salvarRascunhoSessao, lerRascunhoSessao, limparRascunhoSessao } from "./navegacao";
+import { urlComParams, aplicarHistorico, abaSuperValida, capturarCamposFormulario, agendarRestauracaoRascunho, salvarRascunhoSessao, lerRascunhoSessao, limparRascunhoSessao, mesAnoParede } from "./navegacao";
 
 // Formatação regional usada nos painéis do Super.
 const localeNerd = () => {
@@ -386,7 +386,7 @@ function LoginSuper({ onLogin, aviso }) {
   async function handleLogin() {
     setErro(""); setLoading(true);
     let res;
-    try { res = await sbAuth("token?grant_type=password", { email, password: senha }); }
+    try { res = await sbAuth("token?grant_type=password", { email: email.trim().toLowerCase(), password: senha }); } // v1.122 B-T9: trim/caixa do e-mail
     catch (e) { setLoading(false); setErro(e.message); return; } // v1.91 rede amigavel, sem travar no loading
     setLoading(false);
     if (res.access_token) {
@@ -433,20 +433,31 @@ function LoginSuper({ onLogin, aviso }) {
 }
 
 // ── DASHBOARD SUPER ───────────────────────────────────────────
+// v1.122 (auditoria v1.121 telas M-T4): skeleton por card. Numero
+// que ainda nao chegou e null (nao 0): card mostra bloco de
+// carregando na identidade do Super, nunca zero/"tudo em dia"
+// transitorio com cara de fato.
+function SkeletonNumero({ largura = 72, altura = 34 }) {
+  return <div data-skeleton="true" aria-hidden="true"
+    style={{ width:largura, height:altura, borderRadius:8,
+      background:C.surf2, border:`1px solid ${C.border}` }} />;
+}
 // ── Aba Visão Geral: painel-resumo do Super ──
-function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0, faixaAtivo=30, faixaRisco=90, onVerRisco }) {
+function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf, faixaAtivo=30, faixaRisco=90, onVerRisco }) {
   const hoje = new Date();
   // limites de atividade (configuráveis)
   const dAtivo = new Date(hoje.getTime() - faixaAtivo*24*60*60*1000).toISOString();
   const dRisco = new Date(hoje.getTime() - faixaRisco*24*60*60*1000).toISOString();
   // contagens leves (só ids) por faixa de atividade
-  const { data: _resumoAtiv } = useQuery(() => api.post(`rpc/times_super_resumo`, {}), []);
+  const { data: _resumoAtiv, loading: carregandoResumo } = useQuery(() => api.post(`rpc/times_super_resumo`, {}), []);
   const ativosRec = (_resumoAtiv||[]).filter(t => t.ultima_atividade && t.ultima_atividade >= dAtivo);
   const inativos90 = (_resumoAtiv||[]).filter(t => !t.ultima_atividade || t.ultima_atividade < dRisco);
   const nAtivos = (ativosRec||[]).length;
   const nInativos = (inativos90||[]).length;
-  const nAtencao = Math.max(0, totalTimes - nAtivos - nInativos);
-  const mes = hoje.getMonth() + 1, ano = hoje.getFullYear();
+  const saudeCarregando = carregandoResumo || _resumoAtiv === null || totalTimes === null;
+  const nAtencao = saudeCarregando ? null
+    : Math.max(0, totalTimes - nAtivos - nInativos);
+  const { mes, ano } = mesAnoParede(hoje); // v1.122 B-T6
   const nomesMes = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
   // totais financeiros do mês atual (mesma RPC da aba mensalidade)
   const { data: totaisRpc, loading } = useQuery(() => api.post(`rpc/totais_mensalidade_sistema`, { p_mes: mes, p_ano: ano }), [mes, ano]);
@@ -460,12 +471,13 @@ function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0,
   const fmt = (n) => n.toLocaleString(localeNerd(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   const cards = [
-    { ic:"🛡️", num: totalTimes.toLocaleString(localeNerd()), lbl:"Times cadastrados", cor:C.cream },
-    { ic:"✅", num: qtdPago.toLocaleString(localeNerd()), lbl:`Pagantes em ${nomesMes[mes-1]}`, cor:C.win },
-    { ic:"💰", num: `R$ ${fmt(recebido)}`, lbl:"Recebido este mês", cor:C.gold },
-    { ic:"📬", num: solPendentes.toLocaleString(localeNerd()), lbl:"Solicitações pendentes", cor: solPendentes > 0 ? C.loss : C.cream },
-    { ic:"🆕", num: novosSelf.toLocaleString(localeNerd()), lbl:"Times por autocadastro (7 dias)", cor: novosSelf > 0 ? C.gold : C.cream },
+    { ic:"🛡️", num: totalTimes === null ? null : totalTimes.toLocaleString(localeNerd()), lbl:"Times cadastrados", cor:C.cream },
+    { ic:"✅", num: loading ? null : qtdPago.toLocaleString(localeNerd()), lbl:`Pagantes em ${nomesMes[mes-1]}`, cor:C.win },
+    { ic:"💰", num: loading ? null : `R$ ${fmt(recebido)}`, lbl:"Recebido este mês", cor:C.gold },
+    { ic:"📬", num: solPendentes === null ? null : solPendentes.toLocaleString(localeNerd()), lbl:"Solicitações pendentes", cor: solPendentes > 0 ? C.loss : C.cream },
+    { ic:"🆕", num: novosSelf === null ? null : novosSelf.toLocaleString(localeNerd()), lbl:"Times por autocadastro (7 dias)", cor: novosSelf > 0 ? C.gold : C.cream },
   ];
+  const atencaoCarregando = loading || solPendentes === null;
 
   return (
     <div>
@@ -475,26 +487,30 @@ function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0,
       {/* cards de números */}
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(220px, 1fr))", gap:16, marginBottom:24 }}>
         {cards.map((c,i) => (
-          <div key={i} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:22 }}>
+          <div key={i} aria-busy={c.num === null || undefined}
+            style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:22 }}>
             <div style={{ fontSize:26, marginBottom:12 }}>{c.ic}</div>
-            <div style={{ fontSize:34, fontWeight:800, color:c.cor, lineHeight:1 }}>{loading && i!==0 && i!==3 ? "…" : c.num}</div>
+            {c.num === null
+              ? <><SkeletonNumero /><span role="status" style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)" }}>Carregando {c.lbl}</span></>
+              : <div style={{ fontSize:34, fontWeight:800, color:c.cor, lineHeight:1 }}>{c.num}</div>}
             <div style={{ fontSize:13, color:C.dim, marginTop:8 }}>{c.lbl}</div>
           </div>
         ))}
       </div>
 
       {/* arrecadação do mês */}
-      <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:24, marginBottom:16 }}>
+      <div aria-busy={loading || undefined} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:24, marginBottom:16 }}>
         <div style={{ fontSize:14, fontWeight:700, textTransform:"uppercase", letterSpacing:"1px", color:C.cream, marginBottom:18 }}>💵 Arrecadação de {nomesMes[mes-1]}</div>
+        {loading ? <SkeletonNumero largura={220} altura={20} /> : (
         <div style={{ display:"flex", justifyContent:"space-between", marginBottom:10, fontSize:13, color:C.dim }}>
           <span>Recebido: <b style={{ color:C.win }}>R$ {fmt(recebido)}</b></span>
           <span>Esperado: <b style={{ color:C.cream }}>R$ {fmt(esperado)}</b></span>
           <span>Pendente: <b style={{ color:C.loss }}>R$ {fmt(pendente)}</b></span>
-        </div>
+        </div>)}
         <div style={{ height:22, background:C.bg, borderRadius:11, overflow:"hidden" }}>
           <div style={{ width:`${Math.min(100,pctPago)}%`, height:"100%", background:`linear-gradient(90deg, ${C.gold}, ${C.win})`, borderRadius:11, transition:"width 0.4s" }}/>
         </div>
-        <div style={{ textAlign:"right", marginTop:8, fontSize:24, fontWeight:800, color:C.gold }}>{pctPago}%</div>
+        <div style={{ textAlign:"right", marginTop:8, fontSize:24, fontWeight:800, color:C.gold }}>{loading ? "…" : `${pctPago}%`}</div>
       </div>
 
       {/* precisa de atenção */}
@@ -512,7 +528,10 @@ function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0,
             <span style={{ fontSize:12, fontWeight:700, padding:"4px 10px", borderRadius:12, background:x.cor+"22", color:x.cor }}>ver</span>
           </div>
         ))}
-        {(qtdNaoPago === 0 && solPendentes === 0) && (
+        {atencaoCarregando && qtdNaoPago === 0 && !(solPendentes > 0) && (
+          <div aria-busy="true" style={{ padding:"8px 0" }}><SkeletonNumero largura={260} altura={18} /></div>
+        )}
+        {(!atencaoCarregando && qtdNaoPago === 0 && solPendentes === 0) && (
           <div style={{ fontSize:13, color:C.dim, padding:"8px 0" }}>✅ Tudo em dia — nenhuma pendência no momento.</div>
         )}
       </div>
@@ -522,9 +541,9 @@ function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0,
         <h2 style={{ fontSize:14, fontWeight:700, textTransform:"uppercase", letterSpacing:"1px", color:C.cream, margin:"0 0 6px" }}>🩺 Saúde da base</h2>
         <div style={{ fontSize:13, color:C.dim, marginBottom:18 }}>Com base na última interação de cada time com o sistema.</div>
         {[
-          { nm:"Times ativos", sub:`Interagiram nos últimos ${faixaAtivo} dias`, cnt:nAtivos, cor:C.win, faixa:null },
+          { nm:"Times ativos", sub:`Interagiram nos últimos ${faixaAtivo} dias`, cnt:saudeCarregando ? null : nAtivos, cor:C.win, faixa:null },
           { nm:"Atenção", sub:`Entre ${faixaAtivo} e ${faixaRisco} dias sem interação`, cnt:nAtencao, cor:C.gold, faixa:null },
-          { nm:"Em risco", sub:`Mais de ${faixaRisco} dias sem interação`, cnt:nInativos, cor:C.loss, faixa:"risco" },
+          { nm:"Em risco", sub:`Mais de ${faixaRisco} dias sem interação`, cnt:saudeCarregando ? null : nInativos, cor:C.loss, faixa:"risco" },
         ].map((x,i) => React.createElement(x.faixa && onVerRisco ? "button" : "div", {
             key: i, type: x.faixa && onVerRisco ? "button" : undefined,
             onClick: x.faixa && onVerRisco ? onVerRisco : undefined,
@@ -536,7 +555,8 @@ function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf=0,
               <div style={{ fontSize:14, fontWeight:600, color:C.cream }}>{x.nm}{x.faixa && onVerRisco && <span style={{ fontSize:12, color:x.cor, marginLeft:8 }}>→ ver lista</span>}</div>
               <div style={{ fontSize:13, color:C.dim }}>{x.sub}</div>
             </div>
-            <div style={{ fontSize:22, fontWeight:800, color:x.cor }}>{x.cnt.toLocaleString(localeNerd())}</div>
+            {x.cnt === null ? <SkeletonNumero largura={44} altura={24} />
+              : <div style={{ fontSize:22, fontWeight:800, color:x.cor }}>{x.cnt.toLocaleString(localeNerd())}</div>}
           </>))}
       }
       </div>
@@ -651,7 +671,7 @@ function DashboardSuper() {
   const [modalPerms, setModalPerms]           = useState(null); // { user_id, id_time, nome }
   const [modalNivel, setModalNivel]           = useState(null); // time selecionado para editar nível
 
-  const totalTimes    = (totalTimesData||[]).length;
+  const totalTimes    = totalTimesData === null ? null : totalTimesData.length; // v1.122 M-T4: null = carregando, nao 0
   // a lista já vem filtrada do servidor; saber se pode ter mais (lote cheio)
   const podeCarregarMais = (_timesRaw||[]).length >= limiteTimes;
 
@@ -692,8 +712,8 @@ function DashboardSuper() {
     URL.revokeObjectURL(url);
     show(`${linhas.length} times exportados (todos os filtrados).`);
   }
-  const totalUsuarios = (usuarios||[]).length;
-  const totalAdmins   = (usuarios||[]).filter(u=>u.role==="admin").length;
+  const totalUsuarios = usuarios === null ? null : usuarios.length;
+  const totalAdmins   = usuarios === null ? null : usuarios.filter(u=>u.role==="admin").length;
 
   if (loading) return <Spinner/>;
 
@@ -736,7 +756,7 @@ function DashboardSuper() {
         );})}
       </nav>
 
-      {aba === "visao"        && <VisaoGeralSuper totalTimes={totalTimes} totalUsuarios={(usuarios||[]).length} solPendentes={(solPendentes||[]).length} novosSelf={(_novosSelf||[]).length} faixaAtivo={faixaAtivo} faixaRisco={faixaRisco} onVerRisco={()=>{irAba("times"); setFiltroAtividade("risco");}} />}
+      {aba === "visao"        && <VisaoGeralSuper totalTimes={totalTimes} totalUsuarios={totalUsuarios} solPendentes={solPendentes === null ? null : solPendentes.length} novosSelf={_novosSelf === null ? null : _novosSelf.length} faixaAtivo={faixaAtivo} faixaRisco={faixaRisco} onVerRisco={()=>{irAba("times"); setFiltroAtividade("risco");}} />}
       {aba === "tipos"        && <CrudTipoTime show={show}/>}
       {aba === "cidades"      && <GestaoCidades show={show}/>}
       {aba === "config"       && <ConfigSistema show={show}/>}
@@ -756,7 +776,9 @@ function DashboardSuper() {
           { label:"Admins ativos",     value:totalAdmins,   cor:C.cream },
         ].map(s => (
           <Card key={s.label} style={{ padding:"20px 24px", textAlign:"center" }}>
-            <div style={{ fontSize:40, fontWeight:800, color:s.cor, lineHeight:1 }}>{s.value}</div>
+            {s.value === null
+              ? <div aria-busy="true" style={{ display:"flex", justifyContent:"center" }}><SkeletonNumero largura={64} altura={40} /></div>
+              : <div style={{ fontSize:40, fontWeight:800, color:s.cor, lineHeight:1 }}>{s.value}</div>}
             <div style={{ fontSize:13, color:C.dim, marginTop:8, textTransform:"uppercase", letterSpacing:"0.08em" }}>{s.label}</div>
           </Card>
         ))}
@@ -2645,8 +2667,9 @@ function fmtBRL(v) {
 function CrudMensalidadeTimes({ show }) {
   const { confirmar, dialogo } = useConfirm();
   const hoje = new Date();
-  const [mesSel, setMesSel] = useState(hoje.getMonth() + 1);
-  const [anoSel, setAnoSel] = useState(hoje.getFullYear());
+  const parede = mesAnoParede(hoje); // v1.122 B-T6
+  const [mesSel, setMesSel] = useState(parede.mes);
+  const [anoSel, setAnoSel] = useState(parede.ano);
   const [modalPag, setModalPag] = useState(null);
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
@@ -3198,7 +3221,7 @@ function CrudMensalidadeTimes({ show }) {
                 const arrec    = mens.reduce((s,p)=>s+(p.valor_pago||0), 0);
                 const pend     = mens.filter(p=>p.status==="nao_pago"||p.status==="parcial")
                                      .reduce((s,p)=>s+((p.valor_esperado||0)-(p.valor_pago||0)), 0);
-                const ehAtual  = m===mesSel && anoSel===hoje.getFullYear();
+                const ehAtual  = m===mesSel && anoSel===parede.ano;
                 return (
                   <tr key={m} style={{ background: ehAtual ? C.gold+"11" : idx%2===0?C.surface:C.bg, cursor:"pointer" }}
                     onClick={() => { setMesSel(m); setAbaRel("mensal"); }}>
@@ -3736,7 +3759,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.121.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.122.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   const emailSessaoRef = useRef(null);
@@ -3762,10 +3785,10 @@ export default function SuperApp() {
     setSessaoExpirou(false); setSession(r);
     const rascunho = lerRascunhoSessao();
     if (rascunho && rascunho.email && r?.user?.email === rascunho.email) {
-      [600, 1500, 3000].forEach((ms, i) => setTimeout(() => {
-        const n = restaurarCamposFormulario(rascunho.campos);
-        if (n > 0 || i === 2) limparRascunhoSessao();
-      }, ms));
+      // v1.122 (M-T3): restaura 1x por campo, so em campo vazio.
+      agendarRestauracaoRascunho(rascunho.campos, {
+        aoTerminar: () => limparRascunhoSessao(),
+      });
     } else if (rascunho) {
       limparRascunhoSessao();
     }
