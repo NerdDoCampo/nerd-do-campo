@@ -41,6 +41,10 @@ describe("v1.119 barata", () => {
     localStorage.setItem("nerd_idioma", "es");
     expect(idiomaSalvo()).toBe("es");
     localStorage.clear();
+    const espiao = jest.spyOn(Storage.prototype, "getItem")
+      .mockImplementation(() => { throw new Error("sem storage"); });
+    expect(idiomaSalvo()).toBe("en");
+    espiao.mockRestore();
     if (original) Object.defineProperty(window.navigator, "language", original);
   });
 

@@ -22,14 +22,12 @@ export function localeAtual(codigo) {
 // é só a preferência inicial de aba nova. Sem isso, trocar o idioma numa
 // aba (ex.: /confirmar em EN) vazava a data formatada pra outra aba em PT.
 export function idiomaDoNavegador() {
-  try {
-    const nav = String(navigator.language || "").slice(0, 2).toLowerCase();
-    return IDIOMAS.some(i => i.codigo === nav) ? nav : IDIOMA_PADRAO;
-  } catch (e) { return IDIOMA_PADRAO; }
+  const nav = String(navigator.language || "").slice(0, 2).toLowerCase();
+  return IDIOMAS.some(i => i.codigo === nav) ? nav : IDIOMA_PADRAO;
 }
 export function idiomaSalvo() {
   try { return sessionStorage.getItem(CHAVE_STORAGE) || localStorage.getItem(CHAVE_STORAGE) || idiomaDoNavegador(); }
-  catch (e) { try { return localStorage.getItem(CHAVE_STORAGE) || idiomaDoNavegador(); } catch (e2) { return IDIOMA_PADRAO; } }
+  catch (e) { return idiomaDoNavegador(); }
 }
 export function localeSalvo() { return localeAtual(idiomaSalvo()); }
 // Manual do usuário por idioma (v1.70): EN/ES têm PDF próprio.
