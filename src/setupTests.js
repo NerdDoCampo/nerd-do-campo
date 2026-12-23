@@ -29,8 +29,12 @@ if (typeof window !== "undefined" && !window.scrollTo?.__ndcMock) {
       getRandomValues: base.getRandomValues?.bind(base),
       randomUUID: base.randomUUID?.bind(base),
       subtle: {
-        digest: async (_alg, data) => {
-          const buf = nodeCrypto.createHash("sha256")
+        digest: async (alg, data) => {
+          const nome = String(typeof alg === "string" ? alg : alg?.name || "")
+            .toLowerCase().replace("-", "");
+          if (!["sha1", "sha256", "sha384", "sha512"].includes(nome))
+            throw new Error(`digest nao suportado no mock: ${alg}`);
+          const buf = nodeCrypto.createHash(nome)
             .update(Buffer.from(data)).digest();
           return buf.buffer.slice(buf.byteOffset,
             buf.byteOffset + buf.byteLength);
@@ -39,3 +43,10 @@ if (typeof window !== "undefined" && !window.scrollTo?.__ndcMock) {
     },
   });
 }
+
+// v1.119: primeira visita usa idioma do navegador (jsdom = en-US);
+// a suite assume PT salvo quando o teste escolhe outro idioma.
+try {
+  Object.defineProperty(window.navigator, "language",
+    { value: "pt-BR", configurable: true });
+} catch (e) { /* segue */ }

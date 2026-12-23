@@ -127,7 +127,7 @@ function ConfirmarInner() {
       if (!m) return null;
       const d = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0), +(m[5]||0)));
       const data = d.toLocaleDateString(localeAtual(idioma), { weekday: "long", day: "2-digit", month: "long", timeZone:"UTC" });
-      const temHora = (+(m[4]||0)) !== 0 || (+(m[5]||0)) !== 0;
+      const temHora = m[4] !== undefined; // v1.119: 00:00 e hora valida
       const hora = temHora ? d.toLocaleTimeString(localeAtual(idioma), { hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) : null;
       return hora ? t("confirmar.as_hora", { data, hora }) : data;
     } catch { return null; }

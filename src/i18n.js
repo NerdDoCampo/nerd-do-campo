@@ -21,13 +21,17 @@ export function localeAtual(codigo) {
 // Idioma por aba: sessionStorage guarda a escolha DESTA aba; localStorage
 // é só a preferência inicial de aba nova. Sem isso, trocar o idioma numa
 // aba (ex.: /confirmar em EN) vazava a data formatada pra outra aba em PT.
+export function idiomaDoNavegador() {
+  const nav = String(navigator.language || "").slice(0, 2).toLowerCase();
+  return IDIOMAS.some(i => i.codigo === nav) ? nav : IDIOMA_PADRAO;
+}
 export function idiomaSalvo() {
-  try { return sessionStorage.getItem(CHAVE_STORAGE) || localStorage.getItem(CHAVE_STORAGE) || IDIOMA_PADRAO; }
-  catch (e) { try { return localStorage.getItem(CHAVE_STORAGE) || IDIOMA_PADRAO; } catch (e2) { return IDIOMA_PADRAO; } }
+  try { return sessionStorage.getItem(CHAVE_STORAGE) || localStorage.getItem(CHAVE_STORAGE) || idiomaDoNavegador(); }
+  catch (e) { return idiomaDoNavegador(); }
 }
 export function localeSalvo() { return localeAtual(idiomaSalvo()); }
 // Manual do usuário por idioma (v1.70): EN/ES têm PDF próprio.
-export function manualDoIdioma(codigo, versao = process.env.REACT_APP_VERSION || "1.118.0") {
+export function manualDoIdioma(codigo, versao = process.env.REACT_APP_VERSION || "1.119.0") {
   const arquivo = codigo === "en" ? "manual-en.pdf" : codigo === "es" ? "manual-es.pdf" : "manual.pdf";
   return `/${arquivo}?v=${versao}`;
 }

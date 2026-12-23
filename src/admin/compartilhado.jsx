@@ -7,7 +7,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.118.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.119.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1842,6 +1842,7 @@ export function Login({ onLogin, aviso }) {
   const [emailRec, setEmailRec] = useState("");
   const [enviandoRec, setEnviandoRec] = useState(false);
   const [msgRec, setMsgRec] = useState(null);
+  const enviandoRecRef = useRef(false); // v1.119: Enter disparava 2x
 
   async function handleLogin(emailArg, senhaArg) {
     const mail = typeof emailArg === "string" ? emailArg : email;
@@ -1866,8 +1867,10 @@ export function Login({ onLogin, aviso }) {
   }
 
   async function enviarRecuperacao() {
+    if (enviandoRecRef.current) return;
     setMsgRec(null);
     if (!emailRec || !emailRec.includes("@")) { setMsgRec({ tipo:"error", txt:t("login.email_invalido") }); return; }
+    enviandoRecRef.current = true;
     setEnviandoRec(true);
     try {
       // Dispara o e-mail de recuperação. O redirect_to leva o usuário de volta
@@ -1879,6 +1882,7 @@ export function Login({ onLogin, aviso }) {
     } catch (e) {
       setMsgRec({ tipo:"error", txt:t("login.recuperacao_erro") });
     } finally {
+      enviandoRecRef.current = false;
       setEnviandoRec(false);
     }
   }
@@ -1957,10 +1961,9 @@ export function Login({ onLogin, aviso }) {
             <div style={{ fontSize:13, color:C.dim }}>
               {t("login.recuperar_instrucao")}
             </div>
-            <Input label={t("login.email")} type="email" value={emailRec} onChange={e => setEmailRec(e.target.value)} placeholder={t("comum.email_ph")}
-              onKeyDown={e => e.key === "Enter" && enviarRecuperacao()} />
+            <Input label={t("login.email")} type="email" value={emailRec} onChange={e => setEmailRec(e.target.value)} placeholder={t("comum.email_ph")} />
             {msgRec && (
-              <div style={{ fontSize:13, borderRadius:8, padding:"10px 14px",
+              <div role={msgRec.tipo === "ok" ? "status" : "alert"} style={{ fontSize:13, borderRadius:8, padding:"10px 14px",
                 background: msgRec.tipo === "ok" ? `${C.win}22` : `${C.loss}22`,
                 border: `1px solid ${msgRec.tipo === "ok" ? C.win : C.loss}55`,
                 color: msgRec.tipo === "ok" ? C.win : C.loss }}>

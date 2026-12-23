@@ -575,7 +575,7 @@ function DashboardSuper() {
   }, [filtroTime]);
 
   // busca no servidor: filtra por nome (ilike) e traz só o lote atual
-  const filtroNomeQ = buscaTime ? `&nome=ilike.*${encodeURIComponent(buscaTime)}*` : "";
+  const filtroNomeQ = buscaTime ? `&nome=ilike.*${encodeURIComponent(buscaTime.replace(/[%_\\]/g, "\\$&"))}*` : "";
   const filtroNivelQ = ""; // v1.86: nivel mora na tabela privada, filtro no cliente
   const filtroStatusQ = filtroStatusTime ? `&status=eq.${encodeURIComponent(filtroStatusTime)}` : "";
   // estado fica na cidade-sede: usa embed filter (cidade!inner) quando há UF
@@ -822,7 +822,7 @@ function DashboardSuper() {
                   const txt = dias === 0 ? "hoje" : dias === 1 ? "ontem" : dias < 30 ? `há ${dias} dias` : dias < 60 ? "há ~1 mês" : dias < 365 ? `há ${Math.round(dias/30)} meses` : "há +1 ano";
                   return <span style={{ display:"inline-flex", alignItems:"center", gap:6, color:cor }}><span style={{ width:8, height:8, borderRadius:"50%", background:cor }}/>{txt}</span>;
                 })()}</td>
-                <td data-label="Fundação" style={{ padding:"13px 16px", color:C.dim, fontSize:13 }}>{t.data_fundacao?new Date(t.data_fundacao).getFullYear():"—"}</td>
+                <td data-label="Fundação" style={{ padding:"13px 16px", color:C.dim, fontSize:13 }}>{t.data_fundacao?String(t.data_fundacao).slice(0, 4):"—"}</td>
                 <td data-label="Observação" style={{ padding:"13px 16px", color:C.cream, fontSize:13, maxWidth:240 }}>
                   <CelulaObservacao time={t} show={show} reload={reload} />
                 </td>
@@ -2632,7 +2632,7 @@ function CrudMensalidadeTimes({ show }) {
   }, [filtroNomeMens]);
 
   // lista de times: busca no servidor + lote (não afeta os totais, que vêm da RPC)
-  const filtroNomeMensQ = buscaMens ? `&nome=ilike.*${encodeURIComponent(buscaMens)}*` : "";
+  const filtroNomeMensQ = buscaMens ? `&nome=ilike.*${encodeURIComponent(buscaMens.replace(/[%_\\]/g, "\\$&"))}*` : "";
   // vínculos admin↔time (para filtrar/mostrar o admin de cada time) — relação N:N
   const { data: vinculosAdmin } = useQuery(() => api.post(`rpc/listar_usuarios_time`, {}), []);
   // mapa id_time -> lista de emails de admins (exclui superadmin)
@@ -3700,7 +3700,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.118.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.119.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   useEffect(() => {

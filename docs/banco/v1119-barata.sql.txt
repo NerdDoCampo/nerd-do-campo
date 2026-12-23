@@ -1,0 +1,147 @@
+-- v1.119 barata da auditoria v1.118 (banco M1/M2/B1/B2/B3).
+-- Idempotente. Ordem: depois de v1118-token-hash.
+--
+-- M1 contato enumeravel por qualquer logado: contato_canal_disponivel
+-- e contato_disponivel passam a exigir admin de algum time, fora da
+-- demo e sem senha provisoria pendente; fora disso devolvem null/false
+-- (mesmo padrao de contato_admin_time). Viewer/autocadastro nao
+-- enumeram mais canal opt-in de time publico.
+-- M2 imagem_referencias oraculo: mesma guarda de chamador; URL do
+-- bucket privado comprovantes so conta p/ superadmin (p/ os demais
+-- devolve 1 = "referenciada", nunca apaga nem confirma existencia).
+-- B1 grants mais largos que a RLS: config_sistema perde insert/delete
+-- de authenticated (Super so faz patch; policy segue so super) e
+-- voto_craque perde escrita direta (voto entra pela RPC definer).
+-- B2 EXECUTE via PUBLIC nas 13 RPCs publicas: revoke de public,
+-- grants nomeados anon/authenticated/service_role ja existem e sao
+-- reafirmados.
+-- B3 views base sem invoker (vw_turma_lavagens_base,
+-- vw_premiacao_base_base) e a wrapper vw_premiacao_base ganham
+-- security_barrier (filtro da view roda antes do filtro do chamador;
+-- invoker quebraria a wrapper, que le a base como dona).
+-- B6 (SELECT de token_hash) fica p/ a v1.121 junto do freio de link:
+-- o front grava com return=representation e revogar o SELECT da
+-- coluna quebraria criar/rotacionar link.
+--
+-- Ordem de promocao: (1) aplicar no DEV; (2) teste negativo no dev
+-- (viewer/demo/provisoria em contato_canal_disponivel -> null;
+-- admin real segue vendo canal; imagem_referencias sem guarda ->
+-- sem_permissao; comprovante p/ nao-super -> 1; config_sistema
+-- insert/delete autenticado -> 42501, patch do super segue;
+-- voto_craque insert direto -> 42501; RPC publica anon segue);
+-- (3) rodar de novo no dev (idempotencia); (4) com o sim do dono,
+-- aplicar em PRODUCAO e repetir o negativo com conta de teste;
+-- (5) regerar docs/banco/conteudo-conhecido.json.
+
+begin;
+
+-- ============ M1: canal do contato so p/ admin de verdade ============
+create or replace function public.contato_canal_disponivel(p_id_time integer)
+returns text language sql stable security definer set search_path to 'public' as $$
+  select case
+    when not (public.eh_admin_de_algum_time()
+              and not public.eh_conta_demo()
+              and not public.senha_provisoria_pendente())
+      then null
+    when exists (
+      select 1
+      from public.usuario_time ut
+      join public."time" t on t.id_time = ut.id_time
+      where ut.id_time = p_id_time
+        and ut.role = 'admin'
+        and ut.aceita_contato is true
+        and ut.canal_contato = 'whatsapp'
+        and ut.telefone is not null
+        and length(regexp_replace(ut.telefone, '\D', '', 'g')) >= 10
+        and t.publico is true
+        and coalesce(t.interno, false) is false
+        and t.status is distinct from 'Inativo'
+    ) then 'whatsapp'
+    when exists (
+      select 1
+      from public.usuario_time ut
+      join public."time" t on t.id_time = ut.id_time
+      where ut.id_time = p_id_time
+        and ut.role = 'admin'
+        and ut.aceita_contato is true
+        and ut.canal_contato = 'email'
+        and t.publico is true
+        and coalesce(t.interno, false) is false
+        and t.status is distinct from 'Inativo'
+    ) then 'email'
+    else null
+  end;
+$$;
+revoke all on function public.contato_canal_disponivel(integer)
+  from public, anon;
+grant execute on function public.contato_canal_disponivel(integer)
+  to authenticated, service_role;
+
+-- contato_disponivel (boolean, v1.102) era orfa removida na cadeia;
+-- se algum ambiente ainda a tiver, sai aqui (enumerava igual).
+drop function if exists public.contato_disponivel(integer);
+
+-- ============ M2: imagem_referencias com guarda e escopo ============
+create or replace function public.imagem_referencias(p_url text)
+returns integer language plpgsql stable security definer set search_path to 'public' as $$
+begin
+  if auth.uid() is not null
+     and not public.is_superadmin()
+     and not (public.eh_admin_de_algum_time()
+              and not public.eh_conta_demo()
+              and not public.senha_provisoria_pendente()) then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  -- Bucket privado: so superadmin conta; p/ os demais responde
+  -- "referenciada" sem confirmar existencia nem liberar exclusao.
+  if coalesce(p_url, '') like '%/comprovantes/%'
+     and not public.is_superadmin() then
+    return 1;
+  end if;
+  return (select count(*) from public."time"
+           where split_part(coalesce(escudo_url,''),'?',1) = split_part(p_url,'?',1))
+       + (select count(*) from public.temporada
+           where split_part(coalesce(escudo_url,''),'?',1) = split_part(p_url,'?',1)
+              or split_part(coalesce(uniforme_1_url,''),'?',1) = split_part(p_url,'?',1)
+              or split_part(coalesce(uniforme_2_url,''),'?',1) = split_part(p_url,'?',1)
+              or split_part(coalesce(uniforme_3_url,''),'?',1) = split_part(p_url,'?',1))
+       + (select count(*) from public.jogador
+           where split_part(coalesce(foto_url,''),'?',1) = split_part(p_url,'?',1))
+       + (select count(*) from public.avaliacao_publica
+           where split_part(coalesce(escudo_url,''),'?',1) = split_part(p_url,'?',1))
+       + (select count(*) from public.mensalidade_time
+           where split_part(coalesce(comprovante_url,''),'?',1) = split_part(p_url,'?',1));
+end $$;
+revoke all on function public.imagem_referencias(text) from public, anon;
+grant execute on function public.imagem_referencias(text)
+  to authenticated, service_role;
+
+-- ============ B1: grants de escrita onde o front nao escreve ============
+revoke insert, delete on table public.config_sistema from authenticated;
+revoke insert, update, delete on table public.voto_craque from authenticated;
+
+-- ============ B2: EXECUTE nomeado, nao via PUBLIC ============
+do $$
+declare r record;
+begin
+  for r in
+    select p.oid::regprocedure as assinatura
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in ('acesso_encontro','acesso_participacao',
+        'acesso_partida','acesso_temporada','confirmacao_dados',
+        'confirmacao_responder','craque_dados','craque_votar',
+        'encontro_publico','is_superadmin','participacao_publica',
+        'partida_publica','temporada_publica')
+  loop
+    execute format('revoke all on function %s from public', r.assinatura);
+    execute format('grant execute on function %s to anon, authenticated, service_role', r.assinatura);
+  end loop;
+end $$;
+
+-- ============ B3: security_barrier nas bases/wrapper premiacao ============
+alter view public.vw_turma_lavagens_base set (security_barrier = true);
+alter view public.vw_premiacao_base_base set (security_barrier = true);
+alter view public.vw_premiacao_base set (security_barrier = true);
+
+commit;

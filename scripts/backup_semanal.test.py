@@ -171,5 +171,26 @@ class ConferirCopiaTest(unittest.TestCase):
             bs.os.path.exists = original
 
 
+class LimparLogsTest(unittest.TestCase):
+    def test_limpa_e_reporta(self):
+        original = bs.query
+        try:
+            bs.query = lambda ref, sql: [{"r": {
+                "log_acao_apagados": 3, "log_erro_apagados": 21}}]
+            self.assertEqual(bs.limpar_logs()["log_erro_apagados"], 21)
+        finally:
+            bs.query = original
+
+    def test_falha_nao_derruba_backup(self):
+        original = bs.query
+        try:
+            def boom(ref, sql):
+                raise SystemExit("ERRO 500")
+            bs.query = boom
+            self.assertIsNone(bs.limpar_logs())
+        finally:
+            bs.query = original
+
+
 if __name__ == "__main__":
     unittest.main()

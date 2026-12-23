@@ -350,7 +350,7 @@ const SQL_IGNORADO = [
   /^create cast\b/, /^create operator\b/, /^create aggregate\b/,
   /^alter owner\b/, /^vacuum\b/, /^analyze\b/, /^refresh\b/,
   // v1.112: opcao de view (security_invoker) nao muda colunas
-  /^alter view\b[^;]*\bset\s*\(\s*security_invoker\b/,
+  /^alter view\b[^;]*\bset\s*\(\s*security_(invoker|barrier)\b/,
 ];
 // create materialized view fora da lista de proposito: fail-closed
 

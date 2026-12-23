@@ -362,7 +362,7 @@ function CardTime({ t: time, onSelect, destaque = false }) {
       }
       <div style={{ fontSize:22, fontWeight:800, textTransform:"uppercase", marginBottom:10 }}>{time.nome}</div>
       {time.data_fundacao && (
-        <div style={{ fontSize:13, color:C.dim, marginBottom:8 }}>{t("cardtime.fundado")} {new Date(time.data_fundacao).getFullYear()}</div>
+        <div style={{ fontSize:13, color:C.dim, marginBottom:8 }}>{t("cardtime.fundado")} {String(time.data_fundacao).slice(0, 4)}</div>
       )}
       {time.marca_jogos && (
         <div style={{ fontSize:15, color:C.dim, marginBottom:6 }}>📋 <span style={{ color:C.cream }}>{t("cardtime.marca_jogos")}</span> {time.marca_jogos}</div>
@@ -1559,7 +1559,8 @@ function TimeApp({ time, onVoltar }) {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   const [toast, setToast] = useState("");
-  const mostrarToast = (msg) => { setToast(msg); setTimeout(() => setToast(""), 3500); };
+  const toastTimer = useRef(null);
+  const mostrarToast = (msg) => { setToast(msg); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(""), 3500); };
   // v1.115 (B-T10): ?aba=xyz nao cai na visao geral em silencio.
   useEffect(() => {
     try {
@@ -1680,7 +1681,7 @@ function BlocoAvaliacoes() {
   );
   if (lista.length < 3) return null; // esconde até ter 3 aprovadas
 
-  const media = (lista.reduce((s, a) => s + a.nota, 0) / lista.length).toFixed(1);
+  const media = new Intl.NumberFormat(localeNerd(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(lista.reduce((s, a) => s + a.nota, 0) / lista.length);
   const mostrar = verTodas ? lista.slice(0, 30) : lista.slice(0, 3);
   const estrelas = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 
