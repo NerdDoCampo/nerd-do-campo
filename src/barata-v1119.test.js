@@ -7,7 +7,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import fs from "fs";
 import path from "path";
-import { IdiomaProvider, idiomaDoNavegador } from "./i18n";
+import { IdiomaProvider, idiomaDoNavegador, idiomaSalvo } from "./i18n";
 import { Login, hashTokenLink } from "./admin/compartilhado";
 import { assentar, esperarAte } from "./espera-teste";
 
@@ -36,6 +36,11 @@ describe("v1.119 barata", () => {
     definir("en-US"); expect(idiomaDoNavegador()).toBe("en");
     definir("es-AR"); expect(idiomaDoNavegador()).toBe("es");
     definir("fr-FR"); expect(idiomaDoNavegador()).toBe("pt");
+    sessionStorage.clear(); localStorage.clear();
+    definir("en-US"); expect(idiomaSalvo()).toBe("en");
+    localStorage.setItem("nerd_idioma", "es");
+    expect(idiomaSalvo()).toBe("es");
+    localStorage.clear();
     if (original) Object.defineProperty(window.navigator, "language", original);
   });
 
