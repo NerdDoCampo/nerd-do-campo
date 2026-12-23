@@ -1624,7 +1624,7 @@ describe("ImageUpload", () => {
     expect(container.querySelector('[role="alert"]').textContent).toMatch(/imagens JPG/i);
     expect(onUpload).not.toHaveBeenCalled();
 
-    const grande = new File([new Uint8Array(2 * 1024 * 1024 + 1)], "foto.png", { type: "image/png" });
+    const grande = new File([new Uint8Array(12 * 1024 * 1024 + 1)], "foto.png", { type: "image/png" });
     escolherArquivo(input, grande);
     await flush();
     expect(container.querySelector('[role="alert"]').textContent).toMatch(/muito grande/i);

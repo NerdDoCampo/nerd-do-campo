@@ -108,7 +108,7 @@ function CraqueInner() {
           {craque ? (
             <>
               {craque.foto_url
-                ? <img src={craque.foto_url} alt="" style={{ width: 100, height: 100, borderRadius: "50%", objectFit: "cover", border: `3px solid ${C.gold}`, margin: "0 auto 12px", display: "block" }} onError={e => { e.currentTarget.style.display = "none"; }} />
+                ? <img loading="lazy" decoding="async" src={craque.foto_url} alt="" style={{ width: 100, height: 100, borderRadius: "50%", objectFit: "cover", border: `3px solid ${C.gold}`, margin: "0 auto 12px", display: "block" }} onError={e => { e.currentTarget.style.display = "none"; }} />
                 : <div style={{ width: 100, height: 100, borderRadius: "50%", background: C.surf2, border: `3px solid ${C.gold}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34, fontWeight: 800, margin: "0 auto 12px" }}>{iniciais(craque)}</div>}
               <div style={{ fontSize: 26, fontWeight: 900 }}>{craque.apelido || craque.nome}</div>
               {craque.camisa != null && <div style={{ fontSize: 13, color: C.dim }}>{t("craque.camisa", { n: craque.camisa })}</div>}
@@ -189,7 +189,7 @@ function CraqueInner() {
                       fontFamily: "inherit", textAlign: "left", width: "100%",
                     }}>
                     {j.foto_url
-                      ? <img src={j.foto_url} alt="" style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} onError={e => { e.currentTarget.style.display = "none"; }} />
+                      ? <img loading="lazy" decoding="async" src={j.foto_url} alt="" style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} onError={e => { e.currentTarget.style.display = "none"; }} />
                       : <span style={{ width: 34, height: 34, borderRadius: "50%", background: "#245038", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 13, flexShrink: 0 }}>{iniciais(j)}</span>}
                     <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{j.apelido || j.nome}{souEu ? t("craque.voce") : ""}</span>
                     {j.camisa != null && <span style={{ fontSize: 13, color: C.gold, fontWeight: 800 }}>#{j.camisa}</span>}

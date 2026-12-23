@@ -51,3 +51,101 @@ export function abaPublicaValida(valor) {
 export function parametroInvalido(valor, validos) {
   return valor != null && valor !== "" && !validos.includes(valor);
 }
+
+// v1.120 (auditoria v1.118 telas M-T7): sessao expirada preserva o
+// digitado e a rota. Antes limparIdentidade derrubava formulario
+// longo sem rascunho e voltava p/ Inicio. O rascunho guarda valor
+// dos campos visiveis (main/modal) por rotulo+ocorrencia -- senha,
+// arquivo e busca NUNCA entram -- em sessionStorage (morre com a
+// aba), amarrado ao e-mail: relogin de outra conta descarta.
+export const RASCUNHO_SESSAO_CHAVE = "ndc_rascunho_sessao_expirada";
+
+function rotuloDoCampo(el, doc) {
+  if (el.id) {
+    const lab = doc.querySelector(`label[for="${el.id}"]`);
+    if (lab && lab.textContent.trim()) return lab.textContent.trim();
+  }
+  return (el.getAttribute && (el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("name"))) || "";
+}
+function camposDoFormulario(doc) {
+  const raizes = doc.querySelectorAll('main, [role="dialog"]');
+  const vistos = new Set();
+  const campos = [];
+  raizes.forEach((raiz) => {
+    raiz.querySelectorAll("input, select, textarea").forEach((el) => {
+      if (vistos.has(el)) return;
+      vistos.add(el);
+      const tipo = String(el.type || "text").toLowerCase();
+      if (["password", "file", "hidden", "button", "submit", "search"].includes(tipo)) return;
+      if (el.disabled) return;
+      campos.push(el);
+    });
+  });
+  return campos;
+}
+export function capturarCamposFormulario(doc = document) {
+  const contagem = {};
+  const saida = [];
+  camposDoFormulario(doc).forEach((el) => {
+    const rotulo = rotuloDoCampo(el, doc);
+    if (!rotulo) return;
+    const ocorrencia = contagem[rotulo] || 0;
+    contagem[rotulo] = ocorrencia + 1;
+    const tipo = String(el.type || "text").toLowerCase();
+    if (tipo === "checkbox" || tipo === "radio") {
+      saida.push({ rotulo, ocorrencia, tipo, marcado: !!el.checked });
+    } else if (String(el.value ?? "") !== "") {
+      saida.push({ rotulo, ocorrencia, tipo, valor: String(el.value) });
+    }
+  });
+  return saida;
+}
+export function restaurarCamposFormulario(campos, doc = document) {
+  if (!Array.isArray(campos) || !campos.length) return 0;
+  const contagem = {};
+  const porChave = {};
+  camposDoFormulario(doc).forEach((el) => {
+    const rotulo = rotuloDoCampo(el, doc);
+    if (!rotulo) return;
+    const ocorrencia = contagem[rotulo] || 0;
+    contagem[rotulo] = ocorrencia + 1;
+    porChave[`${rotulo}#${ocorrencia}`] = el;
+  });
+  let restaurados = 0;
+  campos.forEach((c) => {
+    const el = porChave[`${c.rotulo}#${c.ocorrencia}`];
+    if (!el) return;
+    try {
+      if (c.tipo === "checkbox" || c.tipo === "radio") {
+        if (el.checked !== c.marcado) el.click();
+      } else {
+        const proto = el.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype
+          : el.tagName === "SELECT" ? window.HTMLSelectElement.prototype
+          : window.HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+        if (setter) setter.call(el, c.valor); else el.value = c.valor;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      restaurados++;
+    } catch (e) { /* campo sumiu no caminho: segue os outros */ }
+  });
+  return restaurados;
+}
+export function salvarRascunhoSessao(dados, storage = sessionStorage) {
+  try { storage.setItem(RASCUNHO_SESSAO_CHAVE, JSON.stringify({ ...dados, em: Date.now() })); return true; }
+  catch (e) { return false; }
+}
+export function lerRascunhoSessao(storage = sessionStorage) {
+  try {
+    const bruto = storage.getItem(RASCUNHO_SESSAO_CHAVE);
+    if (!bruto) return null;
+    const dados = JSON.parse(bruto);
+    // Rascunho velho (mais de 2h) nao ressuscita formulario esquecido.
+    if (!dados || Date.now() - (dados.em || 0) > 2 * 60 * 60 * 1000) return null;
+    return dados;
+  } catch (e) { return null; }
+}
+export function limparRascunhoSessao(storage = sessionStorage) {
+  try { storage.removeItem(RASCUNHO_SESSAO_CHAVE); } catch (e) { /* best-effort */ }
+}

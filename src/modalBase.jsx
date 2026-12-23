@@ -76,6 +76,10 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
   // pendencia. Campo tardio pre-preenchido e intacto nao alarma (v1.112).
   const fotoRef = useRef(null); // WeakMap elemento -> valor inicial
   const mexeuRef = useRef(false);
+  // v1.120 (M-T5): mudanca por BOTAO (remover/trocar imagem, linha
+  // dinamica) nao aparece em campo nenhum p/ a foto comparar. Botao
+  // com data-guarda marca pendencia direta: fechar pede confirmacao.
+  const sujoBotaoRef = useRef(false);
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
   const campos = () => [...(ref.current?.querySelectorAll("input, select, textarea, [role=\"switch\"]") || [])].filter(ehCampoGuarda);
   const registrarNovos = () => {
@@ -116,7 +120,7 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
   };
   const tentarFechar = () => {
     if (bloqueado) return;
-    if (mexeuRef.current && mudouDesdeFoto()) {
+    if (sujoBotaoRef.current || (mexeuRef.current && mudouDesdeFoto())) {
       setConfirmarDescarte(true);
       return;
     }
@@ -138,7 +142,10 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
       <Card className="ndc-modal-card" style={{ width: "100%", maxWidth: larguras[size] || 560, maxHeight: "90vh", overflowY: "auto" }}>
         <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline: "none" }} className="ndc-modal-card-inner"
           onFocusCapture={() => registrarNovos()}
-          onClickCapture={(e) => { if (e.target.closest?.('[role="switch"]') || (e.target.type === "checkbox" || e.target.type === "radio")) mexeuRef.current = true; }}
+          onClickCapture={(e) => {
+            if (e.target.closest?.("[data-guarda]")) { mexeuRef.current = true; sujoBotaoRef.current = true; }
+            if (e.target.closest?.('[role="switch"]') || (e.target.type === "checkbox" || e.target.type === "radio")) mexeuRef.current = true;
+          }}
           onKeyDownCapture={enterSubmete}
           onInputCapture={() => { mexeuRef.current = true; }}
           onChangeCapture={() => { mexeuRef.current = true; }}>

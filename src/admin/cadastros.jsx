@@ -40,7 +40,7 @@ export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar
               <div style={{ display:"flex", alignItems:"center", gap:13 }}>
                 <div style={{ position:"relative", flexShrink:0 }}>
                   {j.foto_url
-                    ? <img src={j.foto_url} alt={nomeExib} style={{ width:50, height:50, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.border}` }}/>
+                    ? <img loading="lazy" decoding="async" src={j.foto_url} alt={nomeExib} style={{ width:50, height:50, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.border}` }}/>
                     : <div style={{ width:50, height:50, borderRadius:"50%", background:_corAvatar(j.nome), display:"flex", alignItems:"center", justifyContent:"center", color:"#fff", fontWeight:800, fontSize:17 }}>{_iniciais(j.nome)}</div>}
                   {j.camisa != null && j.camisa !== "" && (
                     <span style={{ position:"absolute", bottom:-3, right:-3, background:C.gold, color:"#0B3D2E", fontSize:12, fontWeight:800, minWidth:22, height:22, borderRadius:11, display:"flex", alignItems:"center", justifyContent:"center", border:`2px solid ${C.surface}`, padding:"0 4px" }}>{j.camisa}</span>)}
@@ -92,7 +92,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
   const _tipoTimeJ = _timeInfo?.[0]?.id_subtipo || _timeInfo?.[0]?.id_tipo_time;
   // v1.72: telefone/e-mail/nascimento/observações saíram de jogador para
   // tabelas privadas (RLS por módulo Jogadores); aqui só mescla p/ a tela.
-  const { data: _jogadoresRaw, loading, reload } = useQuery(() =>
+  const { data: _jogadoresRaw, loading, refreshing, reload } = useQuery(() =>
     _idTimeJ ? api.get(`jogador?id_jogador=gt.0&id_time=eq.${_idTimeJ}&select=id_jogador,nome,apelido,camisa,id_posicao,data_inicio,data_fim,id_time,foto_url,jogador_forca_modulo(forca),posicao(nome,ordem,id_posicao_pai),jogador_contato(telefone,email),jogador_dados_privados(data_nascimento,observacoes)&order=camisa.asc`) : Promise.resolve([]),
     [_idTimeJ]
   );
@@ -374,7 +374,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
           ))}
         </div>
       )}
-      {ativos.length === 0 && inativos.length === 0 && !loading && (
+      {ativos.length === 0 && inativos.length === 0 && !loading && !refreshing && (
         busca.trim()
           ? <EstadoVazio icone="🔍" titulo={t("cadjogadores.busca_vazia_titulo")} texto={t("cadjogadores.busca_vazia_texto", { busca })} acaoLabel={t("cadjogadores.busca_vazia_limpar")} onAcao={()=>setBusca("")}/>
           : <EstadoVazio icone="👟" titulo={t("cadjogadores.vazio_titulo")}
@@ -533,7 +533,7 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
   const { confirmar, dialogo } = useConfirm();
   const [busca, setBusca] = useState("");
   const _idTimeA = idTime; // recebido por prop (filtrado pelo usuário logado)
-  const { data: _adversariosRaw, loading, reload } = useQuery(() => 
+  const { data: _adversariosRaw, loading, refreshing, reload } = useQuery(() => 
     _idTimeA ? api.get(`adversario?id_time=eq.${_idTimeA}&select=id_adversario,nome,id_campo,id_cidade,data_fim,id_time,adversario_dados_modulo(contato,observacoes),campo:id_campo(nome),cidade(nome,estado)&order=nome.asc`) : Promise.resolve([]),
     [_idTimeA]
   );
@@ -636,7 +636,7 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
         aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
       <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
-        {(adversarios||[]).length === 0 && !loading && (
+        {(adversarios||[]).length === 0 && !loading && !refreshing && (
           <EstadoVazio icone="👥" titulo={t("cadadversarios.vazio_titulo")}
             texto={t("cadadversarios.vazio_texto")}
             acaoLabel={!readOnly ? t("cadadversarios.cadastrar") : null} onAcao={!readOnly ? abrirNovo : null}/>
@@ -701,7 +701,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
   const { t } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const [busca, setBusca] = useState("");
-  const { data: campos, loading, reload } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo,nome,endereco,id_cidade,data_fim,observacoes,id_time,link_local,cidade(nome,estado)&order=nome.asc`) : Promise.resolve([]), [idTime]);
+  const { data: campos, loading, refreshing, reload } = useQuery(() => idTime ? api.get(`campo?id_time=eq.${idTime}&select=id_campo,nome,endereco,id_cidade,data_fim,observacoes,id_time,link_local,cidade(nome,estado)&order=nome.asc`) : Promise.resolve([]), [idTime]);
   const [ufCampo, setUfCampo] = useState("RS");
   const { data: cidades } = useQuery(() => ufCampo ? api.get(`cidade?estado=eq.${ufCampo}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [ufCampo]);
   // Base nacional completa (para a planilha de referência e validação da importação por nome+UF)
@@ -807,7 +807,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
         aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
       <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
-        {(campos||[]).length === 0 && !loading && (
+        {(campos||[]).length === 0 && !loading && !refreshing && (
           <EstadoVazio icone="📍" titulo={t("cadcampos.vazio_titulo")}
             texto={t("cadcampos.vazio_texto")}
             acaoLabel={!readOnly ? t("cadcampos.cadastrar") : null} onAcao={!readOnly ? abrirNovo : null}/>
@@ -867,7 +867,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
 export function CrudTimesInternos({ idTime, show, readOnly }) {
   const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
-  const { data: times, loading, reload } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=id_time_interno,id_time,nome,cor,data_inicio,data_fim,observacao,criado_em&order=data_fim.asc.nullsfirst,nome.asc`) : Promise.resolve([]), [idTime]);
+  const { data: times, loading, refreshing, reload } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&select=id_time_interno,id_time,nome,cor,data_inicio,data_fim,observacao,criado_em&order=data_fim.asc.nullsfirst,nome.asc`) : Promise.resolve([]), [idTime]);
   const [modal, setModal]   = useState(null);
   const [form, setForm]     = useState({});
   const [saving, setSaving] = useState(false);
@@ -965,7 +965,7 @@ export function CrudTimesInternos({ idTime, show, readOnly }) {
       </div>
       <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
-        {(times||[]).length === 0 && !loading && (
+        {(times||[]).length === 0 && !loading && !refreshing && (
           <EstadoVazio icone="🎽" titulo={tr("timesint.vazio_titulo")}
             texto={tr("timesint.vazio_texto")}
             acaoLabel={!readOnly ? tr("timesint.cadastrar_btn") : null} onAcao={!readOnly ? abrirNovo : null}/>
@@ -1036,7 +1036,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
   const _tipoTimeP = _timeInfoP?.[0]?.id_subtipo || _timeInfoP?.[0]?.id_tipo_time;
   const { data: _tiposP } = useQuery(() => api.get(`tipo_time?select=id_tipo_time,descricao`));
   const _tipoNomeP = (_tiposP||[]).find(tp => String(tp.id_tipo_time) === String(_tipoTimeP))?.descricao;
-  const { data: posicoes, loading, reload } = useQuery(() =>
+  const { data: posicoes, loading, refreshing, reload } = useQuery(() =>
     _tipoTimeP ? api.get(`posicao?id_tipo_time=eq.${_tipoTimeP}&select=id_posicao,nome,descricao,ordem,id_posicao_pai,data_fim,observacoes,id_tipo_time&order=ordem.asc,nome.asc`) : Promise.resolve([]), [_tipoTimeP]
   );
   // Mapa id_posicao → nome, para resolver o grupo pai no front (evita self-join frágil do PostgREST)
@@ -1150,7 +1150,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
 export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou }) {
   const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
-  const { data: temporadas, loading, reload } = useQuery(() =>
+  const { data: temporadas, loading, refreshing, reload } = useQuery(() =>
     idTime ? temporadasAdmin(idTime) : Promise.resolve([]),
     [idTime]
   );
@@ -1274,7 +1274,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
       {dialogo}
       <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImportTemporadas} salvando={saving}/>
       <Card style={{ padding:0, overflow:"hidden" }}>
-        {(temporadas||[]).length === 0 && !loading && (
+        {(temporadas||[]).length === 0 && !loading && !refreshing && (
           <EstadoVazio icone="📆" titulo={tr("temporada.vazia_titulo")}
             texto={tr("temporada.vazia_texto")}
             acaoLabel={!readOnly ? tr("temporada.criar") : null} onAcao={!readOnly ? abrirNovo : null}/>
@@ -1312,7 +1312,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                 {/* Linha 1 — identidade: escudo + nome + período + ações */}
                 <div style={{ display:"flex", alignItems:"center", gap:14, padding:14, background: atual ? C.gold+"11" : "transparent" }}>
                   {t.escudo_url
-                    ? <img src={t.escudo_url} alt={tr("temporada.escudo_alt", { nome: t.nome })} style={{ width:56, height:56, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>
+                    ? <img loading="lazy" decoding="async" src={t.escudo_url} alt={tr("temporada.escudo_alt", { nome: t.nome })} style={{ width:56, height:56, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>
                     : <div style={{ width:56, height:56, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:26, flexShrink:0 }}>🏆</div>
                   }
                   <div style={{ flex:1, minWidth:0 }}>
@@ -1334,7 +1334,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                       <div style={{ display:"flex", gap:12 }}>
                         {uniformes.map((u,ui) => (
                           <div key={ui} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:4 }}>
-                            <img src={u.url} alt={u.label} style={{ width:46, height:46, objectFit:"contain", background:C.surf2, borderRadius:8, border:`1px solid ${C.border}`, padding:3 }}/>
+                            <img loading="lazy" decoding="async" src={u.url} alt={u.label} style={{ width:46, height:46, objectFit:"contain", background:C.surf2, borderRadius:8, border:`1px solid ${C.border}`, padding:3 }}/>
                             <span style={{ fontSize:12, color:C.dim }}>{u.curto}</span>
                           </div>
                         ))}
@@ -1382,7 +1382,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
             <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, marginTop:4 }}>{tr("temporada.escudo_temporada")}</div>
             <div style={{ display:"flex", alignItems:"center", gap:16 }}>
               {form.escudo_url
-                ? <img src={form.escudo_url} alt={tr("temporada.escudo")} style={{ width:64, height:64, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
+                ? <img loading="lazy" decoding="async" src={form.escudo_url} alt={tr("temporada.escudo")} style={{ width:64, height:64, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
                 : <div style={{ width:64, height:64, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:24 }}>🏆</div>
               }
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
@@ -1399,7 +1399,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
                 <div style={{ fontSize:12, color:C.dim, fontWeight:700 }}>👕 {tr("temporada.uniforme_n", { n: 1 })}</div>
                 {form.uniforme_1_url && (
-                  <img src={form.uniforme_1_url} alt={tr("temporada.uniforme_n", { n: 1 })}
+                  <img loading="lazy" decoding="async" src={form.uniforme_1_url} alt={tr("temporada.uniforme_n", { n: 1 })}
                     style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
                 )}
                 <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_1_url} onUpload={url => set("uniforme_1_url", url)} nomeArquivo={`uniforme_1_${form.id_temporada||'novo'}`}/>
@@ -1411,7 +1411,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
                 <div style={{ fontSize:12, color:C.dim, fontWeight:700 }}>👕 {tr("temporada.uniforme_n", { n: 2 })}</div>
                 {form.uniforme_2_url && (
-                  <img src={form.uniforme_2_url} alt={tr("temporada.uniforme_n", { n: 2 })}
+                  <img loading="lazy" decoding="async" src={form.uniforme_2_url} alt={tr("temporada.uniforme_n", { n: 2 })}
                     style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
                 )}
                 <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_2_url} onUpload={url => set("uniforme_2_url", url)} nomeArquivo={`uniforme_2_${form.id_temporada||'novo'}`}/>
@@ -1423,7 +1423,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
                 <div style={{ fontSize:12, color:C.dim, fontWeight:700 }}>🧤 {tr("temporada.uniforme_n", { n: 3 })}</div>
                 {form.uniforme_3_url && (
-                  <img src={form.uniforme_3_url} alt={tr("temporada.uniforme_n", { n: 3 })}
+                  <img loading="lazy" decoding="async" src={form.uniforme_3_url} alt={tr("temporada.uniforme_n", { n: 3 })}
                     style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
                 )}
                 <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_3_url} onUpload={url => set("uniforme_3_url", url)} nomeArquivo={`uniforme_3_${form.id_temporada||'novo'}`}/>

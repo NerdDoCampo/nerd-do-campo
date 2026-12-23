@@ -143,6 +143,13 @@ function mockFetch() {
       return respostaJson({ message: "falha lote" }, false, 400);
     }
     // RPCs
+    if (u.includes("rpc/super_times_ids")) {
+      // v1.120: filtro nivel/risco no servidor -- mock fiel a RPC
+      return respostaJson(RESUMO
+        .filter(r => corpo?.p_nivel == null || r.nivel_mensalidade === corpo.p_nivel)
+        .filter(r => !corpo?.p_risco_antes || !r.ultima_atividade || r.ultima_atividade < corpo.p_risco_antes)
+        .map(r => r.id_time));
+    }
     if (u.includes("rpc/times_super_resumo")) return respostaJson(RESUMO);
     if (u.includes("rpc/listar_usuarios_time")) return respostaJson(VINCULOS_RPC);
     if (u.includes("rpc/totais_mensalidade_sistema")) return respostaJson(cenario.totaisZero
@@ -171,6 +178,9 @@ function mockFetch() {
       if (st) lista = lista.filter(t => t.status === st[1]);
       const uf = u.match(/cidade\.estado=eq\.(\w+)/);
       if (uf) lista = lista.filter(t => t.cidade.estado === uf[1]);
+      const ids = u.match(/id_time=in\.\(([^)]+)\)/);
+      if (ids) lista = lista.filter(t => ids[1].split(",").map(Number).includes(t.id_time));
+      if (u.includes("id_time=eq.-1")) lista = [];
       return respostaJson(cenario.semTimes ? [] : lista);
     }
     if (u.includes("time?select=id_time,nome,nivel_mensalidade")) {
@@ -338,7 +348,7 @@ describe("Super v1.95: dashboard, filtros e ações por time", () => {
     await flush();
     expect(container.textContent).toContain("Beta Inativo");
     expect(container.querySelectorAll("table")[0].textContent).not.toContain("Alfa FC");
-    // filtro nível (cliente) depois de limpar UF via botão
+    // filtro nível (servidor, RPC super_times_ids) depois de limpar UF via botão
     await clicar(botao(container, /Limpar filtros/));
     selecionar(container.querySelector('select[aria-label="Filtrar por nível"]'), "3");
     await flush();
@@ -368,7 +378,7 @@ describe("Super v1.95: dashboard, filtros e ações por time", () => {
     await clicar(botao(container, /Exportar CSV/));
     expect(URL.createObjectURL).toHaveBeenCalled();
     expect(cliqueAnchor).toHaveBeenCalled();
-    expect(container.textContent).toContain("3 times exportados.");
+    expect(container.textContent).toContain("3 times exportados (todos os filtrados).");
     desmontar();
   });
 
@@ -1395,7 +1405,8 @@ describe("Super v1.95: configurações, cidades, tipos, ajuda e sessão", () => 
     cenario.erro401 = false;
     await logar(container);
     await flush(6);
-    expect(container.textContent).toContain("Times Cadastrados");
+    // v1.120 (M-T7): relogin volta p/ aba onde estava (Tipos), nao p/ Times
+    expect(container.textContent).toContain("Futebol de Campo");
     desmontar();
   });
 });

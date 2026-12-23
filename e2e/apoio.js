@@ -13,7 +13,11 @@ const HOST_API = "e2e.supabase.co";
 // Devolve a lista de chamadas { metodo, caminho, corpo } p/ assert.
 async function mockApi(page, rotas = {}) {
   const chamadas = [];
-  await page.route("**/*", async (route) => {
+  // context.route (nao page.route): o service worker intercepta GET
+  // da API e reemite o fetch dele -- page.route nao ve essa chamada
+  // e o mock furava depois que o SW assumia a pagina (v1.120, fluxo
+  // autenticado: login POST passava, leituras GET morriam no DNS).
+  await page.context().route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname === "127.0.0.1" || url.hostname === "localhost") {
       return route.continue();
@@ -31,7 +35,7 @@ async function mockApi(page, rotas = {}) {
       });
     }
     const def = typeof rotas[chave] === "function"
-      ? rotas[chave]({ caminho, corpo: corpoReq, busca: url.search })
+      ? rotas[chave]({ metodo: route.request().method(), caminho, corpo: corpoReq, busca: url.search })
       : rotas[chave];
     return route.fulfill({
       status: def.status || 200,

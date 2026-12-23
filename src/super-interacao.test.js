@@ -57,6 +57,7 @@ function mockFetch(cenario = {}) {
     if (metodo === "PATCH" || metodo === "DELETE") return respostaJson([{ id: 1, id_time: 1 }]);
     if (metodo === "POST" && u.includes("/rest/v1/time") && !u.includes("rpc/")) return respostaJson([{ id_time: 42 }]);
     if (metodo === "POST" && !u.includes("/rpc/")) return respostaJson([{ id: 1 }]);
+    if (u.includes("rpc/super_times_ids")) return respostaJson([1]);
     if (u.includes("rpc/times_super_resumo")) return respostaJson([{ id_time: 1, nivel_mensalidade: 2, ultima_atividade: agora, telefone: "51999999999" }]);
     if (u.includes("rpc/listar_usuarios_time")) return respostaJson([{ id: 5, user_id: "u2", email: "admin@exemplo.com", nome_time: "Time Real FC", id_time: 1, role: "admin", criado_em: agora, last_sign_in_at: null, eh_dono: true }]);
     if (u.includes("rpc/totais_mensalidade_sistema")) return respostaJson([{ total_recebido: 100, total_esperado: 200, total_pendente: 100, qtd_pago: 1, qtd_nao_pago: 1 }]);

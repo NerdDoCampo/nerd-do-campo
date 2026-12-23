@@ -77,14 +77,14 @@ export function VisaoGeral({ temporada }) {
         <Card style={{ padding:"16px 20px" }}>
           <div style={{ display:"flex", alignItems:"center", gap:20, flexWrap:"wrap" }}>
             {temporada?.escudo_url && (
-              <img src={temporada.escudo_url} alt={t("publico.escudo")}
+              <img loading="lazy" decoding="async" src={temporada.escudo_url} alt={t("publico.escudo")}
                 style={{ width:88, height:88, borderRadius:"50%", objectFit:"cover", border:`3px solid ${C.gold}` }}/>
             )}
             {uniformes.length > 0 && (
               <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
                 {uniformes.map(u => (
                   <div key={u.label} style={{ textAlign:"center" }}>
-                    <img src={u.url} alt={u.label}
+                    <img loading="lazy" decoding="async" src={u.url} alt={u.label}
                       style={{ width:72, height:72, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}`, display:"block", marginBottom:4 }}/>
                     <div style={{ fontSize:12, color:C.dim }}>{u.label}</div>
                   </div>
@@ -252,7 +252,7 @@ export function FichaPartidaPublica({ partida, onVoltar }) {
               {titulares.map(p => (
                 <div key={p.id_participacao} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", background:C.surf2, borderRadius:8 }}>
                   {p.jogador?.foto_url
-                    ? <img src={p.jogador.foto_url} alt={p.jogador.nome} style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", flexShrink:0 }}/>
+                    ? <img loading="lazy" decoding="async" src={p.jogador.foto_url} alt={p.jogador.nome} style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", flexShrink:0 }}/>
                     : <div style={{ width:32, height:32, borderRadius:"50%", background:C.border, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:C.gold, fontSize:13, flexShrink:0 }}>{p.camisa}</div>
                   }
                   <div style={{ minWidth:0 }}>
@@ -407,7 +407,7 @@ export function Elenco({ time, temporada }) {
           <div style={{ display:"flex", gap:20, flexWrap:"wrap" }}>
             {uniformes.map(u => (
               <div key={u.label} style={{ textAlign:"center" }}>
-                <img src={u.url} alt={u.label}
+                <img loading="lazy" decoding="async" src={u.url} alt={u.label}
                   style={{ width:130, height:130, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}`, display:"block", marginBottom:6 }}/>
                 <div style={{ fontSize:12, color:C.dim }}>{u.label}</div>
               </div>
@@ -435,7 +435,7 @@ export function Elenco({ time, temporada }) {
               {jogs.map(j => (
                 <div key={j.id_jogador} style={{ background:C.surface, borderRadius:12, padding:"14px 16px", display:"flex", alignItems:"center", gap:14, border:`1px solid ${C.border}` }}>
                   {j.foto_url
-                    ? <img src={j.foto_url} alt={j.nome} style={{ width:44, height:44, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>
+                    ? <img loading="lazy" decoding="async" src={j.foto_url} alt={j.nome} style={{ width:44, height:44, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>
                     : <div style={{ width:44, height:44, borderRadius:"50%", background:C.surf2, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:C.gold, fontSize:18, flexShrink:0 }}>{j.camisa}</div>
                   }
                   <div style={{ minWidth:0 }}>
@@ -517,7 +517,7 @@ export function Estatisticas({ time, temporada }) {
               <div key={c.id_jogador} style={{ display:"flex", alignItems:"center", gap:10, background:C.surf2, borderRadius:10, padding:"10px 14px", border:`1px solid ${i===0?C.gold:C.border}` }}>
                 <span style={{ fontSize:16, fontWeight:800, color:i===0?C.gold:C.dim, minWidth:22, textAlign:"center" }}>{i===0?"🥇":i===1?"🥈":i===2?"🥉":(i+1)}</span>
                 {c.jogador?.foto_url
-                  ? <img src={c.jogador.foto_url} alt="" style={{ width:36, height:36, borderRadius:"50%", objectFit:"cover" }} />
+                  ? <img loading="lazy" decoding="async" src={c.jogador.foto_url} alt="" style={{ width:36, height:36, borderRadius:"50%", objectFit:"cover" }} />
                   : <span style={{ width:36, height:36, borderRadius:"50%", background:"#245038", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontSize:13 }}>{((c.jogador?.apelido||c.jogador?.nome||"?").slice(0,2)).toUpperCase()}</span>}
                 <div>
                   <div style={{ fontSize:14, fontWeight:700, color:C.cream }}>{c.jogador?.apelido || c.jogador?.nome || "—"}</div>

@@ -58,7 +58,7 @@ describe("v1.119 barata", () => {
     expect(sql).toContain("revoke all on function %s from public");
     expect(sql).toContain("security_barrier = true");
     const cadeia = JSON.parse(ler("docs/banco/cadeia.json")).cadeia;
-    expect(cadeia[cadeia.length - 1]).toBe("v1119-barata.sql.txt");
+    expect(cadeia).toContain("v1119-barata.sql.txt"); // v1.120 entrou depois
   });
 
   test("retencao de logs ligada no cron do backup", () => {

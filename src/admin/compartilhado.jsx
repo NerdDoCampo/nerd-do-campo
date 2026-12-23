@@ -7,7 +7,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.119.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.120.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -606,6 +606,53 @@ export async function processarFilaImagens(deps = {}) {
   return apagadas;
 }
 
+
+// v1.120 (auditoria v1.118 telas M-T4): foto reduzida no aparelho
+// antes de subir. Avatar de 32-50px nao precisa do original de
+// celular (ate 2MB): max 512px, WebP (JPEG onde WebP nao sai, ex.
+// Safari antigo), qualidade 0.85. GIF fica como veio (animacao).
+// Qualquer falha de decodificacao devolve o arquivo original --
+// resize e economia, nunca trava o upload.
+export function dimensoesRedimensionadas(largura, altura, maxLado = 512) {
+  const maior = Math.max(largura || 0, altura || 0);
+  if (!maior || maior <= maxLado) return { largura, altura, reduziu: false };
+  const escala = maxLado / maior;
+  return {
+    largura: Math.max(1, Math.round(largura * escala)),
+    altura: Math.max(1, Math.round(altura * escala)),
+    reduziu: true,
+  };
+}
+export async function redimensionarImagem(file, maxLado = 512) {
+  if (!file || file.type === "image/gif") return file;
+  let bitmap = null;
+  try {
+    if (typeof createImageBitmap === "undefined") return file;
+    try { bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+    catch (e) { bitmap = await createImageBitmap(file); }
+    const dim = dimensoesRedimensionadas(bitmap.width, bitmap.height, maxLado);
+    if (!dim.reduziu && file.size <= 350 * 1024) return file;
+    const canvas = document.createElement("canvas");
+    canvas.width = dim.largura; canvas.height = dim.altura;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, dim.largura, dim.altura);
+    const gerar = (tipo) => new Promise((res) => {
+      try { canvas.toBlob((b) => res(b && b.type === tipo ? b : null), tipo, 0.85); }
+      catch (e) { res(null); }
+    });
+    const blob = (await gerar("image/webp")) || (await gerar("image/jpeg"));
+    if (!blob || blob.size >= file.size) return file;
+    const ext = blob.type === "image/webp" ? "webp" : "jpg";
+    const nome = String(file.name || "imagem").replace(/\.[^.]*$/, "") + "." + ext;
+    return new File([blob], nome, { type: blob.type });
+  } catch (e) {
+    return file;
+  } finally {
+    try { bitmap && bitmap.close && bitmap.close(); } catch (e) { /* best-effort */ }
+  }
+}
+
 // ── Componente de upload de imagem ────────────────────────────
 export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readOnly = false }) {
   const { t } = useIdioma();
@@ -622,13 +669,13 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
     if (!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)) {
       setErro(t("comum.imagem_formato")); return;
     }
-    if (file.size > 2 * 1024 * 1024) {
+    if (file.size > 12 * 1024 * 1024) {
       setErro(t("comum.imagem_grande")); return;
     }
     setUploading(true);
     try {
       const antiga = value;
-      const url = await uploadImagem(bucket, file, nomeArquivo);
+      const url = await uploadImagem(bucket, await redimensionarImagem(file), nomeArquivo);
       onUpload(url);
       if (antiga && antiga !== url) agendarApagarImagem(bucket, antiga); // v1.100 M2: fila, nao apaga na hora
     } catch(e) { setErro(t("comum.imagem_erro", { msg: ehErroRede(e) ? t(chaveErroAuth(e.message, 0)) : e.message })); } // v1.92 rede (Safari "Load failed") nunca cru
@@ -641,7 +688,7 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
       {erro && <div role="alert" style={{ fontSize:13, color:"#FF9E94", background:"#FF9E9418", border:"1px solid #FF9E9455", borderRadius:8, padding:"7px 10px" }}>⚠️ {erro}</div>}
       <div style={{ display:"flex", alignItems:"center", gap:12 }}>
         {value ? (
-          <img src={value} alt="" style={{ width:64, height:64, borderRadius:8, objectFit:"cover", border:"2px solid #1F5C3E" }}/>
+          <img loading="lazy" decoding="async" src={value} alt="" style={{ width:64, height:64, borderRadius:8, objectFit:"cover", border:"2px solid #1F5C3E" }}/>
         ) : (
           <div style={{ width:64, height:64, borderRadius:8, background:"#14422E", border:"2px dashed #1F5C3E", display:"flex", alignItems:"center", justifyContent:"center", fontSize:24 }}>📷</div>
         )}
@@ -651,14 +698,14 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
             {uploading ? t("comum.enviando") : value ? t("comum.trocar_imagem") : t("comum.escolher_imagem")}
           </button>
           {value && (
-            <button onClick={() => { const antiga = value; onUpload(""); agendarApagarImagem(bucket, antiga); }}
+            <button data-guarda="imagem" onClick={() => { const antiga = value; onUpload(""); agendarApagarImagem(bucket, antiga); }}
               style={{ background:"none", border:"none", color:"#FF9E94", fontSize:13, cursor:"pointer", fontFamily:"inherit", textAlign:"left" }}>
               ✕ {t("comum.remover")}
             </button>
           )}
         </div>}
       </div>
-      {!readOnly && <input ref={inputRef} type="file" accept="image/*" onChange={handleFile} style={{ display:"none" }}/>}
+      {!readOnly && <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleFile} style={{ display:"none" }}/>}
     </div>
   );
 }
@@ -1366,7 +1413,7 @@ export function MenuAcoes({ acoes }) {
 
 const _leiturasFalhadas = new Set();
 export function _avisarLeitura() { try { window.dispatchEvent(new CustomEvent("ndc-erro-leitura")); } catch(e) {} }
-export function useQuery(fetcher, deps = []) {
+export function useQuery(fetcher, deps = [], opts = {}) {
   // v1.82: dado carrega a geração (identidade do load = dependências)
   // que o produziu. Trocar time/temporada/mês aposenta o dado anterior
   // já no render — ele nunca aparece como se fosse do novo — e reload
@@ -1390,7 +1437,7 @@ export function useQuery(fetcher, deps = []) {
         if (_seq.current === seq) {
           // geração concluiu com erro: dado da MESMA geração fica,
           // de geração anterior não ressuscita como atual
-          setEstado(prev => ({ chave: load, data: prev.chave === load ? prev.data : null }));
+          setEstado(prev => ({ chave: load, data: (prev.chave === load || opts.manterAnterior) ? prev.data : null }));
           setErroEstado({ chave: load, msg: e.message }); _leiturasFalhadas.add(load); _avisarLeitura();
         }
         return null;
@@ -1399,7 +1446,14 @@ export function useQuery(fetcher, deps = []) {
       }
     })();
   }, deps);
-  const data = estado.chave === load ? estado.data : null;
+  // v1.120 (auditoria v1.118 telas M-T1): reload nao desmonta a tela.
+  // loading = primeira leitura sem dado (Spinner); com dado presente,
+  // refreshing sinaliza sem trocar a arvore (foco/scroll/guarda do
+  // modal sobrevivem). manterAnterior (busca/filtro do Super): a
+  // lista anterior fica visivel ate a nova chegar, em vez de Spinner
+  // que desmontava o campo de busca e derrubava o foco.
+  const data = estado.chave === load ? estado.data
+    : (opts.manterAnterior ? estado.data : null);
   const carregando = loading || estado.chave !== load;
   const error = erroEstado.chave === load ? erroEstado.msg : null;
   // Troca de dependência (ex.: outro time) limpa: dado do anterior não
@@ -1410,7 +1464,7 @@ export function useQuery(fetcher, deps = []) {
   // sempre e o "tentar de novo" repete a consulta velha (v1.80.0).
   useEffect(() => () => { if (_leiturasFalhadas.delete(load)) _avisarLeitura(); }, [load]);
   useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
-  return { data, loading: carregando, refreshing: carregando && data !== null, error, reload: load };
+  return { data, loading: carregando && data === null, refreshing: carregando && data !== null, error, reload: load };
 }
 export function ErroLeitura({ onRetry }) {
   const { t } = useIdioma();
@@ -1659,7 +1713,7 @@ export function BlocoAvaliacoesLogin() {
             <div style={{ fontSize:14, color:C.cream, lineHeight:1.55, marginBottom:12 }}>"{av.texto}"</div>
             <div style={{ display:"flex", alignItems:"center", gap:11 }}>
               {av.publicar_identidade && escudo
-                ? <img src={escudo} alt="" style={{ width:40, height:40, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }} onError={e=>{e.currentTarget.style.display="none";}}/>
+                ? <img loading="lazy" decoding="async" src={escudo} alt="" style={{ width:40, height:40, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }} onError={e=>{e.currentTarget.style.display="none";}}/>
                 : <div style={{ width:40, height:40, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.dim}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, fontWeight:900, color:C.cream, flexShrink:0 }}>{av.publicar_identidade ? (av.nome_time?.[0]||"?").toUpperCase() : "?"}</div>}
               <div style={{ flex:1 }}>
                 <div style={{ fontSize:14, fontWeight:800, color:C.cream }}>{av.publicar_identidade ? (av.nome_exibicao || t("aval.gestor")) : t("aval.gestor_amador")}</div>
@@ -1754,7 +1808,7 @@ export function VitrineCaptacao() {
           style={{ position:"fixed", inset:0, background:"#000000dd", zIndex:9999, display:"flex", alignItems:"center", justifyContent:"center", padding:20, cursor:"zoom-out", outline:"none" }}>
           <div style={{ maxWidth:"100%", maxHeight:"100%", textAlign:"center" }}>
             <div style={{ color:C.gold, fontSize:15, fontWeight:800, marginBottom:10 }}>{imgAmpliada.titulo}</div>
-            <img src={imgAmpliada.src} alt={imgAmpliada.titulo} style={{ maxWidth:"100%", maxHeight:"80vh", borderRadius:10, border:`2px solid ${C.gold}` }}/>
+            <img loading="lazy" decoding="async" src={imgAmpliada.src} alt={imgAmpliada.titulo} style={{ maxWidth:"100%", maxHeight:"80vh", borderRadius:10, border:`2px solid ${C.gold}` }}/>
             <div style={{ color:C.dim, fontSize:13, marginTop:10 }}>{t("login.toque_fechar")}</div>
             <button type="button" aria-label={t("comum.fechar")} onClick={() => setImgAmpliada(null)}
               style={{ marginTop:12, minWidth:44, minHeight:44, borderRadius:8, border:`1px solid ${C.gold}`, background:"none", color:C.gold, fontFamily:"inherit", fontWeight:800, cursor:"pointer" }}>✕</button>

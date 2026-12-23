@@ -1738,7 +1738,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
                 {times.map(disp => (
                   <div key={disp.id_time} style={{ background: C.surface, borderRadius: 12, padding: "18px 16px", border: `1px solid ${C.border}`, textAlign: "center" }}>
                     {disp.escudo_url
-                      ? <img src={disp.escudo_url} alt={tr("jogos.escudo_de_alt", { nome: disp.nome })} style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover", border: `2px solid ${C.gold}`, margin: "0 auto 10px", display: "block" }} />
+                      ? <img loading="lazy" decoding="async" src={disp.escudo_url} alt={tr("jogos.escudo_de_alt", { nome: disp.nome })} style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover", border: `2px solid ${C.gold}`, margin: "0 auto 10px", display: "block" }} />
                       : <div style={{ width: 56, height: 56, borderRadius: "50%", background: C.surf2, border: `2px solid ${C.gold}`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 10px", fontSize: 22 }}>⚽</div>
                     }
                     <div style={{ fontSize: 15, fontWeight: 800, textTransform: "uppercase", marginBottom: 6 }}>{disp.nome}</div>
@@ -2746,7 +2746,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
           {/* encerrada */}
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
             {craqueObj?.foto_url
-              ? <img src={craqueObj.foto_url} alt={tr("craque.foto_alt", { nome: craqueObj.apelido || craqueObj.nome || "" })} style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover", border: `2px solid ${C.gold}` }} />
+              ? <img loading="lazy" decoding="async" src={craqueObj.foto_url} alt={tr("craque.foto_alt", { nome: craqueObj.apelido || craqueObj.nome || "" })} style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover", border: `2px solid ${C.gold}` }} />
               : <span style={{ width: 52, height: 52, borderRadius: "50%", background: C.surf2, border: `2px solid ${C.gold}`, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800 }}>{craqueObj ? inic(craqueObj) : "🏆"}</span>}
             <div>
               <div style={{ fontSize: 12, color: C.gold, fontWeight: 700, textTransform: "uppercase" }}>{tr("craque.eleito_label")}</div>
