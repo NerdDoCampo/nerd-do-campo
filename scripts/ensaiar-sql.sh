@@ -7,11 +7,24 @@ PSQL=${PSQL:-psql}
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
+# FONTE UNICA da cadeia: docs/banco/cadeia.json (v1.113, A1 da
+# auditoria v1.112 -- a lista hardcoded daqui ficou sem o delta
+# v1.112 e o CI nunca o executou). Snapshot = 1o da cadeia; deltas =
+# resto, na ordem; idempotencia reaplica o ULTIMO delta da lista
+# (derivado, nao hardcoded: delta novo entra no cadeia.json e ja
+# ganha ensaio + reaplicacao).
+mapfile -t CADEIA < <(python3 -c \
+  "import json; print('\n'.join(json.load(open('docs/banco/cadeia.json'))['cadeia']))")
+[ "${#CADEIA[@]}" -ge 2 ] || { echo "cadeia.json vazio/curto demais"; exit 1; }
+SNAPSHOT="${CADEIA[0]}"
+ULTIMO_DELTA="${CADEIA[-1]}"
+echo "cadeia: ${#CADEIA[@]} arquivos, snapshot=$SNAPSHOT, ultimo delta=$ULTIMO_DELTA"
+
 # Extensoes gerenciadas pelo Supabase nao existem no Postgres puro:
 # pg_net/supabase_vault saem (stub cobre o trigger); pgcrypto/uuid-ossp
 # nao sao usados pelas funcoes (gen_random_uuid e do nucleo desde o PG13).
 sed -e '/^create extension/d' -e 's/, maintain//g' \
-    docs/banco/schema-producao.sql.txt > "$TMP/snapshot.sql"
+    "docs/banco/$SNAPSHOT" > "$TMP/snapshot.sql"
 
 rodar() {
   echo "== $1"
@@ -24,18 +37,17 @@ rodar() {
 rodar scripts/ensaio-sql-bootstrap.sql.txt
 rodar "$TMP/snapshot.sql"
 rodar docs/banco/seed.sql.txt
-for d in v175-integridade v176-transacoes v178-performance v180-negociados \
-         v181-seguranca v1811-p0-vitrine v182-numero-nao-mente \
-         v184-banco-reproduzivel v185-autocadastro-freio v186-leitura-modulo \
-         v1861-fechamento-fino v187-porta-entrada v1871-bateria-dev \
-         v188-fechamento v189-fechamento v190-fechamento v198-bordas v199-medios \
-         v1100-processo v1102-contato-admins v1103-contato-email \
-         v1104-fechamento-contato v1105-medios-contato \
-         v1108-medios-auditoria; do
-  rodar "docs/banco/$d.sql.txt"
+for d in "${CADEIA[@]:1}"; do
+  rodar "docs/banco/$d"
 done
-# Idempotencia do delta novo: reaplicar nao pode quebrar.
-rodar docs/banco/v1108-medios-auditoria.sql.txt
+# Idempotencia do delta mais novo (derivado da cadeia): reaplicar nao
+# pode quebrar.
+echo "== idempotencia: reaplicando ultimo delta $ULTIMO_DELTA"
+rodar "docs/banco/$ULTIMO_DELTA"
+# v1.113 (M6 parcial): seed reaplicado apos os deltas tambem nao pode
+# quebrar nem duplicar (on conflict do nothing + setval no fim dele).
+echo "== idempotencia: reaplicando seed"
+rodar docs/banco/seed.sql.txt
 # v1.90 asserts que FALHAM (antes era so impressao): contagens, RLS,
 # policy/funcao com interno, e filtro das views wrapper anon
 # (toda view legivel por anon filtra publico/aprovado; _base sem anon).
@@ -44,14 +56,14 @@ do $$
 declare n int;
 begin
   select count(*) into n from pg_tables where schemaname='public';
-  if n < 46 then raise exception 'tabelas_public=% (esperado >=46)', n; end if;
+  if n < 45 then raise exception 'tabelas_public=% (esperado >=45; real 47)', n; end if;
   select count(*) into n from pg_tables where schemaname='public' and rowsecurity=false;
   if n <> 0 then raise exception 'tabelas sem RLS: %', n; end if;
   select count(*) into n from pg_policies where schemaname='public';
-  if n < 120 then raise exception 'policies=% (esperado >=120)', n; end if;
+  if n < 152 then raise exception 'policies_public=% (esperado >=152; real 154)', n; end if;
   select count(*) into n from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace
    where ns.nspname='public';
-  if n < 50 then raise exception 'funcoes=% (esperado >=50)', n; end if;
+  if n < 100 then raise exception 'funcoes=% (esperado >=100; real 102)', n; end if;
   select count(*) into n from information_schema.columns
    where table_schema='public' and table_name='time' and column_name='interno';
   if n <> 1 then raise exception 'coluna_interno=% (esperado 1)', n; end if;
@@ -178,6 +190,72 @@ begin
   if pg_get_functiondef('public.definir_contato_admin(integer,boolean,text,text)'::regprocedure)
        not ilike '%pg_advisory_xact_lock%contato-destino:%' then
     raise exception 'definir_contato_admin sem lock do destino (v1.108)';
+  end if;
+
+  -- v1.113 (M6 parcial): views/triggers/buckets/seed/sequences com
+  -- piso = real-2 (contagens medidas executando a cadeia inteira em
+  -- Postgres local: 47 tabelas, 27 views, 102 funcoes, 154+17
+  -- policies, 77 triggers, 4 buckets; antes pisos eram 46/120/50 e
+  -- views/triggers/buckets/seed nao tinham assert nenhum).
+  select count(*) into n from pg_views where schemaname='public';
+  if n < 25 then raise exception 'views=% (esperado >=25; real 27)', n; end if;
+  select count(*) into n from pg_trigger t
+   join pg_class c on c.oid=t.tgrelid
+   join pg_namespace ns on ns.oid=c.relnamespace
+   where ns.nspname='public' and not t.tgisinternal;
+  if n < 75 then raise exception 'triggers=% (esperado >=75; real 77)', n; end if;
+  select count(*) into n from storage.buckets;
+  if n <> 4 then raise exception 'buckets=% (esperado 4)', n; end if;
+  select count(*) into n from pg_policies where schemaname='storage';
+  if n < 15 then raise exception 'policies_storage=% (esperado >=15; real 17)', n; end if;
+  -- seed: catalogos presentes e sem duplicar na reaplicacao
+  select count(*) into n from public.tipo_time;
+  if n < 6 then raise exception 'seed tipo_time=% (esperado >=6)', n; end if;
+  select count(*) into n from public.posicao;
+  if n < 42 then raise exception 'seed posicao=% (esperado >=42)', n; end if;
+  select count(*) into n from public.config_sistema;
+  if n < 25 then raise exception 'seed config_sistema=% (esperado >=25; real 27)', n; end if;
+  if not exists (select 1 from public.jogador where id_jogador=0) then
+    raise exception 'seed jogador 0 (adversario) ausente';
+  end if;
+  -- sequences apos o setval do seed: proximo id nao colide com o seed
+  if (select last_value from public.tipo_time_id_tipo_time_seq)
+       < (select max(id_tipo_time) from public.tipo_time) then
+    raise exception 'sequence tipo_time atras do seed (setval nao rodou?)';
+  end if;
+  if (select last_value from public.posicao_id_posicao_seq)
+       < (select max(id_posicao) from public.posicao) then
+    raise exception 'sequence posicao atras do seed (setval nao rodou?)';
+  end if;
+  if (select last_value from public.jogador_id_jogador_seq)
+       < (select max(id_jogador) from public.jogador) then
+    raise exception 'sequence jogador atras do seed (setval nao rodou?)';
+  end if;
+  -- v1.112 (asserts novos na v1.113, A1): as 10 views *_base com
+  -- security_invoker e as constraints validadas do delta v1112.
+  select count(*) into n from pg_class c
+   join pg_namespace ns on ns.oid=c.relnamespace
+   where ns.nspname='public' and c.relkind='v'
+     and c.relname in ('vw_craque_ano_base','vw_estatisticas_jogadores_base',
+       'vw_estatisticas_jogadores_publica_base','vw_gols_partida_base',
+       'vw_premiacao_lavagem_base','vw_premiacao_rodizio_base',
+       'vw_stats_temporada_base','vw_turma_aproveitamento_base',
+       'vw_turma_goleadas_base','vw_turma_jogador_base')
+     and coalesce(c.reloptions::text,'') ilike '%security_invoker=true%';
+  if n <> 10 then
+    raise exception 'views _base security_invoker=% (esperado 10; delta v1.112 nao aplicado?)', n;
+  end if;
+  select count(*) into n from pg_constraint
+   where conname in ('ck_avaliacao_textos','ck_encontro_observacao',
+       'ck_evento_observacoes','ck_jogador_forca_faixa',
+       'ck_partida_observacoes','ck_solicitacao_admin_tamanho',
+       'ck_usuario_permissao_modulo','ck_temporada_datas')
+     and convalidated;
+  -- no ensaio nao ha linha violando ck_temporada_datas (seed sem
+  -- temporada), entao as 8 validam; em producao a guardada pode
+  -- seguir nao validada ate corrigir as datas (ver delta v1112).
+  if n <> 8 then
+    raise exception 'constraints validadas v1.112=% (esperado 8)', n;
   end if;
   raise notice 'asserts ensaio ok';
 end $$;

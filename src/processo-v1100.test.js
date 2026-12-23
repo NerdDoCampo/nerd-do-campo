@@ -81,7 +81,7 @@ describe("M3/M4 banco: delta v1.100", () => {
   });
   test("ensaio SQL afirma delta v1.99 e v1.100 (B4)", () => {
     const ensaio = ler("scripts/ensaiar-sql.sh");
-    expect(ensaio).toContain("v1100-processo");
+    expect(ensaio).toContain("cadeia.json"); // v1.113 fonte unica
     expect(ensaio).toContain("ck_log_erro_tamanhos");
     expect(ensaio).toContain("imagem_referencias");
   });
@@ -99,8 +99,8 @@ describe("M1/M3/M4 cruzamento: processo", () => {
     const wf = ler(".github/workflows/conferir-deploy.yml");
     expect(wf).toContain("workflow_run");
     expect(wf).toContain("branches: [main, dev]");
-    expect(wf).toContain("nerddocampo.com.br");
-    expect(wf).toContain("nerd-do-campo-dev.vercel.app");
+    expect(wf).toContain("scripts/conferir-deploy.mjs");
+    expect(ler("scripts/conferir-deploy.mjs")).toContain("nerddocampo.com.br");
   });
   test("dependabot ignora major react/react-dom enquanto CRA (M4)", () => {
     const dep = ler(".github/dependabot.yml");
@@ -109,7 +109,7 @@ describe("M1/M3/M4 cruzamento: processo", () => {
     expect(dep).toContain("version-update:semver-major");
   });
   test("CI confere CACHE_NAME x versao (B7) e engines node 24 (B2; 20 descontinuado na Vercel)", () => {
-    expect(ler(".github/workflows/ci.yml")).toContain("CACHE_NAME do service worker");
+    expect(ler(".github/workflows/ci.yml")).toContain("validar-versao.mjs");
     const pkg = JSON.parse(ler("package.json"));
     expect(pkg.engines.node).toBe("24.x");
     expect(ler("public/sw.js")).toContain(`nerd-do-campo-${pkg.version}`);

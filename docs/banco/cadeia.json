@@ -1,0 +1,38 @@
+{
+  "_nota": "FONTE UNICA da cadeia SQL (v1.113, auditoria v1.112 cruzamento A1). Consumida por scripts/validar-contrato.mjs, scripts/ensaiar-sql.sh e scripts/conferir-banco-vivo.py -- nao duplicar esta lista em nenhum deles. Delta novo entra AQUI, na ordem de aplicacao (snapshot primeiro), e o ensaio reaplica o ultimo delta (idempotencia) derivado desta lista. Todo .sql.txt de docs/banco esta em cadeia ou em fora_da_cadeia (trava em validar-contrato.mjs + scripts/cadeia-banco.test.mjs).",
+  "cadeia": [
+    "schema-producao.sql.txt",
+    "v175-integridade.sql.txt",
+    "v176-transacoes.sql.txt",
+    "v178-performance.sql.txt",
+    "v180-negociados.sql.txt",
+    "v181-seguranca.sql.txt",
+    "v1811-p0-vitrine.sql.txt",
+    "v182-numero-nao-mente.sql.txt",
+    "v184-banco-reproduzivel.sql.txt",
+    "v185-autocadastro-freio.sql.txt",
+    "v186-leitura-modulo.sql.txt",
+    "v1861-fechamento-fino.sql.txt",
+    "v187-porta-entrada.sql.txt",
+    "v1871-bateria-dev.sql.txt",
+    "v188-fechamento.sql.txt",
+    "v189-fechamento.sql.txt",
+    "v190-fechamento.sql.txt",
+    "v198-bordas.sql.txt",
+    "v199-medios.sql.txt",
+    "v1100-processo.sql.txt",
+    "v1102-contato-admins.sql.txt",
+    "v1103-contato-email.sql.txt",
+    "v1104-fechamento-contato.sql.txt",
+    "v1105-medios-contato.sql.txt",
+    "v1108-medios-auditoria.sql.txt",
+    "v1112-baixos.sql.txt",
+    "v1113-contato-senha-provisoria.sql.txt"
+  ],
+  "fora_da_cadeia": {
+    "schema.sql.txt": "snapshot DEV antigo (v1.74); fonte e o de producao",
+    "seed.sql.txt": "so dados de referencia, sem estrutura (ensaio aplica apos o snapshot)",
+    "v173-isolamento.sql.txt": "anterior ao snapshot de producao v1.74",
+    "v1731-hotfix.sql.txt": "anterior ao snapshot de producao v1.74"
+  }
+}

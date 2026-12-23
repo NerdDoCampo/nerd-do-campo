@@ -334,12 +334,12 @@ describe("fechamento (v1.88)", () => {
   test("contrato CI v1.92: schema ordenado, allowlist contada, fail-closed", () => {
     const v = ler("scripts/validar-contrato.mjs");
     expect(v).toContain("CADEIA_BANCO");
-    expect(v).toContain("schema-producao.sql.txt");
+    expect(v).toContain("cadeia.json");
     expect(v).toContain("ALLOWLIST_DINAMICOS");
     expect(v).toContain("fail-closed");
     const ci = ler(".github/workflows/ci.yml");
     expect(ci).toContain("node scripts/validar-contrato.mjs");
-    expect(ci).toContain("node --test scripts/validar-contrato.test.mjs");
+    expect(ci).toContain("scripts/validar-contrato.test.mjs");
     expect(ci).toContain("validar-manuais.mjs");
   });
   test("Edge notificar sem chave Resend embutida, so secret", () => {

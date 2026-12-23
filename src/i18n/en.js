@@ -2032,6 +2032,7 @@ export default {
     "contato.email_desc": "The message is sent by the system to this team's admin email. Their address is not exposed to you; if they reply, the reply goes straight to your email.",
     "contato.email_mensagem": "Your message",
     "contato.email_enviar": "Send message",
+    "contato.descartar_mensagem": "You changed the message. Closing now discards what you typed and nothing is sent.",
     "contato.email_enviado": "Message sent! If the admin replies, the reply arrives in your email.",
     "contato.erro_mensagem": "Write a message between 10 and 1,000 characters.",
     "contato.precisa_login_email": "Sign in as your team admin to email this admin.",
@@ -2244,6 +2245,9 @@ export default {
     "craque.voce": " (you)",
     "craque.registrando": "Saving...",
     "craque.confirmar_voto": "🏆 Confirm my vote",
+    "craque.nao_sou_eu": "That's not me — switch",
+    "craque.identificado_como": "You identified yourself as {nome}. Tapped the wrong name? Switch before confirming your vote.",
+    "craque.seu_voto": "your vote",
     // ── CADASTROS (fim)
     "encontro.import_placar_invalido": "Invalid score/order: use whole numbers, no negatives.",
     "encontro.import_id_outro_encontro": "This id belongs to a game from another meetup; export from this meetup or clear the id.",

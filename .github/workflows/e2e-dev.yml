@@ -15,6 +15,8 @@ name: E2E RLS dev
 #   E2E_EMAIL/E2E_PASSWORD  conta teste do dev (admin de um time)
 #   E2E_ID_TIME             time da conta teste
 #   E2E_ID_TIME_OUTRO       time de outro admin (isolamento)
+# v1.113 (M2 parcial): SKIP de cenario obrigatorio tambem falha a
+# rodada (exit 1) -- demo fora do ar nao deixa o workflow verde.
 # Sem os secrets o job falha com a lista do que falta (nao passa em
 # silencio). O script recusa o ref de producao.
 on:

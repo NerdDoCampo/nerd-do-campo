@@ -82,23 +82,12 @@ PENDENTE_CONHECIDO = set()
 # ruido. Delta novo aguardando producao entra aqui so durante a
 # janela dev-antes-de-producao e sai na promocao.)
 
-# Mesma ordem de scripts/validar-contrato.mjs (CADEIA_BANCO) e do
-# ensaio SQL. Delta novo entra aqui, la e no ensaiar-sql.sh juntos.
-CADEIA_BANCO = [
-    "schema-producao.sql.txt", "v175-integridade.sql.txt",
-    "v176-transacoes.sql.txt", "v178-performance.sql.txt",
-    "v180-negociados.sql.txt", "v181-seguranca.sql.txt",
-    "v1811-p0-vitrine.sql.txt", "v182-numero-nao-mente.sql.txt",
-    "v184-banco-reproduzivel.sql.txt", "v185-autocadastro-freio.sql.txt",
-    "v186-leitura-modulo.sql.txt", "v1861-fechamento-fino.sql.txt",
-    "v187-porta-entrada.sql.txt", "v1871-bateria-dev.sql.txt",
-    "v188-fechamento.sql.txt", "v189-fechamento.sql.txt",
-    "v190-fechamento.sql.txt", "v198-bordas.sql.txt",
-    "v199-medios.sql.txt", "v1100-processo.sql.txt",
-    "v1102-contato-admins.sql.txt", "v1103-contato-email.sql.txt",
-    "v1104-fechamento-contato.sql.txt", "v1105-medios-contato.sql.txt",
-    "v1108-medios-auditoria.sql.txt",
-]
+# FONTE UNICA docs/banco/cadeia.json (v1.113, A1 da auditoria v1.112:
+# as 3 copias da lista divergiram e esta ficou sem o delta v1.112).
+# Contrato e ensaio leem o mesmo arquivo; delta novo entra la.
+with open(os.path.join(RAIZ, "docs", "banco", "cadeia.json"),
+          encoding="utf-8") as _f:
+    CADEIA_BANCO = json.load(_f)["cadeia"]
 
 CATALOGO_SQL = """
 select jsonb_build_object(

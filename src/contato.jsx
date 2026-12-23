@@ -83,7 +83,18 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
   const ref = useRef(null);
   const tituloId = React.useId();
   const campoId = React.useId();
-  useModalAcessivel(ref, enviando ? null : onFechar);
+  // v1.113 (auditoria v1.112 telas M-T2): unico modal de escrita fora
+  // do Modal compartilhado -- ganha a mesma guarda de descarte.
+  // Texto diferente do inicial (modelo pre-preenchido intacto fecha
+  // direto) pede confirmacao dentro do modal; vale p/ overlay, Esc
+  // e Cancelar. Enviando nem fecha; sucesso fecha direto (onFechar).
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  const tentarFechar = () => {
+    if (enviando) return;
+    if (mensagem !== mensagemInicial) { setConfirmarDescarte(true); return; }
+    onFechar();
+  };
+  useModalAcessivel(ref, enviando ? null : tentarFechar);
 
   async function enviar() {
     const texto = mensagem.trim();
@@ -113,7 +124,7 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
     textTransform: "uppercase", letterSpacing: "0.04em",
   };
   return (
-    <div onClick={(e) => { if (e.target === e.currentTarget && !enviando) onFechar(); }}
+    <div onClick={(e) => { if (e.target === e.currentTarget) tentarFechar(); }}
       style={{ position: "fixed", inset: 0, background: "#00000088", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 600, padding: 16 }}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={tituloId}
         style={{ background: C.surface, borderRadius: 16, padding: 24, maxWidth: 520, width: "100%", maxHeight: "90dvh", overflowY: "auto", border: `1px solid ${C.border}`, outline: "none", boxSizing: "border-box" }}>
@@ -126,15 +137,30 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
         <label htmlFor={campoId} style={{ display: "block", fontSize: 12, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, marginBottom: 6 }}>
           {t("contato.email_mensagem")}
         </label>
+        {confirmarDescarte && (
+          <div role="alert" style={{ background: "#E5393522", border: "1px solid #E5393555", borderRadius: 8, padding: "12px 16px", marginBottom: 14 }}>
+            <div style={{ color: "#FF9E94", fontWeight: 700, marginBottom: 10 }}>⚠️ {t("contato.descartar_mensagem")}</div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
+              <button type="button" onClick={() => setConfirmarDescarte(false)}
+                style={{ ...botao, background: C.surf2, color: C.cream }}>
+                {t("comum.continuar_editando")}
+              </button>
+              <button type="button" onClick={() => { setConfirmarDescarte(false); onFechar(); }}
+                style={{ ...botao, background: "#C62828", color: "#fff" }}>
+                {t("comum.descartar")}
+              </button>
+            </div>
+          </div>
+        )}
         <textarea id={campoId} value={mensagem} maxLength={1000} rows={5} disabled={enviando}
-          onChange={(e) => setMensagem(e.target.value)}
+          onChange={(e) => { setMensagem(e.target.value); if (e.target.value === mensagemInicial) setConfirmarDescarte(false); }}
           style={{ width: "100%", boxSizing: "border-box", background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 12px", color: C.cream, fontFamily: "inherit", fontSize: 14, lineHeight: 1.5, resize: "vertical" }} />
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 6, minHeight: 18 }}>
           <span role={erroLocal ? "alert" : undefined} style={{ fontSize: 13, color: "#FF9E94" }}>{erroLocal}</span>
           <span style={{ fontSize: 13, color: C.dim, flexShrink: 0 }}>{mensagem.trim().length}/1000</span>
         </div>
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap", marginTop: 12 }}>
-          <button type="button" onClick={onFechar} disabled={enviando}
+          <button type="button" onClick={tentarFechar} disabled={enviando}
             style={{ ...botao, background: C.surf2, color: C.cream }}>
             {t("comum.cancelar")}
           </button>

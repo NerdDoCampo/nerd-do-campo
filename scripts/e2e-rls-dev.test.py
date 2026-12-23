@@ -108,6 +108,23 @@ class BarradoEResumoTest(unittest.TestCase):
         self.assertFalse(e2e._barrado(200, None))
         self.assertFalse(e2e._barrado(201, [{"id": 1}]))
 
+    def test_skip_obrigatorio_falha_saida(self):
+        # v1.113 (M2): SKIP nao sai verde -- demo fora do ar (4 SKIP)
+        # tem que derrubar o workflow semanal, nao passar calado.
+        self.assertEqual(e2e.codigo_saida([("a", True, "")]), 0)
+        self.assertEqual(e2e.codigo_saida(
+            [("a", True, ""), ("demo_le_time_demo", None, "sem login")]), 1)
+        self.assertEqual(e2e.codigo_saida([("a", False, "")]), 1)
+        # integracao: login demo recusado -> 4 SKIP -> exit 1
+        def sem_demo(metodo, url, cabecalhos, corpo):
+            if "/auth/v1/token" in url and b"vemtestar" in (corpo or b""):
+                return 400, json.dumps({"error": "invalid_grant"})
+            return transporte_saudavel(metodo, url, cabecalhos, corpo)
+        cliente = e2e.Cliente(CFG["url"], CFG["anon"], sem_demo)
+        resultados = e2e.rodar(cliente, CFG)
+        self.assertEqual(sum(1 for _, ok, _ in resultados if ok is None), 4)
+        self.assertEqual(e2e.codigo_saida(resultados), 1)
+
     def test_resumo_separa_skip(self):
         r = [("a", True, ""), ("b", None, "sem demo"), ("c", False, "")]
         self.assertEqual(e2e.resumo(r),

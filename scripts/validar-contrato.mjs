@@ -39,43 +39,16 @@ import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-// Cadeia ordenada: MESMA ordem de scripts/ensaiar-sql.sh (sem seed).
-export const CADEIA_BANCO = [
-  "schema-producao.sql.txt",
-  "v175-integridade.sql.txt",
-  "v176-transacoes.sql.txt",
-  "v178-performance.sql.txt",
-  "v180-negociados.sql.txt",
-  "v181-seguranca.sql.txt",
-  "v1811-p0-vitrine.sql.txt",
-  "v182-numero-nao-mente.sql.txt",
-  "v184-banco-reproduzivel.sql.txt",
-  "v185-autocadastro-freio.sql.txt",
-  "v186-leitura-modulo.sql.txt",
-  "v1861-fechamento-fino.sql.txt",
-  "v187-porta-entrada.sql.txt",
-  "v1871-bateria-dev.sql.txt",
-  "v188-fechamento.sql.txt",
-  "v189-fechamento.sql.txt",
-  "v190-fechamento.sql.txt",
-  "v198-bordas.sql.txt",
-  "v199-medios.sql.txt",
-  "v1100-processo.sql.txt",
-  "v1102-contato-admins.sql.txt",
-  "v1103-contato-email.sql.txt",
-  "v1104-fechamento-contato.sql.txt",
-  "v1105-medios-contato.sql.txt",
-  "v1108-medios-auditoria.sql.txt",
-  "v1112-baixos.sql.txt",
-];
+// Cadeia ordenada: FONTE UNICA docs/banco/cadeia.json (v1.113, A1 da
+// auditoria v1.112: as 3 copias divergiram e o delta v1.112 nunca foi
+// executado no ensaio). Ensaio e conferencia banco-vivo leem o mesmo
+// arquivo; delta novo entra la, nao aqui.
+const _cadeiaJson = JSON.parse(readFileSync(
+  new URL("../docs/banco/cadeia.json", import.meta.url), "utf8"));
+export const CADEIA_BANCO = _cadeiaJson.cadeia;
 // Arquivos de docs/banco fora da cadeia, contados: delta novo fora
-// da cadeia quebra o CI ate entrar na lista acima (na ordem certa).
-export const FORA_DA_CADEIA = {
-  "schema.sql.txt": "snapshot DEV antigo (v1.74); fonte e o de producao",
-  "seed.sql.txt": "so dados de referencia, sem estrutura",
-  "v173-isolamento.sql.txt": "anterior ao snapshot de producao v1.74",
-  "v1731-hotfix.sql.txt": "anterior ao snapshot de producao v1.74",
-};
+// da cadeia quebra o CI ate entrar no cadeia.json (na ordem certa).
+export const FORA_DA_CADEIA = _cadeiaJson.fora_da_cadeia;
 
 // Dinamicos legitimos, contados. quantidade = ocorrencias exatas.
 // tipo: encaminhamento (helper repassa caminho/corpo), estrutural
@@ -1876,7 +1849,7 @@ export function validarRepo(raiz = ".") {
   for (const nome of presentes)
     if (!CADEIA_BANCO.includes(nome) && !(nome in FORA_DA_CADEIA))
       erros.push(`cadeia do banco: ${nome} fora da cadeia ordenada ` +
-        `(entrar em CADEIA_BANCO na ordem do ensaio ou em FORA_DA_CADEIA)`);
+        `(entrar em docs/banco/cadeia.json na ordem certa ou em fora_da_cadeia)`);
   for (const nome of Object.keys(FORA_DA_CADEIA))
     if (!presentes.includes(nome))
       erros.push(`cadeia do banco: FORA_DA_CADEIA velho, ${nome} sumiu`);

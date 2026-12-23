@@ -144,13 +144,35 @@ function CraqueInner() {
             <div style={{ fontSize: 13, color: C.dim, marginBottom: 16 }}>
               {euId ? t("craque.agora") : t("craque.primeiro")}
             </div>
+            {/* v1.113 (auditoria v1.112 telas M-T4): identidade nao e
+                mais irreversivel -- aviso de quem se identificou +
+                trocar (zera identidade e voto, que podia virar voto
+                em si mesmo) sem recarregar a pagina. */}
+            {euId && (() => {
+              const eu = elegiveis.find(j => j.id_jogador === euId);
+              return (
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", marginBottom: 12 }}>
+                  <span role="status" style={{ flex: 1, minWidth: 180, fontSize: 13, color: C.cream, lineHeight: 1.5 }}>
+                    {t("craque.identificado_como", { nome: eu?.apelido || eu?.nome || "" })}
+                  </span>
+                  <button type="button" disabled={enviando}
+                    onClick={() => { setEuId(null); setVotado(null); setErro(""); }}
+                    style={{ background: "none", border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 8, padding: "10px 14px", minHeight: 44, fontWeight: 800, fontFamily: "inherit", fontSize: 13, cursor: enviando ? "default" : "pointer" }}>
+                    {t("craque.nao_sou_eu")}
+                  </button>
+                </div>
+              );
+            })()}
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {elegiveis.map(j => {
                 const souEu = euId === j.id_jogador;
                 const escolhido = votado === j.id_jogador;
                 const bloqueado = euId && souEu; // não vota em si mesmo
                 return (
-                  <button key={j.id_jogador} disabled={bloqueado} aria-pressed={escolhido || souEu}
+                  // v1.113 (M-T4): aria-pressed e SO o voto; "sou eu"
+                  // vai no rotulo, sem misturar os dois estados.
+                  <button key={j.id_jogador} disabled={bloqueado} aria-pressed={escolhido}
+                    aria-label={`${j.apelido || j.nome}${souEu ? t("craque.voce") : ""}${escolhido ? ` — ${t("craque.seu_voto")}` : ""}`}
                     onClick={() => { if (!euId) { setEuId(j.id_jogador); setErro(""); } else if (!souEu) { setVotado(j.id_jogador); setErro(""); } }}
                     style={{
                       display: "flex", alignItems: "center", gap: 11, padding: "11px 12px", borderRadius: 10,

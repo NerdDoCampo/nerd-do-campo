@@ -8,26 +8,34 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
 
 ## Job `testes-e-build`
 
-- `npm ci` (lockfile), manuais na versão do `package.json`, contrato
+- `npm ci` (lockfile), versão ancorada (`scripts/validar-versao.mjs`,
+  v1.113 B2+B3: fallback hardcoded dos 3 arquivos do src, `CACHE_NAME`
+  do sw.js e `<title>` dos 4 manuais na versão do `package.json` —
+  substituiu os greps substring), contrato
   tela×banco (`scripts/validar-contrato.mjs`: colunas de
   select/filtros/order/on_conflict, embeds com FK, chaves de
   insert/update e argumentos de RPC contra o schema ordenado de
   `docs/banco` — snapshot de produção + deltas na ordem do ensaio;
-  dinâmico só pela allowlist contada do script, fail-closed) +
-  testes do validador e da trava de deploy (`node --test
-  scripts/validar-contrato.test.mjs scripts/trava-deploy.test.mjs`,
-  negativos de rename de coluna/argumento e de CI vermelho), manifest de hashes dos
+  dinâmico só pela allowlist contada do script, fail-closed; a cadeia
+  SQL vem da fonte única `docs/banco/cadeia.json`, v1.113 A1) +
+  testes dos scripts de processo (`node --test` de
+  validar-contrato/cadeia-banco/conferir-deploy/trava-deploy/
+  validar-manuais/validar-pins/validar-versao `.test.mjs`, negativos
+  de rename, lista hardcoded, chunk 404, CI vermelho, pin frouxo e
+  versão esquecida), manifest de hashes dos
   manuais (`scripts/validar-manuais.mjs`, sem `--atualizar`: o manifest
   só é gerado por `docs/manuais/gerar_manuais.py` junto com os PDFs).
 - Parse (pglast pinado **com hash**, `scripts/requirements.txt` +
   `--require-hashes`) de todos os SQL versionados.
-- Trava de pins (`scripts/validar-pins.mjs`, v1.112 B3): imagem do
-  Postgres por tag+digest, pglast com hash e `xlsx` com integrity no
-  lockfile; regredir qualquer um quebra aqui. Testes dela e do
-  manifest de manuais (entrada extra no manifest também quebra, B2)
-  rodam no `node --test` dos scripts.
-- Artefatos (v1.112, B4): `coverage/coverage-summary.json` e o audit
-  high sobem como artefato do run (14 dias, mesmo com falha).
+- Trava de pins (`scripts/validar-pins.mjs`, v1.112 B3 + v1.113 B1):
+  imagem do Postgres por tag+digest, `--require-hashes` na linha do
+  pip (comentário não conta), pglast com hashes completos, `xlsx`
+  obrigatoriamente tarball https com integrity (voltar p/ npm quebra),
+  todo `uses:` dos workflows por SHA de 40 hex, Deno exato e gerador
+  de manuais pinado (`scripts/requirements-manuais.txt`).
+- Artefatos (v1.112, B4): `coverage-summary.json`,
+  `coverage-final.json` (detalhe por linha, v1.113) e o audit high
+  sobem como artefato do run (14 dias, mesmo com falha).
 - Edge Functions: `deno lint` + `deno check` nas 5 funções + `deno test`
   das recusas (`supabase/functions/recusas.test.ts`).
 - Testes de lógica sem rede dos scripts de processo:
@@ -36,7 +44,7 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
 - `npm audit`: **critical bloqueia**; high é aviso no resumo (CRA
   encerrado, teto assumido do dono) + Dependabot.
 - Testes com **cobertura mínima travada** (threshold no `package.json`,
-  abaixo do medido; v1.109: medido 92,07/83,00/91,16/94,26
+  abaixo do medido; v1.112: medido 91,98/82,89/91,17/94,21
   statements/branches/functions/lines, trava global 91/82/90/93 +
   trava por arquivo nos fracos históricos: configuracao, Confirmar,
   Craque, Admin, publico, Conheca, acompanhar, modalAcessivel) e
@@ -51,14 +59,19 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
   `scripts/trava-deploy.mjs` como `ignoreCommand` da Vercel: em
   produção espera `testes-e-build` + `sql-executado` verdes no commit
   e pula o deploy (fail-closed) se vermelho/cancelado/timeout.
-  Escape do dono: `TRAVA_DEPLOY=off` nas envs da Vercel. Se um dia o
+  Escape do dono: `TRAVA_DEPLOY=off` nas envs da Vercel (desde a
+  v1.113 grita ALERTA no log do build; fetch da API com timeout de
+  15s e paginação dos check-runs). Se um dia o
   dono conceder Administration ou ativar required checks no GitHub,
   a trava do script vira redundante (pode ficar).
-- Pins: actions por SHA (checkout/setup-node/setup-deno/upload-artifact),
-  Node exato, Deno exato, pglast exato com hash, Postgres por
-  tag+digest. Dependabot cobre npm, actions e pip (`/scripts`);
-  Deno e a imagem do Postgres são atualização manual (ao trocar a
-  tag, pegar o digest novo no registry e trocar os dois juntos).
+- Pins: actions por SHA (checkout/setup-node/setup-deno/upload-artifact,
+  conferido pela trava em todos os workflows), Deno exato, pglast
+  exato com hash, Postgres por tag+digest. **Node é faixa `24.x`**
+  (não exato — corrigido na v1.113; `engines` idem) e o runner é
+  `ubuntu-latest` flutuante. Dependabot cobre npm, actions e pip
+  (`/scripts`); Deno e a imagem do Postgres são atualização manual
+  (ao trocar a tag, pegar o digest novo no registry e trocar os
+  dois juntos).
 - `xlsx` vem por tarball do CDN da SheetJS
   (`https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`): é a
   distribuição oficial da versão 0.20.x (não vai pro npm). O que trava
@@ -71,21 +84,25 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
 
 ## Job `sql-executado`
 
-Postgres efêmero (imagem pinada) executando a cadeia de restauração:
-stubs do Supabase → snapshot de produção → seed → deltas na ordem até o
-atual → reaplicação do delta novo (idempotência), tudo com
-`ON_ERROR_STOP=1` (`scripts/ensaiar-sql.sh`). No fim, asserts que
-falham: contagens mínimas de tabelas/policies/funções, RLS ligado em
-todas as tabelas públicas, coluna/constraint do delta atual, policy
-pública com filtro `interno` e views wrapper legíveis por `anon`
-filtrando público/aprovado (views `_base` sem leitura anon).
+Postgres efêmero (imagem pinada) executando a cadeia de restauração
+da fonte única `docs/banco/cadeia.json` (v1.113, A1): stubs do
+Supabase → snapshot → seed → deltas na ordem até o atual →
+reaplicação do **último delta da lista** e do seed (idempotência),
+tudo com `ON_ERROR_STOP=1` (`scripts/ensaiar-sql.sh`). No fim,
+asserts que falham: contagens com piso perto do real
+(tabelas/views/funções/policies/triggers/buckets/seed/sequences),
+RLS ligado em todas as tabelas públicas, asserts dos deltas
+(incl. v1.112: 10 views `_base` com `security_invoker` e constraints
+validadas), policy pública com filtro `interno` e views wrapper
+legíveis por `anon` filtrando público/aprovado.
 
 ## Workflow `e2e-dev` (v1.110, semanal desde a v1.111)
 
 `.github/workflows/e2e-dev.yml` (agendado semanal + `workflow_dispatch`,
 não roda no push): E2E real de RLS contra o banco **dev** via REST/Auth
 (`scripts/e2e-rls-dev.py`, 17 cenários anon/authenticated/demo; o
-resumo separa PASS/SKIP/FAIL, SKIP não conta como ok).
+resumo separa PASS/SKIP/FAIL e, desde a v1.113, SKIP de cenário
+obrigatório **falha** a rodada — demo fora do ar não sai verde).
 Exige secrets `E2E_*` só do dev no GitHub (lista no arquivo do
 workflow); sem eles o job falha dizendo o que falta, e o script
 recusa o ref de produção. Limite honesto: não é trava de merge —
@@ -94,3 +111,15 @@ conferência banco vivo completa (grants de coluna, buckets, default
 ACL, Auth, Edge × repo) roda no cron semanal da máquina do dono
 (`scripts/conferir-banco-vivo.py`), também fora do CI por exigir o
 conector Supabase.
+
+## Workflow `conferir-deploy` (vigia, v1.113)
+
+Depois do CI verde de `main`/`dev`, `scripts/conferir-deploy.mjs`
+confere o domínio por ~25min: versão do `/sw.js` ≥ a do commit,
+página com raiz, **todos** os chunks `.js/.css` do asset-manifest
+baixando, bundle com o projeto Supabase do ambiente e anon key
+extraível, e a API pública do Supabase respondendo dado
+(`tipo_time` com a anon do bundle, ou secret de leitura por ambiente
+`SUPABASE_ANON_KEY_LEITURA_MAIN`/`_DEV` se o dono cadastrar).
+Falhou = e-mail do GitHub. Lógica testada sem rede em
+`scripts/conferir-deploy.test.mjs` (CI de push).

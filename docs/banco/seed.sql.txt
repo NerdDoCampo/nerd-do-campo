@@ -81,3 +81,18 @@ insert into public.config_sistema (chave, valor, descricao) values ('sistema_man
 
 insert into public.jogador (nome, apelido, id_time, id_jogador) values ('0 - Adversário', null, null, 0) on conflict (id_jogador) do nothing;
 
+
+-- v1.113 (auditoria v1.112 cruzamento M6): ids explicitos acima nao
+-- avancam as sequences -- num banco restaurado do zero os primeiros
+-- inserts sem id colidiriam com a PK ate a sequence passar do seed.
+-- setval p/ o maior id presente (idempotente: reaplicar o seed nao
+-- volta a sequence, so reafirma o maximo atual).
+select setval('public.tipo_time_id_tipo_time_seq',
+              (select max(id_tipo_time) from public.tipo_time), true);
+select setval('public.posicao_id_posicao_seq',
+              (select max(id_posicao) from public.posicao), true);
+-- jogador semeado e o id 0: greatest(...,1) + is_called so se ja
+-- houver jogador real, p/ o proximo id ser 1 (nao 0 nem 2).
+select setval('public.jogador_id_jogador_seq',
+              greatest(coalesce((select max(id_jogador) from public.jogador), 0), 1),
+              coalesce((select max(id_jogador) from public.jogador), 0) >= 1);

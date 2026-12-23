@@ -84,9 +84,18 @@ class ConteudoTest(unittest.TestCase):
 
     def test_cadeia_ordem_explicita(self):
         # v1.108 (M4): sem pre-snapshot, v11xx depois de v19x.
+        # v1.113 (A1): fonte unica docs/banco/cadeia.json -- o delta
+        # v1.112 (que faltava aqui) esta dentro, depois do v1.108.
         self.assertNotIn("v173-isolamento.sql.txt", cbv.CADEIA_BANCO)
         self.assertLess(cbv.CADEIA_BANCO.index("v199-medios.sql.txt"),
                         cbv.CADEIA_BANCO.index("v1105-medios-contato.sql.txt"))
+        self.assertIn("v1112-baixos.sql.txt", cbv.CADEIA_BANCO)
+        self.assertLess(cbv.CADEIA_BANCO.index("v1108-medios-auditoria.sql.txt"),
+                        cbv.CADEIA_BANCO.index("v1112-baixos.sql.txt"))
+        import json as _json
+        with open(os.path.join(cbv.RAIZ, "docs", "banco", "cadeia.json"),
+                  encoding="utf-8") as f:
+            self.assertEqual(cbv.CADEIA_BANCO, _json.load(f)["cadeia"])
 
     def test_legado_conhecido_nao_alarma_e_mudanca_alarma(self):
         h = cbv.normalizar("create function x() as $$ select 1 $$")

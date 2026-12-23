@@ -36,7 +36,10 @@ script (scripts/e2e-rls-dev.test.py, transporte mockado) rodam no CI
 de push. Limite honesto: regressao de RLS aparece em ate 7 dias --
 nao e trava de merge.
 
-Saida: PASS/FAIL/SKIP por cenario; exit 1 se algum FAIL, 2 se falta
+Saida: PASS/FAIL/SKIP por cenario; exit 1 se algum FAIL **ou SKIP**
+(v1.113, auditoria v1.112 cruzamento M2 parcial: todos os cenarios
+sao obrigatorios -- login demo fora do ar pulava 4 cenarios e o
+workflow semanal ficava verde sem provar a demo), 2 se falta
 configuracao. Nunca imprime token/senha/chave.
 """
 import json, os, sys, urllib.request, urllib.error
@@ -97,6 +100,13 @@ def _barrado(status, dados):
     if status == 204:
         return dados in (None, [], "")
     return status in (200, 201) and dados == []
+
+
+def codigo_saida(resultados):
+    """0 so com tudo PASS. FAIL ou SKIP de cenario obrigatorio
+    (todos, por ora -- SKIP tolerado exigiria lista explicita aqui)
+    = 1: cenario nao provado nao e cenario verde (v1.113, M2)."""
+    return 1 if any(ok is not True for _, ok, _ in resultados) else 0
 
 
 def resumo(resultados):
@@ -282,13 +292,11 @@ def main():
         print("Ver cabecalho de scripts/e2e-rls-dev.py (variaveis E2E_*).")
         return 2
     resultados = rodar(Cliente(cfg["url"], cfg["anon"]), cfg)
-    falhas = 0
     for nome, ok, detalhe in resultados:
         rotulo = "PASS" if ok else ("SKIP" if ok is None else "FAIL")
-        falhas += ok is False
         print(f"{rotulo} {nome}" + (f" ({detalhe})" if detalhe else ""))
     print(resumo(resultados))
-    return 1 if falhas else 0
+    return codigo_saida(resultados)
 
 
 if __name__ == "__main__":

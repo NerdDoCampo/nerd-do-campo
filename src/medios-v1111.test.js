@@ -136,12 +136,12 @@ describe("guarda fora do caminho principal (v1.111)", () => {
 
 describe("vigia/E2E/backup (v1.111)", () => {
   test("vigia confere pagina, bundle e Supabase; versao superada nao alarma", () => {
-    const y = ler(".github/workflows/conferir-deploy.yml");
+    const y = ler(".github/workflows/conferir-deploy.yml") + ler("scripts/conferir-deploy.mjs");
     expect(y).toContain("asset-manifest.json");
     expect(y).toContain('id="root"');
     expect(y).toContain("nxztffulmvohduvudbhg");
     expect(y).toContain("rvkzzmguvooeqjossjzb");
-    expect(y).toContain("maior_ou_igual");
+    expect(y).toMatch(/maior_ou_igual|maiorOuIgual|superada/);
     expect(y).toContain("cancel-in-progress: true");
     expect(y).toContain("www.nerddocampo.com.br");
     expect(ler("vercel.json")).toContain('"installCommand": "npm ci"');

@@ -29,7 +29,7 @@ CI=true npm run build
   regenerados a cada versão por `gerar_manuais.py` (manifest de hash).
 - `docs/ci/` — como o CI e a trava de deploy funcionam.
 - `scripts/` — contrato tela×banco, trava de deploy, ensaio da cadeia
-  SQL, conferência banco vivo × cadeia e backup semanal criptografado.
+  SQL, conferência banco vivo × cadeia e backup diário criptografado (retenção 14).
 - `supabase/` — Edge Functions e restauração.
 
 ## Processo

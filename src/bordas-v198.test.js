@@ -90,7 +90,7 @@ describe("baixos de telas/cruzamento", () => {
   test("Craque: erro com role=alert e escolha com aria-pressed", () => {
     const craque = ler("src/Craque.jsx");
     expect(craque).toContain('role="alert"');
-    expect(craque).toContain("aria-pressed={escolhido || souEu}");
+    expect(craque).toContain("aria-pressed={escolhido}"); // v1.113: sou-eu separado do voto
   });
   test("lightbox tem botao fechar nos dois lugares", () => {
     expect(ler("src/App.jsx")).toContain('aria-label={t("comum.fechar")} onClick={() => setImgAmpliada(null)}');
