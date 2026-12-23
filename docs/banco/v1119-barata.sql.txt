@@ -77,30 +77,9 @@ revoke all on function public.contato_canal_disponivel(integer)
 grant execute on function public.contato_canal_disponivel(integer)
   to authenticated, service_role;
 
-create or replace function public.contato_disponivel(p_id_time integer)
-returns boolean language sql stable security definer set search_path to 'public' as $$
-  select public.eh_admin_de_algum_time()
-     and not public.eh_conta_demo()
-     and not public.senha_provisoria_pendente()
-     and exists (
-    select 1
-    from public.usuario_time ut
-    join public."time" t on t.id_time = ut.id_time
-    where ut.id_time = p_id_time
-      and ut.role = 'admin'
-      and ut.aceita_contato is true
-      and ut.canal_contato = 'whatsapp'
-      and ut.telefone is not null
-      and length(regexp_replace(ut.telefone, '\D', '', 'g')) >= 10
-      and t.publico is true
-      and coalesce(t.interno, false) is false
-      and t.status is distinct from 'Inativo'
-  );
-$$;
-revoke all on function public.contato_disponivel(integer)
-  from public, anon;
-grant execute on function public.contato_disponivel(integer)
-  to authenticated, service_role;
+-- contato_disponivel (boolean, v1.102) era orfa removida na cadeia;
+-- se algum ambiente ainda a tiver, sai aqui (enumerava igual).
+drop function if exists public.contato_disponivel(integer);
 
 -- ============ M2: imagem_referencias com guarda e escopo ============
 create or replace function public.imagem_referencias(p_url text)
