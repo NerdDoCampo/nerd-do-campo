@@ -153,9 +153,9 @@
     "repo": "82d7a0a550d80270a387c0d88624d0b0f754a59e1a61560bc3ab29dacf4e5257"
    },
    "manual-super": {
-    "dev": "a68a93d8b0c0b0e7f3b4978ae5f1ca949a5d5c59a66329a1683de03b0b954331",
-    "producao": "a68a93d8b0c0b0e7f3b4978ae5f1ca949a5d5c59a66329a1683de03b0b954331",
-    "repo": "c421492d3103078bb1aaccc48b67a6e13b2b6e76fa9282eab4b8d5d403b184bf"
+    "dev": "0ec8eea5b85e6fbf157e8e728d7af0cd07f30c05d30f38de86e63080b5c8c669",
+    "producao": "0ec8eea5b85e6fbf157e8e728d7af0cd07f30c05d30f38de86e63080b5c8c669",
+    "repo": "70e955f7eab9c844abe4998ada6399c7255dbf640da82de167fd3d59d0578e50"
    },
    "notificar-solicitacao": {
     "dev": "e007bcac251f8e11a55e544bb30f33d4ba466361d6788497bac06d78edcb51fe",
