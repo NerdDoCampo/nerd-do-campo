@@ -1,4 +1,5 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
+import { useRegistrarAtualizando, IndicadorAtualizando } from "./atualizando";
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} from "./i18n";
 import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeoutECorpo, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede, linkWhatsApp, chaveErroContato } from "./regras";
@@ -299,7 +300,9 @@ function useQuery(fetcher, deps = [], opts = {}) {
   const error = erroEstado.chave === load ? erroEstado.msg : null;
   useEffect(() => { load(); }, [load]);
   useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
-  return { data, loading: carregando && data === null, refreshing: carregando && data !== null, error, reload: load };
+  const refreshing = carregando && data !== null;
+  useRegistrarAtualizando(refreshing); // v1.123 M-T2: barrinha global
+  return { data, loading: carregando && data === null, refreshing, error, reload: load };
 }
 function AvisoErroLeitura() {
   const { t } = useIdioma();
@@ -1744,10 +1747,10 @@ function BlocoAvaliacoes() {
   );
 }
 
-function ModalSolicitacao({ onClose }) {
+export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v1.123
   const { t } = useIdioma();
   const [form, setForm] = useState({
-    nome_time:"", id_tipo_time:"", id_subtipo:"", data_fundacao:"", cidade:"", id_cidade:"",
+    nome_time:"", id_tipo_time:"", id_subtipo:"", cidade:"", id_cidade:"",
     nome_responsavel:"", email_responsavel:"", telefone:"", senha:"", hp:"",
   });
   const [uf, setUf] = useState(""); // v1.54: sem estado pré-selecionado
@@ -1760,6 +1763,16 @@ function ModalSolicitacao({ onClose }) {
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const tsAbertura = useState(() => Date.now())[0];      // anti-bot: tempo mínimo de preenchimento
   const [erro, setErro]     = useState("");
+  // v1.123 (auditoria v1.121 telas M-T5): erro aponta o campo
+  // (aria-invalid/describedby + foco), passo novo recebe o foco no
+  // titulo e Enter avanca/envia pelo <form> de cada passo.
+  const [campoErro, setCampoErro] = useState("");
+  const refTituloPasso = useRef(null);
+  const montouRef = useRef(false);
+  useEffect(() => {
+    if (!montouRef.current) { montouRef.current = true; return; }
+    refTituloPasso.current?.focus();
+  }, [step]);
   const refModal = useRef(null);
   const tituloModalId = useId();
   // v1.77: fechar com formulário preenchido pede confirmação; salvando/
@@ -1780,28 +1793,56 @@ function ModalSolicitacao({ onClose }) {
   // Cidades da UF selecionada (dropdown encadeado)
   const { data: cidadesUf } = useQuery(() => uf ? sb(`cidade?estado=eq.${uf}&select=id_cidade,nome,estado&order=nome.asc`) : Promise.resolve([]), [uf]);
 
-  function set(k, v) { setForm(f => ({ ...f, [k]: v })); if (erro) setErro(""); } // corrigiu o campo: erro de validação some na hora
-
-  function validar() {
-    if (!form.nome_time.trim())          return t("cadastro.erro.nome_time");
-    if (!form.nome_responsavel.trim())   return t("cadastro.erro.nome_resp");
-    if (!form.email_responsavel.trim())  return t("cadastro.erro.email_obrig");
-    if (!/\S+@\S+\.\S+/.test(form.email_responsavel)) return t("cadastro.erro.email_invalido");
-    if (form.telefone && form.telefone.replace(/\D/g, "").length < 10) return t("cadastro.erro.telefone");
-    if (!senhaAceitavel(form.senha)) return t("cadastro.erro.senha");
-    {
-      if (!modoJogo) return t("cadastro.erro.modo_jogo");
-      if (!form.id_tipo_time) return t("cadastro.erro.modalidade");
-      const tipoSel = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(form.id_tipo_time));
-      if (tipoSel?.eh_turma_fechada && !form.id_subtipo) return t("cadastro.erro.modalidade_turma");
-      if (form.data_fundacao && form.data_fundacao > hojeLocalYMD()) return t("cadastro.erro.fundacao_futuro");
+  function set(k, v) { setForm(f => ({ ...f, [k]: v })); if (erro) { setErro(""); setCampoErro(""); } } // corrigiu o campo: erro de validação some na hora
+  function falhar(msg, campo) {
+    setErro(msg); setCampoErro(campo || "");
+    if (campo) requestAnimationFrame(() => document.getElementById(campo)?.focus());
+    return msg;
+  }
+  const semAcentoCad = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  // Cidade digitada sem selecionar nao some mais em silencio: nome
+  // exato (sem acento/caixa) seleciona sozinho; texto sem selecao
+  // bloqueia com aviso e foco no campo. Apagar o texto = sem cidade.
+  function resolverCidadeDigitada() {
+    if (form.id_cidade || !buscaCidade.trim()) return true;
+    const exata = (cidadesUf || []).filter(c => semAcentoCad(c.nome) === semAcentoCad(buscaCidade));
+    if (exata.length === 1) {
+      setForm(f => ({ ...f, id_cidade: String(exata[0].id_cidade) }));
+      setBuscaCidade(exata[0].nome);
+      return true;
     }
+    falhar(t("cadastro.erro.cidade_selecione"), "cad-cidade");
+    return false;
+  }
+  function avancar() {
+    if (!form.nome_time.trim()) return falhar(t("cadastro.erro.nome_time"), "cad-nome-time");
+    if (!modoJogo) return falhar(t("cadastro.erro.modo_jogo"), "");
+    if (!form.id_tipo_time) return falhar(t("cadastro.erro.modalidade"), "cad-modalidade");
+    const tipoSel = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(form.id_tipo_time));
+    if (tipoSel?.eh_turma_fechada && !form.id_subtipo) return falhar(t("cadastro.erro.modalidade_turma"), "cad-subtipo");
+    if (!resolverCidadeDigitada()) return "";
+    setErro(""); setCampoErro(""); setStep(2);
     return "";
   }
 
+  function validar() {
+    if (!form.nome_time.trim())          return [t("cadastro.erro.nome_time"), "cad-nome-time"];
+    if (!form.nome_responsavel.trim())   return [t("cadastro.erro.nome_resp"), "cad-nome-resp"];
+    if (!form.email_responsavel.trim())  return [t("cadastro.erro.email_obrig"), "cad-email"];
+    if (!/\S+@\S+\.\S+/.test(form.email_responsavel)) return [t("cadastro.erro.email_invalido"), "cad-email"];
+    if (form.telefone && form.telefone.replace(/\D/g, "").length < 10) return [t("cadastro.erro.telefone"), "cad-telefone"];
+    if (!senhaAceitavel(form.senha)) return [t("cadastro.erro.senha"), "cad-senha"];
+    if (!modoJogo) return [t("cadastro.erro.modo_jogo"), ""];
+    if (!form.id_tipo_time) return [t("cadastro.erro.modalidade"), "cad-modalidade"];
+    const tipoSel = (tipos||[]).find(tp => String(tp.id_tipo_time) === String(form.id_tipo_time));
+    if (tipoSel?.eh_turma_fechada && !form.id_subtipo) return [t("cadastro.erro.modalidade_turma"), "cad-subtipo"];
+    if (buscaCidade.trim() && !form.id_cidade) return [t("cadastro.erro.cidade_selecione"), "cad-cidade"];
+    return ["", ""];
+  }
+
   async function enviar() {
-    const err = validar();
-    if (err) { setErro(err); return; }
+    const [err, campo] = validar();
+    if (err) { falhar(err, campo); if (campo === "cad-cidade" || campo === "cad-nome-time" || campo === "cad-modalidade" || campo === "cad-subtipo") setStep(1); return; }
     setSaving(true); setErro("");
     try {
       const cidadeSel = (cidadesUf || []).find(c => String(c.id_cidade) === String(form.id_cidade));
@@ -1815,7 +1856,7 @@ function ModalSolicitacao({ onClose }) {
           nome_time:        form.nome_time.trim(),
           id_tipo_time:     form.id_tipo_time ? Number(form.id_tipo_time) : null,
           id_subtipo:       form.id_subtipo ? Number(form.id_subtipo) : null,
-          data_fundacao:    form.data_fundacao || null,
+          data_fundacao:    null, // v1.123 M-T5: campo morto removido do formulario
           cidade:           cidadeTexto,
           id_cidade:        form.id_cidade ? Number(form.id_cidade) : null,
           nome_responsavel: form.nome_responsavel.trim(),
@@ -1925,12 +1966,12 @@ function ModalSolicitacao({ onClose }) {
         )}
 
         {step === 1 && (
-          <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", fontWeight:700, letterSpacing:"0.08em", borderLeft:`3px solid ${C.gold}`, paddingLeft:8 }}>{t("cadastro.passo1.titulo")}</div>
+          <form onSubmit={e => { e.preventDefault(); avancar(); }} noValidate style={{ display:"flex", flexDirection:"column", gap:14 }}>
+            <div ref={refTituloPasso} tabIndex={-1} style={{ fontSize:12, color:C.gold, textTransform:"uppercase", fontWeight:700, letterSpacing:"0.08em", borderLeft:`3px solid ${C.gold}`, paddingLeft:8 }}>{t("cadastro.passo1.titulo")}</div>
 
             <div>
               <label htmlFor="cad-nome-time" style={{ display:"block", fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.nome_time")}</label>
-              <input id="cad-nome-time" value={form.nome_time} onChange={e => set("nome_time", e.target.value)}
+              <input id="cad-nome-time" aria-invalid={campoErro === "cad-nome-time" || undefined} aria-describedby={campoErro === "cad-nome-time" ? "cad-erro" : undefined} value={form.nome_time} onChange={e => set("nome_time", e.target.value)}
                 placeholder={t("cadastro.nome_time_ph")}
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
             </div>
@@ -1976,7 +2017,7 @@ function ModalSolicitacao({ onClose }) {
             {modoJogo === "enfrenta" && (
               <div>
                 <div style={{ fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.modalidade")}</div>
-                <select value={form.id_tipo_time} aria-label={t("cadastro.modalidade")} onChange={e => { set("id_tipo_time", e.target.value); set("id_subtipo", ""); }}
+                <select id="cad-modalidade" aria-invalid={campoErro === "cad-modalidade" || undefined} aria-describedby={campoErro === "cad-modalidade" ? "cad-erro" : undefined} value={form.id_tipo_time} aria-label={t("cadastro.modalidade")} onChange={e => { set("id_tipo_time", e.target.value); set("id_subtipo", ""); }}
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}>
                   <option value="">{t("cadastro.selecione")}</option>
                   {tiposUnicos.filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
@@ -1988,7 +2029,7 @@ function ModalSolicitacao({ onClose }) {
             {modoJogo === "entre_si" && (
               <div>
                 <div style={{ fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.modalidade_turma")}</div>
-                <select value={form.id_subtipo||""} aria-label={t("cadastro.modalidade_turma")} onChange={e => set("id_subtipo", e.target.value)}
+                <select id="cad-subtipo" aria-invalid={campoErro === "cad-subtipo" || undefined} aria-describedby={campoErro === "cad-subtipo" ? "cad-erro" : undefined} value={form.id_subtipo||""} aria-label={t("cadastro.modalidade_turma")} onChange={e => set("id_subtipo", e.target.value)}
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}>
                   <option value="">{t("cadastro.selecione_modalidade")}</option>
                   {tiposUnicos.filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
@@ -2009,7 +2050,7 @@ function ModalSolicitacao({ onClose }) {
               </div>
               <div>
                 <div style={{ fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.cidade_opcional")}</div>
-                <input value={buscaCidade} disabled={!uf}
+                <input id="cad-cidade" aria-invalid={campoErro === "cad-cidade" || undefined} aria-describedby={campoErro === "cad-cidade" ? "cad-erro" : undefined} value={buscaCidade} disabled={!uf}
                   onChange={e => { setBuscaCidade(e.target.value); set("id_cidade", ""); }}
                   placeholder={!uf ? t("cadastro.cidade_escolha_estado") : cidadesUf === null ? t("cadastro.carregando") : t("cadastro.cidade_buscar_ph")}
                   aria-label={t("cadastro.cidade")}
@@ -2037,16 +2078,8 @@ function ModalSolicitacao({ onClose }) {
             </div>
 
 
-            {erro && <div role="alert" style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:13, color:C.loss }}>{erro}</div>}
-            <button onClick={() => {
-                if(!form.nome_time.trim()){setErro(t("cadastro.erro.nome_time"));return;}
-                if(!modoJogo){setErro(t("cadastro.erro.modo_jogo"));return;}
-                if(!form.id_tipo_time){setErro(t("cadastro.erro.modalidade"));return;}
-                const _ts=(tipos||[]).find(tp=>String(tp.id_tipo_time)===String(form.id_tipo_time));
-                if(_ts?.eh_turma_fechada&&!form.id_subtipo){setErro(t("cadastro.erro.modalidade_turma"));return;}
-                if(form.data_fundacao&&form.data_fundacao>hojeLocalYMD()){setErro(t("cadastro.erro.fundacao_futuro"));return;}
-                setErro(""); setStep(2);
-              }}
+            {erro && <div id="cad-erro" role="alert" style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:13, color:C.loss }}>{erro}</div>}
+            <button type="submit"
               style={{ background: C.gold,
                 color: "#0B3D2E",
                 border:"none", borderRadius:10, padding:"13px", fontFamily:"inherit",
@@ -2054,23 +2087,23 @@ function ModalSolicitacao({ onClose }) {
                 textTransform:"uppercase", marginTop:4 }}>
               {t("cadastro.proximo")}
             </button>
-          </div>
+          </form>
         )}
 
         {step === 2 && (
-          <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", fontWeight:700, letterSpacing:"0.08em", borderLeft:`3px solid ${C.gold}`, paddingLeft:8 }}>{t("cadastro.passo2.titulo")}</div>
+          <form onSubmit={e => { e.preventDefault(); if (!saving) enviar(); }} noValidate style={{ display:"flex", flexDirection:"column", gap:14 }}>
+            <div ref={refTituloPasso} tabIndex={-1} style={{ fontSize:12, color:C.gold, textTransform:"uppercase", fontWeight:700, letterSpacing:"0.08em", borderLeft:`3px solid ${C.gold}`, paddingLeft:8 }}>{t("cadastro.passo2.titulo")}</div>
 
             <div>
               <label htmlFor="cad-nome-resp" style={{ display:"block", fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.nome_resp")}</label>
-              <input id="cad-nome-resp" value={form.nome_responsavel} onChange={e => set("nome_responsavel", e.target.value)}
+              <input id="cad-nome-resp" aria-invalid={campoErro === "cad-nome-resp" || undefined} aria-describedby={campoErro === "cad-nome-resp" ? "cad-erro" : undefined} value={form.nome_responsavel} onChange={e => set("nome_responsavel", e.target.value)}
                 placeholder={t("cadastro.nome_resp_ph")} autoComplete="name"
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
             </div>
 
             <div>
               <label htmlFor="cad-email" style={{ display:"block", fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.email")}</label>
-              <input id="cad-email" type="email" value={form.email_responsavel} onChange={e => set("email_responsavel", e.target.value)}
+              <input id="cad-email" aria-invalid={campoErro === "cad-email" || undefined} aria-describedby={campoErro === "cad-email" ? "cad-erro" : undefined} type="email" value={form.email_responsavel} onChange={e => set("email_responsavel", e.target.value)}
                 placeholder={t("comum.email_ph")} autoComplete="email" inputMode="email"
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
               <div style={{ fontSize:12, color:C.dim, marginTop:4 }}>{t("cadastro.email_acesso")}</div>
@@ -2078,7 +2111,7 @@ function ModalSolicitacao({ onClose }) {
 
             <div>
               <label htmlFor="cad-telefone" style={{ display:"block", fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.telefone_opcional")}</label>
-              <input id="cad-telefone" value={form.telefone} onChange={e => set("telefone", e.target.value.replace(/\D/g, ""))}
+              <input id="cad-telefone" aria-invalid={campoErro === "cad-telefone" || undefined} aria-describedby={campoErro === "cad-telefone" ? "cad-erro" : undefined} value={form.telefone} onChange={e => set("telefone", e.target.value.replace(/\D/g, ""))}
                 inputMode="numeric" maxLength={13}
                 placeholder={t("cadastro.telefone_ph")} autoComplete="tel"
                 style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
@@ -2088,7 +2121,7 @@ function ModalSolicitacao({ onClose }) {
             <div>
               <label htmlFor="cad-senha" style={{ display:"block", fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.senha_titulo")} <span style={{ color:C.gold }}>{t("cadastro.senha_aviso")}</span></label>
               <div style={{ position:"relative" }}>
-                <input id="cad-senha" type={mostrarSenha ? "text" : "password"} value={form.senha} onChange={e => set("senha", e.target.value)}
+                <input id="cad-senha" aria-invalid={campoErro === "cad-senha" || undefined} aria-describedby={campoErro === "cad-senha" ? "cad-erro" : undefined} type={mostrarSenha ? "text" : "password"} value={form.senha} onChange={e => set("senha", e.target.value)}
                   placeholder={t("cadastro.senha_ph")} autoComplete="new-password"
                   style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 40px 10px 12px", boxSizing:"border-box" }}/>
                 <button type="button" onClick={() => setMostrarSenha(v => !v)}
@@ -2109,22 +2142,28 @@ function ModalSolicitacao({ onClose }) {
               <div style={{ fontSize:13, color:C.dim, lineHeight:1.8 }}>
                 <b style={{ color:C.cream }}>{t("cadastro.resumo_time")}</b> {form.nome_time}<br/>
                 {form.id_cidade && (() => { const c = (cidadesUf||[]).find(x => String(x.id_cidade) === String(form.id_cidade)); return c ? <><b style={{ color:C.cream }}>{t("cadastro.resumo_cidade")}</b> {c.nome} - {c.estado}<br/></> : null; })()}
-                {form.id_tipo_time && (tipos||[]).find(tp=>String(tp.id_tipo_time)===String(form.id_tipo_time)) && (
-                  <><b style={{ color:C.cream }}>{t("cadastro.resumo_tipo")}</b> {(tipos||[]).find(tp=>String(tp.id_tipo_time)===String(form.id_tipo_time))?.descricao}<br/></>
-                )}
+                {form.id_tipo_time && (() => {
+                  const tipoSel = (tipos||[]).find(tp=>String(tp.id_tipo_time)===String(form.id_tipo_time));
+                  if (!tipoSel) return null;
+                  // v1.123 M-T5: turma fechada resume a MODALIDADE
+                  // escolhida (subtipo), nao o nome generico da turma.
+                  const sub = tipoSel.eh_turma_fechada
+                    ? (tipos||[]).find(tp=>String(tp.id_tipo_time)===String(form.id_subtipo)) : null;
+                  return <><b style={{ color:C.cream }}>{t("cadastro.resumo_tipo")}</b> {sub ? `${sub.descricao} — ${t("cadastro.entre_si_tit")}` : tipoSel.descricao}<br/></>;
+                })()}
               </div>
             </div>
 
-            {erro && <div role="alert" style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:13, color:C.loss }}>{erro}</div>}
+            {erro && <div id="cad-erro" role="alert" style={{ background:C.loss+"22", border:`1px solid ${C.loss}44`, borderRadius:8, padding:"10px 14px", fontSize:13, color:C.loss }}>{erro}</div>}
 
             <div style={{ display:"flex", gap:10 }}>
-              <button onClick={() => { setErro(""); setStep(1); }}
+              <button type="button" onClick={() => { setErro(""); setCampoErro(""); setStep(1); }}
                 style={{ flex:1, background:C.surf2, color:C.dim, border:`1px solid ${C.border}`,
                   borderRadius:10, padding:"13px", fontFamily:"inherit", fontWeight:700,
                   fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>
                 {t("cadastro.voltar")}
               </button>
-              <button onClick={enviar} disabled={saving}
+              <button type="submit" disabled={saving}
                 style={{ flex:2, background: saving ? C.surf2 : C.gold,
                   color: saving ? C.dim : "#0B3D2E", border:"none",
                   borderRadius:10, padding:"13px", fontFamily:"inherit",
@@ -2133,7 +2172,7 @@ function ModalSolicitacao({ onClose }) {
                 {saving ? t("cadastro.criando") : t("cadastro.criar_agora")}
               </button>
             </div>
-          </div>
+          </form>
         )}
       </div>
     </div>
@@ -2215,6 +2254,7 @@ function AppConteudo() {
 
   return (<>
       <AvisoErroLeitura/>
+      <IndicadorAtualizando rotulo={traduzirSalvo("comum.atualizando")}/>
       {(deepLink === "nao-encontrado" || deepLink === "erro-rede") && !timeSel && (
         <div role="alert" style={{background:"#3a2a12",color:"#F0E8D0",padding:"12px 16px",textAlign:"center",fontSize:14,fontFamily:"inherit"}}>
           {traduzirSalvo(deepLink === "erro-rede" ? "shell.erro_vinculo" : "publico.time_nao_encontrado")}{" "}

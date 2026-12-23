@@ -1,4 +1,5 @@
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
+import { useRegistrarAtualizando, IndicadorAtualizando, SinalAtualizando, propsAtualizando } from "./atualizando";
 import React, { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { useModalAcessivel } from "./modalAcessivel";
 import { ModalBase, ToastBase, SpinnerBase, useConfirmBase, useToastBase } from "./modalBase";
@@ -204,8 +205,8 @@ const C = {
 };
 
 // ── Atoms (acessíveis — mesmo padrão do Admin v1.23.0, paleta azul) ──
-function Card({ children, style: s = {}, className }) {
-  return <div className={className} style={{ background:C.surface, borderRadius:12, border:`1px solid ${C.border}`, ...s }}>{children}</div>;
+function Card({ children, style: s = {}, className, ...p }) {
+  return <div className={className} {...p} style={{ background:C.surface, borderRadius:12, border:`1px solid ${C.border}`, ...s }}>{children}</div>;
 }
 function Btn({ children, variant="primary", onClick, disabled, style:s={}, type="button" }) {
   // v1.77: trava de reentrada desde o primeiro clique (ação assíncrona
@@ -332,7 +333,9 @@ function useQuery(fetcher, deps=[], opts={}) {
     const id = setInterval(() => { load(); }, opts.refetchInterval);
     return () => clearInterval(id);
   }, [load, opts.refetchInterval]);
-  return { data, loading: carregando && data === null, refreshing: carregando && data !== null, error, reload: load };
+  const refreshing = carregando && data !== null;
+  useRegistrarAtualizando(refreshing); // v1.123 M-T2: barrinha global
+  return { data, loading: carregando && data === null, refreshing, error, reload: load };
 }
 
 function AvisoErroLeitura() {
@@ -570,8 +573,21 @@ function DashboardSuper() {
   const [aba, setAba] = useState(() => {
     try { return abaSuperValida(new URLSearchParams(window.location.search).get("aba")); } catch (e) { return "times"; }
   });
-  function irAba(id) {
+  // v1.123 (auditoria v1.121 telas M-T6): Configuracoes inline sem
+  // guarda -- trocar de aba perdia nivel/faixas/raio/descricao
+  // editados sem aviso. Pendencia sobe do ConfigSistema; sair pede
+  // confirmacao (beforeunload mora no ConfigSistema).
+  const configPendenteRef = useRef(false);
+  const { confirmar: confirmarSaidaConfig, dialogo: dialogoSaidaConfig } = useConfirm();
+  async function irAba(id) {
     if (id === aba) return;
+    if (aba === "config" && configPendenteRef.current) {
+      const sair = await confirmarSaidaConfig(
+        "Você alterou configurações e ainda não salvou. Trocar de aba descarta as alterações. Sair mesmo assim?",
+        { perigoso: true, textoOk: "Descartar e sair" });
+      if (!sair) return;
+      configPendenteRef.current = false;
+    }
     setAba(id);
     try { aplicarHistorico("replace", urlComParams(window.location.href, { aba: id === "times" ? null : id })); } catch (e) { /* best-effort */ }
   }
@@ -720,6 +736,7 @@ function DashboardSuper() {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:24 }}>
       <Toast {...(toast||{msg:null})} onClose={close}/>
+      {dialogoSaidaConfig}
 
       {/* Abas */}
       <nav aria-label="Seções do painel" style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
@@ -759,7 +776,7 @@ function DashboardSuper() {
       {aba === "visao"        && <VisaoGeralSuper totalTimes={totalTimes} totalUsuarios={totalUsuarios} solPendentes={solPendentes === null ? null : solPendentes.length} novosSelf={_novosSelf === null ? null : _novosSelf.length} faixaAtivo={faixaAtivo} faixaRisco={faixaRisco} onVerRisco={()=>{irAba("times"); setFiltroAtividade("risco");}} />}
       {aba === "tipos"        && <CrudTipoTime show={show}/>}
       {aba === "cidades"      && <GestaoCidades show={show}/>}
-      {aba === "config"       && <ConfigSistema show={show}/>}
+      {aba === "config"       && <ConfigSistema show={show} onPendenteSemSalvar={(v) => { configPendenteRef.current = !!v; }}/>}
       {aba === "ajuda"        && <AjudaSuper/>}
       {aba === "mensalidades" && <CrudMensalidadeTimes show={show}/>}
       {aba === "solicitacoes" && <CrudSolicitacoes show={show} onMudou={reloadPendentes}/>}
@@ -1378,7 +1395,7 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
   if (!perms) return <Spinner/>;
 
   return (
-    <Modal title={`Permissões — ${nomeUsuario}`} onClose={onClose}>
+    <Modal title={`Permissões — ${nomeUsuario}`} onClose={onClose} bloqueado={saving}>
       <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
         {/* Ações rápidas */}
         <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
@@ -1431,7 +1448,7 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
         </div>
 
         <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-          <Btn variant="secondary" onClick={onClose}>Cancelar</Btn>
+          <Btn variant="secondary" disabled={saving} onClick={onClose}>Cancelar</Btn>
           <Btn onClick={salvar} disabled={saving}>{saving ? "Salvando..." : "Salvar Permissões"}</Btn>
         </div>
       </div>
@@ -1445,7 +1462,7 @@ function ModalPermissoes({ user_id, id_time, nomeUsuario, onClose, show }) {
 // ══════════════════════════════════════════════════════════════
 function GestaoAvaliacoes({ show, onMudou }) {
   const [filtro, setFiltro] = useState("pendente");
-  const { data: avaliacoes, reload } = useQuery(
+  const { data: avaliacoes, refreshing, reload } = useQuery(
     () => api.post(`rpc/avaliacoes_super`, {}),
     []
   );
@@ -1476,6 +1493,7 @@ function GestaoAvaliacoes({ show, onMudou }) {
   return (
     <Card>
       <h2 style={{ fontSize:18, fontWeight:800, color:C.cream, margin:"0 0 16px" }}>⭐ Moderação de Avaliações</h2>
+      {refreshing && <div style={{ marginBottom:12 }}><SinalAtualizando ativo rotulo="Atualizando…" fundo="#0B1A2E"/></div>}
 
       {/* filtros */}
       <div style={{ display:"flex", gap:8, marginBottom:20, flexWrap:"wrap" }}>
@@ -1828,7 +1846,7 @@ Abraço do Nerd!`,
             <div style={{ fontSize:12, color:C.dim }}>Troca obrigatória no primeiro acesso. Mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo.</div>
             <Input label="Observação (opcional)" value={obs} onChange={e=>setObs(e.target.value)} placeholder="Anotação interna"/>
             <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
-              <Btn variant="secondary" onClick={() => setModalSol(null)}>Cancelar</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setModalSol(null)}>Cancelar</Btn>
               <Btn onClick={aprovar} disabled={saving || !senhaProvisoriaForte(senhaInicial)}>{saving ? "Criando..." : "Aprovar e criar acesso"}</Btn>
             </div>
           </div>
@@ -2292,7 +2310,7 @@ const CONFIGS_LABEL = {
   },
 };
 
-function ConfigSistema({ show }) {
+function ConfigSistema({ show, onPendenteSemSalvar }) {
   const { data: configs, reload } = useQuery(() =>
     api.get(`config_sistema?select=chave,valor,descricao,atualizado_em&order=chave.asc`)
   );
@@ -2382,6 +2400,26 @@ function ConfigSistema({ show }) {
     finally { setSaving(null); }
   }
 
+  // v1.123 (M-T6): pendencia inline comparada com o servidor
+  // (niveis/descricoes, raio, faixas); aviso visivel + beforeunload
+  // + subida p/ a casca barrar a troca de aba.
+  const valorServidor = (chave) => (configs||[]).find(c => c.chave === chave)?.valor;
+  const pendenteConfig = !!configs && (
+    Object.entries(niveis).some(([chave, v]) => String(v ?? "") !== String(valorServidor(chave) ?? "")) ||
+    String(raioPadrao ?? "") !== String(valorServidor("raio_busca_padrao_km") ?? "") ||
+    String(faixas.ativo ?? "") !== String(valorServidor("atividade_dias_ativo") ?? "30") ||
+    String(faixas.risco ?? "") !== String(valorServidor("atividade_dias_risco") ?? "90"));
+  const pendenteCbRef = useRef(onPendenteSemSalvar);
+  pendenteCbRef.current = onPendenteSemSalvar;
+  useEffect(() => { if (pendenteCbRef.current) pendenteCbRef.current(pendenteConfig); }, [pendenteConfig]);
+  useEffect(() => () => { if (pendenteCbRef.current) pendenteCbRef.current(false); }, []);
+  useEffect(() => {
+    if (!pendenteConfig) return undefined;
+    const avisar = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", avisar);
+    return () => window.removeEventListener("beforeunload", avisar);
+  }, [pendenteConfig]);
+
   const ehBooleano = (v) => {
     const s = String(v ?? "").trim().toLowerCase();
     return s === "true" || s === "false" || s === "1" || s === "0";
@@ -2397,6 +2435,11 @@ function ConfigSistema({ show }) {
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
+      {pendenteConfig && (
+        <div role="status" style={{ background:C.gold+"18", border:`1px solid ${C.gold}66`, borderRadius:10, padding:"12px 16px", fontSize:13, color:C.gold, fontWeight:700, maxWidth:600 }}>
+          ⚠️ Alterações não salvas nesta tela — salve cada item antes de trocar de aba, senão a edição é descartada.
+        </div>
+      )}
       {/* Toggles */}
       <Card style={{ padding:24, maxWidth:600 }}>
         <div style={{ fontSize:15, fontWeight:700, color:C.cream, marginBottom:20,
@@ -2610,7 +2653,7 @@ function ModalNivelMensalidade({ time, onClose, onSalvo, show }) {
   }
 
   return (
-    <Modal title={`Gerenciar time — ${time.nome}`} onClose={onClose}>
+    <Modal title={`Gerenciar time — ${time.nome}`} onClose={onClose} bloqueado={saving}>
       <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
         <div style={{ fontSize:13, color:C.dim }}>
           Selecione o nível de mensalidade que este time paga ao sistema.
@@ -2640,7 +2683,7 @@ function ModalNivelMensalidade({ time, onClose, onSalvo, show }) {
             style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"9px 12px", resize:"vertical" }}/>
         </div>
         <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-          <Btn variant="secondary" onClick={onClose}>Cancelar</Btn>
+          <Btn variant="secondary" disabled={saving} onClick={onClose}>Cancelar</Btn>
           <Btn onClick={salvar} disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Btn>
         </div>
       </div>
@@ -3247,7 +3290,7 @@ function CrudMensalidadeTimes({ show }) {
 
       {/* Modal de pagamento */}
       {modalPag && (
-        <Modal title={`Mensalidade — ${form._nome} — ${MESES_MT[mesSel-1]} ${anoSel}`} onClose={() => setModalPag(null)}>
+        <Modal title={`Mensalidade — ${form._nome} — ${MESES_MT[mesSel-1]} ${anoSel}`} onClose={() => setModalPag(null)} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             {/* Status */}
             <div>
@@ -3292,7 +3335,7 @@ function CrudMensalidadeTimes({ show }) {
                   <div style={{ display:"flex", alignItems:"center", gap:10 }}>
                     <button onClick={() => abrirComprovante(form.comprovante_url)}
                       style={{ background:"none", border:"none", color:C.gold, fontSize:13, cursor:"pointer", fontFamily:"inherit", padding:0 }}>📎 Ver comprovante anexado</button>
-                    <button onClick={() => setF("comprovante_url", "")}
+                    <button data-guarda="comprovante" onClick={() => setF("comprovante_url", "")}
                       style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:13 }}>Remover</button>
                   </div>
                 ) : (
@@ -3318,7 +3361,7 @@ function CrudMensalidadeTimes({ show }) {
               </div>
             )}
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-              <Btn variant="secondary" onClick={() => setModalPag(null)}>Cancelar</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setModalPag(null)}>Cancelar</Btn>
               <Btn onClick={salvar} disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Btn>
             </div>
           </div>
@@ -3480,7 +3523,7 @@ function GestaoCidades({ show }) {
       )}
 
       {modal && (
-        <Modal title={modal === "novo" ? "Nova Cidade" : "Editar Cidade"} onClose={() => setModal(null)}>
+        <Modal title={modal === "novo" ? "Nova Cidade" : "Editar Cidade"} onClose={() => setModal(null)} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label="Nome *" value={form.nome||""} onChange={e => set("nome", e.target.value)} />
             <Select label="Estado *" value={form.estado||"RS"} onChange={e => set("estado", e.target.value)}>
@@ -3492,7 +3535,7 @@ function GestaoCidades({ show }) {
             </div>
             <div style={{ fontSize:12, color:C.dim }}>As coordenadas são usadas no cálculo de distância para a busca de adversários.</div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>Cancelar</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setModal(null)}>Cancelar</Btn>
               <Btn onClick={salvar} disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Btn>
             </div>
           </div>
@@ -3551,7 +3594,7 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
   }
 
   return (
-    <Modal title={`Posições — ${tipo.descricao}`} onClose={onClose}>
+    <Modal title={`Posições — ${tipo.descricao}`} onClose={onClose} bloqueado={saving}>
       <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
         <div style={{ fontSize:13, color:C.dim }}>
           Defina as posições disponíveis para times do tipo <b style={{color:C.cream}}>{tipo.descricao}</b>.
@@ -3589,7 +3632,7 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
               </Select>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-              <Btn variant="secondary" onClick={() => setForm(null)}>Cancelar</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setForm(null)}>Cancelar</Btn>
               <Btn onClick={salvar} disabled={saving}>{saving ? "Salvando..." : "Salvar posição"}</Btn>
             </div>
           </div>
@@ -3603,7 +3646,7 @@ function GestaoPosicoesTipo({ tipo, show, onClose }) {
 }
 
 function CrudTipoTime({ show }) {
-  const { data: tipos, loading, reload } = useQuery(() => api.get(`tipo_time?select=id_tipo_time,descricao,status,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,eh_turma_fechada&order=id_tipo_time.asc`));
+  const { data: tipos, loading, refreshing, reload } = useQuery(() => api.get(`tipo_time?select=id_tipo_time,descricao,status,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,eh_turma_fechada&order=id_tipo_time.asc`));
   const { toast } = useToast();
   const [modal, setModal] = useState(null);
   const [form, setForm]   = useState({});
@@ -3676,6 +3719,7 @@ function CrudTipoTime({ show }) {
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ padding:"18px 24px", borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
           <h2 style={{ fontSize:16, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:C.cream, margin:0 }}>⚽ Tipos de Time</h2>
+          {refreshing && <SinalAtualizando ativo rotulo="Atualizando…" fundo="#0B1A2E"/>}
           <Btn onClick={abrirNovo}>+ Novo Tipo</Btn>
         </div>
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
@@ -3711,7 +3755,7 @@ function CrudTipoTime({ show }) {
       </Card>
 
       {modal && (
-        <Modal title={modal==="novo" ? "Novo Tipo de Time" : "Editar Tipo de Time"} onClose={() => setModal(null)}>
+        <Modal title={modal==="novo" ? "Novo Tipo de Time" : "Editar Tipo de Time"} onClose={() => setModal(null)} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
             <Input label="Descrição *" value={form.descricao||""} onChange={e => set("descricao", e.target.value)}/>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
@@ -3742,7 +3786,7 @@ function CrudTipoTime({ show }) {
               <Input label="Min por Período" type="number" value={form.minutos_padrao_periodo||""} onChange={e => set("minutos_padrao_periodo", e.target.value)}/>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>Cancelar</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setModal(null)}>Cancelar</Btn>
               <Btn onClick={salvar} disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Btn>
             </div>
           </div>
@@ -3759,7 +3803,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.122.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.123.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   const emailSessaoRef = useRef(null);
@@ -3852,6 +3896,7 @@ export default function SuperApp() {
         </div>
       </header>
       <AvisoErroLeitura/>
+      <IndicadorAtualizando rotulo="Atualizando…" fundo="#0B1A2E"/>
       <main id="conteudo" className="super-main" style={{ maxWidth:1400, margin:"0 auto", padding:"28px 24px" }}>
         <DashboardSuper/>
       </main>

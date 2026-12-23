@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useIdioma } from "../i18n";
 import { normalizarStatusMensalidade, saldoJogadorMensalidade, anoMesDeNumero, valorVigenteMensalidade, valorVigenteJogador, excecaoVigenteJogador, mesNumero } from "../regras";
 import { mesAnoParede } from "../navegacao";
-import { C, emailUsuarioLogado, api, timeAdmin, sb, exigirLinhas, hojeLocalYMD, f, Card, Btn, Input, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeMes, fmtMoeda, obterTipoMovimentoSistema, sincronizarMovimentoUnico } from "./compartilhado";
+import { C, emailUsuarioLogado, api, timeAdmin, sb, exigirLinhas, hojeLocalYMD, f, Card, Btn, Input, Spinner, Modal, useConfirm, useQuery, SinalAtualizando, propsAtualizando, ErroLeitura, nomeMes, fmtMoeda, obterTipoMovimentoSistema, sincronizarMovimentoUnico } from "./compartilhado";
 
 export const STATUS_CFG = {
   pago:      { chave:"mensal.status_pago",     cor: C.win,  icon:"✅" },
@@ -36,7 +36,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
     [time?.id_time]
   );
 
-  const { data: pagamentos, reload: reloadPag, error: erroPag } = useQuery(
+  const { data: pagamentos, refreshing: refreshingPag, reload: reloadPag, error: erroPag } = useQuery(
     () => time?.id_time ? api.getAll(`mensalidade?id_time=eq.${time.id_time}&mes=eq.${mesSel}&ano=eq.${anoSel}&select=id_mensalidade,id_jogador,id_time,mes,ano,status,valor_esperado,valor_pago,data_pagamento,observacoes,criado_em,atualizado_em&order=id_mensalidade.asc`) : Promise.resolve([]),
     [time?.id_time, mesSel, anoSel]
   );
@@ -383,7 +383,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
           const Tabela = ({ titulo, cor, dados }) => (
             <div>
               <div style={{ fontSize:12, color:cor, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${cor}`, paddingLeft:10 }}>{titulo} ({dados.length})</div>
-              <Card style={{ padding:0, overflow:"hidden" }}>
+              <Card {...propsAtualizando(refreshingPag, { padding:0, overflow:"hidden" })}>
                 <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
                   <thead><tr style={{ background:C.surf2 }}>
                     {["#",tr("comum.jogador"),tr("comum.status"),tr("mensal.esperado"),tr("mensal.status_pago"),tr("mensal.saldo_total"),tr("comum.acoes")].map(h => (
@@ -417,7 +417,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
 
       {/* ── ABA INADIMPLENTES ── */}
       {abaRel === "inadimplentes" && (
-        <Card style={{ padding:0, overflow:"hidden" }}>
+        <Card {...propsAtualizando(refreshingPag, { padding:0, overflow:"hidden" })}>
           <div style={{ padding:"16px 20px", borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
             <div style={{ fontSize:15, fontWeight:700, color:C.cream }}>{tr("mensal.inadimplentes_titulo")}</div>
             <span style={{ background:C.loss+"22", color:C.loss, border:`1px solid ${C.loss}44`, borderRadius:8, padding:"4px 14px", fontSize:13, fontWeight:800 }}>
@@ -522,7 +522,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
       )}
 
       {!readOnly && modalMarco && (
-        <Modal title={tr("mensal.marco_titulo")} onClose={()=>setModalMarco(false)}>
+        <Modal title={tr("mensal.marco_titulo")} onClose={()=>setModalMarco(false)} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>{tr("mensal.marco_desc")}</div>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
@@ -530,7 +530,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
               <Input label={tr("mensal.ano")} type="number" min="2000" max="2100" value={marcoForm.ano} onChange={e=>setMarcoForm(f=>({...f,ano:e.target.value}))}/>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-              <Btn variant="secondary" onClick={()=>setModalMarco(false)}>{tr("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={()=>setModalMarco(false)}>{tr("comum.cancelar")}</Btn>
               <Btn onClick={salvarMarco} disabled={saving}>{saving?tr("comum.salvando"):tr("mensal.marco_salvar")}</Btn>
             </div>
           </div>
@@ -539,7 +539,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
       {/* Modal de detalhes/edição */}
       {modalJog && (
         <Modal title={tr("mensal.modal_titulo", { nome: modalJog.apelido||modalJog.nome, mes: nomeMes(idioma, mesSel), ano: anoSel })}
-          onClose={() => setModalJog(null)}>
+          onClose={() => setModalJog(null)} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             {modalJog.excecaoIndividual!=null && (
               <div style={{ background:C.gold+"18", border:`1px solid ${C.gold}44`, borderRadius:8, padding:"10px 14px", fontSize:13, color:C.cream }}>
@@ -602,7 +602,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                 </div>
               </div>); })()}
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop:4 }}>
-              <Btn variant="secondary" onClick={() => setModalJog(null)}>{tr("comum.fechar")}</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setModalJog(null)}>{tr("comum.fechar")}</Btn>
               {!readOnly && <Btn onClick={salvarPagamento} disabled={saving}>{saving?tr("comum.salvando"):tr("comum.salvar")}</Btn>}
             </div>
           </div>

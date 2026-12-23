@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
-import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, ehDemoLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, timeAdmin, temporadasAdmin, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, useConfirm, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
+import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, ehDemoLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, timeAdmin, temporadasAdmin, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, useConfirm, AvisoErroLeitura, IndicadorAtualizando, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
 import { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./admin/menu";
 import { resolverPermissoes } from "./regras";
 import { urlComParams, aplicarHistorico, capturarCamposFormulario, agendarRestauracaoRascunho, salvarRascunhoSessao, lerRascunhoSessao, limparRascunhoSessao } from "./navegacao";
@@ -853,6 +853,7 @@ function AdminAppConteudo() {
         .form-grid-auto{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px;}
       `}</style>
       <AvisoErroLeitura/>
+      <IndicadorAtualizando rotulo={t("comum.atualizando")}/>
       <Toast {...(toast||{msg:null})} onClose={close} />
 
       {/* Header */}

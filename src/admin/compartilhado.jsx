@@ -1,4 +1,5 @@
 import { SUPABASE_URL, SUPABASE_KEY as ANON } from "../supabaseConfig";
+import { useRegistrarAtualizando, IndicadorAtualizando, SinalAtualizando, propsAtualizando } from "../atualizando";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } from "../i18n";
 import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina, criarErroBanco, ehErroRede, chaveErroAuth, linkWhatsApp, chaveErroContato } from "../regras";
@@ -7,7 +8,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.122.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.123.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1244,8 +1245,8 @@ export function sortData(dados, sortKey, asc) {
 export const f = (tag, base) => ({ children, style: s = {}, ...p }) =>
   { const T = tag; return <T style={{ ...base, ...s }} {...p}>{children}</T>; };
 
-export function Card({ children, style: s = {}, className }) {
-  return <div className={className} style={{ background: C.surface, borderRadius: 12, border: `1px solid ${C.border}`, ...s }}>{children}</div>;
+export function Card({ children, style: s = {}, className, ...p }) {
+  return <div className={className} {...p} style={{ background: C.surface, borderRadius: 12, border: `1px solid ${C.border}`, ...s }}>{children}</div>;
 }
 // Estado vazio reutilizável: ícone + título + texto orientativo + ação opcional
 export function EstadoVazio({ icone, titulo, texto, acaoLabel, onAcao }) {
@@ -1464,7 +1465,9 @@ export function useQuery(fetcher, deps = [], opts = {}) {
   // sempre e o "tentar de novo" repete a consulta velha (v1.80.0).
   useEffect(() => () => { if (_leiturasFalhadas.delete(load)) _avisarLeitura(); }, [load]);
   useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
-  return { data, loading: carregando && data === null, refreshing: carregando && data !== null, error, reload: load };
+  const refreshing = carregando && data !== null;
+  useRegistrarAtualizando(refreshing); // v1.123 M-T2: barrinha global
+  return { data, loading: carregando && data === null, refreshing, error, reload: load };
 }
 export function ErroLeitura({ onRetry }) {
   const { t } = useIdioma();
@@ -1475,6 +1478,7 @@ export function ErroLeitura({ onRetry }) {
     </div>
   );
 }
+export { IndicadorAtualizando, SinalAtualizando, propsAtualizando };
 export function AvisoErroLeitura() {
   const { t } = useIdioma();
   const [, setTick] = useState(0);

@@ -1,0 +1,24 @@
+-- v1.123.0 telas da auditoria v1.121 (2a das 3 versoes: M-T1 modal
+-- bloqueado salvando, M-T2 refreshing visivel, M-T5 cadastro
+-- publico, M-T6 guarda completa). Sem mudanca de estrutura: o delta
+-- e so o carimbo versao_banco, obrigatorio desde a v1.122 -- o
+-- vigia de deploy exige versao_banco >= versao do commit, entao
+-- versao so de front tambem carimba (senao o vigia reprova dev e
+-- producao com o banco "atrasado" sem estar). Idempotente.
+-- Ordem: depois de v1122-barata. Front velho nao quebra na janela:
+-- nada que ele chama muda; o carimbo so avanca.
+--
+-- Ordem de promocao: (1) aplicar no DEV; (2) negativo no dev (anon
+-- le versao_banco = 1.123.0 e nenhuma outra chave fora das 4
+-- publicas); (3) rodar de novo no dev (idempotencia); (4) com o sim
+-- do dono, SQL em PRODUCAO -> Edge manual-super (manual novo) ->
+-- push unico main -> smoke + base do banco vivo regerada.
+
+insert into public.config_sistema (chave, valor, descricao, atualizado_em)
+values ('versao_banco', '1.123.0',
+        'Versao do banco (carimbo do ultimo delta aplicado; vigia de deploy confere)',
+        now())
+on conflict (chave) do update
+  set valor = excluded.valor,
+      descricao = excluded.descricao,
+      atualizado_em = excluded.atualizado_em;

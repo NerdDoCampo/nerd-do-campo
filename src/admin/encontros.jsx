@@ -1,14 +1,14 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma } from "../i18n";
 import { montarDataHoraUTC, horaDeTS, dataDeTS, inteiroPlanilha } from "../regras";
-import { C, NIVEIS_FORCA, carregarLogo, logoCacheAtual, desenharLogoCard, api, achatarPrivado, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, usePendenteSemSalvar, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
+import { C, NIVEIS_FORCA, carregarLogo, logoCacheAtual, desenharLogoCard, api, achatarPrivado, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, SinalAtualizando, propsAtualizando, usePendenteSemSalvar, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao, BlocoCraque } from "./jogos";
 
 export function ListaEncontros({ idTime, temporada, show, readOnly, onPendenteSemSalvar }) {
   const { t: tr } = useIdioma();
   const [encontroSel, setEncontroSel] = useState(null);
   const [novo, setNovo] = useState(false);
-  const { data: encontros, loading, reload } = useQuery(
+  const { data: encontros, loading, refreshing, reload } = useQuery(
     () => temporada?.id_temporada
       ? api.get(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro,id_temporada,data,id_campo,status,observacao,criado_em,id_responsavel_lavagem,link_local,times_ajustados_manual,votacao_craque,id_craque,campo:id_campo(nome),encontro_jogo(count)&order=data.desc`)
       : Promise.resolve([]),
@@ -43,7 +43,8 @@ export function ListaEncontros({ idTime, temporada, show, readOnly, onPendenteSe
         <div style={{ fontSize:13, color:C.dim }}>{tr("encontro.lista_desc", { temporada: temporada.nome || "" })}</div>
         {!readOnly && <Btn onClick={() => setNovo(true)}>{tr("encontro.novo_btn")}</Btn>}
       </div>
-      <Card style={{ padding:0, overflow:"hidden" }}>
+      {refreshing && <div><SinalAtualizando ativo rotulo={tr("comum.atualizando")}/></div>}
+      <Card {...propsAtualizando(refreshing, { padding:0, overflow:"hidden" })}>
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {[tr("comum.data"),tr("comum.local"),tr("encontro.col_jogos"),tr("encontro.col_lavagem"),tr("encontro.col_situacao"),""].map((h,hi) => <th scope="col" key={hi} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{h}</th>)}
@@ -71,7 +72,7 @@ export function ListaEncontros({ idTime, temporada, show, readOnly, onPendenteSe
       </Card>
 
       {(lavagens||[]).length > 0 && (
-        <Card style={{ padding:0, overflow:"hidden" }}>
+        <Card {...propsAtualizando(refreshing, { padding:0, overflow:"hidden" })}>
           <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase", letterSpacing:"0.06em" }}>{tr("encontro.ranking_lavagens")}</div>
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
@@ -689,7 +690,7 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
           })()}
 
           {!readOnly && modalMovEnc && (
-            <Modal title={tr("encontro.lancar_fin_titulo")} onClose={() => setModalMovEnc(false)}>
+            <Modal title={tr("encontro.lancar_fin_titulo")} onClose={() => setModalMovEnc(false)} bloqueado={savingMovEnc}>
               <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
                 <Select label={tr("encontro.tipo_obrigatorio_label")} value={formMovEnc.id_tipo_movimento} onChange={e => setFormMovEnc(f => ({ ...f, id_tipo_movimento: e.target.value }))}>
                   <option value="">{tr("comum.selecione")}</option>
@@ -699,7 +700,7 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
                 <Input label={tr("comum.data")} type="date" value={formMovEnc.data_movimento} onChange={e => setFormMovEnc(f => ({ ...f, data_movimento: e.target.value }))} />
                 <Input label={tr("comum.observacao")} value={formMovEnc.observacao} onChange={e => setFormMovEnc(f => ({ ...f, observacao: e.target.value }))} placeholder={tr("encontro.obs_fin_placeholder")} />
                 <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
-                  <Btn variant="secondary" onClick={() => setModalMovEnc(false)}>{tr("comum.cancelar")}</Btn>
+                  <Btn variant="secondary" disabled={savingMovEnc} onClick={() => setModalMovEnc(false)}>{tr("comum.cancelar")}</Btn>
                   <Btn onClick={salvarMovEnc} disabled={savingMovEnc}>{savingMovEnc ? tr("comum.salvando") : tr("encontro.lancar_btn")}</Btn>
                 </div>
               </div>
