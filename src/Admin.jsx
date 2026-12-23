@@ -70,22 +70,29 @@ function AdminAppConteudo() {
   // do time dirty OU contato pendente. Vale p/ irPara, trocarTime,
   // Voltar do navegador (popstate) e Sair, sempre no useConfirm
   // estilizado (v1.108 usava o confirm nativo).
+  // v1.117 (auditoria v1.115 telas M-T1): formulario inline tambem
+  // entra -- pesos da premiacao, cabecalho do encontro e avaliar.
   const { confirmar: confirmarSaida, dialogo: dialogoSaida } = useConfirm();
-  const pendenteRef = useRef({ config: false, contato: false, partida: false });
+  const pendenteRef = useRef({ config: false, contato: false, partida: false, premiacao: false, encontro: false, avaliar: false });
   const menuRef = useRef("inicio");
   async function podeSairSemSalvar(destino) {
     const pend = pendenteRef.current;
-    if (!pend.config && !pend.contato && !pend.partida) return true;
+    if (!pend.config && !pend.contato && !pend.partida && !pend.premiacao && !pend.encontro && !pend.avaliar) return true;
     const atual = menuRef.current;
-    // v1.111: Nova Partida aberta com digitacao tambem guarda --
+    // Clicar no modulo atual nao desmonta formulario inline (config,
+    // contato, premiacao, encontro e avaliar seguem montados).
+    // v1.111: excecao e a Nova Partida aberta com digitacao --
     // inclusive clicando no proprio modulo Partidas (fecha o form).
     if (destino && destino === atual && !pend.partida) return true;
-    if (destino && atual !== "time" && atual !== "contato" && !pend.partida) return true;
     const ok = await confirmarSaida(
       pend.config ? t("config.sair_sem_salvar")
-        : pend.partida ? t("jogos.sair_sem_salvar") : t("contato.sair_sem_salvar"),
+        : pend.partida ? t("jogos.sair_sem_salvar")
+        : pend.premiacao ? t("premio.sair_sem_salvar")
+        : pend.encontro ? t("encontro.sair_sem_salvar")
+        : pend.avaliar ? t("avaliar.sair_sem_salvar")
+        : t("contato.sair_sem_salvar"),
       { perigoso: true, textoOk: t("menu.sair") });
-    if (ok) pendenteRef.current = { config: false, contato: false, partida: false };
+    if (ok) pendenteRef.current = { config: false, contato: false, partida: false, premiacao: false, encontro: false, avaliar: false };
     return ok;
   }
   const guardaRef = useRef(podeSairSemSalvar);
@@ -232,8 +239,11 @@ function AdminAppConteudo() {
         // atual e nada se perde.
         const atual = menuRef.current;
         const saindoNova = pendenteRef.current.partida && q.get("nova") !== "1";
-        if (((atual === "time" || atual === "contato") && destino !== atual
-            && (pendenteRef.current.config || pendenteRef.current.contato)) || saindoNova) {
+        // v1.117: qualquer pendencia da guarda (config, contato,
+        // premiacao, encontro, avaliar) pergunta no Voltar.
+        const pendPop = pendenteRef.current;
+        const algumaPendente = pendPop.config || pendPop.contato || pendPop.premiacao || pendPop.encontro || pendPop.avaliar;
+        if ((destino !== atual && algumaPendente) || saindoNova) {
           const ok = await guardaRef.current(destino);
           if (!ok) {
             try { aplicarHistorico("replace", urlComParams(window.location.href, saindoNova
@@ -963,7 +973,7 @@ function AdminAppConteudo() {
           {/* Turma fechada: "Partidas" vira "Encontros" */}
           {menuLiberado && menu === "partidas" && ehTurmaFechada && (<>{secTitle(t("menu.encontros"))}
             <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={selecionarTemporada}/>
-            <ListaEncontros idTime={idTime} temporada={temporadaSel} show={show} readOnly={!canEdit("partidas")} />
+            <ListaEncontros idTime={idTime} temporada={temporadaSel} show={show} readOnly={!canEdit("partidas")} onPendenteSemSalvar={(pend) => { pendenteRef.current = { ...pendenteRef.current, encontro: pend }; }} />
           </>)}
           {menuLiberado && menu === "partidas" && !ehTurmaFechada && !temporadaSel && (
             <Card style={{ padding:32, textAlign:"center" }}>
@@ -1007,7 +1017,7 @@ function AdminAppConteudo() {
           {menuLiberado && menu === "posicoes"    && (<>{secTitle(t("menu.posicoes"))}<CrudPosicoes idTime={idTime} show={show} readOnly={!canEdit("posicoes")} /></>)}
           {menuLiberado && menu === "times_internos" && (<>{secTitle(t("menu.times_internos"))}<CrudTimesInternos idTime={idTime} show={show} readOnly={!canEdit("times_internos")} /></>)}
           {menuLiberado && menu === "temporadas"  && (<>{secTitle(t("menu.temporadas"))}<CrudTemporadas idTime={idTime} show={show} readOnly={!canEdit("temporadas")} ehTurmaFechada={ehTurmaFechada} onMudou={reloadTemporadas} /></>)}
-          {menuLiberado && menu === "premiacao"   && (<PaginaPremiacao idTime={idTime} temporada={temporadaSel} ehTurmaFechada={ehTurmaFechada} show={show} readOnly={!canEdit("premiacao")} />)}
+          {menuLiberado && menu === "premiacao"   && (<PaginaPremiacao idTime={idTime} temporada={temporadaSel} ehTurmaFechada={ehTurmaFechada} show={show} readOnly={!canEdit("premiacao")} onPendenteSemSalvar={(pend) => { pendenteRef.current = { ...pendenteRef.current, premiacao: pend }; }} />)}
           {menuLiberado && menu === "mensalidades" && (<CrudMensalidades idTime={idTime} show={show} readOnly={!canEdit("mensalidades")}/>)}
           {menuLiberado && menu === "caixa"         && (<CrudCaixa idTime={idTime} show={show} readOnly={!canEdit("caixa")}/>)}
           {menuLiberado && menu === "relatorio"     && (canVer("caixa") ? <RelatorioFinanceiro idTime={idTime} show={show}/> : <EstadoVazio icone="🔒" titulo={t("fin.sem_acesso_titulo")} texto={t("fin.sem_acesso_texto")}/>)}
@@ -1015,7 +1025,7 @@ function AdminAppConteudo() {
           {menuLiberado && menu === "tiposmov"      && (<CrudTiposMov idTime={idTime} show={show} readOnly={!canEdit("tiposmov")}/>)}
           {menuLiberado && menu === "dicas"         && (<PaginaDicas ehTurmaFechada={ehTurmaFechada}/>)}
           {menuLiberado && menu === "indique"       && (<PaginaIndique show={show}/>)}
-          {menuLiberado && menu === "avaliar"       && (<PaginaAvaliar idTime={idTime} meusTimes={meusTimes} session={session} show={show} onEnviado={() => {}} readOnly={!canEdit("avaliar")}/>)}
+          {menuLiberado && menu === "avaliar"       && (<PaginaAvaliar idTime={idTime} meusTimes={meusTimes} session={session} show={show} onEnviado={() => {}} readOnly={!canEdit("avaliar")} onPendenteSemSalvar={(pend) => { pendenteRef.current = { ...pendenteRef.current, avaliar: pend }; }}/>)}
           {menuLiberado && menu === "ajuda"         && (<PaginaAjuda/>)}
           {menuLiberado && menu === "time"        && (<>{secTitle(t("tela.config_time"))}<ConfigTime idTime={idTime} show={show} readOnly={!canEdit("time")} onPendenteSemSalvar={(pend) => { pendenteRef.current = { ...pendenteRef.current, ...pend }; }} /></>)}
           {menuLiberado && menu === "contato"     && (<>{secTitle(t("contato.titulo"))}<Card style={{ padding:24 }}><ContatoAdmins idTime={idTime} show={show} onAlterado={(pendente) => { pendenteRef.current = { ...pendenteRef.current, contato: pendente }; }} /></Card></>)}

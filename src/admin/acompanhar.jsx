@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useIdioma, manualDoIdioma } from "../i18n";
 import { dataParede, proximaPartidaInicio } from "../regras";
-import { C, emailUsuarioLogado, sb, api, exigirLinhas, hojeLocalYMD, agoraParede, fmtDataA, Card, EstadoVazio, Btn, Spinner, Modal, useQuery, nomeMes, fmtData, fmtHora, resultado, Badge, _corAvatar, _iniciais, ErroLeitura } from "./compartilhado";
+import { C, emailUsuarioLogado, sb, api, exigirLinhas, hojeLocalYMD, agoraParede, fmtDataA, Card, EstadoVazio, Btn, Spinner, Modal, useQuery, usePendenteSemSalvar, nomeMes, fmtData, fmtHora, resultado, Badge, _corAvatar, _iniciais, ErroLeitura } from "./compartilhado";
 
 export { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./menu";
 
@@ -584,7 +584,7 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
 // CONTROLE DE MENSALIDADES
 // ══════════════════════════════════════════════════════════════
 
-export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, readOnly }) {
+export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, readOnly, onPendenteSemSalvar }) {
   const { t } = useIdioma();
   const [nota, setNota] = useState(0);
   const [hover, setHover] = useState(0);
@@ -592,6 +592,10 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, rea
   const [publicar, setPublicar] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  // v1.117 (M-T1): nota/texto digitados sem enviar entram na guarda
+  // unica do Admin (trocar modulo/time, Voltar, Sair, fechar aba).
+  const avaliarPendente = !readOnly && !enviado && (nota > 0 || !!texto.trim() || !publicar);
+  usePendenteSemSalvar(avaliarPendente, onPendenteSemSalvar);
 
   // Time atual do admin (para snapshot de nome do time e preview do escudo)
   const vinculo = (meusTimes || []).find(vt => vt.id_time === idTime) || (meusTimes || [])[0];
@@ -696,7 +700,8 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, rea
         {t("avaliar.analise")}
       </div>
 
-      <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
+      <div style={{ display:"flex", gap:10, justifyContent:"flex-end", alignItems:"center" }}>
+        {avaliarPendente && <span role="status" style={{ marginRight:"auto", fontSize:13, color:C.gold, fontWeight:700 }}>{t("config.alteracoes_nao_salvas")}</span>}
         <Btn onClick={enviar} disabled={readOnly || enviando || !texto.trim() || !nota}>{readOnly ? t("comum.somente_leitura") : enviando ? t("login.enviando") : t("avaliar.enviar")}</Btn>
       </div>
     </Card>
@@ -883,7 +888,7 @@ export function StepperPremiacao({ valor, readOnly, onPasso, rotuloDiminuir, rot
   );
 }
 
-export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly }) {
+export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readOnly, onPendenteSemSalvar }) {
   const { t } = useIdioma();
   const { data: cfgRaw, loading: loadCfg, reload: reloadCfg, error: erroCfg } = useQuery(
     () => idTime ? api.get(`premiacao_config?id_time=eq.${idTime}&select=id_time,peso_craque,peso_artilheiro,peso_garcom,peso_assiduidade,peso_fairplay,peso_aproveitamento,peso_rodizio,peso_lavagem,minimo_jogos,atualizado_em`) : Promise.resolve([]), [idTime]);
@@ -904,7 +909,17 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
   const [cfg, setCfg] = useState(PADRAO);
   const [salvando, setSalvando] = useState(false);
   const [abertos, setAbertos] = useState({});
-  useEffect(() => { if (cfgRaw) setCfg(cfgRaw[0] ? { ...PADRAO, ...cfgRaw[0] } : PADRAO); }, [cfgRaw]);
+  // v1.117 (M-T1): peso editado sem salvar = pendencia na guarda
+  // unica do Admin + selo de previa no ranking (que recalcula ao
+  // vivo). Base = ultimo salvo conhecido (banco ou salvamento
+  // recem-confirmado, antes do reload voltar).
+  const [cfgSalva, setCfgSalva] = useState(null);
+  const [tocouCfg, setTocouCfg] = useState(false);
+  useEffect(() => { if (cfgRaw) { setCfg(cfgRaw[0] ? { ...PADRAO, ...cfgRaw[0] } : PADRAO); setCfgSalva(null); setTocouCfg(false); } }, [cfgRaw]);
+  const cfgBase = cfgSalva || (cfgRaw?.[0] ? { ...PADRAO, ...cfgRaw[0] } : PADRAO);
+  const CAMPOS_CFG = ["peso_craque","peso_artilheiro","peso_garcom","peso_assiduidade","peso_fairplay","peso_aproveitamento","peso_rodizio","peso_lavagem","minimo_jogos"];
+  const premioPendente = !readOnly && tocouCfg && CAMPOS_CFG.some(campo => Number(cfg[campo] || 0) !== Number(cfgBase[campo] || 0));
+  usePendenteSemSalvar(premioPendente, onPendenteSemSalvar);
   const erroPremiacao = erroCfg || erroBase || erroRodizio || erroTurma || erroLavagem;
 
   // junta rodízio e lavagem (turma fechada) na base por jogador
@@ -956,12 +971,14 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
     };
     try {
       exigirLinhas(await sb(`premiacao_config?on_conflict=id_time`, { method:"POST", body: JSON.stringify(body), prefer: "resolution=merge-duplicates,return=representation" }), t("premio.erro_salvar"));
+      setCfgSalva({ ...cfg });
       show && show(t("premio.config_salva")); reloadCfg && reloadCfg();
     } catch { show && show(t("premio.erro_salvar"), "error"); }
     setSalvando(false);
   }
 
   function passo(campo, delta, max = 10) {
+    setTocouCfg(true);
     setCfg(c => ({ ...c, [campo]: Math.max(0, Math.min(max, Number(c[campo]||0) + delta)) }));
   }
 
@@ -999,6 +1016,9 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
             {salvando ? t("comum.salvando") : t("premio.salvar_config")}
           </button>
         )}
+        {premioPendente && (
+          <div role="status" style={{ marginTop:10, fontSize:13, color:C.gold, fontWeight:700 }}>{t("config.alteracoes_nao_salvas")}</div>
+        )}
       </Card>
 
       {/* LENDA DO ANO */}
@@ -1006,6 +1026,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
         <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:12 }}>
           <span style={{ fontSize:20 }}>👑</span>
           <span style={{ fontSize:15, fontWeight:800, color:C.gold }}>{t("premio.lenda_titulo")} {temporada?.nome ? `· ${temporada.nome}` : ""}</span>
+          {premioPendente && <span role="status" style={{ fontSize:12, fontWeight:800, color:"#0B3D2E", background:C.gold, borderRadius:20, padding:"2px 10px" }}>{t("premio.previa_nao_salva")}</span>}
         </div>
         {lenda.length === 0 ? (
           <div style={{ fontSize:13, color:C.dim, padding:"8px 0" }}>{jogadores.length && !jogadores.some(j=>Number(j.jogos||0)>=Number(cfg.minimo_jogos||0)) ? t("premio.lenda_minimo",{n:cfg.minimo_jogos}) : t("premio.lenda_vazio")}</div>
@@ -1034,7 +1055,10 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
 
       {/* CATEGORIAS */}
       {catsAtivas.length > 0 && (
-        <div style={{ fontSize:12, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", margin:"2px 4px" }}>{t("premio.melhor_categoria")}</div>
+        <div style={{ display:"flex", alignItems:"center", gap:8, fontSize:12, color:C.gold, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", margin:"2px 4px" }}>
+          <span>{t("premio.melhor_categoria")}</span>
+          {premioPendente && <span role="status" style={{ fontSize:12, fontWeight:800, color:"#0B3D2E", background:C.gold, borderRadius:20, padding:"2px 10px", textTransform:"none", letterSpacing:0 }}>{t("premio.previa_nao_salva")}</span>}
+        </div>
       )}
       {catsAtivas.map(cat => {
         const rank = porCategoria[cat.id] || [];

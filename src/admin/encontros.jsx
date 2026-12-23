@@ -1,10 +1,10 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma } from "../i18n";
 import { montarDataHoraUTC, horaDeTS, dataDeTS, inteiroPlanilha } from "../regras";
-import { C, NIVEIS_FORCA, carregarLogo, logoCacheAtual, desenharLogoCard, api, achatarPrivado, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
+import { C, NIVEIS_FORCA, carregarLogo, logoCacheAtual, desenharLogoCard, api, achatarPrivado, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, usePendenteSemSalvar, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao, BlocoCraque } from "./jogos";
 
-export function ListaEncontros({ idTime, temporada, show, readOnly }) {
+export function ListaEncontros({ idTime, temporada, show, readOnly, onPendenteSemSalvar }) {
   const { t: tr } = useIdioma();
   const [encontroSel, setEncontroSel] = useState(null);
   const [novo, setNovo] = useState(false);
@@ -32,6 +32,7 @@ export function ListaEncontros({ idTime, temporada, show, readOnly }) {
   if (!temporada) return <Card><div style={{ padding:20, color:C.dim }}>{tr("encontro.sem_temporada")}</div></Card>;
   if (encontroSel || novo) {
     return <FichaEncontro idTime={idTime} temporada={temporada} encontro={encontroSel} show={show} readOnly={readOnly}
+             onPendenteSemSalvar={onPendenteSemSalvar}
              onVoltar={() => { setEncontroSel(null); setNovo(false); reload(); }} />;
   }
   if (loading) return <Spinner />;
@@ -497,21 +498,34 @@ export function SorteioTimes({ idEncontro, idTime, timesInternos, jogadores, pos
   );
 }
 
-export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar }) {
+export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onVoltar, onPendenteSemSalvar }) {
   const { t: tr, idioma } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
   const ehNovo = !encontro;
   const [idEncontro, setIdEncontro] = useState(encontro?.id_encontro || null);
   const [craqueEnc, setCraqueEnc] = useState({ votacao_craque: encontro?.votacao_craque ?? null, id_craque: encontro?.id_craque ?? null });
-  const [cabecalho, setCabecalho] = useState({
+  const cabInicial = {
     data: dataDeTS(encontro?.data),
     hora: horaDeTS(encontro?.data),
     id_campo: encontro?.id_campo ? String(encontro.id_campo) : "",
     observacao: encontro?.observacao || "",
     id_responsavel_lavagem: encontro?.id_responsavel_lavagem ? String(encontro.id_responsavel_lavagem) : "",
     link_local: encontro?.link_local || "",
-  });
+  };
+  const [cabecalho, setCabecalho] = useState(cabInicial);
   const [savingCab, setSavingCab] = useState(false);
+  // v1.117 (M-T1): cabecalho editado sem salvar (inclusive encontro
+  // novo ainda nao criado) entra na guarda unica do Admin; o Voltar
+  // da ficha confirma aqui dentro, como o Cancelar da nova partida.
+  const [cabSalvo, setCabSalvo] = useState(cabInicial);
+  const cabPendente = !readOnly && (["data","hora","id_campo","observacao","id_responsavel_lavagem"].some(
+    campo => String(cabecalho[campo] || "") !== String(cabSalvo[campo] || ""))
+    || normalizarLink(cabecalho.link_local) !== normalizarLink(cabSalvo.link_local));
+  usePendenteSemSalvar(cabPendente, onPendenteSemSalvar);
+  async function voltarComGuarda() {
+    if (cabPendente && !(await confirmar(tr("encontro.sair_sem_salvar"), { perigoso: true, textoOk: tr("comum.descartar") }))) return;
+    onVoltar();
+  }
 
   // Times internos ativos (sem data_fim) + campos + jogadores ativos
   const { data: timesInternos } = useQuery(() => idTime ? api.get(`time_interno?id_time=eq.${idTime}&data_fim=is.null&select=id_time_interno,nome,cor&order=nome.asc`) : Promise.resolve([]), [idTime]);
@@ -569,6 +583,7 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
       const body = { id_temporada: temporada.id_temporada, data: _dataHora, id_campo: cabecalho.id_campo ? Number(cabecalho.id_campo) : null, observacao: cabecalho.observacao || null, id_responsavel_lavagem: cabecalho.id_responsavel_lavagem ? Number(cabecalho.id_responsavel_lavagem) : null, link_local: normalizarLink(cabecalho.link_local) };
       const r = await rpcTransacional("salvar_encontro_transacional", { p_acao: "cabecalho",
         p_dados: { id_encontro: idEncontro || null, ...body } });
+      setCabSalvo({ ...cabecalho });
       if (idEncontro) show(tr("encontro.atualizado"));
       else { setIdEncontro(r.id_encontro); show(tr("encontro.criado_msg")); }
     } catch (e) { show(e.message, "error"); } finally { setSavingCab(false); }
@@ -585,7 +600,7 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       {dialogo}
-      <Btn variant="secondary" onClick={onVoltar} style={{ alignSelf:"flex-start" }}>{tr("comum.voltar")}</Btn>
+      <Btn variant="secondary" onClick={voltarComGuarda} style={{ alignSelf:"flex-start" }}>{tr("comum.voltar")}</Btn>
 
       {/* Cabeçalho do encontro */}
       <Card>
@@ -604,7 +619,7 @@ export function FichaEncontro({ idTime, temporada, encontro, show, readOnly, onV
             {(jogadores||[]).map(j => <option key={j.id_jogador} value={j.id_jogador}>{j.apelido || j.nome}</option>)}
           </Select>
         </div>
-        {!readOnly && <div style={{ marginTop:12 }}><Btn onClick={salvarCabecalho} disabled={savingCab}>{savingCab ? tr("comum.salvando") : idEncontro ? tr("encontro.atualizar_dados") : tr("encontro.criar_encontro")}</Btn></div>}
+        {!readOnly && <div style={{ marginTop:12, display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}><Btn onClick={salvarCabecalho} disabled={savingCab}>{savingCab ? tr("comum.salvando") : idEncontro ? tr("encontro.atualizar_dados") : tr("encontro.criar_encontro")}</Btn>{cabPendente && <span role="status" style={{ fontSize:13, color:C.gold, fontWeight:700 }}>{tr("config.alteracoes_nao_salvas")}</span>}</div>}
       </Card>
 
       {!readOnly && !idEncontro && <Card><div style={{ padding:16, color:C.dim, fontSize:13 }}>{tr("encontro.salve_para_liberar")}</div></Card>}

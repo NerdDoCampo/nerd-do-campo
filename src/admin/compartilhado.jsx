@@ -7,7 +7,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.116.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.117.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1280,6 +1280,25 @@ export function useToast() { return useToastBase(); }
 export function useConfirm() {
   const { t } = useIdioma();
   return useConfirmBase({ Modal, Btn, paleta: C, textos: { titulo: t("comum.confirmar"), cancelar: t("comum.cancelar"), confirmar: t("comum.confirmar") } });
+}
+
+// v1.117 (auditoria v1.115 telas M-T1): formulario inline fora de
+// modal (premiacao, cabecalho do encontro, avaliar) entra na MESMA
+// guarda unica do Admin que config/contato/nova partida ja usavam:
+// pendencia sobe p/ o pai (trocar modulo/time, Voltar, Sair) e o
+// beforeunload cobre fechar/recarregar a aba. Desmontar limpa a
+// pendencia (sair confirmado nao deixa guarda fantasma).
+export function usePendenteSemSalvar(pendente, onPendenteSemSalvar) {
+  const cbRef = useRef(onPendenteSemSalvar);
+  cbRef.current = onPendenteSemSalvar;
+  useEffect(() => { if (cbRef.current) cbRef.current(!!pendente); }, [pendente]);
+  useEffect(() => () => { if (cbRef.current) cbRef.current(false); }, []);
+  useEffect(() => {
+    if (!pendente) return undefined;
+    const avisar = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", avisar);
+    return () => window.removeEventListener("beforeunload", avisar);
+  }, [pendente]);
 }
 
 // ── Menu "⋯" para ações secundárias (evita fileiras com 8 botões) ──

@@ -1,7 +1,7 @@
 # CI (integração contínua)
 
 Ativo em `.github/workflows/ci.yml`: push em qualquer branch e pull
-request rodam os dois jobs. Push novo cancela a rodada anterior da
+request rodam os três jobs. Push novo cancela a rodada anterior da
 mesma branch/PR; push e PR da mesma branch caem no mesmo grupo de
 concurrency (v1.112, B4), então o mesmo commit não roda em dobro —
 sobrevive a rodada mais nova. `permissions: contents: read`.
@@ -21,7 +21,7 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
   testes dos scripts de processo (`node --test` de
   validar-contrato/cadeia-banco/conferir-deploy/trava-deploy/
   validar-manuais/validar-pins/validar-versao/validar-bundle/
-  importar-cidades-ibge/podar-i18n/validar-raiz/sw `.test.mjs`,
+  importar-cidades-ibge/podar-i18n/validar-raiz/sw/e2e-navegador `.test.mjs`,
   negativos de rename, lista hardcoded, chunk 404, CI vermelho, pin
   frouxo, versão esquecida, SQL na raiz, SW lento/offline e contagem
   IBGE fora da faixa), manifest de hashes dos
@@ -69,7 +69,8 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
   tem Contents/Workflows; PUT protection e POST rulesets retornam
   403, testado em 2026-12-21). A trava equivalente é
   `scripts/trava-deploy.mjs` como `ignoreCommand` da Vercel: em
-  produção espera `testes-e-build` + `sql-executado` verdes no commit
+  produção espera `testes-e-build` + `sql-executado` + `e2e-navegador`
+  verdes no commit
   e pula o deploy (fail-closed) se vermelho/cancelado/timeout.
   Escape do dono: `TRAVA_DEPLOY=off` nas envs da Vercel (desde a
   v1.113 grita ALERTA no log do build; fetch da API com timeout de
@@ -108,6 +109,27 @@ RLS ligado em todas as tabelas públicas, asserts dos deltas
 validadas), policy pública com filtro `interno` e views wrapper
 legíveis por `anon` filtrando público/aprovado.
 
+## Job `e2e-navegador` (v1.117, auditoria v1.115 cruzamento M2)
+
+Smoke de navegador real (Playwright/Chromium headless shell) contra o
+build local servido por `e2e/servidor.mjs` (fallback de SPA igual à
+Vercel), rodando a cada push: conheça + service worker registrado +
+demo→login, rota inexistente 404, confirmar presença de ponta a
+ponta (escolher nome → vou → registrado, corpo da RPC conferido),
+link inválido explicado, voto do craque de ponta a ponta e login do
+admin com credencial errada. A API é interceptada na rede
+(`e2e/apoio.js`): o build do job usa
+`REACT_APP_SUPABASE_URL=https://e2e.supabase.co` e chave falsa —
+nenhum segredo, nenhum banco tocado, recurso externo abortado
+(hermético); chamada não declarada responde 500 e reprova o cenário.
+Cenário pulado não sai verde: `forbidOnly`, retries 0, trava
+`scripts/e2e-navegador.test.mjs` (sem `.skip`/`.only`, mínimo de
+cenários, job sem `continue-on-error` nem `secrets.`) e o job entra
+na trava de deploy. Local: build com as envs falsas acima +
+`npm run test:e2e` (antes, `npx playwright install --only-shell
+chromium`). O que ele NÃO prova: RLS/isolamento real (segue no
+`e2e-dev` semanal contra o dev) nem dado real de produção.
+
 ## Workflow `e2e-dev` (v1.110, semanal desde a v1.111)
 
 `.github/workflows/e2e-dev.yml` (agendado semanal + `workflow_dispatch`,
@@ -118,7 +140,10 @@ obrigatório **falha** a rodada — demo fora do ar não sai verde).
 Exige secrets `E2E_*` só do dev no GitHub (lista no arquivo do
 workflow); sem eles o job falha dizendo o que falta, e o script
 recusa o ref de produção. Limite honesto: não é trava de merge —
-regressão de RLS aparece em até 7 dias, na rodada agendada. A
+regressão de RLS aparece em até 7 dias, na rodada agendada. Por isso
+(v1.115 M3, registrado na v1.117): delta que toca policy/RPC/Edge
+roda este E2E por `workflow_dispatch` como passo da bateria
+pré-produção, antes do sim de promoção — não espera a segunda-feira. A
 conferência banco vivo completa (grants de coluna, buckets, default
 ACL, Auth, Edge × repo) roda no cron semanal da máquina do dono
 (`scripts/conferir-banco-vivo.py`), também fora do CI por exigir o

@@ -27,7 +27,9 @@
 // dominio serve a versao do commit e FALHA (e-mail do GitHub) se o
 // deploy pulou. Escape do dono: TRAVA_DEPLOY=off nas envs do projeto
 // Vercel desliga a trava (constroi sem esperar).
-export const OBRIGATORIOS = ["testes-e-build", "sql-executado"];
+// v1.117 (M2): smoke de navegador tambem trava o deploy -- tela
+// quebrada no Chromium real nao sobe mesmo com Jest verde.
+export const OBRIGATORIOS = ["testes-e-build", "sql-executado", "e2e-navegador"];
 const REPO = "NerdDoCampo/nerd-do-campo";
 export const ESPERA_MAX_MS = 22 * 60 * 1000;
 export const POLL_MS = 30 * 1000;
