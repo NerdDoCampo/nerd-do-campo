@@ -153,9 +153,9 @@
     "repo": "c7c735ec00476a291c0c044333828093ea3ba8095c86293294fe72e62c3310a4"
    },
    "manual-super": {
-    "dev": "23986f37e35d4650ddb61460e7c3cdff7ce3d0761f92afb982f44c5f0a9b1edf",
-    "producao": "23986f37e35d4650ddb61460e7c3cdff7ce3d0761f92afb982f44c5f0a9b1edf",
-    "repo": "31b15c76aaab812f2e411d472a911857ab39b687e2a6a4796f25576ea1a78ea7"
+    "dev": "f9aa1a00067c67fbb1c241966471bbcac238109ae0105d18e07fdf4997c0e09c",
+    "producao": "f9aa1a00067c67fbb1c241966471bbcac238109ae0105d18e07fdf4997c0e09c",
+    "repo": "19ac155e915591e91f072c7b2fae20a0cb8b91d57c14cb2a40b2034e507b1fe6"
    },
    "notificar-solicitacao": {
     "dev": "3d92b5b4bbf52cc501376f86e49c8c86e15026e042c7c76211956f6c224d6439",
@@ -250,12 +250,12 @@
     "producao": "c0f26e87de03875b57e89d597649434ae11e8ec6e00860ee1e1ed90cc2087ac6"
    },
    "confirmacao_dados(p_token text)": {
-    "dev": "a41cd921b50461af3144fdeaa3775c62483a31444ea23e5ec49c67f11303825c",
-    "producao": "a41cd921b50461af3144fdeaa3775c62483a31444ea23e5ec49c67f11303825c"
+    "dev": "d0d36052231826e7b5384cddffdeeee173f53f3a4e3cd63b717afabed1d9a3d8",
+    "producao": "d0d36052231826e7b5384cddffdeeee173f53f3a4e3cd63b717afabed1d9a3d8"
    },
    "confirmacao_responder(p_token text, p_id_jogador integer, p_nome_convidado text, p_status text, p_observacao text)": {
-    "dev": "679ddfca5a802d37681e8deeec03c48e32d4bd0c3a7399e59abf72691bec7953",
-    "producao": "679ddfca5a802d37681e8deeec03c48e32d4bd0c3a7399e59abf72691bec7953"
+    "dev": "c3968783dc83f7b196daa44c14e8da2fdabab23091026539325b318d50bccff6",
+    "producao": "c3968783dc83f7b196daa44c14e8da2fdabab23091026539325b318d50bccff6"
    },
    "contato_admin_time(p_id_time integer)": {
     "dev": "523b9df51266ef60dd3ff864b08db37d2b5444f7547bbfea2187386193f8b1bb",
@@ -270,20 +270,20 @@
     "producao": "75e18e5779c9ec05dd3fec36b949f0025a33a2286c41e32142ce32a11bf21f7c"
    },
    "craque_apurar(p_token text)": {
-    "dev": "ecee68e390a3ae7153d73975b1af848f591776e5c7299a89996234e20fe13083",
-    "producao": "ecee68e390a3ae7153d73975b1af848f591776e5c7299a89996234e20fe13083"
+    "dev": "687138b6dd81c0f09e2ffb0b9eef5e8348414ac0bf570e65bc051409dd98a379",
+    "producao": "687138b6dd81c0f09e2ffb0b9eef5e8348414ac0bf570e65bc051409dd98a379"
    },
    "craque_apurar_ref(p_tipo text, p_id_ref integer)": {
     "dev": "27562e6f945dfad30dc6ee820dc4b0fbfa66f4a060478e3cdb5604be6c0eed04",
     "producao": "27562e6f945dfad30dc6ee820dc4b0fbfa66f4a060478e3cdb5604be6c0eed04"
    },
    "craque_dados(p_token text)": {
-    "dev": "badb93165370505d0234124e6d21052140248856f46f6774afd2d5e02a681416",
-    "producao": "badb93165370505d0234124e6d21052140248856f46f6774afd2d5e02a681416"
+    "dev": "6b5a0d7d6b1a38858f1d6c271311756a12b5963ba077371e69296065c6350684",
+    "producao": "6b5a0d7d6b1a38858f1d6c271311756a12b5963ba077371e69296065c6350684"
    },
    "craque_votar(p_token text, p_id_votante integer, p_nome_convidado text, p_id_votado integer)": {
-    "dev": "4904342f3493e900eda9fa765bf540d566b6d3c608110f5027cf54a32448d6e5",
-    "producao": "4904342f3493e900eda9fa765bf540d566b6d3c608110f5027cf54a32448d6e5"
+    "dev": "d6afaa29deb4f2f2e6894751402beeefc680b1774a24d375915e0c557200886f",
+    "producao": "d6afaa29deb4f2f2e6894751402beeefc680b1774a24d375915e0c557200886f"
    },
    "criar_admin_time(p_email text, p_id_time integer, p_role text)": {
     "dev": "aede137d17b530cc81a90ec36a8caa6a8f9830052eb4b45ffa96472d0d4eb0cc",
@@ -1733,6 +1733,14 @@
     "dev": "532d68315c42b029e8a1c04dbae7467ef0b1505e23424534a4d319d6dc35d503",
     "producao": "532d68315c42b029e8a1c04dbae7467ef0b1505e23424534a4d319d6dc35d503"
    },
+   "link_confirmacao.token_hash": {
+    "dev": "56db599108f0620e77108b9527f8911261be222f021bd603d060fd6914e7ece3",
+    "producao": "56db599108f0620e77108b9527f8911261be222f021bd603d060fd6914e7ece3"
+   },
+   "link_craque.token_hash": {
+    "dev": "56db599108f0620e77108b9527f8911261be222f021bd603d060fd6914e7ece3",
+    "producao": "56db599108f0620e77108b9527f8911261be222f021bd603d060fd6914e7ece3"
+   },
    "participacao.assistencias": {
     "dev": "532d68315c42b029e8a1c04dbae7467ef0b1505e23424534a4d319d6dc35d503",
     "producao": "532d68315c42b029e8a1c04dbae7467ef0b1505e23424534a4d319d6dc35d503"
@@ -2827,12 +2835,12 @@
     "producao": "b9a036a632d1ad0c9e0db14482d04848e36b52cb400fe68df30d896990fe183f"
    },
    "link_confirmacao": {
-    "dev": "1fd7232575c49bdf41b40f4205b38b8e61acd9dd530016974a1258ef1c3be733",
-    "producao": "1fd7232575c49bdf41b40f4205b38b8e61acd9dd530016974a1258ef1c3be733"
+    "dev": "938a9cfde639a671f87e5cf0e3337c091ca8a64b82e75701c8c81a98145cfb8f",
+    "producao": "938a9cfde639a671f87e5cf0e3337c091ca8a64b82e75701c8c81a98145cfb8f"
    },
    "link_craque": {
-    "dev": "4231acdf4694ec0b70ec1a4391d9d3404c76bb795a9fc7982b36e6af6668b9eb",
-    "producao": "4231acdf4694ec0b70ec1a4391d9d3404c76bb795a9fc7982b36e6af6668b9eb"
+    "dev": "99ceee8efd62f84244a18a17de9f8e5b200ffcb61e1e4c003cadb5fcddb8ce2a",
+    "producao": "99ceee8efd62f84244a18a17de9f8e5b200ffcb61e1e4c003cadb5fcddb8ce2a"
    },
    "log_acao": {
     "dev": "64557a80c01f3d00d6d3708955b90778838bcc041aa6e379a055575e45a7fc34",
