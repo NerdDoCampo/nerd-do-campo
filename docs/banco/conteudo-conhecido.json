@@ -153,9 +153,9 @@
     "repo": "c7c735ec00476a291c0c044333828093ea3ba8095c86293294fe72e62c3310a4"
    },
    "manual-super": {
-    "dev": "4f03d6413ad071acae90532c7b74d6c6b41bac4ff3e85537c31f8da8ced92985",
-    "producao": "4f03d6413ad071acae90532c7b74d6c6b41bac4ff3e85537c31f8da8ced92985",
-    "repo": "59f03aac3d16c726a47ac116c73689f276dda5190631357fc6e4aecf80856560"
+    "dev": "b476a62bf58b26d4428f2788513f5377c2297fd087ca85dc591920c740fcdbcc",
+    "producao": "b476a62bf58b26d4428f2788513f5377c2297fd087ca85dc591920c740fcdbcc",
+    "repo": "b569095436ef40b483c9600de6aa8a9bc512775119ac57759842656dd86dff01"
    },
    "notificar-solicitacao": {
     "dev": "3d92b5b4bbf52cc501376f86e49c8c86e15026e042c7c76211956f6c224d6439",
@@ -548,6 +548,10 @@
    "storage_pode_escrever(p_bucket text, p_name text)": {
     "dev": "130fd8e47740744bdcdf456c7d0f04673a9b03d404acbb1bf5b9bba6dd7b772d",
     "producao": "130fd8e47740744bdcdf456c7d0f04673a9b03d404acbb1bf5b9bba6dd7b772d"
+   },
+   "super_times_ids(p_nivel integer, p_risco_antes timestamp with time zone)": {
+    "dev": "3e9c032715e85bd3096d27838470ff236c37806aa04a1ef58c0e47518c3bdb8a",
+    "producao": "3e9c032715e85bd3096d27838470ff236c37806aa04a1ef58c0e47518c3bdb8a"
    },
    "tem_acesso_time(p_id_time integer)": {
     "dev": "da6e3bbb78cbc43645556b39d15983fc32f678d37b3f7cc489734466892d512a",
@@ -956,6 +960,10 @@
     "producao": "1af082cb4f880b0b5cfe05b084100eea538acf4fb4122bf04f7284d097e4e476"
    },
    "funcao:storage_pode_escrever(p_bucket text, p_name text)": {
+    "dev": "1af082cb4f880b0b5cfe05b084100eea538acf4fb4122bf04f7284d097e4e476",
+    "producao": "1af082cb4f880b0b5cfe05b084100eea538acf4fb4122bf04f7284d097e4e476"
+   },
+   "funcao:super_times_ids(p_nivel integer, p_risco_antes timestamp with time zone)": {
     "dev": "1af082cb4f880b0b5cfe05b084100eea538acf4fb4122bf04f7284d097e4e476",
     "producao": "1af082cb4f880b0b5cfe05b084100eea538acf4fb4122bf04f7284d097e4e476"
    },
