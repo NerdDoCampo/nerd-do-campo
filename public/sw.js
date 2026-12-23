@@ -1,5 +1,5 @@
 // Cache versionado: muda a cada release, forçando atualização.
-const CACHE_NAME = 'nerd-do-campo-1.113.0';
+const CACHE_NAME = 'nerd-do-campo-1.114.0';
 const STATIC_ASSETS = ['/manifest.json', '/index.html', '/logo.webp'];
 // v1.101 (T-1): teto do cache de imagens/estaticos (antes sem limite).
 const MAX_ESTATICOS = 120;
@@ -15,26 +15,29 @@ async function podarCache(cache) {
   }
 }
 
-// v1.101 (T-1): precache dos chunks do build no install. O index so
-// referencia main+css; os pacotes lazy (admin-*, super, app...) moram
-// no asset-manifest.json do CRA. Sem isto, modulo nunca aberto
-// offline caia na tela fatal. Falha de um arquivo nao derruba o
-// install (allSettled): o resto cai na tela offline propria do app.
-async function precacheChunks(cache) {
+// v1.114 (auditoria v1.112 telas M-T3): pre-cache ENXUTO -- so o
+// shell (index + main + css principal, via entrypoints do
+// asset-manifest). Antes baixava TODOS os chunks (~2,0MB: Super,
+// planilha xlsx, i18n en/es, admin-*) p/ todo visitante, inclusive
+// link de confirmacao no 4G, anulando o lazy por rota. Chunk de
+// rota/modulo entra no runtime cache ao ser usado (fetch abaixo);
+// modulo nunca aberto offline segue na tela offline propria do app.
+async function precacheShell(cache) {
   try {
     const resp = await fetch('/asset-manifest.json', { cache: 'no-cache' });
     if (!resp.ok) return;
     const manifesto = await resp.json();
-    const arquivos = Object.values(manifesto.files || {})
-      .filter((f) => typeof f === 'string' && (f.endsWith('.js') || f.endsWith('.css')));
-    await Promise.allSettled(arquivos.map((f) => cache.add(f)));
+    const entradas = (manifesto.entrypoints || [])
+      .map((f) => (f.startsWith('/') ? f : '/' + f))
+      .filter((f) => f.endsWith('.js') || f.endsWith('.css'));
+    await Promise.allSettled(entradas.map((f) => cache.add(f)));
   } catch (e) { /* offline no install: runtime cache cobre depois */ }
 }
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(async (cache) => { await cache.addAll(STATIC_ASSETS); await precacheChunks(cache); })
+      .then(async (cache) => { await cache.addAll(STATIC_ASSETS); await precacheShell(cache); })
   );
   self.skipWaiting();
 });

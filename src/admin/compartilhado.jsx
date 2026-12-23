@@ -3,10 +3,11 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useIdioma, SeletorIdioma, localeAtual, traduzirSalvo, localeSalvo } from "../i18n";
 import { ehContaDemo, limiteTitularesValido, camisaNormalizada, dataParede, montarDataHoraUTC, cabecalhoImportacaoValido, celulaPlanilhaSegura, erroArquivoPlanilha, planoPaginacao, caminhoPagina, criarErroBanco, ehErroRede, chaveErroAuth, linkWhatsApp, chaveErroContato } from "../regras";
 import { useModalAcessivel } from "../modalAcessivel";
+import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from "../modalBase";
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.113.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.114.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1252,176 +1253,33 @@ export function Select({ label, children, error, style: s = {}, ...p }) {
     </div>
   );
 }
+// v1.114 (M-T7): implementacao unica em ../modalBase.jsx (Admin x
+// Super); aqui so paleta/textos i18n/Btn/Card do Admin.
 export function Spinner() {
   const { t } = useIdioma();
-  return (
-    <div role="status" aria-label={t("geral.carregando")} style={{ display: "flex", justifyContent: "center", alignItems: "center", padding: 60 }}>
-      <div style={{ width: 36, height: 36, border: `3px solid ${C.border}`, borderTop: `3px solid ${C.gold}`, borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-    </div>
-  );
+  return <SpinnerBase paleta={C} rotulo={t("geral.carregando")} alinharCentro />;
 }
 export function Toast({ msg, type, onClose }) {
   const { t } = useIdioma();
-  if (!msg) return null;
-  const cor = type === "error" ? C.loss : C.win;
-  return (
-    <div role={type === "error" ? "alert" : "status"} aria-live={type === "error" ? "assertive" : "polite"} className="ndc-toast"
-      style={{ position: "fixed", bottom: "calc(24px + env(safe-area-inset-bottom))", right: 16, left: 16, margin: "0 0 0 auto", maxWidth: 480, width: "fit-content",
-        background: C.surf2, border: `1px solid ${cor}`, borderRadius: 10, padding: "12px 16px", color: cor,
-        fontWeight: 700, fontSize: 14, zIndex: 9999, boxShadow: "0 4px 20px #00000088",
-        display: "flex", alignItems: "center", gap: 12 }}>
-      <style>{`@media (max-width:768px), (max-height:600px) and (orientation:landscape){.ndc-toast{bottom:calc(88px + env(safe-area-inset-bottom)) !important;}}`}</style>
-      <span>{type === "error" ? "❌" : "✅"} {msg}</span>
-      {onClose && (
-        <button onClick={onClose} aria-label={t("comum.fechar_aviso")}
-          style={{ background: "none", border: "none", color: C.dim, fontSize: 16, cursor: "pointer", padding: 4, lineHeight: 1, flexShrink: 0, minWidth: 44, minHeight: 44 }}>
-          ✕
-        </button>
-      )}
-    </div>
-  );
+  return <ToastBase msg={msg} type={type} onClose={onClose} paleta={C} fecharRotulo={t("comum.fechar_aviso")} paisagemBaixa />;
 }
 export function Modal({ title, children, onClose, size = "md", bloqueado = false }) {
   const { t } = useIdioma();
-  const ref = React.useRef(null);
-  const titleId = React.useId();
-  const larguras = { sm: 420, md: 560, lg: 760 };
-  // v1.77: fechar não perde alteração em silêncio. Campo mexido e
-  // diferente do valor ao focar pela 1ª vez = sujo; fechar pede
-  // confirmação dentro do próprio modal. bloqueado (salvando) nem fecha.
-  const fotoRef = React.useRef(null);
-  const mexeuRef = React.useRef(false);
-  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
-  // v1.111: switch role=switch entra no snapshot (aria-checked);
-  // antes mexer em permissao e fechar descartava sem perguntar.
-  // v1.112 (B-T6): snapshot por chave estavel do campo; campo que
-  // aparece depois (async/condicional) nao gera descarte falso.
-  const lerCampos = () => Object.fromEntries([...(ref.current?.querySelectorAll("input, select, textarea, [role=\"switch\"]") || [])]
-    .filter(el => el.type !== "search" && !el.dataset.semGuarda)
-    .map((el, i) => [el.name || el.id || el.getAttribute("aria-label") || `campo-${i}`,
-      el.getAttribute("role") === "switch" ? String(el.getAttribute("aria-checked"))
-      : el.type === "checkbox" || el.type === "radio" ? String(el.checked) : String(el.value ?? "")]));
-  const mudouDesdeFoto = () => {
-    if (!fotoRef.current) return false;
-    const agora = lerCampos();
-    if (!Object.keys(fotoRef.current).length) return Object.keys(agora).length > 0;
-    return Object.entries(fotoRef.current).some(([k, v]) => k in agora && agora[k] !== v);
-  };
-  // v1.112 (B-T5): Enter num campo submete pelo botao primario do
-  // modal (nunca danger/secundario, nunca em textarea/select).
-  const enterSubmete = (e) => {
-    if (e.key !== "Enter" || bloqueado || confirmarDescarte) return;
-    const alvo = e.target;
-    if (!alvo || alvo.tagName !== "INPUT" || ["checkbox","radio","file","search"].includes(alvo.type)) return;
-    const botoes = [...(ref.current?.querySelectorAll('button[data-variant="primary"]:not([disabled])') || [])];
-    if (!botoes.length) return;
-    e.preventDefault();
-    botoes[botoes.length - 1].click();
-  };
-  const tentarFechar = () => {
-    if (bloqueado) return;
-    if (mexeuRef.current && mudouDesdeFoto()) {
-      setConfirmarDescarte(true);
-      return;
-    }
-    onClose();
-  };
-  // v1.69: foco inicial, armadilha de Tab, Escape e devolução de foco.
-  useModalAcessivel(ref, tentarFechar);
-
   return (
-    <div onClick={(e) => { if (e.target === e.currentTarget) tentarFechar(); }} className="ndc-modal-overlay"
-      style={{ position: "fixed", inset: 0, background: "#00000088", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 500, padding: 24 }}>
-      <style>{`
-        @media(max-width:768px){
-          .ndc-modal-card{ max-width:92vw !important; width:100% !important; max-height:90dvh !important; }
-          .ndc-modal-overlay{ padding:12px !important; }
-          .ndc-modal-fechar{min-width:44px; min-height:44px;}
-        }
-      `}</style>
-      <Card className="ndc-modal-card" style={{ width: "100%", maxWidth: larguras[size] || 560, maxHeight: "90vh", overflowY: "auto" }}>
-        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline: "none" }} className="ndc-modal-card-inner"
-          onFocusCapture={() => { if (!fotoRef.current) fotoRef.current = lerCampos(); }}
-          onClickCapture={(e) => { if (e.target.closest?.('[role="switch"]') || (e.target.type === "checkbox" || e.target.type === "radio")) mexeuRef.current = true; }}
-          onKeyDownCapture={enterSubmete}
-          onInputCapture={() => { mexeuRef.current = true; }}
-          onChangeCapture={() => { mexeuRef.current = true; }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: `1px solid ${C.border}` }}>
-            <span id={titleId} style={{ fontWeight: 700, fontSize: 16, textTransform: "uppercase", letterSpacing: "0.06em" }}>{title}</span>
-            <button className="ndc-modal-fechar" onClick={tentarFechar} disabled={bloqueado} aria-label={t("comum.fechar")} style={{ background: "none", border: "none", color: C.dim, fontSize: 20, cursor: bloqueado ? "not-allowed" : "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
-          </div>
-          <div style={{ padding: 20 }}>
-            {confirmarDescarte && (
-              <div role="alert" style={{ background: "#E5393522", border: "1px solid #E5393555", borderRadius: 8, padding: "12px 16px", marginBottom: 16 }}>
-                <div style={{ color: "#FF9E94", fontWeight: 700, marginBottom: 10 }}>⚠️ {t("comum.descartar_alteracoes")}</div>
-                <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
-                  <Btn variant="secondary" onClick={() => setConfirmarDescarte(false)}>{t("comum.continuar_editando")}</Btn>
-                  <Btn variant="danger" onClick={() => { setConfirmarDescarte(false); onClose(); }}>{t("comum.descartar")}</Btn>
-                </div>
-              </div>
-            )}
-            {children}
-          </div>
-        </div>
-      </Card>
-    </div>
+    <ModalBase title={title} onClose={onClose} size={size} bloqueado={bloqueado} paleta={C} Btn={Btn} Card={Card}
+      textos={{ fechar: t("comum.fechar"), descartarTitulo: t("comum.descartar_alteracoes"), continuarEditando: t("comum.continuar_editando"), descartar: t("comum.descartar") }}>
+      {children}
+    </ModalBase>
   );
 }
-
-export function useToast() {
-  const [toast, setToast] = useState(null);
-  const timerRef = React.useRef(null);
-  const close = () => { if (timerRef.current) clearTimeout(timerRef.current); setToast(null); };
-  const show = (msg, type = "success") => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    setToast({ msg, type });
-    // Erros ficam mais tempo; mensagens longas ganham tempo proporcional à leitura.
-    const base = type === "error" ? 7000 : 4000;
-    const leitura = String(msg || "").length * 60;
-    const dur = Math.min(base + leitura, type === "error" ? 16000 : 9000);
-    timerRef.current = setTimeout(() => setToast(null), dur);
-  };
-  return { toast, show, close };
-}
+export function useToast() { return useToastBase(); }
 
 // ── Confirmação estilizada: substitui o window.confirm() nativo ──
 // Uso: const { confirmar, dialogo } = useConfirm();  →  renderize {dialogo} no JSX
 //      if (!(await confirmar("Remover?", { perigoso:true, textoOk:"Remover" }))) return;
 export function useConfirm() {
   const { t } = useIdioma();
-  const [estado, setEstado] = useState(null); // { msg, resolve, titulo?, perigoso?, textoOk? }
-  const estadoRef = React.useRef(null);
-  // v1.77: segunda confirmação resolve a anterior com false — nenhuma
-  // Promise fica pendurada esperando um diálogo que já foi trocado.
-  const confirmar = (msg, opts = {}) => new Promise((resolve) => {
-    estadoRef.current?.resolve(false);
-    const novo = { msg, resolve, ...opts };
-    estadoRef.current = novo;
-    setEstado(novo);
-  });
-  const responder = (ok) => {
-    const e = estadoRef.current;
-    estadoRef.current = null;
-    setEstado(null);
-    e?.resolve(ok);
-  };
-  React.useEffect(() => () => { estadoRef.current?.resolve(false); estadoRef.current = null; }, []);
-
-  const dialogo = estado ? (
-    <Modal title={estado.titulo || t("comum.confirmar")} onClose={() => responder(false)} size="sm">
-      <div style={{ fontSize: 14, color: C.cream, whiteSpace: "pre-line", marginBottom: 20, lineHeight: 1.5 }}>
-        {estado.msg}
-      </div>
-      <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-        <Btn variant="secondary" onClick={() => responder(false)}>{t("comum.cancelar")}</Btn>
-        <Btn variant={estado.perigoso ? "danger" : "primary"} onClick={() => responder(true)}>
-          {estado.textoOk || t("comum.confirmar")}
-        </Btn>
-      </div>
-    </Modal>
-  ) : null;
-  return { confirmar, dialogo };
+  return useConfirmBase({ Modal, Btn, paleta: C, textos: { titulo: t("comum.confirmar"), cancelar: t("comum.cancelar"), confirmar: t("comum.confirmar") } });
 }
 
 // ── Menu "⋯" para ações secundárias (evita fileiras com 8 botões) ──

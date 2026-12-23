@@ -28,7 +28,7 @@ async function rpc(fn, body) {
 }
 
 export function ehLinkCraque() {
-  return window.location.pathname.startsWith("/craque");
+  return window.location.pathname === "/craque" || window.location.pathname === "/craque/"; // v1.114 rota exata (M-T5)
 }
 
 const iniciais = (j) => ((j.apelido || j.nome || "?").trim().slice(0, 2)).toUpperCase();

@@ -140,7 +140,8 @@ describe("M-1 opt-in sempre editavel pelo proprio admin (v1.109)", () => {
     expect(sw.getAttribute("aria-checked")).toBe("true");
     await clicar(sw); // desligar salva na hora
     expect(chamadasRpcContato()).toEqual([
-      expect.objectContaining({ p_id_time: 1, p_aceita: false, p_canal: "whatsapp" }),
+      // v1.114: desligar grava so aceita=false (null preserva canal/telefone)
+      expect.objectContaining({ p_id_time: 1, p_aceita: false, p_canal: null, p_telefone: null }),
     ]);
     desmontar();
   });

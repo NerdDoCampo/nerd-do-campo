@@ -100,7 +100,7 @@ legíveis por `anon` filtrando público/aprovado.
 
 `.github/workflows/e2e-dev.yml` (agendado semanal + `workflow_dispatch`,
 não roda no push): E2E real de RLS contra o banco **dev** via REST/Auth
-(`scripts/e2e-rls-dev.py`, 17 cenários anon/authenticated/demo; o
+(`scripts/e2e-rls-dev.py`, 23 cenários anon/authenticated/demo; o
 resumo separa PASS/SKIP/FAIL e, desde a v1.113, SKIP de cenário
 obrigatório **falha** a rodada — demo fora do ar não sai verde).
 Exige secrets `E2E_*` só do dev no GitHub (lista no arquivo do

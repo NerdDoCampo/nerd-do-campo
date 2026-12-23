@@ -753,10 +753,14 @@ export function criarErroSuper(bruto, status) {
 // Prefixo solto fazia /administrador abrir o admin e rota digitada errada
 // cair na home sem aviso. Rota conhecida = exata ou prefixo com "/".
 export function classificarRota(pathname) {
+  // v1.114 (M-T5): rota conhecida e EXATA (+ barra final opcional,
+  // que o vercel.json reescreve com 200). Subrota desconhecida
+  // (/admin/lixo, /conheca/qualquer) e 404 de verdade -- antes
+  // renderizava a tela valida com HTTP 404 (soft-404 invertido).
   const p = String(pathname || "/").replace(/\/+$/, "") || "/";
   if (p === "/") return "app";
   for (const nome of ["admin", "super", "conheca", "confirmar", "craque"]) {
-    if (p === "/" + nome || p.startsWith("/" + nome + "/")) return nome;
+    if (p === "/" + nome) return nome;
   }
   return "404";
 }

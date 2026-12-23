@@ -104,7 +104,8 @@ describe("ContatoAdmins nao salvo / desligar salva na hora (v1.106)", () => {
       chamadas.push({ url: u, metodo: (opts.method || "GET").toUpperCase(), corpo });
       if (u.includes("rpc/marcar_atividade")) return respostaJson({});
       if (u.includes("rpc/definir_contato_admin")) {
-        atual = { ...atual, aceita_contato: corpo.p_aceita, canal_contato: corpo.p_canal, telefone: corpo.p_telefone };
+        // v1.114: null = preservar canal/telefone do banco (RPC)
+        atual = { ...atual, aceita_contato: corpo.p_aceita, canal_contato: corpo.p_canal ?? atual.canal_contato, telefone: corpo.p_telefone ?? atual.telefone };
         return respostaJson({ ok: true });
       }
       if (u.includes("usuario_time?")) return respostaJson([atual]);

@@ -1,7 +1,8 @@
 import { SUPABASE_URL as ERR_URL, SUPABASE_KEY as ERR_KEY, SUPABASE_CONFIGURADO } from './supabaseConfig';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { sanitizarTextoLog as _sanitizarTextoLog, urlSegura, rotaPermiteAnalytics, classificarRota } from './regras';
+import { sanitizarTextoLog as _sanitizarTextoLog, urlSegura, rotaPermiteAnalytics } from './regras';
+import { decidirEntrada, ehRuidoErro, hashErro, textoFatal } from './entrada';
 import { traduzirSalvo, IdiomaProvider } from './i18n';
 import { AvisoOffline, TelaChunkOffline } from './offline';
 import { ehErroChunk } from './navegacao';
@@ -15,23 +16,14 @@ const Confirmar = React.lazy(() => import(/* webpackChunkName: "confirmar" */ '.
 const Craque = React.lazy(() => import(/* webpackChunkName: "craque" */ './Craque'));
 const Conheca = React.lazy(() => import(/* webpackChunkName: "conheca" */ './Conheca'));
 
-// Detecção de rota inline (mesma regra dos ehLink* de cada tela) para não
-// importar os módulos só para decidir qual carregar.
-const ehLinkRecuperacao = () => { const h = window.location.hash || ''; return h.includes('type=recovery') && h.includes('access_token='); };
-const path = window.location.pathname;
-const rota = classificarRota(path);
-const isAdmin = rota === 'admin';
-const isSuper = rota === 'super';
-const isConheca = rota === 'conheca';
-const isRecuperacao = ehLinkRecuperacao();
-const isConfirmacao = rota === 'confirmar';
-const isCraque = rota === 'craque';
-const is404 = rota === '404' && !ehLinkRecuperacao();
+// v1.114 (M1): decisao rota->tela em ./entrada.js (testada); aqui so fia.
+const _entrada = decidirEntrada(window.location.pathname, window.location.hash);
+const is404 = _entrada.tela === '404';
 
 // ── Monitor de erros ─────────────────────────────────────────────
 // Captura erros não tratados de TODOS os apps e grava em log_erro no
 // Supabase (fire-and-forget). O Super mostra tudo na aba 🐞 Erros.
-const ERR_APP = isCraque ? 'craque' : isConfirmacao ? 'confirmar' : isRecuperacao ? 'recuperar' : isSuper ? 'super' : isAdmin ? 'admin' : isConheca ? 'conheca' : 'publico';
+const ERR_APP = _entrada.appErro;
 
 const _errVistos = new Set(); // dedup por sessão
 let _errCota = 5;             // no máx. 5 registros por sessão (evita loop gravar milhares)
@@ -39,25 +31,6 @@ let _errCota = 5;             // no máx. 5 registros por sessão (evita loop gr
 // v1.55: token de confirmar/craque (?t=) e de recuperação (#access_token=)
 // nunca pode ir para o log de erros — nem na URL, nem dentro de mensagem/stack.
 function _urlSeguraLog() { return (urlSegura(window.location.href).page_location || window.location.pathname || '').slice(0, 500); }
-
-function _hashErr(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h >>> 0); }
-
-// Ruído de EXTENSÕES/RECURSOS do navegador (não é erro do nosso código).
-// Ex.: carteira cripto do Brave (window.ethereum), modo leitor/tradutor
-// (__firefox__), e o "Script error." genérico de scripts de outra origem.
-const _RUIDO = [
-  'window.ethereum', 'ethereum.selectedAddress', 'selectedAddress',
-  '__firefox__', 'firefox__reader', 'reader',
-  'evmAsk', 'web3', 'metamask', 'solana', 'phantom',
-  'chrome-extension://', 'moz-extension://', 'safari-extension://', 'safari-web-extension://',
-  'ResizeObserver loop', 'Non-Error promise rejection',
-];
-function _ehRuido(msg, stack) {
-  const alvo = (msg + ' ' + stack).toLowerCase();
-  // "Script error." puro (sem stack útil) = erro de script de outra origem (extensão)
-  if (/^script error\.?$/i.test(String(msg || '').trim()) && !stack) return true;
-  return _RUIDO.some((p) => alvo.includes(p.toLowerCase()));
-}
 
 export function reportarErro(mensagem, stack, origem) {
   try {
@@ -68,8 +41,8 @@ export function reportarErro(mensagem, stack, origem) {
     } catch { /* segue */ }
     const msg = _sanitizarTextoLog(mensagem || 'erro desconhecido').slice(0, 500);
     const st = _sanitizarTextoLog(stack || '').slice(0, 4000);
-    if (_ehRuido(msg, st)) return; // ignora ruído de extensão de navegador
-    const hash = _hashErr(ERR_APP + '|' + msg + '|' + st.split('\n')[0]);
+    if (ehRuidoErro(msg, st)) return; // ignora ruído de extensão de navegador
+    const hash = hashErro(ERR_APP + '|' + msg + '|' + st.split('\n')[0]);
     if (_errVistos.has(hash) || _errCota <= 0) return;
     _errVistos.add(hash); _errCota--;
     let idTime = null;
@@ -96,17 +69,11 @@ export function reportarErro(mensagem, stack, origem) {
 window.addEventListener('error', (e) => reportarErro(e?.message, e?.error?.stack, 'window.onerror'));
 window.addEventListener('unhandledrejection', (e) => reportarErro(e?.reason?.message || String(e?.reason || ''), e?.reason?.stack, 'promise'));
 
-// Textos da tela fatal/carregamento no idioma salvo (fora do React,
-// sem dicionário: são só 4 frases).
-const _TEXTOS_FATAL = {
-  pt: { titulo: 'Ops! Algo deu errado por aqui.', texto: 'O erro já foi registrado automaticamente e vamos corrigir. Recarregar a página geralmente resolve — seus dados estão salvos na nuvem.', recarregar: '🔄 Recarregar', carregando: 'CARREGANDO…' },
-  en: { titulo: 'Oops! Something went wrong here.', texto: 'The error was logged automatically and we will fix it. Reloading the page usually solves it — your data is saved in the cloud.', recarregar: '🔄 Reload', carregando: 'LOADING…' },
-  es: { titulo: '¡Uy! Algo salió mal por acá.', texto: 'El error ya se registró automáticamente y lo vamos a corregir. Recargar la página suele resolverlo: tus datos están guardados en la nube.', recarregar: '🔄 Recargar', carregando: 'CARGANDO…' },
-};
+// Textos da tela fatal/carregamento no idioma salvo (./entrada.js).
 function _textoFatal() {
   let idioma = 'pt';
   try { idioma = sessionStorage.getItem('nerd_idioma') || localStorage.getItem('nerd_idioma') || 'pt'; } catch (e) { /* padrão pt */ }
-  return _TEXTOS_FATAL[idioma] || _TEXTOS_FATAL.pt;
+  return textoFatal(idioma);
 }
 
 // Error Boundary: erro de renderização não vira tela branca — mostra uma tela
@@ -168,15 +135,14 @@ function SkipLink() {
 
 // v1.90 titulo por rota (App publico sobrescreve com o nome do time).
 try {
-  const _titulos = { admin: 'titulo_rota.admin', super: 'titulo_rota.super', conheca: 'titulo_rota.conheca', confirmar: 'titulo_rota.confirmar', craque: 'titulo_rota.craque', '404': 'titulo_rota.404' };
-  document.title = traduzirSalvo(isRecuperacao ? 'titulo_rota.recuperar' : (_titulos[rota] || 'publico.titulo_site'));
+  document.title = traduzirSalvo(_entrada.tituloChave);
 } catch (e) { /* titulo padrao do HTML */ }
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
     <ErroFatal>
       <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#A8C3B2', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontSize: 15, letterSpacing: '0.06em' }}><img src="/logo.webp" alt="" width="72" height="72" style={{ borderRadius: '50%', animation: 'pulse 1.2s ease-in-out infinite' }} />{_textoFatal().carregando}</div>}>
-        <SkipLink /><IdiomaProvider><AvisoOffline /></IdiomaProvider>{is404 ? <Pagina404 /> : isCraque ? <Craque /> : isConfirmacao ? <Confirmar /> : isRecuperacao ? <RecuperarSenha /> : isSuper ? <SuperApp /> : isAdmin ? <AdminApp /> : isConheca ? <Conheca /> : <App />}
+        <SkipLink /><IdiomaProvider><AvisoOffline /></IdiomaProvider>{is404 ? <Pagina404 /> : _entrada.tela === 'craque' ? <Craque /> : _entrada.tela === 'confirmar' ? <Confirmar /> : _entrada.tela === 'recuperar' ? <RecuperarSenha /> : _entrada.tela === 'super' ? <SuperApp /> : _entrada.tela === 'admin' ? <AdminApp /> : _entrada.tela === 'conheca' ? <Conheca /> : <App />}
       </React.Suspense>
     </ErroFatal>
   </React.StrictMode>

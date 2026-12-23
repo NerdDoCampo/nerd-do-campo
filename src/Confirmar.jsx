@@ -34,7 +34,7 @@ const STATUS_CFG = {
 };
 
 export function ehLinkConfirmacao() {
-  return window.location.pathname.startsWith("/confirmar");
+  return window.location.pathname === "/confirmar" || window.location.pathname === "/confirmar/"; // v1.114 rota exata (M-T5)
 }
 
 export default function Confirmar() {

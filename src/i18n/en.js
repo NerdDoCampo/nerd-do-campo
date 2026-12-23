@@ -2041,6 +2041,8 @@ export default {
     "contato.erro_consulta": "I could not check whether this team accepts contact right now.",
     "contato.tentar_de_novo": "Try again",
     "contato.nao_salvo": "Contact change not saved yet: tap Save contact to apply it.",
+    "contato.erro_leitura": "I could not load your contact opt-in right now. It stays as saved in the system — if you accept contact and want to turn it off, try again until this section loads.",
+    "contato.desligar_sem_leitura": "Turn my opt-in off now",
     "contato.sair_sem_salvar": "You changed the contact from other admins and have not saved yet. Leaving now discards the change and the old channel stays. Leave anyway?",
     "config.sair_sem_salvar": "You changed the team settings and have not saved yet. Leaving now discards the changes. Leave anyway?",
     "jogos.sair_sem_salvar": "You started creating a match and have not saved yet. Leaving now discards what you typed. Leave anyway?",

@@ -95,6 +95,26 @@
             "destination": "/"
         },
         {
+            "source": "/admin/",
+            "destination": "/"
+        },
+        {
+            "source": "/super/",
+            "destination": "/"
+        },
+        {
+            "source": "/conheca/",
+            "destination": "/"
+        },
+        {
+            "source": "/confirmar/",
+            "destination": "/"
+        },
+        {
+            "source": "/craque/",
+            "destination": "/"
+        },
+        {
             "source": "/(.*)",
             "destination": "/index.html",
             "statusCode": 404
