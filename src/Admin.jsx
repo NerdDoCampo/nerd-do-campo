@@ -3,7 +3,7 @@ import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 import { APP_VERSION, DEMO_EMAIL, C, emailUsuarioLogado, ehDemoLogado, buscarUsuarioAtual, setIdTimeAtivoGlobal, api, timeAdmin, temporadasAdmin, temporadaPadrao, Card, EstadoVazio, Btn, Toast, useToast, useQuery, useConfirm, AvisoErroLeitura, Badge, TrocarSenhaProvisoria, Login, SeletorTemporada, obterSessionToken, limparTokensSessao, revogarSessaoAtual } from "./admin/compartilhado";
 import { MENU_BASE, MENU_LABEL_KEY, MENU_GRUPO_KEY } from "./admin/menu";
 import { resolverPermissoes } from "./regras";
-import { urlComParams, aplicarHistorico } from "./navegacao";
+import { urlComParams, aplicarHistorico, capturarCamposFormulario, restaurarCamposFormulario, salvarRascunhoSessao, lerRascunhoSessao, limparRascunhoSessao } from "./navegacao";
 
 // v1.71 pacote por módulo: cada área do painel baixa só quando o gestor
 // entra nela (antes o Admin era um chunk monolítico com tudo dentro).
@@ -103,6 +103,7 @@ function AdminAppConteudo() {
     limparTokensSessao();
     sessionStorage.removeItem("ndc_token");
     sessionStorage.removeItem("ndc_refresh");
+    limparRascunhoSessao();
     limparIdentidade();
     setSession(null);
   }
@@ -145,6 +146,8 @@ function AdminAppConteudo() {
   // foco volta para o botão que abriu (☰ ou "Mais" da barra inferior).
   const sidebarRef = useRef(null);
   const mainRef = useRef(null);
+  const headerRef = useRef(null);
+  const barraRef = useRef(null);
   const abridorMenuRef = useRef(null);
   const [ehMobile, setEhMobile] = useState(() => {
     try { return window.matchMedia("(max-width:768px), (max-height:600px) and (orientation:landscape)").matches; }
@@ -181,6 +184,36 @@ function AdminAppConteudo() {
     }
     if (!menuAberto) focoGavetaRef.current = false;
   });
+  // v1.120 (M-T6): gaveta aberta no mobile e modal leve -- fundo
+  // inerte (header/main/barra inferior), scroll do body travado e
+  // Tab preso dentro da gaveta. Fecha -> tudo restaurado.
+  useEffect(() => {
+    if (!menuAberto || !ehMobile) return undefined;
+    const fundo = [headerRef.current, mainRef.current, barraRef.current].filter(Boolean);
+    fundo.forEach((el) => { try { el.inert = true; } catch (e) { /* navegador antigo */ } });
+    const overflowAnterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onTab = (e) => {
+      if (e.key !== "Tab" || !sidebarRef.current) return;
+      const focaveis = [...sidebarRef.current.querySelectorAll("button, a[href], select, input, [tabindex]")]
+        .filter((el) => !el.disabled);
+      if (!focaveis.length) return;
+      const primeiro = focaveis[0], ultimo = focaveis[focaveis.length - 1];
+      if (!sidebarRef.current.contains(document.activeElement)) {
+        e.preventDefault(); primeiro.focus({ preventScroll: true });
+      } else if (e.shiftKey && document.activeElement === primeiro) {
+        e.preventDefault(); ultimo.focus({ preventScroll: true });
+      } else if (!e.shiftKey && document.activeElement === ultimo) {
+        e.preventDefault(); primeiro.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener("keydown", onTab, true);
+    return () => {
+      fundo.forEach((el) => { try { el.inert = false; } catch (e) { /* idem */ } });
+      document.body.style.overflow = overflowAnterior;
+      document.removeEventListener("keydown", onTab, true);
+    };
+  }, [menuAberto, ehMobile]);
   useEffect(() => {
     if (!menuAberto) return undefined;
     const onKey = (e) => {
@@ -208,8 +241,23 @@ function AdminAppConteudo() {
     try { localStorage.setItem("ndc_tour_visto", "1"); } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
   }
 
+  const emailSessaoRef = useRef(null);
+  useEffect(() => { if (session?.user?.email) emailSessaoRef.current = session.user.email; }, [session]);
   useEffect(() => {
-    const handler = () => { limparIdentidade(); setSessaoExpirou(true); setSession(null); };
+    const handler = () => {
+      // v1.120 (M-T7): captura digitado+rota ANTES de derrubar a tela;
+      // relogin do mesmo e-mail recoloca (outra conta descarta).
+      try {
+        salvarRascunhoSessao({
+          email: emailSessaoRef.current,
+          menu: menuRef.current,
+          idTime: sessionStorage.getItem("ndc_id_time"),
+          busca: window.location.search,
+          campos: capturarCamposFormulario(),
+        });
+      } catch (e) { /* rascunho e best-effort */ }
+      limparIdentidade(); setSessaoExpirou(true); setSession(null);
+    };
     window.addEventListener("ndc-sessao-expirada", handler);
     return () => window.removeEventListener("ndc-sessao-expirada", handler);
   }, []);
@@ -498,7 +546,24 @@ function AdminAppConteudo() {
     // eslint-disable-next-line
   }, [temporadas, temporadaManual, idTime]);
 
-  if (!session) return <Login onLogin={(r) => { limparIdentidade(); setDeveTrocarSenha(null); setSession(r); }} aviso={sessaoExpirou ? t("shell.sessao_expirou") : ""} />;
+  if (!session) return <Login onLogin={(r) => {
+    limparIdentidade(); setDeveTrocarSenha(null); setSession(r);
+    // v1.120 (M-T7): mesmo e-mail volta p/ modulo/time e o digitado
+    // e recolocado quando o modulo (lazy) montar; outra conta, fora.
+    const rascunho = lerRascunhoSessao();
+    if (rascunho && rascunho.email && r?.user?.email === rascunho.email) {
+      if (rascunho.menu) setMenu(rascunho.menu);
+      if (rascunho.idTime) { try { sessionStorage.setItem("ndc_id_time", rascunho.idTime); } catch (e) { /* best-effort */ } setIdTime(Number(rascunho.idTime)); }
+      try { aplicarHistorico("replace", window.location.pathname + (rascunho.busca || "")); } catch (e) { /* best-effort */ }
+      [600, 1500, 3000].forEach((ms, i) => setTimeout(() => {
+        const n = restaurarCamposFormulario(rascunho.campos);
+        if (n > 0 || i === 2) limparRascunhoSessao();
+        if (n > 0) show(t("shell.rascunho_restaurado"));
+      }, ms));
+    } else if (rascunho) {
+      limparRascunhoSessao();
+    }
+  }} aviso={sessaoExpirou ? t("shell.sessao_expirou") : ""} />;
   if (loadManut) return <main id="conteudo" style={{minHeight:"100dvh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"sans-serif"}}>{t("shell.carregando")}</main>;
 
   // Erro lendo a config de manutenção nunca libera em silêncio.
@@ -790,7 +855,7 @@ function AdminAppConteudo() {
       <Toast {...(toast||{msg:null})} onClose={close} />
 
       {/* Header */}
-      <header className="admin-header" style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 24px", display:"flex", alignItems:"center", gap:16, height:64, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 20px #00000066" }}>
+      <header ref={headerRef} className="admin-header" style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 24px", display:"flex", alignItems:"center", gap:16, height:64, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 20px #00000066" }}>
         <button className="menu-toggle" aria-label={t("header.abrir_menu")} aria-expanded={menuAberto} aria-controls="menu-lateral" onClick={abrirMenu}
           style={{ display:"none", background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontSize:20, lineHeight:1, padding:"5px 11px", cursor:"pointer", flexShrink:0 }}>☰</button>
         <img src="/logo.webp" alt="Nerd do Campo" style={{ width:36, height:36, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
@@ -833,7 +898,7 @@ function AdminAppConteudo() {
             </div>
           )}
           {time?.escudo_url
-            ? <img src={time.escudo_url} alt={time.nome} style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
+            ? <img loading="lazy" decoding="async" src={time.escudo_url} alt={time.nome} style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
             : null
           }
           <span className={(isSuperadmin || meusTimes.length > 1) ? "header-time-nome" : "header-time-nome header-time-unico"} style={{ fontSize:13, color:C.dim }}>{time?.nome || ""}</span>
@@ -1050,7 +1115,7 @@ function AdminAppConteudo() {
       </footer>
       {/* Barra inferior mobile: Início / Jogos / Financeiro / Mais (gaveta).
           Respeita permissão (só itens do MENU) e tipo do time (Encontros na turma). */}
-      <nav className="barra-inferior" aria-label={t("header.menu_principal")}>
+      <nav ref={barraRef} className="barra-inferior" aria-label={t("header.menu_principal")}>
         {MENU.some(m => m.id === "inicio") && (
           <button className={menuLiberado && menu === "inicio" ? "ativo" : ""} aria-current={menuLiberado && menu === "inicio" ? "page" : undefined} onClick={() => navMenu("inicio")}>
             <span aria-hidden="true" style={{ fontSize:18 }}>🏠</span>{t("menu.inicio")}

@@ -202,7 +202,7 @@ export function AniversariantesDoMes({ idTime }) {
         {lista.map(j => (
           <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:12, padding:"8px 10px", borderRadius:8, background: ehHoje(j) ? C.gold+"22" : "transparent", border: ehHoje(j) ? `1px solid ${C.gold}55` : "1px solid transparent" }}>
             <div style={{ width:36, height:36, borderRadius:"50%", background:C.surf2, flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", overflow:"hidden", fontSize:16 }}>
-              {j.foto_url ? <img src={j.foto_url} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }}/> : "👤"}
+              {j.foto_url ? <img loading="lazy" decoding="async" src={j.foto_url} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }}/> : "👤"}
             </div>
             <div style={{ flex:1, minWidth:0 }}>
               <div style={{ fontSize:14, fontWeight:700, color:C.cream, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
@@ -687,7 +687,7 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, rea
           {t("avaliar.publicar_desc")}
           <div style={{ display:"flex", alignItems:"center", gap:10, marginTop:10, paddingTop:10, borderTop:`1px solid ${C.border}` }}>
             {publicar && escudoUrl
-              ? <img src={escudoUrl} alt="" style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }} onError={e => { e.currentTarget.style.display="none"; }}/>
+              ? <img loading="lazy" decoding="async" src={escudoUrl} alt="" style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }} onError={e => { e.currentTarget.style.display="none"; }}/>
               : <div style={{ width:32, height:32, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.dim}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:15, fontWeight:900, color:C.cream }}>{publicar ? (nomeTime[0]||"?").toUpperCase() : "?"}</div>}
             <div style={{ fontSize:13, color:C.dim }}>
               {t("avaliar.aparecer_como")} <b style={{ color:C.cream }}>{publicar ? `${nomeExib} · ${nomeTime}` : t("aval.gestor_amador")}</b>
@@ -986,7 +986,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
   if (!temporada?.id_temporada) return <EstadoVazio icone="📆" titulo={t("premio.sem_temporada_titulo")} texto={t("premio.sem_temporada_texto")} />;
 
   const avatar = (j, tam = 40) => j.foto_url
-    ? <img src={j.foto_url} alt="" style={{ width:tam, height:tam, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
+    ? <img loading="lazy" decoding="async" src={j.foto_url} alt="" style={{ width:tam, height:tam, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }}/>
     : <div style={{ width:tam, height:tam, borderRadius:"50%", background:_corAvatar(j.nome), display:"flex", alignItems:"center", justifyContent:"center", color:"#fff", fontWeight:800, fontSize:tam*0.34 }}>{_iniciais(j.nome)}</div>;
   const nomeJ = j => j.apelido || j.nome || "—";
 

@@ -254,7 +254,7 @@ function Spinner() {
 
 const _leiturasFalhadas = new Set();
 function _avisarLeitura() { try { window.dispatchEvent(new CustomEvent("ndc-erro-leitura")); } catch(e) {} }
-function useQuery(fetcher, deps = []) {
+function useQuery(fetcher, deps = [], opts = {}) {
   // v1.82: dado carrega a geração (identidade do load = dependências)
   // que o produziu. Trocar time/temporada/mês aposenta o dado anterior
   // já no render — ele nunca aparece como se fosse do novo — e reload
@@ -278,7 +278,7 @@ function useQuery(fetcher, deps = []) {
         if (_seq.current === seq) {
           // geração concluiu com erro: dado da MESMA geração fica,
           // de geração anterior não ressuscita como atual
-          setEstado(prev => ({ chave: load, data: prev.chave === load ? prev.data : null }));
+          setEstado(prev => ({ chave: load, data: (prev.chave === load || opts.manterAnterior) ? prev.data : null }));
           setErroEstado({ chave: load, msg: e.message }); _leiturasFalhadas.add(load); _avisarLeitura();
         }
         return null;
@@ -287,12 +287,19 @@ function useQuery(fetcher, deps = []) {
       }
     })();
   }, deps);
-  const data = estado.chave === load ? estado.data : null;
+  // v1.120 (auditoria v1.118 telas M-T1): reload nao desmonta a tela.
+  // loading = primeira leitura sem dado (Spinner); com dado presente,
+  // refreshing sinaliza sem trocar a arvore (foco/scroll/guarda do
+  // modal sobrevivem). manterAnterior (busca/filtro do Super): a
+  // lista anterior fica visivel ate a nova chegar, em vez de Spinner
+  // que desmontava o campo de busca e derrubava o foco.
+  const data = estado.chave === load ? estado.data
+    : (opts.manterAnterior ? estado.data : null);
   const carregando = loading || estado.chave !== load;
   const error = erroEstado.chave === load ? erroEstado.msg : null;
   useEffect(() => { load(); }, [load]);
   useEffect(() => () => { _leiturasFalhadas.delete(load); }, [load]);
-  return { data, loading: carregando, refreshing: carregando && data !== null, error, reload: load };
+  return { data, loading: carregando && data === null, refreshing: carregando && data !== null, error, reload: load };
 }
 function AvisoErroLeitura() {
   const { t } = useIdioma();
@@ -357,7 +364,7 @@ function CardTime({ t: time, onSelect, destaque = false }) {
         <div style={{ position:"absolute", top:12, right:12, fontSize:12, fontWeight:800, color:C.gold, background:`${C.gold}1A`, border:`1px solid ${C.gold}55`, borderRadius:6, padding:"2px 8px", textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("cardtime.oficial")}</div>
       )}
       {time.escudo_url
-        ? <img src={time.escudo_url} alt={time.nome} style={{ width:96, height:96, borderRadius:"50%", objectFit:"cover", border:`3px solid ${C.gold}`, margin:"0 auto 16px", display:"block" }}/>
+        ? <img loading="lazy" decoding="async" src={time.escudo_url} alt={time.nome} style={{ width:96, height:96, borderRadius:"50%", objectFit:"cover", border:`3px solid ${C.gold}`, margin:"0 auto 16px", display:"block" }}/>
         : <div style={{ width:96, height:96, borderRadius:"50%", background:C.surf2, border:`3px solid ${C.gold}`, display:"flex", alignItems:"center", justifyContent:"center", margin:"0 auto 16px", fontSize:36 }}>⚽</div>
       }
       <div style={{ fontSize:22, fontWeight:800, textTransform:"uppercase", marginBottom:10 }}>{time.nome}</div>
@@ -769,7 +776,7 @@ function SeletorTimes({ onSelect }) {
         <div ref={refLightbox} tabIndex={-1} role="dialog" aria-modal="true" aria-label={imgAmpliada.titulo} onClick={() => setImgAmpliada(null)}
           style={{ position:"fixed", inset:0, background:"#000000dd", zIndex:200, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:24, cursor:"zoom-out" }}>
           <div style={{ color:C.gold, fontSize:14, fontWeight:800, marginBottom:14, textAlign:"center" }}>{imgAmpliada.titulo}</div>
-          <img src={imgAmpliada.src} alt={imgAmpliada.titulo}
+          <img loading="lazy" decoding="async" src={imgAmpliada.src} alt={imgAmpliada.titulo}
             onError={e => { e.currentTarget.style.display="none"; e.currentTarget.nextSibling.style.display="flex"; }}
             style={{ maxWidth:"92%", maxHeight:"78vh", borderRadius:12, border:`2px solid ${C.gold}`, objectFit:"contain" }}
             onClick={e => e.stopPropagation()}/>
@@ -1023,14 +1030,14 @@ function VisaoGeral({ temporada }) {
         <Card style={{ padding:"16px 20px" }}>
           <div style={{ display:"flex", alignItems:"center", gap:20, flexWrap:"wrap" }}>
             {temporada?.escudo_url && (
-              <img src={temporada.escudo_url} alt={t("publico.escudo")}
+              <img loading="lazy" decoding="async" src={temporada.escudo_url} alt={t("publico.escudo")}
                 style={{ width:88, height:88, borderRadius:"50%", objectFit:"cover", border:`3px solid ${C.gold}` }}/>
             )}
             {uniformes.length > 0 && (
               <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
                 {uniformes.map(u => (
                   <div key={u.label} style={{ textAlign:"center" }}>
-                    <img src={u.url} alt={u.label}
+                    <img loading="lazy" decoding="async" src={u.url} alt={u.label}
                       style={{ width:110, height:110, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}`, display:"block", marginBottom:6 }}/>
                     <div style={{ fontSize:12, color:C.dim }}>{u.label}</div>
                   </div>
@@ -1185,7 +1192,7 @@ function FichaPartidaPublica({ partida, onVoltar }) {
               {titulares.map(p => (
                 <div key={p.id_participacao} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", background:C.surf2, borderRadius:8 }}>
                   {p.jogador?.foto_url
-                    ? <img src={p.jogador.foto_url} alt={p.jogador.nome} style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", flexShrink:0 }}/>
+                    ? <img loading="lazy" decoding="async" src={p.jogador.foto_url} alt={p.jogador.nome} style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", flexShrink:0 }}/>
                     : <div style={{ width:32, height:32, borderRadius:"50%", background:C.border, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:C.gold, fontSize:13, flexShrink:0 }}>{p.camisa}</div>
                   }
                   <div style={{ minWidth:0 }}>
@@ -1342,7 +1349,7 @@ function Elenco({ time, temporada }) {
           <div style={{ display:"flex", gap:20, flexWrap:"wrap" }}>
             {uniformes.map(u => (
               <div key={u.label} style={{ textAlign:"center" }}>
-                <img src={u.url} alt={u.label}
+                <img loading="lazy" decoding="async" src={u.url} alt={u.label}
                   style={{ width:100, height:100, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}`, display:"block", marginBottom:6 }}/>
                 <div style={{ fontSize:12, color:C.dim }}>{u.label}</div>
               </div>
@@ -1370,7 +1377,7 @@ function Elenco({ time, temporada }) {
               {jogs.map(j => (
                 <div key={j.id_jogador} style={{ background:C.surface, borderRadius:12, padding:"14px 16px", display:"flex", alignItems:"center", gap:14, border:`1px solid ${C.border}` }}>
                   {j.foto_url
-                    ? <img src={j.foto_url} alt={j.nome} style={{ width:44, height:44, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>
+                    ? <img loading="lazy" decoding="async" src={j.foto_url} alt={j.nome} style={{ width:44, height:44, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>
                     : <div style={{ width:44, height:44, borderRadius:"50%", background:C.surf2, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:C.gold, fontSize:18, flexShrink:0 }}>{j.camisa}</div>
                   }
                   <div style={{ minWidth:0 }}>
@@ -1599,7 +1606,7 @@ function TimeApp({ time, onVoltar }) {
       <header style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 12px", display:"flex", alignItems:"center", gap:10, height:56, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 24px #00000066" }}>
         <button onClick={onVoltar} aria-label={t("comum.voltar")} style={{ background:"none", border:"none", cursor:"pointer", padding:"4px 8px 4px 0", color:C.dim, fontSize:24, lineHeight:1, flexShrink:0, minWidth:44, minHeight:44 }}>‹</button>
         <img src="/logo.webp" alt="Nerd do Campo" style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover", flexShrink:0 }}/>
-        {(temporadaSel?.escudo_url || time.escudo_url) && <img src={temporadaSel?.escudo_url || time.escudo_url} alt={time.nome} style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>}
+        {(temporadaSel?.escudo_url || time.escudo_url) && <img loading="lazy" decoding="async" src={temporadaSel?.escudo_url || time.escudo_url} alt={time.nome} style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>}
         <div style={{ flex:1, minWidth:0 }}>
           <h1 style={{ fontSize:13, fontWeight:800, textTransform:"uppercase", color:C.cream, lineHeight:1.1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", margin:0 }}>{time.nome}</h1>
         </div>
@@ -1714,7 +1721,7 @@ function BlocoAvaliacoes() {
             <div style={{ fontSize:14, color:C.cream, lineHeight:1.55, marginBottom:12 }}>"{av.texto}"</div>
             <div style={{ display:"flex", alignItems:"center", gap:11 }}>
               {av.publicar_identidade && escudo
-                ? <img src={escudo} alt="" style={{ width:40, height:40, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }} onError={e=>{e.currentTarget.style.display="none";}}/>
+                ? <img loading="lazy" decoding="async" src={escudo} alt="" style={{ width:40, height:40, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }} onError={e=>{e.currentTarget.style.display="none";}}/>
                 : <div style={{ width:40, height:40, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.dim}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, fontWeight:900, color:C.cream, flexShrink:0 }}>{av.publicar_identidade ? (av.nome_time?.[0]||"?").toUpperCase() : "?"}</div>}
               <div style={{ flex:1 }}>
                 <div style={{ fontSize:14, fontWeight:800, color:C.cream }}>{av.publicar_identidade ? (av.nome_exibicao || t("aval.gestor")) : t("aval.gestor_amador")}</div>

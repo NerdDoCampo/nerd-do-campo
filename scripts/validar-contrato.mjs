@@ -85,17 +85,17 @@ export const ALLOWLIST_DINAMICOS = [
   din("src/admin/compartilhado.jsx", "encaminhamento", "sb(path)", 4, "retry/_escrita/api.get/api.post repassam path"),
   din("src/regras.js", "encaminhamento", "fetch(url)", 2, "fetchComTimeout/ECorpo repassam url literal do chamador (v1.106)"),
   // Fragmentos estruturais resolvidos e validados em validarDinamicosResolvidos.
-  din("src/Super.jsx", "estrutural", "cidadeEmbed", 1, "embed cidade validado nos extras"),
-  din("src/Super.jsx", "estrutural", "filtroAtivQ", 1, 'fragmento "" conferido nos extras'),
-  din("src/Super.jsx", "estrutural", "filtroNivelQ", 1, 'fragmento "" conferido nos extras'),
+  din("src/Super.jsx", "estrutural", "cidadeEmbed", 2, "embed cidade validado nos extras (lista + CSV)"),
+  din("src/Super.jsx", "estrutural", "idsFiltroQ", 2, "ids do filtro nivel/risco no servidor (v1.120), fragmento validado nos extras"),
+  din("src/Super.jsx", "estrutural", "selectTimesSuper", 2, "select da lista/CSV do Super, colunas validadas nos extras"),
   din("src/Super.jsx", "estrutural", "filtroNomeMensQ", 1, "fragmento validado nos extras"),
-  din("src/Super.jsx", "estrutural", "filtroNomeQ", 1, "fragmento validado nos extras"),
-  din("src/Super.jsx", "estrutural", "filtroStatusQ", 1, "fragmento validado nos extras"),
-  din("src/Super.jsx", "estrutural", "filtroUfQ", 1, "filtro em embed validado nos extras"),
+  din("src/Super.jsx", "estrutural", "filtroNomeQ", 2, "fragmento validado nos extras"),
+  din("src/Super.jsx", "estrutural", "filtroStatusQ", 2, "fragmento validado nos extras"),
+  din("src/Super.jsx", "estrutural", "filtroUfQ", 2, "filtro em embed validado nos extras"),
   din("src/Super.jsx", "estrutural", "idsDoAdminQ", 1, "fragmento validado nos extras"),
   din("src/Super.jsx", "estrutural", "idsPorTelQ", 1, "fragmento validado nos extras"),
-  din("src/Super.jsx", "estrutural", "ordemCampo", 1, "campos literais validados nos extras"),
-  din("src/Super.jsx", "estrutural", "ordemDir", 1, "asc/desc do alternarOrdem"),
+  din("src/Super.jsx", "estrutural", "ordemCampo", 2, "campos literais validados nos extras"),
+  din("src/Super.jsx", "estrutural", "ordemDir", 2, "asc/desc do alternarOrdem"),
   din("src/admin/cadastros.jsx", "estrutural", "tabela", 1, "excluirCadastro; pares literais validados nos extras"),
   din("src/admin/cadastros.jsx", "estrutural", "idCol", 1, "excluirCadastro; pares literais validados nos extras"),
   din("src/admin/compartilhado.jsx", "estrutural", "coluna", 2, "sincronizarMovimentoUnico; chamador literal validado nos extras"),
@@ -1812,7 +1812,7 @@ export function validarDinamicosResolvidos(schema, fontes) {
   // Super: fragmentos de filtro/embed da lista de times
   const superTexto = porNome.get("src/Super.jsx");
   if (superTexto) {
-    for (const nome of ["filtroNomeQ", "filtroStatusQ", "filtroUfQ", "cidadeEmbed"]) {
+    for (const nome of ["filtroNomeQ", "filtroStatusQ", "filtroUfQ", "cidadeEmbed", "idsFiltroQ"]) {
       const re = new RegExp(String.raw`const ${nome}\s*=[^;]*`, "s");
       const m = re.exec(superTexto);
       if (!m) { erros.push(`dinamico resolvido Super.${nome}: atribuicao sumiu`); continue; }
@@ -1851,10 +1851,27 @@ export function validarDinamicosResolvidos(schema, fontes) {
         validados++;
       }
     }
-    for (const nome of ["filtroNivelQ", "filtroAtivQ"]) {
-      if (!new RegExp(String.raw`const ${nome}\s*=\s*""`).test(superTexto))
-        erros.push(`dinamico resolvido Super.${nome}: deixou de ser "" (revalidar fragmento)`);
-      else validados++;
+    // v1.120: selectTimesSuper (lista + CSV) -- colunas de topo
+    // existem em time; embeds (temporada/usuario_time/observacao)
+    // validados pelo caminho completo nas chamadas literais.
+    const mSel = /const selectTimesSuper\s*=\s*`([^`]*)`/.exec(superTexto);
+    if (!mSel) erros.push("dinamico resolvido Super.selectTimesSuper: atribuicao sumiu");
+    else {
+      let resto = mSel[1];
+      let nivel = 0; let atual = "";
+      const colunas = [];
+      for (const ch of resto) {
+        if (ch === "(") nivel++;
+        if (ch === ")") nivel--;
+        if (ch === "," && nivel === 0) { colunas.push(atual); atual = ""; }
+        else atual += ch;
+      }
+      if (atual) colunas.push(atual);
+      for (const col of colunas) {
+        const nome = col.trim().split("(")[0];
+        if (nome && !col.includes("(")) exigirColuna("time", nome, "Super.selectTimesSuper");
+        else if (nome) validados++;
+      }
     }
     // Super: ordemCampo (inicial + cabecalhos clicaveis)
     const camposOrdem = new Set();

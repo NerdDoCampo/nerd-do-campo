@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo, useId } from 
 import { useModalAcessivel } from "./modalAcessivel";
 import { ModalBase, ToastBase, SpinnerBase, useConfirmBase, useToastBase } from "./modalBase";
 import { montarCsv, planoPaginacao, caminhoPagina, fetchComTimeoutECorpo, criarErroSuper } from "./regras";
-import { urlComParams, aplicarHistorico, abaSuperValida } from "./navegacao";
+import { urlComParams, aplicarHistorico, abaSuperValida, capturarCamposFormulario, restaurarCamposFormulario, salvarRascunhoSessao, lerRascunhoSessao, limparRascunhoSessao } from "./navegacao";
 
 // Formatação regional usada nos painéis do Super.
 const localeNerd = () => {
@@ -309,7 +309,7 @@ function useQuery(fetcher, deps=[], opts={}) {
         if (_seq.current === seq) {
           // geração concluiu com erro: dado da MESMA geração fica,
           // de geração anterior não ressuscita como atual
-          setEstado(prev => ({ chave: load, data: prev.chave === load ? prev.data : null }));
+          setEstado(prev => ({ chave: load, data: (prev.chave === load || opts.manterAnterior) ? prev.data : null }));
           setErroEstado({ chave: load, msg: e.message }); _leiturasFalhadas.add(load); _avisarLeitura();
         }
         return null;
@@ -318,7 +318,11 @@ function useQuery(fetcher, deps=[], opts={}) {
       }
     })();
   }, deps);
-  const data = estado.chave === load ? estado.data : null;
+  // v1.120 (auditoria v1.118 telas M-T1): reload nao desmonta a tela
+  // (loading so sem dado; refreshing com dado). manterAnterior na
+  // busca/filtro mantem a lista e o foco do campo ate a nova chegar.
+  const data = estado.chave === load ? estado.data
+    : (opts.manterAnterior ? estado.data : null);
   const carregando = loading || estado.chave !== load;
   const error = erroEstado.chave === load ? erroEstado.msg : null;
   useEffect(() => { load(); }, [load]);
@@ -328,7 +332,7 @@ function useQuery(fetcher, deps=[], opts={}) {
     const id = setInterval(() => { load(); }, opts.refetchInterval);
     return () => clearInterval(id);
   }, [load, opts.refetchInterval]);
-  return { data, loading: carregando, refreshing: carregando && data !== null, error, reload: load };
+  return { data, loading: carregando && data === null, refreshing: carregando && data !== null, error, reload: load };
 }
 
 function AvisoErroLeitura() {
@@ -576,7 +580,10 @@ function DashboardSuper() {
 
   // busca no servidor: filtra por nome (ilike) e traz só o lote atual
   const filtroNomeQ = buscaTime ? `&nome=ilike.*${encodeURIComponent(buscaTime.replace(/[%_\\]/g, "\\$&"))}*` : "";
-  const filtroNivelQ = ""; // v1.86: nivel mora na tabela privada, filtro no cliente
+  // v1.120 (M-T3): nivel/risco filtram no servidor (RPC super_times_ids
+  // devolve os ids; a lista aplica id_time=in.(...) antes do limit).
+  // Antes era filtro no cliente sobre o lote de 100: time alem do
+  // lote sumia e o CSV parcial parecia total.
   const filtroStatusQ = filtroStatusTime ? `&status=eq.${encodeURIComponent(filtroStatusTime)}` : "";
   // estado fica na cidade-sede: usa embed filter (cidade!inner) quando há UF
   const filtroUfQ = filtroUf ? `&cidade.estado=eq.${filtroUf}` : "";
@@ -587,7 +594,6 @@ function DashboardSuper() {
   const faixaRisco = Number((cfgFaixas||[]).find(c => c.chave === "atividade_dias_risco")?.valor) || 90;
   // filtro de atividade: "risco" = times sem interação há mais que a faixa de risco
   const _dRisco = new Date(Date.now() - faixaRisco*24*60*60*1000).toISOString();
-  const filtroAtivQ = ""; // v1.86: atividade idem
   const [ordemCampo, setOrdemCampo] = useState("nome");
   const [ordemDir, setOrdemDir] = useState("asc");
   function alternarOrdem(campo) {
@@ -595,15 +601,30 @@ function DashboardSuper() {
     else { setOrdemCampo(campo); setOrdemDir("asc"); }
     setLimiteTimes(LOTE_TIMES);
   }
-  const { data: _timesRaw, loading, reload } = useQuery(
-    () => api.get(`time?select=id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,raio_busca_km,destaque,id_subtipo,modo_gol,temporada(id_temporada,nome),usuario_time(user_id,role),time_observacao_super(observacao)${cidadeEmbed}${filtroNomeQ}${filtroNivelQ}${filtroStatusQ}${filtroUfQ}${filtroAtivQ}&order=${ordemCampo}.${ordemDir}&limit=${limiteTimes}`),
-    [buscaTime, limiteTimes, ordemCampo, ordemDir, filtroNivel, filtroStatusTime, filtroUf, filtroAtividade]
+  const filtroServidorAtivo = !!(filtroNivel || filtroAtividade === "risco");
+  const { data: _idsFiltro } = useQuery(
+    () => filtroServidorAtivo
+      ? api.post(`rpc/super_times_ids`, {
+          p_nivel: filtroNivel ? Number(filtroNivel) : null,
+          p_risco_antes: filtroAtividade === "risco" ? _dRisco : null,
+        })
+      : Promise.resolve(null),
+    [filtroNivel, filtroAtividade, faixaRisco],
+    { manterAnterior: true }
+  );
+  const idsFiltroQ = !filtroServidorAtivo ? ""
+    : (_idsFiltro && _idsFiltro.length ? `&id_time=in.(${_idsFiltro.join(",")})` : "&id_time=eq.-1");
+  const selectTimesSuper = `id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,raio_busca_km,destaque,id_subtipo,modo_gol,temporada(id_temporada,nome),usuario_time(user_id,role),time_observacao_super(observacao)`;
+  const { data: _timesRaw, loading, refreshing, reload } = useQuery(
+    () => (filtroServidorAtivo && _idsFiltro === null)
+      ? Promise.resolve([])
+      : api.get(`time?select=${selectTimesSuper}${cidadeEmbed}${filtroNomeQ}${idsFiltroQ}${filtroStatusQ}${filtroUfQ}&order=${ordemCampo}.${ordemDir}&limit=${limiteTimes}`),
+    [buscaTime, limiteTimes, ordemCampo, ordemDir, idsFiltroQ, filtroStatusTime, filtroUf],
+    { manterAnterior: true }
   );
   const { data: _resumoTimes } = useQuery(() => api.post(`rpc/times_super_resumo`, {}), []);
   const _mapaResumo = {}; (_resumoTimes||[]).forEach(r => { _mapaResumo[r.id_time] = r; });
-  const times = (_timesRaw || []).map(t => achatarObservacaoSuper({ ...t, ...(_mapaResumo[t.id_time]||{}) }))
-    .filter(t => !filtroNivel || String(t.nivel_mensalidade ?? "") === String(filtroNivel))
-    .filter(t => filtroAtividade !== "risco" || !t.ultima_atividade || t.ultima_atividade < _dRisco);
+  const times = (_timesRaw || []).map(t => achatarObservacaoSuper({ ...t, ...(_mapaResumo[t.id_time]||{}) }));
   // contagem total de times (query leve, sem trazer os dados) — usa header via select mínimo
   const { data: totalTimesData } = useQuery(() => api.getAll(`time?select=id_time&order=id_time.asc`), []);
   const { data: usuarios } = useQuery(() => api.getAll(`usuario_time?select=id,user_id,id_time,role,criado_em,telefone,deve_trocar_senha,eh_dono&order=criado_em.desc,id.desc`));
@@ -632,11 +653,25 @@ function DashboardSuper() {
 
   const totalTimes    = (totalTimesData||[]).length;
   // a lista já vem filtrada do servidor; saber se pode ter mais (lote cheio)
-  const podeCarregarMais = (times||[]).length >= limiteTimes;
+  const podeCarregarMais = (_timesRaw||[]).length >= limiteTimes;
 
-  // exporta a lista de times atualmente carregada (com os filtros aplicados) em CSV
-  function exportarCSV() {
-    const linhas = (times||[]).map(t => ({
+  // v1.120 (M-T3): CSV busca TODOS os times dos filtros no servidor
+  // (getAll pagina), nao so o lote carregado na tela.
+  const [exportandoCsv, setExportandoCsv] = useState(false);
+  async function exportarCSV() {
+    if (exportandoCsv) return;
+    setExportandoCsv(true);
+    let todos;
+    try {
+      const brutos = await api.getAll(`time?select=${selectTimesSuper}${cidadeEmbed}${filtroNomeQ}${idsFiltroQ}${filtroStatusQ}${filtroUfQ}&order=${ordemCampo}.${ordemDir}`);
+      todos = (brutos || []).map(t => achatarObservacaoSuper({ ...t, ...(_mapaResumo[t.id_time]||{}) }));
+    } catch (e) {
+      show("Erro ao exportar: " + e.message, "error");
+      setExportandoCsv(false);
+      return;
+    }
+    setExportandoCsv(false);
+    const linhas = todos.map(t => ({
       Time: t.nome || "",
       Estado: t.cidade?.estado || "",
       Nivel: t.nivel_mensalidade ?? "",
@@ -655,7 +690,7 @@ function DashboardSuper() {
     a.href = url; a.download = `times-nerd-do-campo-${new Date().toISOString().slice(0,10)}.csv`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    show(`${linhas.length} times exportados.`);
+    show(`${linhas.length} times exportados (todos os filtrados).`);
   }
   const totalUsuarios = (usuarios||[]).length;
   const totalAdmins   = (usuarios||[]).filter(u=>u.role==="admin").length;
@@ -763,18 +798,18 @@ function DashboardSuper() {
                 ✕ Limpar filtros
               </button>
             )}
-            <button onClick={exportarCSV}
+            <button onClick={exportarCSV} disabled={exportandoCsv}
               style={{ marginLeft:"auto", background:C.gold, border:"none", borderRadius:8, color:"#0B1A2E", cursor:"pointer", fontSize:13, padding:"10px 16px", fontFamily:"inherit", fontWeight:800 }}>
-              ⬇ Exportar CSV
+              {exportandoCsv ? "Exportando..." : "⬇ Exportar CSV"}
             </button>
           </div>
           {(filtroTime || filtroUf || filtroNivel || filtroStatusTime) && (
             <div style={{ marginTop:10, fontSize:13, color:C.dim }}>
-              {loading ? "buscando..." : `${(times||[]).length} resultado(s)${podeCarregarMais ? "+" : ""}`}
+              {(loading || refreshing || (filtroServidorAtivo && _idsFiltro === null)) ? "buscando..." : `${(times||[]).length} resultado(s)${podeCarregarMais ? "+" : ""}`}
             </div>
           )}
         </div>
-        <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
+        <div aria-busy={refreshing || undefined} style={{ overflowX:"auto", WebkitOverflowScrolling:"touch", opacity: refreshing ? 0.6 : 1 }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
           <thead><tr style={{ background:C.surf2 }}>
             {[["Time","nome"],["Status","status"],["Nível","nivel_mensalidade"],["Temporadas",null],["Admins",null],["Telefone",null],["Atividade","ultima_atividade"],["Fundação","data_fundacao"],["Observação",null],["Ações",null]].map(([h,campo]) => (
               <th key={h} scope="col" aria-sort={campo && ordemCampo===campo ? (ordemDir==="asc" ? "ascending" : "descending") : undefined}
@@ -892,8 +927,8 @@ function DashboardSuper() {
         </table></div>
         {podeCarregarMais && (
           <div style={{ padding:"16px 24px", textAlign:"center", borderTop:`1px solid ${C.border}` }}>
-            <Btn variant="secondary" onClick={()=>setLimiteTimes(l => l + LOTE_TIMES)} disabled={loading}>
-              {loading ? "Carregando..." : `Carregar mais ${LOTE_TIMES} times`}
+            <Btn variant="secondary" onClick={()=>setLimiteTimes(l => l + LOTE_TIMES)} disabled={loading || refreshing}>
+              {(loading || refreshing) ? "Carregando..." : `Carregar mais ${LOTE_TIMES} times`}
             </Btn>
           </div>
         )}
@@ -1452,7 +1487,7 @@ function GestaoAvaliacoes({ show, onMudou }) {
             <div style={{ fontSize:14, color:C.cream, lineHeight:1.55, marginBottom:12 }}>"{av.texto}"</div>
             <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12, paddingBottom:12, borderBottom:`1px solid ${C.border}` }}>
               {av.publicar_identidade && escudo
-                ? <img src={escudo} alt="" style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }} onError={e=>{e.currentTarget.style.display="none";}}/>
+                ? <img loading="lazy" decoding="async" src={escudo} alt="" style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}` }} onError={e=>{e.currentTarget.style.display="none";}}/>
                 : <div style={{ width:32, height:32, borderRadius:"50%", background:C.surface, border:`2px solid ${C.dim}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.dim }}>?</div>}
               <div style={{ flex:1 }}>
                 <div style={{ fontSize:13, color:C.cream, fontWeight:700 }}>{identidade}</div>
@@ -2691,7 +2726,8 @@ function CrudMensalidadeTimes({ show }) {
 
   const { data: _timesMensRaw } = useQuery(() =>
     api.get(`time?select=id_time,nome,nivel_mensalidade,status,time_observacao_super(observacao)${filtroNomeMensQ}${idsDoAdminQ}${idsPorTelQ}&order=nome.asc&limit=${filtroEspecialAtivo ? 1000 : limiteMens}`),
-    [buscaMens, limiteMens, idsDoAdminQ, idsPorTelQ]
+    [buscaMens, limiteMens, idsDoAdminQ, idsPorTelQ],
+    { manterAnterior: true }
   );
   const times = (_timesMensRaw || []).map(achatarObservacaoSuper);
   const podeCarregarMaisMens = (times||[]).length >= limiteMens;
@@ -3700,16 +3736,40 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.119.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.120.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
+  const emailSessaoRef = useRef(null);
+  useEffect(() => { if (session?.user?.email) emailSessaoRef.current = session.user.email; }, [session]);
   useEffect(() => {
-    const handler = () => { setSessaoExpirou(true); setSession(null); try { aplicarHistorico("replace", urlComParams(window.location.href, { aba: null })); } catch (e) { /* best-effort */ } };
+    const handler = () => {
+      // v1.120 (M-T7): preserva digitado e aba (?aba= fica na URL);
+      // relogin do mesmo e-mail recoloca, outra conta descarta.
+      try {
+        salvarRascunhoSessao({
+          email: emailSessaoRef.current,
+          busca: window.location.search,
+          campos: capturarCamposFormulario(),
+        });
+      } catch (e) { /* best-effort */ }
+      setSessaoExpirou(true); setSession(null);
+    };
     window.addEventListener("ndc-sessao-expirada", handler);
     return () => window.removeEventListener("ndc-sessao-expirada", handler);
   }, []);
 
-  if (!session) return <LoginSuper onLogin={(r) => { setSessaoExpirou(false); setSession(r); }} aviso={sessaoExpirou ? "Sua sessão expirou. Faça login novamente." : ""}/>;
+  if (!session) return <LoginSuper onLogin={(r) => {
+    setSessaoExpirou(false); setSession(r);
+    const rascunho = lerRascunhoSessao();
+    if (rascunho && rascunho.email && r?.user?.email === rascunho.email) {
+      [600, 1500, 3000].forEach((ms, i) => setTimeout(() => {
+        const n = restaurarCamposFormulario(rascunho.campos);
+        if (n > 0 || i === 2) limparRascunhoSessao();
+      }, ms));
+    } else if (rascunho) {
+      limparRascunhoSessao();
+    }
+  }} aviso={sessaoExpirou ? "Sua sessão expirou. Faça login novamente." : ""}/>;
 
   return (
     <div style={{ minHeight:"100dvh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream }}>

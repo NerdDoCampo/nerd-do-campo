@@ -1,0 +1,25 @@
+-- v1.120.0 (auditoria v1.118 telas M-T3): filtro de nivel/risco do
+-- Super no SERVIDOR. Antes o front filtrava no cliente sobre o lote
+-- de 100: time alem do lote sumia, o "carregar mais" sumia junto e o
+-- CSV parcial era anunciado como total. A RPC devolve os id_time que
+-- casam com nivel e/ou risco (tabelas privadas de modulo, so
+-- superadmin le); o front aplica id_time=in.(...) na consulta da
+-- lista ANTES do limit, e o CSV busca todos os filtrados.
+-- Idempotente: create or replace + revoke/grant reafirmados.
+create or replace function public.super_times_ids(
+  p_nivel integer default null,
+  p_risco_antes timestamptz default null)
+returns jsonb language plpgsql stable security definer
+set search_path to 'public' as $$
+begin
+  if not public.is_superadmin() then raise exception 'sem_permissao'; end if;
+  return coalesce((select jsonb_agg(t.id_time order by t.id_time)
+    from public."time" t
+    left join public.time_financeiro_modulo f on f.id_time = t.id_time
+    left join public.time_contato_modulo c on c.id_time = t.id_time
+    where (p_nivel is null or coalesce(f.nivel_mensalidade, 1) = p_nivel)
+      and (p_risco_antes is null or c.ultima_atividade is null
+           or c.ultima_atividade < p_risco_antes)), '[]'::jsonb);
+end $$;
+revoke all on function public.super_times_ids(integer, timestamptz) from public, anon;
+grant execute on function public.super_times_ids(integer, timestamptz) to authenticated, service_role;

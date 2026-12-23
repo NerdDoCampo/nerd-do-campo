@@ -463,7 +463,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
   const { confirmar, dialogo } = useConfirm();
   // idTime recebido por prop (filtrado pelo usuário logado no componente pai)
   const { data: _timeEvento } = useQuery(() => idTime ? api.get(`time?id_time=eq.${idTime}&select=id_time,nome,cidade:id_cidade_sede(nome,estado)&limit=1`) : Promise.resolve([]), [idTime]);
-  const { data: eventos, loading, reload, error: erroEventos } = useQuery(
+  const { data: eventos, loading, refreshing, reload, error: erroEventos } = useQuery(
     () => idTime ? api.getAll(`evento?id_time=eq.${idTime}&select=id_evento,id_time,id_temporada,nome,data_evento,meta,modo,resultado_direto,status,resultado_final,meta_atingida,observacoes,criado_em,link_local,eh_financeiro,controla_venda,valor_unitario,meta_padrao,reaberto_em,reaberto_por,temporada(nome)&order=data_evento.desc,id_evento.desc`) : Promise.resolve([]),
     [idTime]
   );
@@ -672,7 +672,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
       {dialogo}
       {!readOnly && <div><Btn onClick={abrirNovo}>{tr("eventos.novo_btn")}</Btn></div>}
 
-      {(eventos||[]).length === 0 && !loading && (
+      {(eventos||[]).length === 0 && !loading && !refreshing && (
         <EstadoVazio icone="🎉" titulo={tr("eventos.vazio_titulo")}
           texto={tr("eventos.vazio_texto")}
           acaoLabel={!readOnly ? tr("eventos.criar_primeiro") : null} onAcao={!readOnly ? abrirNovo : null}/>

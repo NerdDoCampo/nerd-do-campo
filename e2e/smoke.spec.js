@@ -123,3 +123,63 @@ test("admin: login com credencial errada mostra erro e nao entra", async ({ page
   expect(login.corpo.email).toBe("gestor@time.com");
   semErros();
 });
+
+// v1.120 (auditoria v1.118 cruzamento M2): fluxo AUTENTICADO em
+// navegador real -- login certo abre o painel, modulo lazy
+// (Jogadores) carrega e salvar escreve no servidor com o corpo
+// certo. Antes o E2E so tinha publico/login errado; o coracao
+// logado so era provado em jsdom.
+test("admin logado: painel abre, jogadores (lazy) e salvar jogador escreve", async ({ page }) => {
+  const semErros = coletarErros(page);
+  const time = { id_time: 1, nome: "Time Real FC", escudo_url: null, id_tipo_time: 1,
+    id_cidade_sede: 1, status: "Ativo", publico: true, modo_gol: "detalhado" };
+  const vazio = { corpo: [] };
+  const chamadas = await mockApi(page, {
+    "auth/token": { corpo: { access_token: "token-e2e", refresh_token: "refresh-e2e",
+      user: { id: "u1", email: "gestor@time.com" } } },
+    config_sistema: vazio,
+    avaliacao_publica: vazio,
+    "auth/user": { corpo: { id: "u1", email: "gestor@time.com" } },
+    "rpc/marcar_atividade_time": { corpo: {} },
+    usuario_time: { corpo: [{ id: 5, user_id: "u1", id_time: 1, role: "admin",
+      deve_trocar_senha: false, eh_dono: true, time }] },
+    usuario_permissao: vazio,
+    "rpc/time_admin": { corpo: time },
+    "rpc/temporadas_admin": { corpo: [{ id_temporada: 1, nome: "2026",
+      data_inicio: "2026-01-01", data_fim: "2026-12-31", atual: true }] },
+    "rpc/aniversariantes_time": vazio,
+    tipo_time: vazio,
+    cidade: vazio,
+    campo: vazio,
+    posicao: { corpo: [{ id_posicao: 1, nome: "Goleiro", id_posicao_pai: null, ordem: 1 }] },
+    adversario: vazio,
+    partida: vazio,
+    time_interno: vazio,
+    encontro: vazio,
+    jogador_contato: { corpo: [{ id_jogador: 9 }] },
+    jogador_dados_privados: { corpo: [{ id_jogador: 9 }] },
+    jogador_mensalidade_vigencia: vazio,
+    jogador: ({ metodo }) => metodo === "POST"
+      ? { corpo: [{ id_jogador: 9, nome: "Ana Um", id_time: 1 }] }
+      : { corpo: [] },
+  });
+  await page.addInitScript(() => localStorage.setItem("ndc_tour_visto", "1"));
+  await page.goto("/admin");
+  await page.getByLabel(/E-mail/).fill("gestor@time.com");
+  await page.getByLabel(/Senha/).fill("senha-certa");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  // painel logado: menu lateral com os modulos
+  await expect(page.getByRole("button", { name: /Jogadores/ }).first()).toBeVisible();
+  await page.getByRole("button", { name: /Jogadores/ }).first().click();
+  await expect(page).toHaveURL(/modulo=jogadores/);
+  await page.getByRole("button", { name: "+ Novo Jogador" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByLabel("Nome *", { exact: false }).first().fill("Ana Um");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.getByText("Jogador criado!")).toBeVisible();
+  const escrita = chamadas.find((c) => c.caminho === "jogador" && c.metodo === "POST");
+  expect(escrita).toBeTruthy();
+  expect(escrita.corpo.nome).toBe("Ana Um");
+  expect(escrita.corpo.id_time).toBe(1);
+  semErros();
+});
