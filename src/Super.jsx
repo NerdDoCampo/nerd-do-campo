@@ -327,7 +327,7 @@ function Modal({ title, children, onClose, size="md", bloqueado=false }) {
       <Card className="ndc-modal-card" style={{ width:"100%", maxWidth:larguras[size]||560, maxHeight:"90vh", overflowY:"auto" }}>
         <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline:"none" }}
           onFocusCapture={() => { if (!fotoRef.current) fotoRef.current = lerCampos(); }}
-          onClickCapture={(e) => { if (e.target.closest?.('[role="switch"]') || ["checkbox","radio"].includes(e.target.type)) mexeuRef.current = true; }}
+          onClickCapture={(e) => { if (e.target.closest?.('[role="switch"]') || (e.target.type === "checkbox" || e.target.type === "radio")) mexeuRef.current = true; }}
           onKeyDownCapture={enterSubmete}
           onInputCapture={() => { mexeuRef.current = true; }}
           onChangeCapture={() => { mexeuRef.current = true; }}>
