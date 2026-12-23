@@ -88,3 +88,39 @@ test("v1.100: erro de API retenta ate o timeout, nao pula na 5a", async () => {
     () => {}, { esperaMaxMs: 5000, pollMs: 5 });
   assert.equal(r2, 1);
 });
+
+// v1.113 (M4): timeout no fetch, paginacao dos check-runs e escape
+// TRAVA_DEPLOY=off gritando no log.
+import { TIMEOUT_FETCH_MS } from "./trava-deploy.mjs";
+
+test("v1.113: buscarCheckRuns passa signal de timeout e pagina", async () => {
+  assert.ok(TIMEOUT_FETCH_MS > 0 && TIMEOUT_FETCH_MS <= 30 * 1000);
+  const urls = [];
+  let signal;
+  const paginaCheia = Array.from({ length: 100 },
+    (_, i) => run("outro", "completed", "success", i + 1));
+  const fetchFake = async (url, opts) => {
+    urls.push(url); signal = opts.signal;
+    const lote = /[?&]page=1(&|$)/.test(url) ? paginaCheia : verde;
+    return { ok: true, json: async () => ({ total_count: 102, check_runs: lote }) };
+  };
+  const runs = await buscarCheckRuns("abc", "", fetchFake);
+  assert.equal(runs.length, 102);
+  assert.ok(/[?&]page=1(&|$)/.test(urls[0]) && /[?&]page=2(&|$)/.test(urls[1]));
+  assert.ok(signal instanceof AbortSignal);
+  // pagina curta nao busca a proxima
+  let chamadas = 0;
+  await buscarCheckRuns("abc", "", async () => {
+    chamadas++;
+    return { ok: true, json: async () => ({ total_count: 2, check_runs: verde }) };
+  });
+  assert.equal(chamadas, 1);
+});
+
+test("v1.113: TRAVA_DEPLOY=off constroi mas grita ALERTA", async () => {
+  const linhas = [];
+  const r = await main({ VERCEL_ENV: "production", TRAVA_DEPLOY: "off" },
+                       async () => [], (s) => linhas.push(s));
+  assert.equal(r, 1);
+  assert.ok(linhas.some((l) => l.includes("ALERTA TRAVA DE DEPLOY DESLIGADA")));
+});

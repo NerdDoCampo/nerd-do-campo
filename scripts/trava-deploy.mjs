@@ -31,6 +31,11 @@ export const OBRIGATORIOS = ["testes-e-build", "sql-executado"];
 const REPO = "NerdDoCampo/nerd-do-campo";
 export const ESPERA_MAX_MS = 22 * 60 * 1000;
 export const POLL_MS = 30 * 1000;
+// v1.113 (auditoria v1.112 cruzamento M4): fetch sem timeout podia
+// pendurar o ignoreCommand alem da espera maxima (a checagem de
+// prazo so roda entre tentativas). 15s por chamada, bem abaixo do
+// poll de 30s.
+export const TIMEOUT_FETCH_MS = 15 * 1000;
 
 // checkRuns: [{name, status, conclusion, id}] -> {acao, motivo}
 // acao: "build" | "pular" | "esperar"
@@ -47,15 +52,25 @@ export function decidir(checkRuns, obrigatorios = OBRIGATORIOS) {
   return { acao: "build", motivo: "CI verde" };
 }
 
-export async function buscarCheckRuns(sha, token = process.env.GITHUB_TOKEN_READONLY, fetchImpl = fetch) {
+export async function buscarCheckRuns(sha, token = process.env.GITHUB_TOKEN_READONLY,
+                                      fetchImpl = fetch, timeoutMs = TIMEOUT_FETCH_MS) {
   const headers = { Accept: "application/vnd.github+json", "User-Agent": "nerd-do-campo-trava-deploy" };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetchImpl(
-    `https://api.github.com/repos/${REPO}/commits/${sha}/check-runs?per_page=100`,
-    { headers });
-  if (!res.ok) throw new Error(`GitHub API ${res.status}`);
-  const dados = await res.json();
-  return dados.check_runs || [];
+  // v1.113 (M4): paginacao -- per_page=100 sem page escondia check-run
+  // obrigatorio alem dos 100 primeiros (re-runs acumulam) e a trava
+  // esperava ate o timeout achando que ele nao tinha aparecido.
+  const todos = [];
+  for (let pagina = 1; ; pagina++) {
+    const res = await fetchImpl(
+      `https://api.github.com/repos/${REPO}/commits/${sha}/check-runs?per_page=100&page=${pagina}`,
+      { headers, signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+    const dados = await res.json();
+    const lote = dados.check_runs || [];
+    todos.push(...lote);
+    if (lote.length < 100 || todos.length >= (dados.total_count ?? todos.length))
+      return todos;
+  }
 }
 
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -76,7 +91,17 @@ export async function main(env = process.env, buscar = buscarCheckRuns, log = co
   const pollMs = opts.pollMs ?? POLL_MS;
   if (!env.VERCEL_ENV) { log("trava-deploy: sem VERCEL_ENV, constroi"); return 1; }
   if (env.VERCEL_ENV !== "production") { log("trava-deploy: preview, pula"); return 0; }
-  if (env.TRAVA_DEPLOY === "off") { log("trava-deploy: desligada por TRAVA_DEPLOY=off"); return 1; }
+  if (env.TRAVA_DEPLOY === "off") {
+    // v1.113 (M4): escape do dono continua, mas grita no log do build
+    // (antes era uma linha discreta; desligada e esquecida = CI
+    // vermelho subindo sem ninguem notar).
+    log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    log("!!! ALERTA TRAVA DE DEPLOY DESLIGADA (TRAVA_DEPLOY=off):");
+    log("!!! constroi SEM esperar o CI. Remova a env da Vercel p/");
+    log("!!! religar a trava.");
+    log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    return 1;
+  }
   const sha = env.VERCEL_GIT_COMMIT_SHA;
   if (!sha) { alertaPular(log, "sem VERCEL_GIT_COMMIT_SHA (fail-closed)"); return 0; }
   const inicio = Date.now();

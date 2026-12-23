@@ -2,8 +2,12 @@
 
 > **Fonte de restauração (desde a v1.74):** [`schema-producao.sql.txt`](schema-producao.sql.txt)
 > (fotografia da produção) + [`seed.sql.txt`](seed.sql.txt) + deltas
-> `v*.sql.txt` na ordem da cadeia (a mesma do ensaio
-> `scripts/ensaiar-sql.sh`, executada no CI). O `schema.sql.txt`
+> `v*.sql.txt` na ordem de [`cadeia.json`](cadeia.json) — **fonte
+> única** da cadeia desde a v1.113 (auditoria v1.112, A1: as 3 cópias
+> da lista divergiram e o delta v1.112 nunca foi executado no CI).
+> Contrato (`validar-contrato.mjs`), ensaio (`ensaiar-sql.sh`, que
+> reaplica o último delta da lista) e conferência banco-vivo leem o
+> mesmo arquivo; delta novo entra **só** no `cadeia.json`. O `schema.sql.txt`
 > descrito abaixo é a fotografia histórica do **dev** de 2026-12-16 —
 > referência de comparação, **não** é a fonte para restaurar produção.
 
@@ -364,16 +368,32 @@ e `definir_contato_admin` serializando no lock do destino. Ordem em
 produção: delta v1.108 → deploy Edge `contato-email` → código →
 regerar a base de conteúdo (abaixo). Cadeia: … → v1.105 → **v1.108**.
 
+**Atualização v1.112 (2026-12-23):** delta
+[`v1112-baixos.sql.txt`](v1112-baixos.sql.txt) depois do v1.108 —
+`security_invoker` nas 10 views `*_base` seguras + `VALIDATE` de 7
+constraints (a 8ª, `ck_temporada_datas`, guardada: produção tem 2
+linhas violando). Cadeia: … → v1.108 → **v1.112**.
+
+**Atualização v1.113 (processo):** cadeia vira fonte única
+([`cadeia.json`](cadeia.json), acima); o ensaio do CI executa e
+reaplica o último delta derivado da lista (v1.112 incluso, com
+asserts de `security_invoker`/`convalidated`), reaplica o seed e os
+pisos de contagem subiram p/ perto do real (tabelas/views/funções/
+policies/triggers/buckets/seed/sequences). O seed ganhou `setval`
+das sequences dos ids explícitos (`tipo_time`/`posicao`/`jogador`):
+restaurar do zero não colide mais nos primeiros inserts. Cidade
+(IBGE) segue fora do seed — importar antes do uso real.
+
 Processo ao redor do banco (v1.100):
-- **Backup semanal criptografado** (`scripts/backup_semanal.py`, cópia
+- **Backup diário criptografado** (nome do script segue `backup_semanal.py` por histórico; processo diário desde a v1.111) (`scripts/backup_semanal.py`, cópia
   idêntica à que o cron roda em `~/workspace/nerd-do-campo/`):
   exportação atômica numa instrução SQL só (snapshot único), arquivo
   `.json.gz.cms` (AES-256 + chave pública RSA), manifesto externo
-  assinado, permissões 700/600, retenção de 8 podada só depois de
+  assinado, permissões 700/600, retenção de 14 podada só depois de
   ensaio verde, ensaio no dev com contagem/hash/FK órfã/sequences e
   schema sempre apagado. **v1.107:** o modo `tudo` também envia a
   cópia criptografada+manifesto+assinatura para a caixa do sistema
-  (nerddocampo10@gmail.com, assunto `[BACKUP-NERD]`, retenção de 8 na
+  (nerddocampo10@gmail.com, assunto `[BACKUP-NERD]`, retenção de 14 na
   caixa) e ensaia a restauração baixando essa cópia externa antes de
   podar qualquer retenção. A chave privada nunca vai nesse e-mail:
   **a cópia dela já está com o dono, fora da máquina e separada da
@@ -386,7 +406,7 @@ Processo ao redor do banco (v1.100):
 - **Banco vivo × cadeia**: `python3 scripts/conferir-banco-vivo.py`
   (somente leitura, máquina do dono com o conector Supabase) compara
   dev × produção × cadeia e sai com código 2 se houver divergência.
-  Roda junto do cron semanal do backup; **não bloqueia deploy**.
+  Roda em cron semanal na máquina do dono; **não bloqueia deploy**.
   **v1.107:** compara também o conteúdo (hash normalizado de funções,
   views, policies e triggers) dev × produção e vivo ×
   `conteudo-conhecido.json` (base versionada). Legado conhecido fica
@@ -414,11 +434,16 @@ Processo ao redor do banco (v1.100):
   workflow `.github/workflows/e2e-dev.yml` agendado semanal + manual
   (v1.111), com secrets só do
   dev (`E2E_*`) ou local; o script recusa o ref de produção. No CI
-  de push rodam só os testes de lógica dele, sem rede.
+  de push rodam só os testes de lógica dele, sem rede. Desde a
+  v1.113 SKIP de cenário obrigatório **falha** a rodada (exit 1):
+  demo fora do ar não deixa mais o workflow verde sem prova.
 - **Deploy que pula não é mais silencioso**: trava com poll de 30s,
   espera de 22min, token opcional `GITHUB_TOKEN_READONLY` nas envs da
   Vercel e ALERTA destacado no log; workflow `conferir-deploy.yml`
   confere pós-CI se o domínio serve a versão do commit e falha
-  (e-mail do GitHub) se não servir em ~25min. Atenção: workflow de
+  (e-mail do GitHub) se não servir em ~25min. Desde a v1.113 o vigia
+  (`scripts/conferir-deploy.mjs`) baixa **todos** os chunks do
+  asset-manifest e chama a API pública do Supabase do ambiente com a
+  anon extraída do bundle (ou secret de leitura por ambiente). Atenção: workflow de
   `workflow_run` só passa a rodar depois que o arquivo estiver na
   branch padrão (`main`).

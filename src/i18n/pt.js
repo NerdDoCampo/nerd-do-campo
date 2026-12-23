@@ -2039,6 +2039,7 @@ export default {
     "contato.email_desc": "A mensagem é enviada pelo sistema para o e-mail do admin deste time. O endereço dele não é exposto para você; se ele responder, a resposta vai direto para o seu e-mail.",
     "contato.email_mensagem": "Sua mensagem",
     "contato.email_enviar": "Enviar mensagem",
+    "contato.descartar_mensagem": "Você alterou a mensagem. Fechar agora descarta o que foi digitado e nada é enviado.",
     "contato.email_enviado": "Mensagem enviada! Se o admin responder, a resposta chega no seu e-mail.",
     "contato.erro_mensagem": "Escreva uma mensagem entre 10 e 1.000 caracteres.",
     "contato.precisa_login_email": "Entre como admin do seu time para enviar e-mail para este admin.",
@@ -2251,6 +2252,9 @@ export default {
     "craque.voce": " (você)",
     "craque.registrando": "Registrando...",
     "craque.confirmar_voto": "🏆 Confirmar meu voto",
+    "craque.nao_sou_eu": "Não sou eu — trocar",
+    "craque.identificado_como": "Você se identificou como {nome}. Tocou no nome errado? Troque antes de confirmar o voto.",
+    "craque.seu_voto": "seu voto",
     // ── CADASTROS (fim)
     "encontro.import_placar_invalido": "Placar/ordem inválido: use números inteiros, sem negativo.",
     "encontro.import_id_outro_encontro": "Este id é de jogo de outro encontro; exporte deste encontro ou apague o id.",

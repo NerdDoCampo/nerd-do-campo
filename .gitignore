@@ -2,3 +2,15 @@ node_modules/
 build/
 coverage/
 *.xlsx
+# v1.113 (auditoria v1.112 cruzamento B5): defensivo -- um `git add .`
+# distraido nao pode versionar segredo/chave/backup local.
+.env
+.env.*
+!.env.example
+.backup-chaves/
+*.pem
+*.key
+*.p12
+__pycache__/
+*.pyc
+.DS_Store

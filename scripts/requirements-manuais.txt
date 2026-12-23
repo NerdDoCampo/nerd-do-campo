@@ -1,0 +1,8 @@
+# Gerador de manuais (docs/manuais/gerar_manuais.py): pins EXATOS
+# (v1.113, auditoria v1.112 cruzamento B3). Sem pin, PDF regenerado em
+# outra maquina diverge byte a byte e quebra o manifest de hashes sem
+# mudanca de conteudo. Uso: pip install -r scripts/requirements-manuais.txt
+# Ao atualizar: regenerar os manuais na mesma versao e conferir o
+# manifest (scripts/validar-manuais.mjs) antes de commitar.
+fpdf2==2.8.2
+Pillow==11.0.0

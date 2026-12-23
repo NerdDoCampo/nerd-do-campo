@@ -8,9 +8,14 @@ name: Conferir deploy
 #
 # v1.111 (auditoria v1.110 cruzamento M1/M2): versao no sw.js nao
 # prova app de pe (a quebra da v1.88 foi env do Supabase ausente com
-# shell servindo). Agora confere tambem a pagina (HTML com raiz do
-# app) e um arquivo do pacote (bundle principal do asset-manifest
-# baixando e referenciando o projeto Supabase do ambiente). E nao
+# shell servindo). Confere tambem a pagina e o bundle principal.
+# v1.113 (auditoria v1.112 cruzamento M4 parcial): logica saiu do bash
+# p/ scripts/conferir-deploy.mjs (testada sem rede em
+# scripts/conferir-deploy.test.mjs, no CI de push): baixa TODOS os
+# chunks .js/.css do asset-manifest, extrai a anon key do bundle (ou
+# secret de leitura opcional) e chama a API publica do Supabase do
+# ambiente (tipo_time) exigindo 200 com dado -- chunk lazy 404, chave
+# errada e projeto pausado nao passam mais. E nao
 # alarma versao superada: se o dominio ja serve versao MAIOR (release
 # seguinte pousou), passa; concurrency cancela a rodada antiga da
 # mesma branch quando uma nova comeca.
@@ -45,48 +50,9 @@ jobs:
       - name: Dominio serve a versao do commit, com app de pe?
         env:
           BRANCH: ${{ github.event.workflow_run.head_branch }}
-        run: |
-          V=$(node -p "require('./package.json').version")
-          if [ "$BRANCH" = "main" ]; then
-            DOMINIO="https://www.nerddocampo.com.br"
-            REF_SUPABASE="nxztffulmvohduvudbhg"
-          else
-            DOMINIO="https://nerd-do-campo-dev.vercel.app"
-            REF_SUPABASE="rvkzzmguvooeqjossjzb"
-          fi
-          echo "branch=$BRANCH dominio=$DOMINIO versao_esperada=$V"
-          # servida >= esperada? (sort -V: a maior fica por ultimo)
-          maior_ou_igual() {
-            [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" = "$1" ]
-          }
-          app_de_pe() {
-            HTML=$(curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$DOMINIO/?confere=$GITHUB_RUN_ID" || true)
-            echo "$HTML" | grep -q 'id="root"' || { echo "pagina sem raiz do app"; return 1; }
-            MANIFEST=$(curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$DOMINIO/asset-manifest.json?confere=$GITHUB_RUN_ID" || true)
-            MAIN_JS=$(printf '%s' "$MANIFEST" | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{console.log(JSON.parse(d).files['main.js']||'')}catch(e){console.log('')}})")
-            [ -n "$MAIN_JS" ] || { echo "asset-manifest sem main.js"; return 1; }
-            BUNDLE=$(curl -fsSL --max-time 30 "$DOMINIO$MAIN_JS" || true)
-            [ -n "$BUNDLE" ] || { echo "bundle principal nao baixou ($MAIN_JS)"; return 1; }
-            echo "$BUNDLE" | grep -q "$REF_SUPABASE" || { echo "bundle sem o projeto Supabase do ambiente (env ausente/errada?)"; return 1; }
-            return 0
-          }
-          for i in $(seq 1 25); do
-            SW=$(curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$DOMINIO/sw.js?confere=$GITHUB_RUN_ID-$i" || true)
-            SERVIDA=$(printf '%s' "$SW" | grep -oE "nerd-do-campo-[0-9]+\.[0-9]+\.[0-9]+" | head -n 1 | sed 's/nerd-do-campo-//')
-            if [ -n "$SERVIDA" ] && maior_ou_igual "$SERVIDA" "$V"; then
-              if app_de_pe; then
-                if [ "$SERVIDA" = "$V" ]; then
-                  echo "OK: $DOMINIO serve v$V com app de pe (tentativa $i)"
-                else
-                  echo "OK: $DOMINIO ja serve v$SERVIDA, mais nova que a v$V deste commit (superada, sem alarme)"
-                fi
-                exit 0
-              fi
-              echo "tentativa $i/25: versao v$SERVIDA no ar mas app nao provado de pe; esperando 60s"
-            else
-              echo "tentativa $i/25: servindo '${SERVIDA:-nada}', esperado v$V; esperando 60s"
-            fi
-            [ "$i" -lt 25 ] && sleep 60
-          done
-          echo "::error::Deploy nao pousou ou app nao esta de pe: $DOMINIO nao serve v$V (ou mais nova) com pagina+bundle+Supabase do ambiente apos ~25min do CI verde (branch $BRANCH). Pode ser trava pulando (rate limit/timeout), cota da Vercel, fila ou env faltando. Confira o log do build na Vercel e faca redeploy manual se o CI estiver verde."
-          exit 1
+          # Opcional (v1.113): secret de LEITURA com a anon do ambiente,
+          # se o dono preferir nao depender da extracao do bundle.
+          # Sem o secret, o vigia extrai a anon do bundle servido.
+          SUPABASE_ANON_KEY_LEITURA_MAIN: ${{ secrets.SUPABASE_ANON_KEY_LEITURA_MAIN }}
+          SUPABASE_ANON_KEY_LEITURA_DEV: ${{ secrets.SUPABASE_ANON_KEY_LEITURA_DEV }}
+        run: node scripts/conferir-deploy.mjs

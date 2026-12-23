@@ -29,20 +29,14 @@ jobs:
           cache: npm
       - name: Instalar dependências travadas pelo lockfile
         run: npm ci
-      - name: Manuais na mesma versão do package.json
-        run: |
-          V=$(node -p "require('./package.json').version")
-          for f in docs/manuais/manual-usuario.html docs/manuais/manual-usuario-en.html docs/manuais/manual-usuario-es.html docs/manuais/manual-super.html; do
-            grep -q "v$V" "$f" || { echo "$f fora da versao $V"; exit 1; }
-          done
-      - name: CACHE_NAME do service worker na mesma versao (v1.100 B7)
-        run: |
-          V=$(node -p "require('./package.json').version")
-          grep -q "nerd-do-campo-$V" public/sw.js || { echo "public/sw.js CACHE_NAME fora da versao $V (usuario preso em shell velho)"; exit 1; }
+      - name: Versao ancorada (fallbacks src, CACHE_NAME, title dos manuais)
+        # v1.113 (B2+B3): substitui os greps substring de manuais/sw.js;
+        # fallback hardcoded esquecido ou title velho quebra aqui.
+        run: node scripts/validar-versao.mjs
       - name: Contrato tela x banco (colunas/embeds/args vs schema ordenado)
         run: node scripts/validar-contrato.mjs
-      - name: Testes do validador de contrato (rename coluna/arg quebra)
-        run: node --test scripts/validar-contrato.test.mjs scripts/trava-deploy.test.mjs scripts/validar-manuais.test.mjs scripts/validar-pins.test.mjs
+      - name: Testes dos scripts de processo (contrato, cadeia, vigia, trava, manuais, pins, versao)
+        run: node --test scripts/validar-contrato.test.mjs scripts/cadeia-banco.test.mjs scripts/conferir-deploy.test.mjs scripts/trava-deploy.test.mjs scripts/validar-manuais.test.mjs scripts/validar-pins.test.mjs scripts/validar-versao.test.mjs
       - name: Testes da conferencia banco vivo por conteudo (legado nao alarma, mudanca alarma)
         run: python3 scripts/conferir-banco-vivo.test.py
       - name: Testes de logica do E2E RLS (sem rede; E2E real e semanal+manual no dev)
@@ -93,7 +87,7 @@ jobs:
       - name: Testes automatizados com cobertura minima
         # v1.90 trava de cobertura (threshold no package.json, abaixo
         # do medido): regressao de cobertura quebra o CI.
-        run: CI=true npm test -- --watchAll=false --coverage --collectCoverageFrom='src/**/*.{js,jsx}' --coverageReporters=text-summary --coverageReporters=json-summary
+        run: CI=true npm test -- --watchAll=false --coverage --collectCoverageFrom='src/**/*.{js,jsx}' --coverageReporters=text-summary --coverageReporters=json-summary --coverageReporters=json
       - name: Build de produção (warning vira erro)
         run: CI=true npm run build
       # v1.112 (B4): cobertura e audit high sobem como artefato (14 dias)
@@ -105,6 +99,7 @@ jobs:
           name: ci-${{ github.run_id }}
           path: |
             coverage/coverage-summary.json
+            coverage/coverage-final.json
             /tmp/audit.txt
           if-no-files-found: ignore
           retention-days: 14
@@ -112,6 +107,8 @@ jobs:
   sql-executado:
     # v1.89: cadeia de restauracao EXECUTADA (snapshot+seed+deltas) num
     # Postgres efemero com stubs do Supabase, nao so parse.
+    # v1.113 (A1): a cadeia vem de docs/banco/cadeia.json (fonte unica
+    # do contrato/ensaio/conferencia); o ultimo delta e reaplicado.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:

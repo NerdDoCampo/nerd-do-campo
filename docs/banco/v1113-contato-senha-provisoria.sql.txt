@@ -1,0 +1,206 @@
+-- v1.113 contato entre admins x senha provisoria/demo (auditoria
+-- v1.112 frente banco, M1). Idempotente. Ordem: depois de
+-- v1112-baixos. NAO aplicado ainda: promover dev -> teste negativo
+-- -> producao so com o sim do dono (ver ordem no fim).
+--
+-- Problema: eh_admin_de_algum_time() so exigia role='admin'.
+-- contato_admin_time (zap, unico chamador da funcao -- conferido em
+-- src/, supabase/functions/ e docs/banco/: nenhum outro uso) nao
+-- chamava senha_provisoria_pendente() nem eh_conta_demo(); demo so
+-- era barrada por ser viewer. Admin criado pelo super que ainda nao
+-- trocou a senha provisoria revelava telefone de outro time.
+-- registrar_contato_email (e-mail) NAO usa eh_admin_de_algum_time:
+-- roda como service_role (auth.uid()/jwt do chamador nao existem),
+-- barra demo pelo e-mail, mas ignorava a senha provisoria -- por
+-- isso ela e recriada abaixo (corpo identico ao da v1.108, unica
+-- mudanca marcada v1.113) com a checagem por p_user_id.
+-- pode_modulo/storage ja barravam os dois; aqui fecha a funcao que
+-- revela PII. Superadmin segue fora da trava de senha provisoria,
+-- como em senha_provisoria_pendente(). Quem ja enviou e tenta de
+-- novo com a mesma chave DEPOIS de virar senha provisoria recebe
+-- sem_permissao em vez de ja_enviado: nao reenvia nem cobra teto.
+--
+-- Ordem de promocao: (1) aplicar no DEV; (2) teste negativo no dev
+-- (admin com deve_trocar_senha=true: contato_admin_time e
+-- registrar_contato_email -> sem_permissao 42501, sem linha nova em
+-- contato_admin_log; demo admin idem no zap; admin normal segue
+-- revelando/enviando; superadmin com marca segue passando);
+-- (3) rodar de novo no dev (idempotencia); (4) com o sim do dono,
+-- aplicar em PRODUCAO e repetir o negativo com conta de teste;
+-- (5) regerar docs/banco/conteudo-conhecido.json no fluxo da
+-- versao (a conferencia do banco vivo hasheia a definicao).
+
+begin;
+
+-- ============ zap: eh_admin_de_algum_time exige nao-demo e sem
+-- senha provisoria (v1.113) ============
+create or replace function public.eh_admin_de_algum_time()
+returns boolean language sql stable security definer set search_path to 'public' as $$
+  select exists (
+    select 1 from public.usuario_time
+    where user_id = auth.uid() and role = 'admin' and id_time is not null
+  )
+  and not public.eh_conta_demo()
+  and not public.senha_provisoria_pendente();
+$$;
+revoke all on function public.eh_admin_de_algum_time() from public, anon;
+grant execute on function public.eh_admin_de_algum_time() to authenticated, service_role;
+
+-- ============ e-mail: registrar_contato_email barra senha
+-- provisoria por p_user_id (v1.113; resto = v1.108) ============
+create or replace function public.registrar_contato_email(
+  p_user_id uuid, p_id_time integer, p_idempotencia text default null)
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_email_destino text;
+  v_nome_destino text;
+  v_email_chamador text;
+  v_nome_chamador text;
+  v_dia integer;
+  v_dia_destino integer;
+  v_recebidos integer;
+  v_log record;
+  v_id_log bigint;
+begin
+  if p_user_id is null or p_id_time is null then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+
+  select u.email into v_email_chamador
+  from auth.users u where u.id = p_user_id;
+  if v_email_chamador is null
+     or lower(v_email_chamador) = 'vemtestar@nerddocampo.com.br'
+     -- v1.113 (M1): senha provisoria barra tambem no e-mail. Aqui
+     -- auth.uid() e nulo (service_role), entao a checagem e por
+     -- p_user_id, espelhando senha_provisoria_pendente(): marca em
+     -- algum vinculo, superadmin fora (como na funcao original).
+     or (exists (select 1 from public.usuario_time
+                 where user_id = p_user_id
+                   and deve_trocar_senha is true)
+         and not exists (select 1 from public.usuario_time
+                         where user_id = p_user_id
+                           and role = 'superadmin'))
+     or not exists (select 1 from public.usuario_time
+                    where user_id = p_user_id and role = 'admin'
+                      and id_time is not null) then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.usuario_time
+             where user_id = p_user_id and id_time = p_id_time) then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  -- Travas antes de ler o destino e de contar (B7 + M1): chamador
+  -- primeiro, destino depois -- ordem fixa nos dois canais, sem
+  -- deadlock. A do destino serializa o teto global de recebidos.
+  perform pg_advisory_xact_lock(hashtext('contato:' || p_user_id::text));
+  perform pg_advisory_xact_lock(hashtext('contato-destino:' || p_id_time::text));
+
+  -- v1.108 (M4): pendente orfao expira. Edge morta apos registrar (ou
+  -- finalizar falhando) nao trava a chave nem segura o teto por 24h:
+  -- pendente com mais de 15 min vira 'falhou' (estorna) e a mesma
+  -- chave reativa abaixo. Limitado a chamador/destino desta chamada.
+  update public.contato_admin_log
+     set estado = 'falhou'
+   where estado = 'pendente'
+     and criado_em < now() - interval '15 minutes'
+     and (user_id = p_user_id or id_time_destino = p_id_time);
+
+  -- Idempotencia: mesma chave do mesmo chamador nao duplica. Ja
+  -- enviado = sucesso sem reenviar; pendente recente = outra
+  -- tentativa em curso (a Edge devolve envio_falhou e o front tenta
+  -- de novo com a mesma chave); falhou = reativa o mesmo registro.
+  if p_idempotencia is not null and length(trim(p_idempotencia)) > 0 then
+    select id, estado, id_time_destino, criado_em into v_log
+    from public.contato_admin_log
+    where user_id = p_user_id and idempotencia = p_idempotencia
+    limit 1;
+    if found then
+      if v_log.id_time_destino <> p_id_time then
+        raise exception 'contato_indisponivel' using errcode = 'P0002';
+      end if;
+      if v_log.estado = 'enviado' then
+        return json_build_object('ok', true, 'canal', 'email',
+          'ja_enviado', true, 'id_log', v_log.id);
+      end if;
+      if v_log.estado = 'pendente'
+         and v_log.criado_em > now() - interval '15 minutes' then
+        raise exception 'envio_em_curso' using errcode = 'P0001';
+      end if;
+      -- falhou (ou pendente expirado pelo reaper acima): segue o
+      -- fluxo e reativa abaixo (sem cobrar de novo o estornado).
+    end if;
+  end if;
+
+  select u.email, t.nome into v_email_destino, v_nome_destino
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  join auth.users u on u.id = ut.user_id
+  where ut.id_time = p_id_time
+    and ut.role = 'admin'
+    and ut.aceita_contato is true
+    and ut.canal_contato = 'email'
+    and u.email is not null
+    and length(trim(u.email)) > 0
+    and t.publico is true
+    and coalesce(t.interno, false) is false
+    and t.status is distinct from 'Inativo'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+  if v_email_destino is null then
+    raise exception 'contato_indisponivel' using errcode = 'P0002';
+  end if;
+
+  select t.nome into v_nome_chamador
+  from public.usuario_time ut
+  join public."time" t on t.id_time = ut.id_time
+  where ut.user_id = p_user_id and ut.role = 'admin'
+  order by ut.eh_dono desc, ut.id asc
+  limit 1;
+
+  -- Tetos (pendente conta: segura a vaga ate confirmar/estornar;
+  -- falhou nao conta). Chamador 10/24h e 3/24h/destino somando os
+  -- canais; destino 10 e-mails recebidos/24h somando chamadores.
+  select count(*) into v_dia from public.contato_admin_log
+   where user_id = p_user_id and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  select count(*) into v_dia_destino from public.contato_admin_log
+   where user_id = p_user_id and id_time_destino = p_id_time
+     and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  select count(*) into v_recebidos from public.contato_admin_log
+   where id_time_destino = p_id_time and canal = 'email'
+     and estado <> 'falhou'
+     and criado_em > now() - interval '24 hours';
+  if v_dia >= 10 or v_dia_destino >= 3 or v_recebidos >= 10 then
+    raise exception 'limite_contato' using errcode = 'P0001';
+  end if;
+
+  if v_log.id is not null then
+    update public.contato_admin_log
+       set estado = 'pendente', criado_em = now()
+     where id = v_log.id
+    returning id into v_id_log;
+  else
+    insert into public.contato_admin_log
+      (user_id, id_time_destino, canal, estado, idempotencia)
+    values (p_user_id, p_id_time, 'email', 'pendente',
+            nullif(trim(coalesce(p_idempotencia, '')), ''))
+    returning id into v_id_log;
+  end if;
+  delete from public.contato_admin_log
+   where user_id = p_user_id and criado_em < now() - interval '90 days';
+
+  return json_build_object('ok', true, 'canal', 'email',
+    'id_log', v_id_log,
+    'email_destino', v_email_destino,
+    'nome_time_destino', v_nome_destino,
+    'email_chamador', v_email_chamador,
+    'nome_time_chamador', v_nome_chamador);
+end $$;
+revoke all on function public.registrar_contato_email(uuid, integer, text)
+  from public, anon, authenticated;
+grant execute on function public.registrar_contato_email(uuid, integer, text)
+  to service_role;
+
+commit;
