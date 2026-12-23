@@ -374,6 +374,18 @@ regerar a base de conteúdo (abaixo). Cadeia: … → v1.105 → **v1.108**.
 constraints (a 8ª, `ck_temporada_datas`, guardada: produção tem 2
 linhas violando). Cadeia: … → v1.108 → **v1.112**.
 
+**Atualização v1.118 (2026-12-23):** delta
+[`v1118-token-hash.sql.txt`](v1118-token-hash.sql.txt) depois do
+v1.112 — `link_confirmacao`/`link_craque` guardam só `token_hash`
+(sha256 hex); a migração hasheia os tokens vivos (link já
+compartilhado segue valendo) e as 5 RPCs comparam o hash do token
+recebido. Defaults futuros (M3): revogar os de `supabase_admin`
+responde 42501 (gerenciado); compensação em
+`docs/operacao-pendencias-dono.md` + invariantes na conferência e
+trava de RLS no contrato. Ordem em produção: SQL e front na mesma
+janela (front velho grava a coluna `token` que some) → regerar a
+base de conteúdo. Cadeia: … → v1.112 → **v1.118**.
+
 **Atualização v1.113 (processo):** cadeia vira fonte única
 ([`cadeia.json`](cadeia.json), acima); o ensaio do CI executa e
 reaplica o último delta derivado da lista (v1.112 incluso, com

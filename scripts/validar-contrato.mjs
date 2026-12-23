@@ -1982,6 +1982,29 @@ function lerFontes(dir, base = dir) {
   });
 }
 
+// v1.118 (auditoria v1.115 banco M3): default do supabase_admin
+// concede tudo a anon/authenticated p/ objeto futuro e nao da p/
+// revogar (42501). Delta que cria tabela public tem de ligar RLS
+// no MESMO arquivo -- tabela nova nunca nasce aberta esperando o
+// proximo delta. Snapshot (1o arquivo da cadeia) fica fora: ele
+// reproduz o estado fotografado, com RLS no proprio arquivo.
+export function conferirRlsDeltas(arquivos) {
+  const erros = [];
+  for (const { nome, texto } of arquivos) {
+    const limpo = limparSql(texto).toLowerCase();
+    for (const m of limpo.matchAll(
+      /create table (?:if not exists )?(?:public\.)?"?([a-z_][a-z0-9_]*)"?\s*\(/g)) {
+      const tabela = m[1];
+      const reRls = new RegExp(
+        `alter table (?:if exists )?(?:public\\.)?"?${tabela}"?\\s+enable row level security`);
+      if (!reRls.test(limpo))
+        erros.push(`${nome}: create table ${tabela} sem enable row ` +
+          `level security no mesmo delta (v1.118 M3)`);
+    }
+  }
+  return erros;
+}
+
 export function validarRepo(raiz = ".") {
   const erros = [];
   const dirBanco = join(raiz, "docs/banco");
@@ -2001,6 +2024,7 @@ export function validarRepo(raiz = ".") {
     .map((nome) => ({ nome, texto: readFileSync(join(dirBanco, nome), "utf8") }));
   const schema = montarSchema(arquivos);
   erros.push(...schema.erros);
+  erros.push(...conferirRlsDeltas(arquivos.slice(1)));
   const dirEdgeNomes = join(raiz, "supabase/functions");
   schema.edgeFunctions = new Set(existsSync(dirEdgeNomes)
     ? readdirSync(dirEdgeNomes).filter((n) =>

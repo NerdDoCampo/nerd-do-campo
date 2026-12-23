@@ -14,3 +14,28 @@ if (typeof window !== "undefined" && !window.scrollTo?.__ndcMock) {
   window.scrollTo = mock;
   if (typeof Element !== "undefined") Element.prototype.scrollIntoView = Element.prototype.scrollIntoView || mock;
 }
+
+// v1.118: hashTokenLink usa crypto.subtle (jsdom nao traz). Digest
+// do webcrypto do Node resolve em threadpool (macrotask tardia que
+// vazava p/ o teste seguinte); aqui resolve em microtask com o
+// mesmo sha256 via createHash. Producao usa o WebCrypto real.
+{
+  const nodeCrypto = require("crypto");
+  const base = global.crypto?.getRandomValues
+    ? global.crypto : nodeCrypto.webcrypto;
+  Object.defineProperty(global, "crypto", {
+    configurable: true,
+    value: {
+      getRandomValues: base.getRandomValues?.bind(base),
+      randomUUID: base.randomUUID?.bind(base),
+      subtle: {
+        digest: async (_alg, data) => {
+          const buf = nodeCrypto.createHash("sha256")
+            .update(Buffer.from(data)).digest();
+          return buf.buffer.slice(buf.byteOffset,
+            buf.byteOffset + buf.byteLength);
+        },
+      },
+    },
+  });
+}

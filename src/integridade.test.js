@@ -260,10 +260,21 @@ describe("fechamento fino (v1.86.1)", () => {
     expect(sql).toContain("jogador_forca_modulo");
     expect(sql).toContain("voto_craque_votado_fkey");
   });
+  test("v1.118: delta guarda so hash e front nao grava token em claro", () => {
+    const sql = ler("docs/banco/v1118-token-hash.sql.txt");
+    expect(sql).toContain("drop column if exists token");
+    expect(sql).toContain("set token_hash = encode(sha256(convert_to(token, ''UTF8'')), ''hex'')");
+    expect(sql).toContain("ck_link_conf_token_hash");
+    expect(sql).toContain("ck_link_craque_token_hash");
+    const jogos = ler("src/admin/jogos.jsx");
+    expect(jogos).not.toMatch(/[{,]\s*token\s*:/);
+    expect(jogos).not.toContain("select=token");
+    expect(jogos).not.toContain("token,expira_em");
+  });
   test("timeout publico e renovacao do link craque", () => {
     expect(ler("src/regras.js")).toContain("export async function fetchComTimeout");
     expect(ler("src/Craque.jsx")).toContain("fetchComTimeout");
-    expect(ler("src/admin/jogos.jsx")).toContain("link vencido renova a validade");
+    expect(ler("src/admin/jogos.jsx")).toContain("copiar rotaciona (30 dias de validade)");
   });
 });
 

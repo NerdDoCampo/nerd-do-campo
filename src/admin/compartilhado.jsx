@@ -7,7 +7,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.117.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.118.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -189,6 +189,15 @@ export function escritaBloqueadaDemo(path, metodo){
 }
 
 // Token de link: só fonte criptográfica (nunca Math.random).
+// v1.118: o banco guarda só o hash sha256 (token_hash); o token em
+// claro existe só no link compartilhado e na tela ao criar/rotacionar.
+export async function hashTokenLink(token) {
+  const c = typeof crypto !== "undefined" ? crypto : null;
+  if (!c?.subtle?.digest) throw new Error("hash indisponível neste navegador");
+  const bytes = Uint8Array.from(String(token || ""), ch => ch.charCodeAt(0) & 0xff);
+  const buf = await c.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
 export function gerarTokenSeguro() {
   const c = typeof crypto !== "undefined" ? crypto : null;
   if (c?.randomUUID) return c.randomUUID().replace(/-/g, "");

@@ -205,13 +205,12 @@ function handlerFicha(dados = {}, extra) {
     }
     if (u.includes("gol?")) return d.gols;
     if (u.includes("link_craque?")) {
-      if (u.includes("select=id_link,token,expira_em")) return d.existentesCraque;
+      if (u.includes("select=id_link,expira_em")) return d.existentesCraque?.length ? d.existentesCraque : (d.tokenCraque ? [{ id_link: 7, expira_em: dia(30) }] : []);
       if (u.includes("select=id_link&")) return d.todosCraque;
-      return d.tokenCraque ? [{ token: d.tokenCraque }] : [];
+      return [];
     }
     if (u.includes("link_confirmacao?")) {
       if (u.includes("select=id_link&")) return d.linksTrazer;
-      if (u.includes("select=token&")) return d.links.length ? [{ token: d.links[0].token }] : [];
       return d.links;
     }
     if (u.includes("confirmacao_presenca?")) {
@@ -1458,7 +1457,7 @@ describe("FichaPartida times disponíveis (v1.94)", () => {
 
 // ══ Links de confirmação ═════════════════════════════════════════
 describe("LinkConfirmacao (v1.94)", () => {
-  const LINK = { id_link: 5, token: "token-vigente-123", tipo: "partida", id_ref: 9, id_time: 1, expira_em: dia(30), criado_em: dia(-1) };
+  const LINK = { id_link: 5, tipo: "partida", id_ref: 9, id_time: 1, expira_em: dia(30), criado_em: dia(-1) };
   const CONFS = [
     { id_confirmacao: 1, id_link: 5, id_jogador: 1, nome_convidado: null, status: "talvez", observacao: null },
     { id_confirmacao: 2, id_link: 5, id_jogador: 1, nome_convidado: null, status: "vou", observacao: null },
@@ -1466,37 +1465,41 @@ describe("LinkConfirmacao (v1.94)", () => {
     { id_confirmacao: 4, id_link: 5, id_jogador: null, nome_convidado: "Primo do Ze", status: "talvez", observacao: null },
   ];
 
-  test("link vigente mostra URL, última resposta de cada pessoa e copia", async () => {
+  test("link vigente não é reexibido (hash); gerar novo mostra URL e copia", async () => {
     mockFetch(handlerFicha({ links: [LINK], confs: CONFS }));
     const show = jest.fn();
     const { container, desmontar } = await montar(
       <LinkConfirmacao tipo="partida" idRef={9} idTime={1} dataRef={dia(7)} show={show} readOnly={false} />);
-    const input = [...container.querySelectorAll("input")].find(i => i.value.includes("token-vigente-123"));
-    expect(input).toBeTruthy();
-    expect(input.value).toContain("/confirmar?t=token-vigente-123");
+    // v1.118: banco guarda só o hash -- link existente não volta à tela
+    expect([...container.querySelectorAll("input")].find(i => i.value.includes("/confirmar?t="))).toBeFalsy();
+    expect(container.textContent).toMatch(/não fica guardado para mostrar de novo/);
     // Ze mudou de talvez para vou: conta uma vez, no vou
     expect(container.textContent).toMatch(/Vão \(1\): Ze/);
     expect(container.textContent).toMatch(/Talvez \(1\): Primo do Ze/);
     expect(container.textContent).toMatch(/Não vão \(1\): Beto/);
+    await clicar(botao(container, /Gerar novo link/));
+    await confirmar(container, /^Revogar link$/);
+    const input = [...container.querySelectorAll("input")].find(i => i.value.includes("/confirmar?t="));
+    expect(input).toBeTruthy();
     await clicar(botao(container, /^Copiar$/));
-    expect(clipboardFalso.writeText).toHaveBeenCalledWith(expect.stringContaining("token-vigente-123"));
+    expect(clipboardFalso.writeText).toHaveBeenCalledWith(expect.stringContaining("/confirmar?t="));
     expect(show).toHaveBeenCalledWith(expect.stringMatching(/copiado/i));
     desmontar();
   });
 
   test("revogar apaga duplicados antigos e troca o token do vigente", async () => {
-    const antigo = { ...LINK, id_link: 4, token: "token-antigo" };
+    const antigo = { ...LINK, id_link: 4 };
     mockFetch(handlerFicha({ links: [LINK, antigo], confs: [] }));
     const show = jest.fn();
     const { container, desmontar } = await montar(
       <LinkConfirmacao tipo="partida" idRef={9} idTime={1} dataRef={dia(7)} show={show} readOnly={false} />);
-    await clicar(botao(container, /Revogar link/));
+    await clicar(botao(container, /Gerar novo link/));
     expect(escritas().filter(c => c.metodo === "DELETE")).toHaveLength(0);
     await confirmar(container, /^Revogar link$/);
     expect(escritas().find(c => c.metodo === "DELETE").url).toContain("link_confirmacao?id_link=in.(4)");
     const patch = escritas().find(c => c.metodo === "PATCH" && c.url.includes("link_confirmacao?id_link=eq.5"));
-    expect(patch.corpo.token).not.toBe("token-vigente-123");
-    expect(patch.corpo.token.length).toBeGreaterThan(10);
+    expect(patch.corpo.token).toBeUndefined();
+    expect(patch.corpo.token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(show).toHaveBeenCalledWith(expect.stringMatching(/revogado/i));
     desmontar();
   });
@@ -1577,6 +1580,8 @@ describe("LinkConfirmacao (v1.94)", () => {
     const show = jest.fn();
     const { container, desmontar } = await montar(
       <LinkConfirmacao tipo="partida" idRef={9} idTime={1} dataRef={dia(7)} show={show} readOnly={false} />);
+    await clicar(botao(container, /Gerar novo link/));
+    await confirmar(container, /^Revogar link$/);
     await clicar(botao(container, /^Copiar$/));
     expect(show).toHaveBeenCalledWith(expect.any(String), "error");
     Object.defineProperty(navigator, "clipboard", { value: clipboardFalso, configurable: true });
@@ -1619,10 +1624,13 @@ describe("BlocoCraque (v1.94)", () => {
     expect(container.textContent).toMatch(/6 votos|aberta/i);
     expect(container.textContent).toContain("Ze");
     expect(container.textContent).toContain("Caio");
-    const input = [...container.querySelectorAll("input")].find(i => i.value.includes("token-craque-1"));
-    expect(input.value).toContain("/craque?t=token-craque-1");
+    // v1.118: sem token na sessão, nenhum link reexibido; copiar rotaciona
+    expect([...container.querySelectorAll("input")].find(i => i.value.includes("/craque?t="))).toBeFalsy();
     await clicar(botao(container, /Copiar link/));
     expect(clipboardFalso.writeText).toHaveBeenCalledWith(expect.stringContaining("/craque?t="));
+    expect(clipboardFalso.writeText).not.toHaveBeenCalledWith(expect.stringContaining("token-craque-1"));
+    const patchRot = escritas().find(c => c.metodo === "PATCH" && c.url.includes("link_craque?id_link=eq.7"));
+    expect(patchRot.corpo.token_hash).toMatch(/^[0-9a-f]{64}$/);
     // coroar: empate avisado, escolhe o Caio
     await clicar(botao(container, /Encerrar e coroar/));
     expect(container.textContent).toMatch(/empate/i);
@@ -1644,22 +1652,24 @@ describe("BlocoCraque (v1.94)", () => {
     await confirmar(container, /^Revogar link$/);
     expect(escritas().find(c => c.metodo === "DELETE").url).toContain("link_craque?id_link=in.(6)");
     const patch = escritas().find(c => c.metodo === "PATCH" && c.url.includes("link_craque?id_link=eq.7"));
-    expect(patch.corpo.token).not.toBe("token-craque-1");
+    expect(patch.corpo.token).toBeUndefined();
+    expect(patch.corpo.token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(show).toHaveBeenCalledWith(expect.stringMatching(/revogado/i));
     desmontar();
   });
 
-  test("encerrada: mostra o eleito, reabrir volta para aberta reaproveitando token vencido", async () => {
+  test("encerrada: mostra o eleito, reabrir rotaciona token e volta para aberta", async () => {
     const onMudou = jest.fn();
     const { container, desmontar } = await craque(
       { estado: "encerrada", idCraque: 3, onMudou },
       { tally: TALLY, tokenCraque: "token-craque-1",
-        existentesCraque: [{ id_link: 7, token: "token-craque-1", expira_em: dia(-2) }] });
+        existentesCraque: [{ id_link: 7, expira_em: dia(-2) }] });
     await act(async () => {});
     expect(container.textContent).toMatch(/Caio/);
     await clicar(botao(container, /Reabrir/));
-    // token vencido renova a validade
+    // reabrir rotaciona o token e renova a validade
     const patchToken = escritas().find(c => c.metodo === "PATCH" && c.url.includes("link_craque?id_link=eq.7"));
+    expect(patchToken.corpo.token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(patchToken.corpo.expira_em).toBeTruthy();
     expect(new Date(patchToken.corpo.expira_em) > new Date()).toBe(true);
     const patch = escritas().find(c => c.metodo === "PATCH" && c.url.includes("partida?id_partida=eq.9"));
@@ -1807,8 +1817,8 @@ describe("Cards compartilhar/convocar (v1.94)", () => {
     desmontar();
   });
 
-  test("convocar sem share: baixa a imagem e copia o link existente", async () => {
-    const link = { id_link: 5, token: "token-existente", tipo: "partida", id_ref: 9, id_time: 1, expira_em: dia(30) };
+  test("convocar sem share: baixa a imagem e rotaciona o link existente", async () => {
+    const link = { id_link: 5, tipo: "partida", id_ref: 9, id_time: 1, expira_em: dia(30) };
     mockFetch(handlerFicha({ links: [link] }));
     const show = jest.fn();
     const { container, desmontar } = await montar(
@@ -1818,7 +1828,7 @@ describe("Cards compartilhar/convocar (v1.94)", () => {
     await act(async () => {});
     expect(escritas().filter(c => c.metodo === "POST" && c.url.endsWith("link_confirmacao"))).toHaveLength(0);
     expect(downloads).toHaveLength(1);
-    expect(clipboardFalso.writeText).toHaveBeenCalledWith(expect.stringContaining("token-existente"));
+    expect(clipboardFalso.writeText).toHaveBeenCalledWith(expect.stringContaining("/confirmar?t="));
     expect(show).toHaveBeenCalledWith(expect.stringMatching(/baixada/i), "success");
     desmontar();
   });
@@ -1827,7 +1837,7 @@ describe("Cards compartilhar/convocar (v1.94)", () => {
     const abort = new Error("cancelou"); abort.name = "AbortError";
     let share = jest.fn(async () => { throw abort; });
     definirShare(share, () => true);
-    const link = { id_link: 5, token: "token-existente", tipo: "partida", id_ref: 9, id_time: 1, expira_em: dia(30) };
+    const link = { id_link: 5, tipo: "partida", id_ref: 9, id_time: 1, expira_em: dia(30) };
     mockFetch(handlerFicha({ links: [link] }));
     const show = jest.fn();
     const { container, desmontar } = await montar(
@@ -1883,7 +1893,7 @@ describe("Cards compartilhar/convocar (v1.94)", () => {
   test("presença encontro com share: modal, compartilhar e texto com link local", async () => {
     const share = jest.fn(async () => {});
     definirShare(share, () => true);
-    const link = { id_link: 5, token: "token-encontro", tipo: "encontro", id_ref: 7, id_time: 1, expira_em: dia(30) };
+    const link = { id_link: 5, tipo: "encontro", id_ref: 7, id_time: 1, expira_em: dia(30) };
     mockFetch(handlerFicha({ links: [link] }));
     const { container, desmontar } = await montar(
       <CompartilharPresenca tipo="encontro" idRef={7} idTime={1} titulo=""
@@ -1894,7 +1904,7 @@ describe("Cards compartilhar/convocar (v1.94)", () => {
     await clicar(botao(container, /Compartilhar agora/));
     await act(async () => {});
     expect(share).toHaveBeenCalledTimes(1);
-    expect(share.mock.calls[0][0].text).toContain("token-encontro");
+    expect(share.mock.calls[0][0].text).toContain("/confirmar?t=");
     desmontar();
   });
 });

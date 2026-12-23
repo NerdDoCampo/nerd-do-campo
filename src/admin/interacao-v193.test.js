@@ -276,7 +276,7 @@ describe("jogos: gols simples, nova partida, link e craque (v1.93)", () => {
     desmontar();
   });
 
-  test("LinkConfirmacao: gerar grava token com tipo/ref/time", async () => {
+  test("LinkConfirmacao: gerar grava token_hash com tipo/ref/time", async () => {
     mockFetch();
     const show = jest.fn();
     const { container, desmontar } = await montar(
@@ -287,8 +287,8 @@ describe("jogos: gols simples, nova partida, link e craque (v1.93)", () => {
     expect(post.corpo.tipo).toBe("partida");
     expect(post.corpo.id_ref).toBe(9);
     expect(post.corpo.id_time).toBe(1);
-    expect(typeof post.corpo.token).toBe("string");
-    expect(post.corpo.token.length).toBeGreaterThan(10);
+    expect(post.corpo.token).toBeUndefined(); // v1.118: só o hash vai ao banco
+    expect(post.corpo.token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(show).toHaveBeenCalled();
     desmontar();
   });

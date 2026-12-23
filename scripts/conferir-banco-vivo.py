@@ -322,6 +322,62 @@ select jsonb_build_object(
 ) as conteudo;
 """
 
+# v1.118 (auditoria v1.115 banco M3): invariante de objeto futuro.
+# O default_acl de supabase_admin em public concede tudo a
+# anon/authenticated e nao da p/ revogar (42501, gerenciado pelo
+# Supabase); tabela criada pelo painel nasce aberta. A conferencia
+# por hash ja alarma objeto NOVO, mas regerar a base abencoaria o
+# estado -- esta invariante reprova mesmo com base regerada:
+# tabela public sem RLS, ou default_acl do papel postgres em
+# public concedendo a anon/authenticated/PUBLIC.
+INVARIANTES_SQL = """
+select jsonb_build_object(
+ 'tabelas_sem_rls', (select coalesce(jsonb_agg(c.relname order by 1),'[]')
+   from pg_class c join pg_namespace n on n.oid=c.relnamespace
+  where n.nspname='public' and c.relkind='r'
+    and not c.relrowsecurity),
+ 'default_acl_postgres_public', (select coalesce(jsonb_object_agg(
+   d.defaclobjtype::text,
+   case when d.defaclacl is null then '{"acl_nula":true}'::jsonb
+        else coalesce((select jsonb_agg(x::text order by x::text)
+                         from unnest(d.defaclacl) x),'[]'::jsonb) end),'{}')
+   from pg_default_acl d
+   join pg_namespace n on n.oid=d.defaclnamespace
+  where n.nspname='public'
+    and pg_get_userbyid(d.defaclrole)='postgres')
+) as invariantes;
+"""
+
+
+def avaliar_invariantes(ambiente, bruto):
+    """Divergencias da invariante M3 (pura, testavel sem rede)."""
+    divergencias = []
+    for tabela in bruto.get("tabelas_sem_rls") or []:
+        divergencias.append(
+            f"invariante {ambiente}: tabela public.{tabela} SEM RLS "
+            f"(objeto novo nasceu aberto -- fechar antes de aceitar)")
+    for objtype, acl in sorted(
+            (bruto.get("default_acl_postgres_public") or {}).items()):
+        if isinstance(acl, dict):  # acl_nula = default do Postgres
+            divergencias.append(
+                f"invariante {ambiente}: default_acl postgres/public/"
+                f"{objtype} nula (default aberto do Postgres)")
+            continue
+        for item in acl or []:
+            grantee = str(item).split("=", 1)[0]
+            if grantee in ("anon", "authenticated", ""):
+                divergencias.append(
+                    f"invariante {ambiente}: default_acl postgres/"
+                    f"public/{objtype} concede a "
+                    f"{grantee or 'PUBLIC'} ({item})")
+    return divergencias
+
+
+def invariantes(ref, ambiente):
+    bruto = query(ref, INVARIANTES_SQL)[0]["invariantes"]
+    return avaliar_invariantes(ambiente, bruto)
+
+
 BASE_CONTEUDO = os.path.join(RAIZ, "docs", "banco", "conteudo-conhecido.json")
 
 
@@ -634,6 +690,8 @@ def main():
     como_json = "--json" in sys.argv
     dev, prod = catalogo(DEV), catalogo(PROD)
     dev_c, prod_c = conteudo(DEV), conteudo(PROD)
+    div_invariantes = (invariantes(DEV, "dev") +
+                       invariantes(PROD, "producao"))
     repo_edge, verify_repo = edge_repo()
     fontes_dev, fontes_prod = edge_fontes_vivo(DEV), edge_fontes_vivo(PROD)
     if "--gerar-base" in sys.argv:
@@ -650,6 +708,12 @@ def main():
               f"legado_conhecido: {', '.join(so_um_lado) or 'nenhum'}")
         for d in div:
             print(f"  - {d}")
+        if div_invariantes:
+            print("NAO GRAVADO: invariante M3 quebrada -- regerar a "
+                  "base nao abencoa objeto aberto:")
+            for d in div_invariantes:
+                print(f"  - {d}")
+            return 2
         if "--confirmar-divergencia-conferida" not in sys.argv:
             print("NAO GRAVADO: confira a lista acima e repita com "
                   "--confirmar-divergencia-conferida para aceitar.")
@@ -681,6 +745,7 @@ def main():
     div_conteudo, conhecidos_conteudo = conferir_conteudo(
         dev_c, prod_c, repo_edge, fontes_dev, fontes_prod)
     divergencias.extend(div_conteudo)
+    divergencias.extend(div_invariantes)
     # v1.110: verify_jwt vivo x config.toml do repo, nos dois ambientes.
     for amb, ref in (("dev", DEV), ("producao", PROD)):
         vivo = edge_verify_vivo(ref)
