@@ -153,9 +153,9 @@
     "repo": "82d7a0a550d80270a387c0d88624d0b0f754a59e1a61560bc3ab29dacf4e5257"
    },
    "manual-super": {
-    "dev": "eb6eb351f56ab1d6fef19f2f7d5cff1785400cba9b47fef9c3651f599459656b",
-    "producao": "eb6eb351f56ab1d6fef19f2f7d5cff1785400cba9b47fef9c3651f599459656b",
-    "repo": "40f4d256f9b6f9d1f21f0c9454c4940af25941741b5f2d99066b3e4ba108bc1f"
+    "dev": "a68a93d8b0c0b0e7f3b4978ae5f1ca949a5d5c59a66329a1683de03b0b954331",
+    "producao": "a68a93d8b0c0b0e7f3b4978ae5f1ca949a5d5c59a66329a1683de03b0b954331",
+    "repo": "c421492d3103078bb1aaccc48b67a6e13b2b6e76fa9282eab4b8d5d403b184bf"
    },
    "notificar-solicitacao": {
     "dev": "e007bcac251f8e11a55e544bb30f33d4ba466361d6788497bac06d78edcb51fe",
@@ -298,8 +298,8 @@
     "producao": "11bf7885ea0d14c1846b2d85ff6d0781189e7aa1829f78482a55f49794d85139"
    },
    "eh_admin_de_algum_time()": {
-    "dev": "0a2df68f16c6aabca4e54f15d8f19624d4eefa910c237d1d1e74bf86dba6e6ec",
-    "producao": "0a2df68f16c6aabca4e54f15d8f19624d4eefa910c237d1d1e74bf86dba6e6ec"
+    "dev": "9bd430ce572568ee266421c9a203fd2dcc7508024153ea101b4309f04c56ee88",
+    "producao": "9bd430ce572568ee266421c9a203fd2dcc7508024153ea101b4309f04c56ee88"
    },
    "eh_conta_demo()": {
     "dev": "a0530bb2d533f47accb1f88acc7542d26ad2663278667a729cb49a9b27d97fed",
@@ -506,8 +506,8 @@
     "producao": "e91b3951b6567e08ac4b799af499b8a6804ccaccc78ac20e69627a354707177a"
    },
    "registrar_contato_email(p_user_id uuid, p_id_time integer, p_idempotencia text)": {
-    "dev": "791f70c6240097e800580fc8b59e6b16cd4781e9d47791bd175f817530b8452f",
-    "producao": "791f70c6240097e800580fc8b59e6b16cd4781e9d47791bd175f817530b8452f"
+    "dev": "a4435398207ba9b46e249e6d6173f401393ade7940f5fc727b3bf3cfe1e8e92b",
+    "producao": "a4435398207ba9b46e249e6d6173f401393ade7940f5fc727b3bf3cfe1e8e92b"
    },
    "registrar_tentativa_autocadastro(p_email text, p_ip text)": {
     "dev": "940fdc5b8d99bc6d5903c3325b962e0a2a7f01ac2e066afed819e4c61878faec",
