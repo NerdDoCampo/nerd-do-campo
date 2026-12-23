@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  montarSchema, validarFontes, conferirAllowlist,
+  montarSchema, validarFontes, conferirAllowlist, conferirRlsDeltas,
 } from "./validar-contrato.mjs";
 
 const SNAPSHOT = `
@@ -266,4 +266,16 @@ test("M5 tipo literal em tabela critica: string em numeric quebra", () => {
     /tipo literal em movimento_caixa\.pago/);
   // fora da lista critica, literal nao e conferido (limite declarado)
   ok(s, `api.post("jogador", { camisa: "10" })`);
+});
+
+test("v1.118 M3: delta que cria tabela sem RLS no mesmo arquivo quebra", () => {
+  assert.deepEqual(conferirRlsDeltas([{ nome: "d.sql.txt", texto:
+    "create table public.nova (id integer);" }]).length, 1);
+  assert.deepEqual(conferirRlsDeltas([{ nome: "d.sql.txt", texto:
+    "create table if not exists public.nova (id integer);\n" +
+    "alter table public.nova enable row level security;" }]), []);
+  // RLS de OUTRA tabela nao cobre a criada.
+  assert.deepEqual(conferirRlsDeltas([{ nome: "d.sql.txt", texto:
+    "create table public.nova (id integer);\n" +
+    "alter table public.outra enable row level security;" }]).length, 1);
 });

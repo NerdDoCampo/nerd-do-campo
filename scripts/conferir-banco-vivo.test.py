@@ -230,3 +230,30 @@ class ConteudoTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InvariantesTest(unittest.TestCase):
+    def test_tabela_sem_rls_alarma(self):
+        div = cbv.avaliar_invariantes("dev", {
+            "tabelas_sem_rls": ["nova"],
+            "default_acl_postgres_public": {
+                "r": ["postgres=arwdDxtm/postgres",
+                      "service_role=arwdDxtm/postgres"]}})
+        self.assertEqual(len(div), 1)
+        self.assertIn("public.nova SEM RLS", div[0])
+
+    def test_default_postgres_aberto_alarma_e_fechado_passa(self):
+        aberto = cbv.avaliar_invariantes("producao", {
+            "tabelas_sem_rls": [],
+            "default_acl_postgres_public": {
+                "r": ["anon=arwdDxtm/postgres"],
+                "f": {"acl_nula": True}}})
+        self.assertEqual(len(aberto), 2)
+        fechado = cbv.avaliar_invariantes("producao", {
+            "tabelas_sem_rls": [],
+            "default_acl_postgres_public": {
+                "r": ["postgres=arwdDxtm/postgres",
+                      "service_role=arwdDxtm/postgres"],
+                "f": ["postgres=X/postgres",
+                      "service_role=X/postgres"]}})
+        self.assertEqual(fechado, [])

@@ -1,0 +1,342 @@
+-- v1.118 token hash + defaults futuros (auditoria v1.115 banco
+-- M2/M3 + cruzamento dependencia da maquina do dono). Idempotente
+-- (ensaio reaplica o ultimo delta). Ordem: depois de v1116-barata.
+--
+-- M2: link_confirmacao/link_craque guardam so token_hash
+-- (sha256 hex do token do link). A migracao hasheia o token atual
+-- de cada linha, entao link ja compartilhado continua valendo: as
+-- RPCs hasheiam o p_token recebido e comparam com token_hash.
+-- Leitura da tabela/backup nao devolve link vivo. A tela mostra o
+-- link so ao criar/rotacionar (front v1.118); link existente nao e
+-- reexibido -- gerar novo rotaciona e o anterior para de valer.
+--
+-- M3: defaults futuros. O papel postgres em public ja concede so
+-- a service_role (medido no dev). O papel supabase_admin concede
+-- tudo a anon/authenticated p/ objeto futuro criado por ele, e
+-- revogar isso da 42501 permission denied p/ o papel do SQL
+-- (provado no dev em 2026-12-23): e gerenciado pelo Supabase.
+-- A defesa e trava, nao delta: scripts/conferir-banco-vivo.py
+-- reprova tabela public sem RLS e default_acl de postgres/public
+-- concedendo a anon/authenticated/public (invariante, mesmo se a
+-- base conhecida for regerada), e o contrato do CI reprova delta
+-- que cria tabela public sem enable row level security no mesmo
+-- arquivo. Objeto novo criado pelo painel nasce fora da cadeia e
+-- a conferencia alarma como NOVO fora da base.
+--
+-- Dependencia da maquina do dono: protecao de branch do GitHub
+-- exige permissao Administration no token (403 medido em
+-- 2026-12-23) e alarme externo de backup exige servico fora da
+-- maquina. Pendente do dono, documentado em
+-- docs/operacao-pendencias-dono.md; nada foi concedido/ativado.
+--
+-- Ordem de promocao: (1) aplicar no DEV; (2) front dev; (3) teste
+-- no dev: link antigo (token pre-migracao) segue respondendo/
+-- votando, token errado = link_invalido, criar/rotacionar grava
+-- token_hash 64 hex e o link novo funciona, coluna token ausente;
+-- (4) rodar de novo no dev (idempotencia); (5) com o sim do dono,
+-- SQL em PRODUCAO e front na MESMA janela (front velho le/grava
+-- coluna token: entre SQL e deploy do front, gerar/copiar link no
+-- painel falha, mas link ja compartilhado segue valendo pelas
+-- RPCs); (6) regerar docs/banco/conteudo-conhecido.json.
+
+begin;
+
+-- ============ M2: token -> token_hash (presenca) ============
+alter table public.link_confirmacao
+  add column if not exists token_hash text;
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public'
+               and table_name = 'link_confirmacao'
+               and column_name = 'token') then
+    execute 'update public.link_confirmacao
+                set token_hash = encode(sha256(convert_to(token, ''UTF8'')), ''hex'')
+              where token_hash is null';
+  end if;
+end $$;
+alter table public.link_confirmacao drop column if exists token;
+alter table public.link_confirmacao alter column token_hash set not null;
+alter table public.link_confirmacao
+  drop constraint if exists ck_link_conf_token;
+alter table public.link_confirmacao
+  drop constraint if exists link_confirmacao_token_key;
+do $$
+begin
+  if not exists (select 1 from pg_constraint
+                 where conname = 'ck_link_conf_token_hash') then
+    alter table public.link_confirmacao
+      add constraint ck_link_conf_token_hash check (
+        token_hash ~ '^[0-9a-f]{64}$'
+        and expira_em > criado_em
+        and expira_em <= criado_em + interval '366 days');
+  end if;
+  if not exists (select 1 from pg_constraint
+                 where conname = 'link_confirmacao_token_hash_key') then
+    alter table public.link_confirmacao
+      add constraint link_confirmacao_token_hash_key unique (token_hash);
+  end if;
+end $$;
+drop index if exists public.idx_link_conf_token;
+create index if not exists idx_link_conf_token_hash
+  on public.link_confirmacao (token_hash);
+revoke all (token_hash) on public.link_confirmacao
+  from public, anon, authenticated, service_role;
+grant select (token_hash), insert (token_hash), update (token_hash)
+  on public.link_confirmacao to authenticated;
+grant select (token_hash), insert (token_hash), update (token_hash),
+  references (token_hash)
+  on public.link_confirmacao to service_role;
+
+-- ============ M2: token -> token_hash (craque) ============
+alter table public.link_craque
+  add column if not exists token_hash text;
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public'
+               and table_name = 'link_craque'
+               and column_name = 'token') then
+    execute 'update public.link_craque
+                set token_hash = encode(sha256(convert_to(token, ''UTF8'')), ''hex'')
+              where token_hash is null';
+  end if;
+end $$;
+alter table public.link_craque drop column if exists token;
+alter table public.link_craque alter column token_hash set not null;
+alter table public.link_craque
+  drop constraint if exists ck_link_craque_token;
+alter table public.link_craque
+  drop constraint if exists link_craque_token_key;
+do $$
+begin
+  if not exists (select 1 from pg_constraint
+                 where conname = 'ck_link_craque_token_hash') then
+    alter table public.link_craque
+      add constraint ck_link_craque_token_hash check (
+        token_hash ~ '^[0-9a-f]{64}$'
+        and expira_em > criado_em
+        and expira_em <= criado_em + interval '366 days');
+  end if;
+  if not exists (select 1 from pg_constraint
+                 where conname = 'link_craque_token_hash_key') then
+    alter table public.link_craque
+      add constraint link_craque_token_hash_key unique (token_hash);
+  end if;
+end $$;
+create index if not exists idx_link_craque_token_hash
+  on public.link_craque (token_hash);
+revoke all (token_hash) on public.link_craque
+  from public, anon, authenticated, service_role;
+grant select (token_hash), insert (token_hash), update (token_hash)
+  on public.link_craque to authenticated;
+grant select (token_hash), insert (token_hash), update (token_hash),
+  references (token_hash)
+  on public.link_craque to service_role;
+
+-- ============ M2: RPCs comparam hash (corpos vigentes do dev,
+-- so a linha de busca muda) ============
+CREATE OR REPLACE FUNCTION public.confirmacao_dados(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_link link_confirmacao%rowtype; v_resultado json; v_info json;
+  v_titulo text; v_quando timestamptz; v_local text; v_desc text; v_nome_time text;
+begin
+  select * into v_link from link_confirmacao where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+  if not found then return json_build_object('erro', 'link_invalido'); end if;
+  if v_link.expira_em < now() then return json_build_object('erro', 'link_expirado'); end if;
+  select nome into v_nome_time from time where id_time = v_link.id_time;
+  if v_link.tipo = 'encontro' then
+    select 'Encontro', e.data, c.nome, e.observacao into v_titulo, v_quando, v_local, v_desc
+      from encontro e left join campo c on c.id_campo = e.id_campo where e.id_encontro = v_link.id_ref;
+  elsif v_link.tipo = 'partida' then
+    select 'Partida' || coalesce(' vs ' || adv.nome, ''), p.data, c.nome,
+           case when p.em_casa = 'S' then 'Em casa' else 'Fora' end
+      into v_titulo, v_quando, v_local, v_desc
+      from partida p left join adversario adv on adv.id_adversario = p.id_adversario
+      left join campo c on c.id_campo = p.id_campo where p.id_partida = v_link.id_ref;
+  elsif v_link.tipo = 'evento' then
+    select ev.nome, ev.data_evento::timestamptz, null, ev.observacoes
+      into v_titulo, v_quando, v_local, v_desc from evento ev where ev.id_evento = v_link.id_ref;
+  end if;
+  v_info := json_build_object('titulo', v_titulo, 'quando', v_quando, 'local', v_local,
+                              'descricao', v_desc, 'nome_time', v_nome_time);
+  select json_build_object(
+    'tipo', v_link.tipo, 'id_ref', v_link.id_ref, 'id_time', v_link.id_time,
+    'expira_em', v_link.expira_em, 'expirado', false, 'info', v_info,
+    'jogadores', (
+      select coalesce(json_agg(json_build_object('id_jogador', j.id_jogador, 'nome', j.nome, 'apelido', j.apelido, 'camisa', j.camisa) order by j.nome), '[]'::json)
+      from jogador j where j.id_time = v_link.id_time and j.id_jogador > 0 and j.data_fim is null),
+    'confirmacoes', (
+      select coalesce(json_agg(json_build_object('id_jogador', c.id_jogador, 'nome_convidado', c.nome_convidado, 'status', c.status, 'observacao', c.observacao) order by c.respondido_em), '[]'::json)
+      from confirmacao_presenca c where c.id_link = v_link.id_link)
+  ) into v_resultado;
+  return v_resultado;
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.confirmacao_responder(p_token text, p_id_jogador integer, p_nome_convidado text, p_status text, p_observacao text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_link link_confirmacao%rowtype; v_convidados int;
+begin
+  if p_status not in ('vou','nao_vou','talvez') then return json_build_object('erro', 'status_invalido'); end if;
+  select * into v_link from link_confirmacao where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+  if not found then return json_build_object('erro', 'link_invalido'); end if;
+  if link_eh_demo(v_link.id_time) then return json_build_object('erro', 'demo_somente_leitura'); end if;
+  if v_link.expira_em is not null and v_link.expira_em < now() then return json_build_object('erro', 'link_expirado'); end if;
+  if p_id_jogador is not null then
+    if not exists (select 1 from jogador j where j.id_jogador = p_id_jogador and j.id_time = v_link.id_time and j.data_fim is null) then
+      return json_build_object('erro', 'jogador_invalido');
+    end if;
+    insert into confirmacao_presenca (id_link, id_jogador, status, observacao, respondido_em)
+      values (v_link.id_link, p_id_jogador, p_status, nullif(trim(left(coalesce(p_observacao,''), 200)),''), now())
+    on conflict (id_link, id_jogador) where id_jogador is not null
+      do update set status = excluded.status, observacao = excluded.observacao, respondido_em = now();
+  else
+    if p_nome_convidado is null or length(trim(p_nome_convidado)) < 2
+       or length(trim(p_nome_convidado)) > 60 then
+      return json_build_object('erro', 'nome_convidado_obrigatorio');
+    end if;
+    select count(*) into v_convidados from confirmacao_presenca
+     where id_link = v_link.id_link and id_jogador is null;
+    if v_convidados >= 100 then return json_build_object('erro', 'limite_convidados'); end if;
+    insert into confirmacao_presenca (id_link, nome_convidado, status, observacao, respondido_em)
+      values (v_link.id_link, trim(p_nome_convidado), p_status, nullif(trim(left(coalesce(p_observacao,''), 200)),''), now());
+  end if;
+  return json_build_object('ok', true);
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.craque_apurar(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_link link_craque%rowtype; v_res json;
+begin
+  select * into v_link from link_craque where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+  if not found then return json_build_object('erro','link_invalido'); end if;
+  if v_link.expira_em < now() then return json_build_object('erro','link_expirado'); end if;
+  select coalesce(json_agg(x order by x.votos desc), '[]') into v_res from (
+    select j.id_jogador, j.nome, j.apelido, j.camisa, j.foto_url, count(v.id) as votos
+    from voto_craque v join jogador j on j.id_jogador = v.id_jogador_votado
+    where v.tipo = v_link.tipo and v.id_ref = v_link.id_ref
+    group by j.id_jogador, j.nome, j.apelido, j.camisa, j.foto_url
+  ) x;
+  return json_build_object('resultado', v_res);
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.craque_dados(p_token text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_link  link_craque%rowtype;
+  v_estado text;
+  v_id_craque integer;
+  v_jogo json;
+  v_elegiveis json;
+begin
+  select * into v_link from link_craque where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex') limit 1;
+  if not found then return json_build_object('erro','link_invalido'); end if;
+  if v_link.expira_em is not null and v_link.expira_em < now() then
+    return json_build_object('erro','link_expirado');
+  end if;
+
+  if v_link.tipo = 'partida' then
+    select p.votacao_craque, p.id_craque,
+           json_build_object('tipo','partida','data',p.data,
+             'titulo', coalesce((select a.nome from adversario a where a.id_adversario = p.id_adversario), 'Partida'))
+      into v_estado, v_id_craque, v_jogo
+      from partida p where p.id_partida = v_link.id_ref;
+    select coalesce(json_agg(json_build_object(
+             'id_jogador', j.id_jogador, 'nome', j.nome, 'apelido', j.apelido,
+             'camisa', j.camisa, 'foto_url', j.foto_url) order by j.camisa), '[]')
+      into v_elegiveis
+      from participacao pa join jogador j on j.id_jogador = pa.id_jogador
+      where pa.id_partida = v_link.id_ref and pa.id_jogador > 0;
+  else
+    select e.votacao_craque, e.id_craque,
+           json_build_object('tipo','encontro','data',e.data,'titulo','Encontro')
+      into v_estado, v_id_craque, v_jogo
+      from encontro e where e.id_encontro = v_link.id_ref;
+    select coalesce(json_agg(json_build_object(
+             'id_jogador', j.id_jogador, 'nome', j.nome, 'apelido', j.apelido,
+             'camisa', j.camisa, 'foto_url', j.foto_url) order by j.camisa), '[]')
+      into v_elegiveis
+      from encontro_participacao ep join jogador j on j.id_jogador = ep.id_jogador
+      where ep.id_encontro = v_link.id_ref;
+  end if;
+
+  return json_build_object(
+    'tipo', v_link.tipo, 'jogo', v_jogo, 'estado', coalesce(v_estado,'aberta'),
+    'id_craque', v_id_craque, 'elegiveis', v_elegiveis
+  );
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.craque_votar(p_token text, p_id_votante integer, p_nome_convidado text, p_id_votado integer)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_link link_craque%rowtype; v_estado text; v_elegivel boolean; v_convidados int;
+begin
+  select * into v_link from link_craque where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+  if not found then return json_build_object('erro','link_invalido'); end if;
+  if link_eh_demo(v_link.id_time) then return json_build_object('erro','demo_somente_leitura'); end if;
+  if v_link.expira_em < now() then return json_build_object('erro','link_expirado'); end if;
+  if v_link.tipo = 'partida' then
+    select votacao_craque into v_estado from partida where id_partida = v_link.id_ref;
+  else
+    select votacao_craque into v_estado from encontro where id_encontro = v_link.id_ref;
+  end if;
+  if coalesce(v_estado,'') <> 'aberta' then return json_build_object('erro','votacao_fechada'); end if;
+  if p_id_votante is not null and p_id_votante = p_id_votado then
+    return json_build_object('erro','voto_proprio');
+  end if;
+  if p_id_votante is not null then
+    if not exists (select 1 from jogador j where j.id_jogador = p_id_votante
+                     and j.id_time = v_link.id_time and j.data_fim is null) then
+      return json_build_object('erro','votante_invalido');
+    end if;
+  elsif p_nome_convidado is null or length(trim(p_nome_convidado)) < 2
+        or length(trim(p_nome_convidado)) > 60 then
+    return json_build_object('erro','nome_convidado_obrigatorio');
+  else
+    select count(*) into v_convidados from voto_craque
+     where tipo = v_link.tipo and id_ref = v_link.id_ref and id_jogador_votante is null;
+    if v_convidados >= 100 then return json_build_object('erro','limite_convidados'); end if;
+  end if;
+  if v_link.tipo = 'partida' then
+    select exists(select 1 from participacao where id_partida = v_link.id_ref and id_jogador = p_id_votado) into v_elegivel;
+  else
+    select exists(select 1 from encontro_participacao where id_encontro = v_link.id_ref and id_jogador = p_id_votado) into v_elegivel;
+  end if;
+  if not v_elegivel then return json_build_object('erro','votado_invalido'); end if;
+  begin
+    insert into voto_craque(tipo, id_ref, id_time, id_jogador_votante, nome_convidado, id_jogador_votado)
+    values (v_link.tipo, v_link.id_ref, v_link.id_time, p_id_votante,
+            case when p_id_votante is null then trim(p_nome_convidado) end, p_id_votado);
+  exception when unique_violation then
+    return json_build_object('erro','ja_votou');
+  end;
+  return json_build_object('ok', true);
+end $function$
+;
+
+commit;

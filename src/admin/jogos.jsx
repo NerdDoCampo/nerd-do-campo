@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
 import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, conferenciaGolsPartida, relatorioDivergenciasGols, expiracaoLinkConfirmacao, expiracaoEfetivaLink, procurandoAdversario, chaveErroContato } from "../regras";
-import { C, gerarTokenSeguro, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, achatarPrivado, timeAdmin, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, chamarAdminNoZap, obterSessionToken, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
+import { C, gerarTokenSeguro, hashTokenLink, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, achatarPrivado, timeAdmin, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, chamarAdminNoZap, obterSessionToken, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 import { canalContatoTime, FormularioContatoEmail } from "../contato";
 
@@ -669,28 +669,37 @@ export function ConvocarPartida({ partida, time, idTime, show }) {
 
   // busca o link de confirmação desta partida (se já existir)
   const { data: links, reload } = useQuery(
-    () => partida?.id_partida ? api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=id_link,token,tipo,id_ref,id_time,expira_em,criado_em&limit=1`) : Promise.resolve([]),
+    () => partida?.id_partida ? api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=id_link,tipo,id_ref,id_time,expira_em,criado_em&limit=1`) : Promise.resolve([]),
     [partida?.id_partida]
   );
   const urlBase = (typeof window !== "undefined") ? `${window.location.origin}/confirmar?t=` : "/confirmar?t=";
 
-  // garante que existe um link; se não, cria e retorna o token
+  // v1.118: banco guarda só o hash; link existente não é reexibível.
+  // Compartilhar de novo rotaciona: gera token novo, grava o hash e o
+  // link anterior para de valer (respostas já dadas são mantidas).
   async function garantirLink() {
-    if (links?.[0]?.token) return links[0].token;
+    const expira = expiracaoLinkConfirmacao(partida.data); // fim do dia do jogo (regra da confirmação)
+    const rotacionar = async (idLink) => {
+      const token = gerarTokenSeguro();
+      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${idLink}`,
+        { token_hash: await hashTokenLink(token), expira_em: expira }), tr("link.erro_criar"));
+      reload();
+      return token;
+    };
+    if (links?.[0]?.id_link) return rotacionar(links[0].id_link);
     // Pode haver um link criado por outro componente (ex: seção do link) que esta
     // query ainda não recarregou. Buscamos direto antes de tentar criar.
     try {
-      const existentes = await api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=token&limit=1`);
-      if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
+      const existentes = await api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=id_link&limit=1`);
+      if (existentes?.[0]?.id_link) return rotacionar(existentes[0].id_link);
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = gerarTokenSeguro();
-    const expira = expiracaoLinkConfirmacao(partida.data); // fim do dia do jogo (regra da confirmação)
     try {
-      await api.post("link_confirmacao", { token, tipo:"partida", id_ref: partida.id_partida, id_time: idTime, expira_em: expira });
+      await api.post("link_confirmacao", { token_hash: await hashTokenLink(token), tipo:"partida", id_ref: partida.id_partida, id_time: idTime, expira_em: expira });
     } catch(e) {
-      // corrida: alguém criou nesse meio tempo. Busca o que existe.
-      const existentes = await api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=token&limit=1`);
-      if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
+      // corrida: alguém criou nesse meio tempo. Rotaciona o que existe.
+      const existentes = await api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=id_link&limit=1`);
+      if (existentes?.[0]?.id_link) return rotacionar(existentes[0].id_link);
       throw e;
     }
     reload();
@@ -887,24 +896,32 @@ export function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local,
   const [gerando, setGerando] = useState(false);
   const [pronto, setPronto] = useState(null);
   const { data: links, reload } = useQuery(
-    () => (tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,token,tipo,id_ref,id_time,expira_em,criado_em&limit=1`) : Promise.resolve([]),
+    () => (tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,tipo,id_ref,id_time,expira_em,criado_em&limit=1`) : Promise.resolve([]),
     [tipo, idRef]
   );
   const urlBase = (typeof window !== "undefined") ? `${window.location.origin}/confirmar?t=` : "/confirmar?t=";
 
+  // v1.118: idem ConvocarPartida -- compartilhar rotaciona o link.
   async function garantirLink() {
-    if (links?.[0]?.token) return links[0].token;
+    const expira = expiracaoLinkConfirmacao(data); // fim do dia do item (regra da confirmação)
+    const rotacionar = async (idLink) => {
+      const token = gerarTokenSeguro();
+      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${idLink}`,
+        { token_hash: await hashTokenLink(token), expira_em: expira }), tr("link.erro_criar"));
+      reload();
+      return token;
+    };
+    if (links?.[0]?.id_link) return rotacionar(links[0].id_link);
     try {
-      const existentes = await api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=token&limit=1`);
-      if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
+      const existentes = await api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link&limit=1`);
+      if (existentes?.[0]?.id_link) return rotacionar(existentes[0].id_link);
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = gerarTokenSeguro();
-    const expira = expiracaoLinkConfirmacao(data); // fim do dia do item (regra da confirmação)
     try {
-      await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
+      await api.post("link_confirmacao", { token_hash: await hashTokenLink(token), tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
     } catch(e) {
-      const existentes = await api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=token&limit=1`);
-      if (existentes?.[0]?.token) { reload(); return existentes[0].token; }
+      const existentes = await api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link&limit=1`);
+      if (existentes?.[0]?.id_link) return rotacionar(existentes[0].id_link);
       throw e;
     }
     reload();
@@ -2338,14 +2355,15 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
   const { confirmar, dialogo } = useConfirm();
   // Busca TODOS os links deste item (pode haver duplicado antigo): o vigente é
   // o mais recente, mas as respostas de qualquer um deles contam na lista.
-  // Somente leitura (demo): resumo sem token via RPC; token só quem edita lê
-  // (policy sel_editor). Quem tem o link confirma presença — não vaza na vitrine.
+  // Somente leitura (demo): resumo sem token via RPC. v1.118: o banco
+  // guarda só o hash -- ninguém lê o token de volta, nem quem edita.
+  // A tela mostra o link só ao criar/rotacionar nesta sessão.
   const { data: resumoRO, error: erroResumoRO, loading: carregandoResumoRO, reload: reloadRO } = useQuery(
     () => (readOnly && tipo && idRef) ? api.post("rpc/link_confirmacao_resumo", { p_tipo: tipo, p_id_ref: idRef }) : Promise.resolve(null),
     [readOnly, tipo, idRef]
   );
   const { data: linksEdit, reload: reloadEdit } = useQuery(
-    () => (!readOnly && tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,token,tipo,id_ref,id_time,expira_em,criado_em&order=id_link.desc`) : Promise.resolve([]),
+    () => (!readOnly && tipo && idRef) ? api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,tipo,id_ref,id_time,expira_em,criado_em&order=id_link.desc`) : Promise.resolve([]),
     [readOnly, tipo, idRef]
   );
   // v1.81.3: falha/sem permissão no resumo NUNCA vira "nenhum link" (vazio mascarado)
@@ -2354,6 +2372,7 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
   const reload = readOnly ? reloadRO : reloadEdit;
   const [gerando, setGerando] = useState(false);
   const [revogando, setRevogando] = useState(false);
+  const [tokenSessao, setTokenSessao] = useState(null); // v1.118: só nesta sessão
   const link = links?.[0];
   const idsLinks = (links || []).map(l => l.id_link).filter(Boolean);
   const urlBase = (typeof window !== "undefined") ? `${window.location.origin}/confirmar?t=` : "/confirmar?t=";
@@ -2363,12 +2382,13 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
     try {
       const token = gerarTokenSeguro();
       const expira = expiracaoLinkConfirmacao(dataRef); // fim do dia do item (regra da confirmação)
-      exigirLinhas(await api.post("link_confirmacao", { token, tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), tr("link.erro_criar"));
+      exigirLinhas(await api.post("link_confirmacao", { token_hash: await hashTokenLink(token), tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), tr("link.erro_criar"));
+      setTokenSessao(token);
       show(tr("link.gerado")); reload();
     } catch (e) { show(tr("link.erro_gerar", { erro: e.message }), "error"); } finally { setGerando(false); }
   }
   function copiar() {
-    const url = urlBase + link.token;
+    const url = urlBase + tokenSessao;
     if (navigator?.clipboard) navigator.clipboard.writeText(url).then(() => show(tr("link.copiado"))).catch(() => show(tr("link.erro_copiar"),"error"));
     else show(tr("link.copie_manual"),"error");
   }
@@ -2381,8 +2401,9 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
       // link "revogado" continuava aceitando resposta.
       const outros = (links || []).filter(l => l.id_link !== link.id_link).map(l => l.id_link);
       if (outros.length) await api.delete(`link_confirmacao?id_link=in.(${outros.join(",")})`, { permitirZero:true });
-      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`, { token:novo, expira_em: expiracaoLinkConfirmacao(dataRef) }),
+      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`, { token_hash: await hashTokenLink(novo), expira_em: expiracaoLinkConfirmacao(dataRef) }),
         tr("link.erro_revogar_sem_permissao"));
+      setTokenSessao(novo);
       show(tr("link.revogado"));
       reload(); reloadConfs();
     } catch(e) { show(tr("link.erro_revogar", { erro: e.message }), "error"); }
@@ -2439,14 +2460,19 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
           )
       ) : (
         <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-          {!readOnly && (
+          {!readOnly && (tokenSessao ? (
             <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-              <input readOnly aria-label={tr("link.url_aria")} value={urlBase + link.token} onFocus={e => e.target.select()}
+              <input readOnly aria-label={tr("link.url_aria")} value={urlBase + tokenSessao} onFocus={e => e.target.select()}
                 style={{ flex:1, minWidth:200, background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontSize:13, padding:"8px 10px", fontFamily:"monospace" }} />
               <Btn onClick={copiar}>{tr("link.copiar")}</Btn>
               <Btn variant="secondary" style={{color:C.loss}} onClick={revogar} disabled={revogando}>{revogando ? tr("link.revogando") : tr("link.revogar_btn")}</Btn>
             </div>
-          )}
+          ) : (
+            <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+              <div style={{ fontSize:13, color:C.dim, flex:1, minWidth:180 }}>{tr("link.existente_sem_exibir")}</div>
+              <Btn onClick={revogar} disabled={revogando}>{revogando ? tr("link.revogando") : tr("link.gerar_novo_btn")}</Btn>
+            </div>
+          ))}
           {/* Presença confirmada pelo link — sempre visível na ficha */}
           <div style={{ fontSize:13, color:C.dim, lineHeight:1.7 }}>
             <b style={{ color:C.cream }}>{tr(respostas.length === 1 ? "link.presenca_sing" : "link.presenca_plur", { n: respostas.length })}</b><br/>
@@ -2485,25 +2511,13 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
   const [escolhaCraque, setEscolhaCraque] = useState(null);
   const urlBase = (typeof window !== "undefined") ? `${window.location.origin}/craque?t=` : "/craque?t=";
 
-  // busca token existente do craque
-  async function carregarToken() {
-    try {
-      const r = await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=token&limit=1`);
-      if (r?.[0]?.token) setToken(r[0].token);
-    } catch { /* best-effort */ }
-  }
-  // Somente leitura (demo): nunca buscar o token — quem tem o link vota.
-  useEffect(() => { if (idRef && !readOnly) carregarToken(); /* eslint-disable-next-line */ }, [idRef, readOnly]);
-
-  // apuração (quando aberta/encerrada) — v1.81.3: falha aparece como erro
-  // com tentar de novo, nunca como 0 votos (zerado mascarado da bateria).
-  async function apurar(tk) {
-    const tkUso = tk || token; if (!tkUso && !readOnly) return;
+  // v1.118: banco guarda só o hash -- token existente não é lido de
+  // volta nem reexibido; `token` aqui é só o criado/rotacionado nesta
+  // sessão. Apuração sempre pela RPC por referência (gated por 'ver').
+  async function apurar() {
     setTallyCarregando(true); setTallyErro(null);
     try {
-      const r = readOnly
-        ? await api.post("rpc/craque_apurar_ref", { p_tipo: tipo, p_id_ref: idRef })
-        : await api.post("rpc/craque_apurar", { p_token: tkUso });
+      const r = await api.post("rpc/craque_apurar_ref", { p_tipo: tipo, p_id_ref: idRef });
       if (r?.erro) throw new Error(r.erro);
       setTally(r?.resultado || []);
     } catch (e) { setTallyErro(e.message || tr("comum.erro_leitura")); }
@@ -2511,25 +2525,22 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
   }
   useEffect(() => {
     if (estado !== "aberta" && estado !== "encerrada") return;
-    if (readOnly) apurar(null); // sem token (RPC gated por 'ver')
-    else if (token) apurar(token);
+    apurar();
     /* eslint-disable-next-line */
-  }, [token, estado, readOnly, tipo, idRef]);
+  }, [estado, tipo, idRef]);
 
   async function garantirToken() {
-    // v1.86.1: link vencido renova a validade (30 dias de hoje) ao
-    // abrir/reabrir/copiar — votação aberta nunca fica com link morto.
+    // Abrir/reabrir/copiar rotaciona (30 dias de validade): o link
+    // anterior para de valer, votos já dados são mantidos.
     const expiraNova = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-    const existentes = await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,token,expira_em&order=id_link.desc&limit=1`);
-    if (existentes?.[0]?.token) {
-      if (!existentes[0].expira_em || new Date(existentes[0].expira_em) < new Date()) {
-        await api.patch(`link_craque?id_link=eq.${existentes[0].id_link}`, { expira_em: expiraNova() });
-      }
-      setToken(existentes[0].token); return existentes[0].token;
-    }
+    const existentes = await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,expira_em&order=id_link.desc&limit=1`);
     const novo = gerarTokenSeguro();
-    const expira = expiraNova();
-    await api.post("link_craque", { token: novo, tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
+    if (existentes?.[0]?.id_link) {
+      exigirLinhas(await api.patch(`link_craque?id_link=eq.${existentes[0].id_link}`,
+        { token_hash: await hashTokenLink(novo), expira_em: expiraNova() }), tr("craque.revogar_sem_permissao"));
+    } else {
+      await api.post("link_craque", { token_hash: await hashTokenLink(novo), tipo, id_ref: idRef, id_time: idTime, expira_em: expiraNova() });
+    }
     setToken(novo);
     return novo;
   }
@@ -2700,7 +2711,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
             {tr("craque.aberta_status_antes")}<b style={{ color: C.win }}>{tr("craque.aberta_negrito")}</b>{tallyErro ? "" : tallyCarregando && !tally ? tr("craque.apurando") : tr((tally || []).reduce((s, x) => s + Number(x.votos), 0) === 1 ? (readOnly ? "craque.aberta_votos_ro_sing" : "craque.aberta_votos_sing") : (readOnly ? "craque.aberta_votos_ro_plur" : "craque.aberta_votos_plur"), { n: (tally || []).reduce((s, x) => s + Number(x.votos), 0) })}
           </div>
           {tallyErro && (
-            <div role="alert" style={{ fontSize:13, color:C.loss, marginBottom:14 }}>⚠️ {tr("comum.erro_leitura")} <button onClick={() => apurar(token)} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:13, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></div>
+            <div role="alert" style={{ fontSize:13, color:C.loss, marginBottom:14 }}>⚠️ {tr("comum.erro_leitura")} <button onClick={() => apurar()} style={{ background:"none", border:"none", color:C.gold, cursor:"pointer", fontFamily:"inherit", fontSize:13, fontWeight:700, padding:0 }}>{tr("link.tentar_novo")}</button></div>
           )}
           {ord.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
@@ -2721,11 +2732,11 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
             </div>
           )}
           {!readOnly && token && <input readOnly value={urlBase+token} aria-label={tr("craque.link_aria")} onFocus={e=>e.target.select()} style={{width:"100%",boxSizing:"border-box",background:C.bg,border:`1px solid ${C.border}`,borderRadius:6,color:C.cream,fontSize:13,padding:"8px 10px",fontFamily:"monospace",marginBottom:10}}/>}
-          {!readOnly && <div style={{fontSize:12,color:C.dim,marginBottom:10}}>{tr("craque.qualquer_pessoa_vota")}</div>}
+          {!readOnly && <div style={{fontSize:12,color:C.dim,marginBottom:10}}>{tr("craque.qualquer_pessoa_vota")} {!token && tr("craque.link_sem_exibir")}</div>}
           {!readOnly && (
             <div style={{ display: "flex", gap: 8 }}>
               <Btn variant="secondary" style={{ flex: 1 }} onClick={copiarLink}>{tr("craque.copiar_link_btn")}</Btn>
-              <Btn variant="secondary" style={{ flex: 1, color:C.loss }} onClick={async()=>{ if(!(await confirmar(tr("craque.revogar_confirma"), { perigoso:true, textoOk:tr("craque.revogar_btn") })))return; try{ const novo=gerarTokenSeguro(); const todos=await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link&order=id_link.desc`); const vigente=todos?.[0]?.id_link; const outros=(todos||[]).slice(1).map(l=>l.id_link); if(outros.length) await api.delete(`link_craque?id_link=in.(${outros.join(",")})`,{permitirZero:true}); exigirLinhas(await api.patch(`link_craque?id_link=eq.${vigente}`,{token:novo}), tr("craque.revogar_sem_permissao")); setToken(novo); show(tr("craque.revogado_msg")); }catch(e){ show(tr("craque.revogar_erro", { msg: e.message }),"error"); } }}>{tr("craque.revogar_btn")}</Btn>
+              <Btn variant="secondary" style={{ flex: 1, color:C.loss }} onClick={async()=>{ if(!(await confirmar(tr("craque.revogar_confirma"), { perigoso:true, textoOk:tr("craque.revogar_btn") })))return; try{ const novo=gerarTokenSeguro(); const todos=await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link&order=id_link.desc`); const vigente=todos?.[0]?.id_link; const outros=(todos||[]).slice(1).map(l=>l.id_link); if(outros.length) await api.delete(`link_craque?id_link=in.(${outros.join(",")})`,{permitirZero:true}); exigirLinhas(await api.patch(`link_craque?id_link=eq.${vigente}`,{token_hash: await hashTokenLink(novo)}), tr("craque.revogar_sem_permissao")); setToken(novo); show(tr("craque.revogado_msg")); }catch(e){ show(tr("craque.revogar_erro", { msg: e.message }),"error"); } }}>{tr("craque.revogar_btn")}</Btn>
               <Btn style={{ flex: 1 }} onClick={abrirCoroar} disabled={ord.length === 0}>{tr("craque.encerrar_coroar_btn")}</Btn>
             </div>
           )}

@@ -28,7 +28,8 @@
     "v1108-medios-auditoria.sql.txt",
     "v1112-baixos.sql.txt",
     "v1113-contato-senha-provisoria.sql.txt",
-    "v1116-barata.sql.txt"
+    "v1116-barata.sql.txt",
+    "v1118-token-hash.sql.txt"
   ],
   "fora_da_cadeia": {
     "schema.sql.txt": "snapshot DEV antigo (v1.74); fonte e o de producao",
