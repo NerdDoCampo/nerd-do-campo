@@ -1,0 +1,70 @@
+-- v1.121 (auditoria v1.118 cruzamento M1): fixture de RESPOSTA das
+-- RPCs que o front consome, gerada no Postgres efemero do ensaio
+-- (scripts/ensaiar-sql.sh) e validada contra
+-- scripts/contrato-resposta.json por scripts/validar-resposta.py.
+-- Antes o contrato validava so o pedido: delta que renomeava chave
+-- do retorno passava verde e quebrava a tela (retorno so existia
+-- nos mocks do Jest). Aqui a resposta e a do banco de verdade da
+-- cadeia (snapshot+deltas), com dado sintetico minimo.
+-- Tudo dentro de transacao com rollback no fim: nao suja o ensaio
+-- (a restauracao sintetica roda depois) e pode rodar de novo.
+-- auth.uid() do stub e trocado so nesta transacao p/ as RPCs
+-- gated (resumo/apuracao por referencia, super_times_ids).
+begin;
+
+insert into auth.users (id, email)
+values ('00000000-0000-4000-8000-000000000121', 'fixture-resposta@exemplo.invalid');
+create or replace function auth.uid() returns uuid
+  language sql stable
+  as $$ select '00000000-0000-4000-8000-000000000121'::uuid $$;
+
+insert into public."time" (id_time, nome, publico, status)
+values (990121, 'FIXTURE RESPOSTA', true, 'Ativo');
+insert into public.usuario_time (user_id, id_time, role, eh_dono)
+values ('00000000-0000-4000-8000-000000000121', 990121, 'superadmin', true);
+insert into public.temporada (id_temporada, nome, id_time, data_inicio, data_fim)
+values (990121, 'Fixture 2026', 990121, date '2026-01-01', date '2026-12-31');
+insert into public.partida (id_partida, id_temporada, data, em_casa, votacao_craque)
+values (990121, 990121, now() + interval '2 days', 'S', 'aberta');
+insert into public.jogador (id_jogador, nome, apelido, camisa, id_time)
+values (990121, 'Jogador Fixture Um', 'Um', '1', 990121),
+       (990122, 'Jogador Fixture Dois', 'Dois', '2', 990121);
+insert into public.participacao (id_jogador, id_partida)
+values (990121, 990121), (990122, 990121);
+insert into public.link_confirmacao
+  (id_link, token_hash, tipo, id_ref, id_time, expira_em)
+values (990121,
+        encode(sha256(convert_to('fixture-confirmacao', 'UTF8')), 'hex'),
+        'partida', 990121, 990121, now() + interval '7 days');
+insert into public.evento (id_evento, id_time, nome)
+values (990121, 990121, 'Evento fixture');
+insert into public.link_confirmacao
+  (id_link, token_hash, tipo, id_ref, id_time, expira_em)
+values (990122,
+        encode(sha256(convert_to('fixture-evento', 'UTF8')), 'hex'),
+        'evento', 990121, 990121, now() + interval '7 days');
+insert into public.link_craque
+  (id_link, token_hash, tipo, id_ref, id_time, expira_em)
+values (990121,
+        encode(sha256(convert_to('fixture-craque', 'UTF8')), 'hex'),
+        'partida', 990121, 990121, now() + interval '7 days');
+
+create temp table fixture_resposta (ordem int, chave text, valor jsonb);
+-- um insert por RPC, na ordem: responder/votar antes de reler
+insert into fixture_resposta values (1, 'confirmacao_dados', public.confirmacao_dados('fixture-confirmacao')::jsonb);
+insert into fixture_resposta values (2, 'confirmacao_responder', public.confirmacao_responder(
+        'fixture-confirmacao', 990121, null, 'vou', 'obs fixture')::jsonb);
+insert into fixture_resposta values (3, 'confirmacao_dados_depois', public.confirmacao_dados('fixture-confirmacao')::jsonb);
+insert into fixture_resposta values (4, 'confirmacao_erro', public.confirmacao_dados('token-que-nao-existe')::jsonb);
+insert into fixture_resposta values (5, 'craque_dados', public.craque_dados('fixture-craque')::jsonb);
+insert into fixture_resposta values (6, 'craque_votar', public.craque_votar('fixture-craque', 990121, null, 990122)::jsonb);
+insert into fixture_resposta values (7, 'craque_apurar', public.craque_apurar('fixture-craque')::jsonb);
+insert into fixture_resposta values (8, 'craque_apurar_ref', public.craque_apurar_ref('partida', 990121)::jsonb);
+insert into fixture_resposta values (9, 'link_confirmacao_resumo', public.link_confirmacao_resumo('partida', 990121)::jsonb);
+insert into fixture_resposta values (10, 'links_confirmacao_eventos', public.links_confirmacao_eventos(990121)::jsonb);
+insert into fixture_resposta values (11, 'super_times_ids', public.super_times_ids(null, null));
+
+select jsonb_object_agg(chave, valor order by ordem)::text
+  from fixture_resposta;
+
+rollback;

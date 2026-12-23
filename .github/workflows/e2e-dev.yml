@@ -3,9 +3,10 @@ name: E2E RLS dev
 # v1.110 (auditoria v1.108 cruzamento M1): teste ponta-a-ponta real de
 # RLS contra o banco DEV via REST/Auth (scripts/e2e-rls-dev.py).
 # v1.111: agendado semanal (segunda de madrugada BRT) + manual.
-# Nao entra no push nem trava merge, mas regressao de RLS aparece em
-# no maximo 7 dias e o GitHub avisa o dono por e-mail se a rodada
-# agendada falhar. Schedule roda a partir da branch padrao (main);
+# v1.121: o push com mudanca de banco executa o mesmo E2E no job
+# e2e-rls-dev do ci.yml (trava de promocao); este semanal fica
+# como rede de fundo (pega mudanca fora do repo, ex. painel) e o
+# GitHub avisa o dono por e-mail se a rodada agendada falhar. Schedule roda a partir da branch padrao (main);
 # o teste e sempre contra o banco DEV (script recusa producao).
 #
 # Secrets necessarios (Settings > Secrets and variables > Actions),

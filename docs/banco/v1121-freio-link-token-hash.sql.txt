@@ -1,0 +1,199 @@
+-- v1.121.0 (auditoria v1.118 banco M3 + B6 herdado da v1.119):
+-- 1) Freio de rajada por link de presenca/craque: quem tem o link
+--    confirma/vota por qualquer jogador e ate 100 convidados, sem
+--    limite de velocidade. Agora cada link aceita no maximo 60
+--    respostas/votos por janela de 1 minuto (fixa, aberta na 1a
+--    resposta da janela); acima disso a RPC devolve
+--    {erro:'muitas_respostas'} sem gravar. 60/min e folgado p/ o
+--    uso real (time inteiro respondendo apos o disparo no grupo) e
+--    corta script de flood. Regra visivel nao muda; link ja
+--    compartilhado continua valendo (token/hash intactos).
+--    O contador mora na linha do link (freio_janela/freio_contador)
+--    e so a RPC (security definer) mexe: authenticated nao tem
+--    UPDATE nessas colunas (grant por coluna abaixo), entao nem o
+--    dono do time zera o freio pela API.
+--    Teto de validade menor (366 dias da constraint) NAO entra:
+--    confirmacao ja expira no fim do dia do item (+7 sem data) e
+--    craque em 30 dias pelo front; baixar a constraint p/ perto
+--    disso quebraria link de partida marcada com >45 dias de
+--    antecedencia e rotacao de linha antiga (expira_em novo >
+--    criado_em + teto). Decisao do dono, documentada no relatorio.
+-- 2) B6: token_hash sai da leitura. Antes authenticated tinha
+--    SELECT de tabela inteira (o revoke/grant por coluna da v1.118
+--    nao subtrai privilegio de tabela) e o front gravava com
+--    return=representation sem select=, recebendo token_hash de
+--    volta. Front v1.121 grava link_* com ?select=id_link (so o id
+--    volta, exigirLinhas segue provando a linha) e aqui o grant
+--    vira por coluna: SELECT sem token_hash/freio_*, INSERT/UPDATE
+--    so nas colunas que a tela grava. Anon nao le nem escreve
+--    direto (so RPC). service_role intacto (backup/restauracao).
+--    ORDEM DE PROMOCAO: SQL e front na MESMA janela -- front velho
+--    (representation sem select=) quebra ao criar/rotacionar link
+--    depois deste SQL; link ja compartilhado segue valendo pelas
+--    RPCs nos dois lados da janela.
+-- Idempotente: add column if not exists, constraint guardada,
+-- revoke/grant reafirmados, create or replace nas RPCs.
+begin;
+
+-- ============ freio: colunas nas duas tabelas de link ============
+alter table public.link_confirmacao
+  add column if not exists freio_janela timestamptz,
+  add column if not exists freio_contador integer not null default 0;
+alter table public.link_craque
+  add column if not exists freio_janela timestamptz,
+  add column if not exists freio_contador integer not null default 0;
+do $$
+begin
+  if not exists (select 1 from pg_constraint
+                 where conname = 'ck_link_conf_freio') then
+    alter table public.link_confirmacao
+      add constraint ck_link_conf_freio check (freio_contador >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint
+                 where conname = 'ck_link_craque_freio') then
+    alter table public.link_craque
+      add constraint ck_link_craque_freio check (freio_contador >= 0);
+  end if;
+end $$;
+
+-- ============ B6: grants por coluna (token_hash nao le) ============
+revoke select, insert, update, delete on table public.link_confirmacao
+  from public, anon;
+revoke select, insert, update on table public.link_confirmacao
+  from authenticated;
+revoke select (token_hash) on public.link_confirmacao
+  from public, anon, authenticated;
+grant select (id_link, tipo, id_ref, id_time, expira_em, criado_em)
+  on public.link_confirmacao to authenticated;
+grant insert (token_hash, tipo, id_ref, id_time, expira_em)
+  on public.link_confirmacao to authenticated;
+grant update (token_hash, expira_em)
+  on public.link_confirmacao to authenticated;
+
+revoke select, insert, update, delete on table public.link_craque
+  from public, anon;
+revoke select, insert, update on table public.link_craque
+  from authenticated;
+revoke select (token_hash) on public.link_craque
+  from public, anon, authenticated;
+grant select (id_link, tipo, id_ref, id_time, expira_em, criado_em)
+  on public.link_craque to authenticated;
+grant insert (token_hash, tipo, id_ref, id_time, expira_em)
+  on public.link_craque to authenticated;
+grant update (token_hash, expira_em)
+  on public.link_craque to authenticated;
+
+-- ============ freio nas RPCs de escrita (corpos vigentes da
+-- v1.118 + bloco do freio apos demo/expirado) ============
+CREATE OR REPLACE FUNCTION public.confirmacao_responder(p_token text, p_id_jogador integer, p_nome_convidado text, p_status text, p_observacao text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_link link_confirmacao%rowtype; v_convidados int; v_freio int;
+begin
+  if p_status not in ('vou','nao_vou','talvez') then return json_build_object('erro', 'status_invalido'); end if;
+  select * into v_link from link_confirmacao where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+  if not found then return json_build_object('erro', 'link_invalido'); end if;
+  if link_eh_demo(v_link.id_time) then return json_build_object('erro', 'demo_somente_leitura'); end if;
+  if v_link.expira_em is not null and v_link.expira_em < now() then return json_build_object('erro', 'link_expirado'); end if;
+  -- v1.121 freio de rajada: 60 respostas/min por link (update na
+  -- linha serializa concorrencia; janela fixa de 1 minuto).
+  update link_confirmacao set
+    freio_janela = case when freio_janela is null
+                          or freio_janela <= now() - interval '1 minute'
+                        then now() else freio_janela end,
+    freio_contador = case when freio_janela is null
+                            or freio_janela <= now() - interval '1 minute'
+                          then 1 else freio_contador + 1 end
+   where id_link = v_link.id_link
+   returning freio_contador into v_freio;
+  if v_freio > 60 then return json_build_object('erro', 'muitas_respostas'); end if;
+  if p_id_jogador is not null then
+    if not exists (select 1 from jogador j where j.id_jogador = p_id_jogador and j.id_time = v_link.id_time and j.data_fim is null) then
+      return json_build_object('erro', 'jogador_invalido');
+    end if;
+    insert into confirmacao_presenca (id_link, id_jogador, status, observacao, respondido_em)
+      values (v_link.id_link, p_id_jogador, p_status, nullif(trim(left(coalesce(p_observacao,''), 200)),''), now())
+    on conflict (id_link, id_jogador) where id_jogador is not null
+      do update set status = excluded.status, observacao = excluded.observacao, respondido_em = now();
+  else
+    if p_nome_convidado is null or length(trim(p_nome_convidado)) < 2
+       or length(trim(p_nome_convidado)) > 60 then
+      return json_build_object('erro', 'nome_convidado_obrigatorio');
+    end if;
+    select count(*) into v_convidados from confirmacao_presenca
+     where id_link = v_link.id_link and id_jogador is null;
+    if v_convidados >= 100 then return json_build_object('erro', 'limite_convidados'); end if;
+    insert into confirmacao_presenca (id_link, nome_convidado, status, observacao, respondido_em)
+      values (v_link.id_link, trim(p_nome_convidado), p_status, nullif(trim(left(coalesce(p_observacao,''), 200)),''), now());
+  end if;
+  return json_build_object('ok', true);
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.craque_votar(p_token text, p_id_votante integer, p_nome_convidado text, p_id_votado integer)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_link link_craque%rowtype; v_estado text; v_elegivel boolean; v_convidados int; v_freio int;
+begin
+  select * into v_link from link_craque where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+  if not found then return json_build_object('erro','link_invalido'); end if;
+  if link_eh_demo(v_link.id_time) then return json_build_object('erro','demo_somente_leitura'); end if;
+  if v_link.expira_em < now() then return json_build_object('erro','link_expirado'); end if;
+  -- v1.121 freio de rajada: 60 votos/min por link (idem presenca).
+  update link_craque set
+    freio_janela = case when freio_janela is null
+                          or freio_janela <= now() - interval '1 minute'
+                        then now() else freio_janela end,
+    freio_contador = case when freio_janela is null
+                            or freio_janela <= now() - interval '1 minute'
+                          then 1 else freio_contador + 1 end
+   where id_link = v_link.id_link
+   returning freio_contador into v_freio;
+  if v_freio > 60 then return json_build_object('erro','muitas_respostas'); end if;
+  if v_link.tipo = 'partida' then
+    select votacao_craque into v_estado from partida where id_partida = v_link.id_ref;
+  else
+    select votacao_craque into v_estado from encontro where id_encontro = v_link.id_ref;
+  end if;
+  if coalesce(v_estado,'') <> 'aberta' then return json_build_object('erro','votacao_fechada'); end if;
+  if p_id_votante is not null and p_id_votante = p_id_votado then
+    return json_build_object('erro','voto_proprio');
+  end if;
+  if p_id_votante is not null then
+    if not exists (select 1 from jogador j where j.id_jogador = p_id_votante
+                     and j.id_time = v_link.id_time and j.data_fim is null) then
+      return json_build_object('erro','votante_invalido');
+    end if;
+  elsif p_nome_convidado is null or length(trim(p_nome_convidado)) < 2
+        or length(trim(p_nome_convidado)) > 60 then
+    return json_build_object('erro','nome_convidado_obrigatorio');
+  else
+    select count(*) into v_convidados from voto_craque
+     where tipo = v_link.tipo and id_ref = v_link.id_ref and id_jogador_votante is null;
+    if v_convidados >= 100 then return json_build_object('erro','limite_convidados'); end if;
+  end if;
+  if v_link.tipo = 'partida' then
+    select exists(select 1 from participacao where id_partida = v_link.id_ref and id_jogador = p_id_votado) into v_elegivel;
+  else
+    select exists(select 1 from encontro_participacao where id_encontro = v_link.id_ref and id_jogador = p_id_votado) into v_elegivel;
+  end if;
+  if not v_elegivel then return json_build_object('erro','votado_invalido'); end if;
+  begin
+    insert into voto_craque(tipo, id_ref, id_time, id_jogador_votante, nome_convidado, id_jogador_votado)
+    values (v_link.tipo, v_link.id_ref, v_link.id_time, p_id_votante,
+            case when p_id_votante is null then trim(p_nome_convidado) end, p_id_votado);
+  exception when unique_violation then
+    return json_build_object('erro','ja_votou');
+  end;
+  return json_build_object('ok', true);
+end $function$
+;
+
+commit;

@@ -29,7 +29,13 @@
 // Vercel desliga a trava (constroi sem esperar).
 // v1.117 (M2): smoke de navegador tambem trava o deploy -- tela
 // quebrada no Chromium real nao sobe mesmo com Jest verde.
-export const OBRIGATORIOS = ["testes-e-build", "sql-executado", "e2e-navegador"];
+// v1.121 (auditoria v1.118 cruzamento M3): E2E RLS real contra o
+// dev tambem trava -- regressao de isolamento nao espera mais a
+// rodada semanal (ate 7 dias). O job e2e-rls-dev existe em todo
+// push (passa direto sem mudanca de banco; executa o E2E quando
+// docs/banco, supabase/ ou o proprio script mudam), entao a trava
+// nunca espera check que nao vai aparecer.
+export const OBRIGATORIOS = ["testes-e-build", "sql-executado", "e2e-navegador", "e2e-rls-dev"];
 const REPO = "NerdDoCampo/nerd-do-campo";
 export const ESPERA_MAX_MS = 22 * 60 * 1000;
 export const POLL_MS = 30 * 1000;

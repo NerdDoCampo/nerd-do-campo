@@ -73,7 +73,7 @@ function CraqueInner() {
     try {
       const r = await rpc("craque_votar", { p_token: token, p_id_votante: euId, p_nome_convidado: null, p_id_votado: votado });
       if (r?.erro) {
-        const msgs = { votacao_fechada: t("craque.fechada"), voto_proprio: t("craque.voto_proprio"), ja_votou: t("craque.ja_votou"), votado_invalido: t("craque.votado_invalido"), votante_invalido: t("craque.votado_invalido"), nome_convidado_obrigatorio: t("confirmar.nome_convidado_obrig"), link_expirado: t("craque.votacao_expirou"), limite_convidados: t("confirmar.limite_convidados") };
+        const msgs = { votacao_fechada: t("craque.fechada"), voto_proprio: t("craque.voto_proprio"), ja_votou: t("craque.ja_votou"), votado_invalido: t("craque.votado_invalido"), votante_invalido: t("craque.votado_invalido"), nome_convidado_obrigatorio: t("confirmar.nome_convidado_obrig"), link_expirado: t("craque.votacao_expirou"), limite_convidados: t("confirmar.limite_convidados"), muitas_respostas: t("confirmar.muitas_respostas") };
         setErro(msgs[r.erro] || t("craque.erro_registrar"));
         if (r.erro === "ja_votou") { try { localStorage.setItem("ndc_craque_" + token, "1"); } catch {} }
       } else {

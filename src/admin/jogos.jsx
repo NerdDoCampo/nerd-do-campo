@@ -681,7 +681,7 @@ export function ConvocarPartida({ partida, time, idTime, show }) {
     const expira = expiracaoLinkConfirmacao(partida.data); // fim do dia do jogo (regra da confirmação)
     const rotacionar = async (idLink) => {
       const token = gerarTokenSeguro();
-      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${idLink}`,
+      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${idLink}&select=id_link`,
         { token_hash: await hashTokenLink(token), expira_em: expira }), tr("link.erro_criar"));
       reload();
       return token;
@@ -695,7 +695,7 @@ export function ConvocarPartida({ partida, time, idTime, show }) {
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = gerarTokenSeguro();
     try {
-      await api.post("link_confirmacao", { token_hash: await hashTokenLink(token), tipo:"partida", id_ref: partida.id_partida, id_time: idTime, expira_em: expira });
+      await api.post("link_confirmacao?select=id_link", { token_hash: await hashTokenLink(token), tipo:"partida", id_ref: partida.id_partida, id_time: idTime, expira_em: expira });
     } catch(e) {
       // corrida: alguém criou nesse meio tempo. Rotaciona o que existe.
       const existentes = await api.get(`link_confirmacao?tipo=eq.partida&id_ref=eq.${partida.id_partida}&select=id_link&limit=1`);
@@ -906,7 +906,7 @@ export function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local,
     const expira = expiracaoLinkConfirmacao(data); // fim do dia do item (regra da confirmação)
     const rotacionar = async (idLink) => {
       const token = gerarTokenSeguro();
-      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${idLink}`,
+      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${idLink}&select=id_link`,
         { token_hash: await hashTokenLink(token), expira_em: expira }), tr("link.erro_criar"));
       reload();
       return token;
@@ -918,7 +918,7 @@ export function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local,
     } catch (e){ /* best-effort: falha aqui não deve travar o fluxo */ }
     const token = gerarTokenSeguro();
     try {
-      await api.post("link_confirmacao", { token_hash: await hashTokenLink(token), tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
+      await api.post("link_confirmacao?select=id_link", { token_hash: await hashTokenLink(token), tipo, id_ref: idRef, id_time: idTime, expira_em: expira });
     } catch(e) {
       const existentes = await api.get(`link_confirmacao?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link&limit=1`);
       if (existentes?.[0]?.id_link) return rotacionar(existentes[0].id_link);
@@ -2382,7 +2382,7 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
     try {
       const token = gerarTokenSeguro();
       const expira = expiracaoLinkConfirmacao(dataRef); // fim do dia do item (regra da confirmação)
-      exigirLinhas(await api.post("link_confirmacao", { token_hash: await hashTokenLink(token), tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), tr("link.erro_criar"));
+      exigirLinhas(await api.post("link_confirmacao?select=id_link", { token_hash: await hashTokenLink(token), tipo, id_ref: idRef, id_time: idTime, expira_em: expira }), tr("link.erro_criar"));
       setTokenSessao(token);
       show(tr("link.gerado")); reload();
     } catch (e) { show(tr("link.erro_gerar", { erro: e.message }), "error"); } finally { setGerando(false); }
@@ -2400,8 +2400,8 @@ export function LinkConfirmacao({ tipo, idRef, idTime, dataRef, show, embutido, 
       // Revogação total: duplicado antigo (pré-v1.73) morre junto, senão o
       // link "revogado" continuava aceitando resposta.
       const outros = (links || []).filter(l => l.id_link !== link.id_link).map(l => l.id_link);
-      if (outros.length) await api.delete(`link_confirmacao?id_link=in.(${outros.join(",")})`, { permitirZero:true });
-      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${link.id_link}`, { token_hash: await hashTokenLink(novo), expira_em: expiracaoLinkConfirmacao(dataRef) }),
+      if (outros.length) await api.delete(`link_confirmacao?id_link=in.(${outros.join(",")})&select=id_link`, { permitirZero:true });
+      exigirLinhas(await api.patch(`link_confirmacao?id_link=eq.${link.id_link}&select=id_link`, { token_hash: await hashTokenLink(novo), expira_em: expiracaoLinkConfirmacao(dataRef) }),
         tr("link.erro_revogar_sem_permissao"));
       setTokenSessao(novo);
       show(tr("link.revogado"));
@@ -2536,10 +2536,10 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
     const existentes = await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link,expira_em&order=id_link.desc&limit=1`);
     const novo = gerarTokenSeguro();
     if (existentes?.[0]?.id_link) {
-      exigirLinhas(await api.patch(`link_craque?id_link=eq.${existentes[0].id_link}`,
+      exigirLinhas(await api.patch(`link_craque?id_link=eq.${existentes[0].id_link}&select=id_link`,
         { token_hash: await hashTokenLink(novo), expira_em: expiraNova() }), tr("craque.revogar_sem_permissao"));
     } else {
-      await api.post("link_craque", { token_hash: await hashTokenLink(novo), tipo, id_ref: idRef, id_time: idTime, expira_em: expiraNova() });
+      await api.post("link_craque?select=id_link", { token_hash: await hashTokenLink(novo), tipo, id_ref: idRef, id_time: idTime, expira_em: expiraNova() });
     }
     setToken(novo);
     return novo;
@@ -2736,7 +2736,7 @@ export function BlocoCraque({ tipo, idRef, idTime, placarPronto, estado, idCraqu
           {!readOnly && (
             <div style={{ display: "flex", gap: 8 }}>
               <Btn variant="secondary" style={{ flex: 1 }} onClick={copiarLink}>{tr("craque.copiar_link_btn")}</Btn>
-              <Btn variant="secondary" style={{ flex: 1, color:C.loss }} onClick={async()=>{ if(!(await confirmar(tr("craque.revogar_confirma"), { perigoso:true, textoOk:tr("craque.revogar_btn") })))return; try{ const novo=gerarTokenSeguro(); const todos=await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link&order=id_link.desc`); const vigente=todos?.[0]?.id_link; const outros=(todos||[]).slice(1).map(l=>l.id_link); if(outros.length) await api.delete(`link_craque?id_link=in.(${outros.join(",")})`,{permitirZero:true}); exigirLinhas(await api.patch(`link_craque?id_link=eq.${vigente}`,{token_hash: await hashTokenLink(novo)}), tr("craque.revogar_sem_permissao")); setToken(novo); show(tr("craque.revogado_msg")); }catch(e){ show(tr("craque.revogar_erro", { msg: e.message }),"error"); } }}>{tr("craque.revogar_btn")}</Btn>
+              <Btn variant="secondary" style={{ flex: 1, color:C.loss }} onClick={async()=>{ if(!(await confirmar(tr("craque.revogar_confirma"), { perigoso:true, textoOk:tr("craque.revogar_btn") })))return; try{ const novo=gerarTokenSeguro(); const todos=await api.get(`link_craque?tipo=eq.${tipo}&id_ref=eq.${idRef}&select=id_link&order=id_link.desc`); const vigente=todos?.[0]?.id_link; const outros=(todos||[]).slice(1).map(l=>l.id_link); if(outros.length) await api.delete(`link_craque?id_link=in.(${outros.join(",")})&select=id_link`,{permitirZero:true}); exigirLinhas(await api.patch(`link_craque?id_link=eq.${vigente}&select=id_link`,{token_hash: await hashTokenLink(novo)}), tr("craque.revogar_sem_permissao")); setToken(novo); show(tr("craque.revogado_msg")); }catch(e){ show(tr("craque.revogar_erro", { msg: e.message }),"error"); } }}>{tr("craque.revogar_btn")}</Btn>
               <Btn style={{ flex: 1 }} onClick={abrirCoroar} disabled={ord.length === 0}>{tr("craque.encerrar_coroar_btn")}</Btn>
             </div>
           )}

@@ -1,0 +1,337 @@
+{
+  "_comentario": "v1.121 contrato de RESPOSTA: formato que o front consome das RPCs de link/Super, validado contra a fixture gerada no Postgres efemero do ensaio (scripts/fixture-resposta.sql.txt + validar-resposta.py). Chave renomeada/removida/adicionada ou tipo trocado quebra o CI ate este arquivo ser atualizado de proposito junto com a tela. Tipos: texto/numero/booleano/nulo ou lista deles; objeto = chaves exatas; lista = item + min.",
+  "confirmacao_dados": {
+    "chaves": {
+      "confirmacoes": {
+        "item": {
+          "chaves": {
+            "id_jogador": [
+              "numero",
+              "nulo"
+            ],
+            "nome_convidado": [
+              "texto",
+              "nulo"
+            ],
+            "observacao": [
+              "texto",
+              "nulo"
+            ],
+            "status": "texto"
+          },
+          "tipo": "objeto"
+        },
+        "min": 0,
+        "tipo": "lista"
+      },
+      "expira_em": "texto",
+      "expirado": "booleano",
+      "id_ref": "numero",
+      "id_time": "numero",
+      "info": {
+        "chaves": {
+          "descricao": [
+            "texto",
+            "nulo"
+          ],
+          "local": [
+            "texto",
+            "nulo"
+          ],
+          "nome_time": [
+            "texto",
+            "nulo"
+          ],
+          "quando": [
+            "texto",
+            "nulo"
+          ],
+          "titulo": [
+            "texto",
+            "nulo"
+          ]
+        },
+        "tipo": "objeto"
+      },
+      "jogadores": {
+        "item": {
+          "chaves": {
+            "apelido": [
+              "texto",
+              "nulo"
+            ],
+            "camisa": [
+              "texto",
+              "nulo"
+            ],
+            "id_jogador": "numero",
+            "nome": "texto"
+          },
+          "tipo": "objeto"
+        },
+        "min": 1,
+        "tipo": "lista"
+      },
+      "tipo": "texto"
+    },
+    "tipo": "objeto"
+  },
+  "confirmacao_dados_depois": {
+    "chaves": {
+      "confirmacoes": {
+        "item": {
+          "chaves": {
+            "id_jogador": [
+              "numero",
+              "nulo"
+            ],
+            "nome_convidado": [
+              "texto",
+              "nulo"
+            ],
+            "observacao": [
+              "texto",
+              "nulo"
+            ],
+            "status": "texto"
+          },
+          "tipo": "objeto"
+        },
+        "min": 1,
+        "tipo": "lista"
+      },
+      "expira_em": "texto",
+      "expirado": "booleano",
+      "id_ref": "numero",
+      "id_time": "numero",
+      "info": {
+        "chaves": {
+          "descricao": [
+            "texto",
+            "nulo"
+          ],
+          "local": [
+            "texto",
+            "nulo"
+          ],
+          "nome_time": [
+            "texto",
+            "nulo"
+          ],
+          "quando": [
+            "texto",
+            "nulo"
+          ],
+          "titulo": [
+            "texto",
+            "nulo"
+          ]
+        },
+        "tipo": "objeto"
+      },
+      "jogadores": {
+        "item": {
+          "chaves": {
+            "apelido": [
+              "texto",
+              "nulo"
+            ],
+            "camisa": [
+              "texto",
+              "nulo"
+            ],
+            "id_jogador": "numero",
+            "nome": "texto"
+          },
+          "tipo": "objeto"
+        },
+        "min": 1,
+        "tipo": "lista"
+      },
+      "tipo": "texto"
+    },
+    "tipo": "objeto"
+  },
+  "confirmacao_erro": {
+    "chaves": {
+      "erro": "texto"
+    },
+    "tipo": "objeto"
+  },
+  "confirmacao_responder": {
+    "chaves": {
+      "ok": "booleano"
+    },
+    "tipo": "objeto"
+  },
+  "craque_apurar": {
+    "chaves": {
+      "resultado": {
+        "item": {
+          "chaves": {
+            "apelido": [
+              "texto",
+              "nulo"
+            ],
+            "camisa": [
+              "texto",
+              "nulo"
+            ],
+            "foto_url": [
+              "texto",
+              "nulo"
+            ],
+            "id_jogador": "numero",
+            "nome": "texto",
+            "votos": "numero"
+          },
+          "tipo": "objeto"
+        },
+        "min": 1,
+        "tipo": "lista"
+      }
+    },
+    "tipo": "objeto"
+  },
+  "craque_apurar_ref": {
+    "chaves": {
+      "resultado": {
+        "item": {
+          "chaves": {
+            "apelido": [
+              "texto",
+              "nulo"
+            ],
+            "camisa": [
+              "texto",
+              "nulo"
+            ],
+            "foto_url": [
+              "texto",
+              "nulo"
+            ],
+            "id_jogador": "numero",
+            "nome": "texto",
+            "votos": "numero"
+          },
+          "tipo": "objeto"
+        },
+        "min": 1,
+        "tipo": "lista"
+      }
+    },
+    "tipo": "objeto"
+  },
+  "craque_dados": {
+    "chaves": {
+      "elegiveis": {
+        "item": {
+          "chaves": {
+            "apelido": [
+              "texto",
+              "nulo"
+            ],
+            "camisa": [
+              "texto",
+              "nulo"
+            ],
+            "foto_url": [
+              "texto",
+              "nulo"
+            ],
+            "id_jogador": "numero",
+            "nome": "texto"
+          },
+          "tipo": "objeto"
+        },
+        "min": 1,
+        "tipo": "lista"
+      },
+      "estado": "texto",
+      "id_craque": [
+        "numero",
+        "nulo"
+      ],
+      "jogo": {
+        "chaves": {
+          "data": [
+            "texto",
+            "nulo"
+          ],
+          "tipo": "texto",
+          "titulo": [
+            "texto",
+            "nulo"
+          ]
+        },
+        "tipo": "objeto"
+      },
+      "tipo": "texto"
+    },
+    "tipo": "objeto"
+  },
+  "craque_votar": {
+    "chaves": {
+      "ok": "booleano"
+    },
+    "tipo": "objeto"
+  },
+  "link_confirmacao_resumo": {
+    "chaves": {
+      "links": {
+        "item": {
+          "chaves": {
+            "criado_em": "texto",
+            "expira_em": "texto",
+            "id_link": "numero"
+          },
+          "tipo": "objeto"
+        },
+        "min": 1,
+        "tipo": "lista"
+      },
+      "respostas": {
+        "item": {
+          "chaves": {
+            "id_confirmacao": "numero",
+            "id_jogador": [
+              "numero",
+              "nulo"
+            ],
+            "id_link": "numero",
+            "nome_convidado": [
+              "texto",
+              "nulo"
+            ],
+            "observacao": [
+              "texto",
+              "nulo"
+            ],
+            "respondido_em": "texto",
+            "status": "texto"
+          },
+          "tipo": "objeto"
+        },
+        "min": 1,
+        "tipo": "lista"
+      }
+    },
+    "tipo": "objeto"
+  },
+  "links_confirmacao_eventos": {
+    "item": {
+      "chaves": {
+        "id_link": "numero",
+        "id_ref": "numero"
+      },
+      "tipo": "objeto"
+    },
+    "min": 1,
+    "tipo": "lista"
+  },
+  "super_times_ids": {
+    "item": "numero",
+    "min": 1,
+    "tipo": "lista"
+  }
+}

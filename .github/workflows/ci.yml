@@ -44,8 +44,10 @@ jobs:
         run: node --test scripts/validar-contrato.test.mjs scripts/cadeia-banco.test.mjs scripts/conferir-deploy.test.mjs scripts/trava-deploy.test.mjs scripts/validar-manuais.test.mjs scripts/validar-pins.test.mjs scripts/validar-versao.test.mjs scripts/validar-bundle.test.mjs scripts/importar-cidades-ibge.test.mjs scripts/podar-i18n.test.mjs scripts/validar-raiz.test.mjs scripts/sw.test.mjs scripts/e2e-navegador.test.mjs
       - name: Testes da conferencia banco vivo por conteudo (legado nao alarma, mudanca alarma)
         run: python3 scripts/conferir-banco-vivo.test.py
-      - name: Testes de logica do E2E RLS (sem rede; E2E real e semanal+manual no dev)
+      - name: Testes de logica do E2E RLS (sem rede; E2E real no job e2e-rls-dev + semanal)
         run: python3 scripts/e2e-rls-dev.test.py
+      - name: Testes do contrato de resposta (fixture do ensaio SQL)
+        run: python3 scripts/validar-resposta.test.py
       - name: Testes do backup externo (amarrado ao enviado, fail-closed)
         run: python3 scripts/backup_semanal.test.py
       - name: i18n sem chave morta
@@ -62,7 +64,7 @@ jobs:
           import glob, sys
           from pglast import parse_sql
           ruins = []
-          for f in glob.glob('docs/banco/v*.sql.txt') + ['docs/banco/schema-producao.sql.txt','docs/banco/schema.sql.txt','docs/banco/seed.sql.txt','scripts/ensaio-sql-bootstrap.sql.txt']:
+          for f in glob.glob('docs/banco/v*.sql.txt') + ['docs/banco/schema-producao.sql.txt','docs/banco/schema.sql.txt','docs/banco/seed.sql.txt','scripts/ensaio-sql-bootstrap.sql.txt','scripts/fixture-resposta.sql.txt']:
               try: parse_sql(open(f).read())
               except Exception as e: ruins.append((f, str(e)[:200]))
           if ruins:
@@ -184,3 +186,53 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 14
+
+  e2e-rls-dev:
+    # v1.121 (auditoria v1.118 cruzamento M3): RLS real e banco vivo
+    # NA trava de promocao. Antes o E2E contra o dev era so semanal
+    # (regressao de isolamento levava ate 7 dias p/ aparecer). O job
+    # existe em TODO push/PR (a trava de deploy espera este check;
+    # job condicional por paths faria a trava esperar check que nao
+    # aparece em push sem banco): sem mudanca em docs/banco,
+    # supabase/ ou no proprio E2E, passa direto com aviso; com
+    # mudanca, executa scripts/e2e-rls-dev.py contra o DEV (secrets
+    # E2E_* ja existentes do semanal, nenhum de producao). Fluxo:
+    # SQL aplicado no dev ANTES do push dev (convencao vigente), e
+    # na promocao o push main difere do main anterior pelo delta,
+    # entao roda de novo antes do build de producao (trava-deploy).
+    # PR de fork nao tem secrets: avisa e passa (promocao e so por
+    # push dev/main deste repo). Semanal segue como rede de fundo.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 2
+      - name: Mudanca de banco neste commit?
+        id: mudanca
+        run: |
+          if git rev-parse -q --verify 'HEAD^' >/dev/null; then
+            arquivos=$(git diff --name-only 'HEAD^' HEAD)
+          else
+            arquivos="(sem pai: trata como mudanca de banco)"
+          fi
+          echo "$arquivos"
+          if printf '%s\n' "$arquivos" | grep -Eq '^(docs/banco/|supabase/|scripts/e2e-rls-dev\.py$|scripts/fixture-resposta\.sql\.txt$|\(sem pai)'; then
+            echo "mudou=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "mudou=false" >> "$GITHUB_OUTPUT"
+            echo "sem mudanca de banco: E2E RLS nao executa neste push"
+          fi
+      - name: E2E RLS contra o dev (anon/authenticated/demo)
+        if: steps.mudanca.outputs.mudou == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          E2E_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_ID_TIME: ${{ secrets.E2E_ID_TIME }}
+          E2E_ID_TIME_OUTRO: ${{ secrets.E2E_ID_TIME_OUTRO }}
+        run: python3 scripts/e2e-rls-dev.py
+      - name: Aviso PR de fork sem secrets
+        if: steps.mudanca.outputs.mudou == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: echo "PR de fork sem secrets E2E - E2E RLS nao executado (promocao e por push dev/main)"

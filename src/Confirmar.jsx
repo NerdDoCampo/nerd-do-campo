@@ -93,7 +93,7 @@ function ConfirmarInner() {
       };
       const r = await rpc("confirmacao_responder", body);
       if (r?.erro) {
-        const msgs = { link_expirado: t("confirmar.link_expirou"), link_invalido: t("confirmar.link_invalido"), nome_convidado_obrigatorio: t("confirmar.nome_convidado_obrig"), jogador_invalido: t("confirmar.jogador_invalido"), status_invalido: t("confirmar.resposta_invalida"), limite_convidados: t("confirmar.limite_convidados") };
+        const msgs = { link_expirado: t("confirmar.link_expirou"), link_invalido: t("confirmar.link_invalido"), nome_convidado_obrigatorio: t("confirmar.nome_convidado_obrig"), jogador_invalido: t("confirmar.jogador_invalido"), status_invalido: t("confirmar.resposta_invalida"), limite_convidados: t("confirmar.limite_convidados"), muitas_respostas: t("confirmar.muitas_respostas") };
         setErro(msgs[r.erro] || t("confirmar.erro_registrar"));
       } else {
         focoPendenteRef.current = true;
