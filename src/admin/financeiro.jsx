@@ -289,8 +289,8 @@ export function CrudCaixa({ idTime, show, readOnly }) {
         <div class="box"><span>${tr("caixa.saldo_fechamento")}</span><b style="color:#0B3D2E">${brl(saldoFim)}</b></div>
       </div>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table><thead><tr>
-        <th>${tr("comum.data")}</th><th>${tr("comum.descricao")}</th><th>${tr("comum.origem")}</th><th>${tr("comum.tipo")}</th>
-        <th style="text-align:right">${tr("comum.valor")}</th><th style="text-align:right">${tr("comum.saldo")}</th><th>${tr("comum.obs_curta")}</th><th>${tr("comum.lancado_por")}</th>
+        <th scope="col">${tr("comum.data")}</th><th scope="col">${tr("comum.descricao")}</th><th scope="col">${tr("comum.origem")}</th><th scope="col">${tr("comum.tipo")}</th>
+        <th scope="col" style="text-align:right">${tr("comum.valor")}</th><th scope="col" style="text-align:right">${tr("comum.saldo")}</th><th scope="col">${tr("comum.obs_curta")}</th><th scope="col">${tr("comum.lancado_por")}</th>
       </tr></thead><tbody>${linhasHtml || `<tr><td colspan="8" style="text-align:center;padding:16px">${tr("caixa.nenhum_movimento")}</td></tr>`}</tbody></table></div>
       <div class="assinatura">⚽ Designed by Caxpa Augsten — Nerd do Campo</div>
       </body></html>`;
@@ -446,7 +446,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
           <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {[tr("comum.data"),tr("comum.descricao"),tr("comum.origem"),tr("comum.valor"), temFiltro?tr("caixa.acum_selecao"):tr("comum.saldo"),tr("comum.obs_curta"),tr("comum.lancado_por"),""].map(h=>(
-                <th key={h} className={(h===tr("comum.obs_curta")||h===tr("comum.lancado_por"))?"col-ocultar-mobile":undefined} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>
+                <th scope="col" key={h} className={(h===tr("comum.obs_curta")||h===tr("comum.lancado_por"))?"col-ocultar-mobile":undefined} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>
               ))}
             </tr></thead>
             <tbody>

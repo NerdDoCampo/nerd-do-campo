@@ -31,6 +31,17 @@ export function AvisoOffline() {
 // entao o texto nao manda recarregar: manda conferir a conexao.
 export function TelaChunkOffline({ onTentar }) {
   const { t } = useIdioma();
+  // v1.115 (auditoria v1.112 telas B-T8): chunk velho pos-deploy com
+  // internet funcionando nao e "sem conexao" -- e nova versao.
+  const [online, setOnline] = React.useState(
+    () => typeof navigator === "undefined" || navigator.onLine !== false);
+  React.useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+  }, []);
   React.useEffect(() => {
     const on = () => { if (onTentar) onTentar(); };
     window.addEventListener("online", on);
@@ -39,8 +50,8 @@ export function TelaChunkOffline({ onTentar }) {
   return (
     <div role="alert" style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: "#0B3D2E", color: "#F0E8D0", fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", padding: 24, textAlign: "center" }}>
       <div aria-hidden="true" style={{ fontSize: 54, marginBottom: 14 }}>📴</div>
-      <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 10 }}>{t("comum.offline_titulo")}</div>
-      <div style={{ fontSize: 14, color: "#A8C3B2", maxWidth: 430, lineHeight: 1.6, marginBottom: 24 }}>{t("comum.offline_texto")}</div>
+      <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 10 }}>{t(online ? "comum.nova_versao_titulo" : "comum.offline_titulo")}</div>
+      <div style={{ fontSize: 14, color: "#A8C3B2", maxWidth: 430, lineHeight: 1.6, marginBottom: 24 }}>{t(online ? "comum.nova_versao_texto" : "comum.offline_texto")}</div>
       <button type="button" onClick={() => onTentar && onTentar()}
         style={{ background: "#E8A020", color: "#0B3D2E", border: "none", borderRadius: 10, fontFamily: "inherit", fontWeight: 800, fontSize: 15, padding: "13px 32px", minHeight: 44, cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.05em" }}>
         {t("shell.tentar_de_novo")}

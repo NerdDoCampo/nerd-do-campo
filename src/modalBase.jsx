@@ -98,14 +98,21 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
   }, []);
   // v1.112 (B-T5): Enter num campo submete pelo botao primario do
   // modal (nunca danger/secundario, nunca em textarea/select).
+  // v1.115 (auditoria v1.112 telas B-T1): so campo de texto (Enter em
+  // date/time/number/color e gesto do seletor, nao submissao) e o
+  // primario e o primeiro DEPOIS do campo (modal com 2+ primarios
+  // submetia o ultimo do DOM, que podia ser outra acao).
   const enterSubmete = (e) => {
     if (e.key !== "Enter" || bloqueado || confirmarDescarte) return;
     const alvo = e.target;
-    if (!alvo || alvo.tagName !== "INPUT" || ["checkbox", "radio", "file", "search"].includes(alvo.type)) return;
+    if (!alvo || alvo.tagName !== "INPUT" ||
+        !["text", "email", "tel", "url", "password", ""].includes(alvo.type)) return;
     const botoes = [...(ref.current?.querySelectorAll('button[data-variant="primary"]:not([disabled])') || [])];
     if (!botoes.length) return;
     e.preventDefault();
-    botoes[botoes.length - 1].click();
+    const seguinte = botoes.find((b) =>
+      alvo.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    (seguinte || botoes[botoes.length - 1]).click();
   };
   const tentarFechar = () => {
     if (bloqueado) return;

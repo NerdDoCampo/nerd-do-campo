@@ -117,14 +117,17 @@
          min-height:44px deformava a capsula. Toque expande via ::after. */
       button[role="switch"] { position: relative; }
       @media (max-width: 768px) {
-        button[role="switch"] { min-height: 0 !important; }
+        button[role="switch"] { min-height: 0 !important; min-width: 0 !important; }
         button[role="switch"]::after { content: ""; position: absolute; inset: -12px -6px; }
       }
       /* v1.101 (T-6): tablet/toque sem limite de largura (iPad retrato
          >768px usava switch de 20px). pointer:coarse = dedo, nao mouse. */
       @media (pointer: coarse) {
         button, input, select, textarea { min-height: 44px; }
-        button[role="switch"] { min-height: 0 !important; }
+        /* v1.115 (auditoria v1.112 telas B-T3): largura tambem --
+           botao -/+ de 22px virava alvo 22x44 e deformava */
+        button { min-width: 44px; }
+        button[role="switch"] { min-height: 0 !important; min-width: 0 !important; }
         button[role="switch"]::after { content: ""; position: absolute; inset: -12px -6px; }
       }
       @media (prefers-reduced-motion: reduce) {

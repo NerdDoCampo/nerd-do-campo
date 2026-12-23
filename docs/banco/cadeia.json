@@ -33,6 +33,8 @@
     "schema.sql.txt": "snapshot DEV antigo (v1.74); fonte e o de producao",
     "seed.sql.txt": "so dados de referencia, sem estrutura (ensaio aplica apos o snapshot)",
     "v173-isolamento.sql.txt": "anterior ao snapshot de producao v1.74",
-    "v1731-hotfix.sql.txt": "anterior ao snapshot de producao v1.74"
+    "v1731-hotfix.sql.txt": "anterior ao snapshot de producao v1.74",
+    "origem-avaliacoes.sql.txt": "origem historica da feature (v1.115: saiu da raiz); estrutura vigente esta no snapshot+deltas",
+    "origem-sorteio-times.sql.txt": "origem historica da feature (v1.115: saiu da raiz); estrutura vigente esta no snapshot+deltas"
   }
 }

@@ -1,5 +1,12 @@
 -- Seed dados iniciais Nerd do Campo (v1.74) - extraido producao 2026-12-16, idempotente
--- Cidade (5570 linhas IBGE) NAO incluida: importar da base IBGE antes do uso real.
+-- Cidade NAO incluida aqui (5571 municipios): gerar e aplicar com
+--   node scripts/importar-cidades-ibge.mjs > /tmp/cidades.sql
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f /tmp/cidades.sql
+-- (v1.115 M6: fonte e script versionados; SQL idempotente por
+-- codigo_ibge + setval. Sem cidade, cadastro de adversario/campo
+-- fica sem lista -- ambiente do zero so esta utilizavel com ela.)
+-- config_sistema: chaves que o codigo le estao todas aqui (assert no
+-- ensaio); valores sao os de nascimento, nao os ajustados em producao.
 
 insert into public.tipo_time (status, descricao, id_tipo_time, eh_turma_fechada, numero_titulares, permite_acrescimos, quantidade_periodos, minutos_padrao_periodo) values ('Ativo', 'Futebol de Campo', 1, false, 11, 'S', 2, 45) on conflict (id_tipo_time) do nothing;
 insert into public.tipo_time (status, descricao, id_tipo_time, eh_turma_fechada, numero_titulares, permite_acrescimos, quantidade_periodos, minutos_padrao_periodo) values ('Ativo', 'Futebol 7', 2, false, 7, 'S', 2, 25) on conflict (id_tipo_time) do nothing;

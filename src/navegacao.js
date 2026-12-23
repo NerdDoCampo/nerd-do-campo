@@ -45,3 +45,9 @@ export function abaPublicaValida(valor) {
   const i = ABAS_PUBLICAS.indexOf(valor);
   return i >= 0 ? i : 0;
 }
+
+// v1.115 (auditoria v1.112 telas B-T10): parametro presente mas fora
+// da lista nao some em silencio -- quem chama avisa e cai no padrao.
+export function parametroInvalido(valor, validos) {
+  return valor != null && valor !== "" && !validos.includes(valor);
+}

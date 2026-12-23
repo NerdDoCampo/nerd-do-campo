@@ -262,6 +262,15 @@ function AdminAppConteudo() {
     try { document.title = `${t(MENU_LABEL_KEY[menu] || "menu.inicio")} — Nerd do Campo`; } catch (e) { /* titulo padrao */ }
   }, [menu, t]);
   const { toast, show, close }  = useToast();
+  // v1.115 (B-T10): ?modulo=xyz nao cai no inicio em silencio.
+  useEffect(() => {
+    try {
+      const m = new URLSearchParams(window.location.search).get("modulo");
+      const validos = [...MENU_BASE.map(x => x.id), "times_internos", "contato"];
+      if (m && !validos.includes(m)) show(t("comum.parametro_invalido"), "error");
+    } catch (e) { /* sem URL */ }
+    // eslint-disable-next-line
+  }, []);
   useEffect(() => { // v1.89 aviso global (ex.: planilha nao carregou) vira toast, sem alert()
     const handler = (e) => show(String(e.detail || ""), "error");
     window.addEventListener("ndc-aviso", handler);

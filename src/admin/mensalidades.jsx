@@ -385,7 +385,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                 <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
                   <thead><tr style={{ background:C.surf2 }}>
                     {["#",tr("comum.jogador"),tr("comum.status"),tr("mensal.esperado"),tr("mensal.status_pago"),tr("mensal.saldo_total"),tr("comum.acoes")].map(h => (
-                      <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                      <th scope="col" key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
                     ))}
                   </tr></thead>
                   <tbody>
@@ -430,7 +430,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
             <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
               <thead><tr style={{ background:C.surf2 }}>
                 {[tr("comum.jogador"),tr("mensal.meses_aberto"),tr("mensal.debito_total"),tr("comum.detalhes")].map(h => (
-                  <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                  <th scope="col" key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
                 ))}
               </tr></thead>
               <tbody>
@@ -476,7 +476,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>
               {[tr("mensal.mes"),tr("mensal.pagos"),tr("mensal.parciais"),tr("mensal.nao_pagos"),tr("mensal.isentos"),tr("mensal.arrecadado"),tr("mensal.pendente_acumulado")].map(h => (
-                <th key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
+                <th scope="col" key={h} style={{ padding:"10px 14px", textAlign:"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>
               ))}
             </tr></thead>
             <tbody>

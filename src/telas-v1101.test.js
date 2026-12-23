@@ -107,11 +107,14 @@ describe("T-1 offline", () => {
   test("tela de chunk offline: botao e evento online disparam retry", async () => {
     const tentar = jest.fn();
     const { container, desmontar } = await montar(<IdiomaProvider><TelaChunkOffline onTentar={tentar} /></IdiomaProvider>);
-    expect(container.textContent).toContain(PT["comum.offline_titulo"]);
-    await act(async () => { container.querySelector("button").click(); });
-    expect(tentar).toHaveBeenCalledTimes(1);
+    // v1.115 (B-T8): online -> texto de nova versao (teste anterior
+    // deixou onLine=false; declara o estado em vez de herdar)
     await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(container.textContent).toContain(PT["comum.nova_versao_titulo"]);
+    await act(async () => { container.querySelector("button").click(); });
     expect(tentar).toHaveBeenCalledTimes(2);
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(tentar).toHaveBeenCalledTimes(3);
     desmontar();
   });
   test("sw: precache de chunks do manifesto, cache.put so ok, teto de estaticos", () => {

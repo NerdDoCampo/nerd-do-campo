@@ -83,8 +83,8 @@ function CraqueInner() {
   const wrap = { minHeight: "100dvh", background: C.bg, color: C.cream, fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 16px" };
   const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: 24, width: "100%", maxWidth: 460 };
 
-  if (loading) return <main id="conteudo" style={wrap}><div style={{ marginTop: 80, color: C.dim }} role="status" aria-live="polite">{t("comum.carregando")}</div></main>;
-  if (erro && !dados) return <main id="conteudo" style={wrap}><div style={{ ...card, textAlign: "center", marginTop: 60 }}><div style={{ fontSize: 44, marginBottom: 12 }}>{erroRede ? "📡" : "🔒"}</div><div role="alert" style={{ fontSize: 16, fontWeight:700 }}>{erro}</div><p style={{ color:C.dim, fontSize:14, lineHeight:1.6 }}>{erroRede ? t("link.erro_rede_orientacao") : t("link.orientacao")}</p><div style={{ display:"flex", gap:10, justifyContent:"center", flexWrap:"wrap" }}>{erroRede && <button onClick={carregar} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:8, padding:"11px 20px", fontWeight:800, fontFamily:"inherit", cursor:"pointer" }}>{t("shell.tentar_de_novo")}</button>}<a href="/conheca" style={{ background:erroRede ? "none" : C.gold, color:erroRede ? C.gold : "#0B3D2E", border:erroRede ? `1px solid ${C.gold}` : "none", borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.conhecer")}</a><a href="/" style={{ border:`1px solid ${C.gold}`, color:C.gold, borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.ir_inicio")}</a></div></div></main>;
+  if (loading) return <main id="conteudo" style={wrap}><div style={{ marginBottom: 10 }}><SeletorIdioma C={C} /></div><div style={{ marginTop: 60, color: C.dim }} role="status" aria-live="polite">{t("comum.carregando")}</div></main>;
+  if (erro && !dados) return <main id="conteudo" style={wrap}><div style={{ marginBottom: 10 }}><SeletorIdioma C={C} /></div><div style={{ ...card, textAlign: "center", marginTop: 40 }}><div style={{ fontSize: 44, marginBottom: 12 }}>{erroRede ? "📡" : "🔒"}</div><div role="alert" style={{ fontSize: 16, fontWeight:700 }}>{erro}</div><p style={{ color:C.dim, fontSize:14, lineHeight:1.6 }}>{erroRede ? t("link.erro_rede_orientacao") : t("link.orientacao")}</p><div style={{ display:"flex", gap:10, justifyContent:"center", flexWrap:"wrap" }}>{erroRede && <button onClick={carregar} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:8, padding:"11px 20px", fontWeight:800, fontFamily:"inherit", cursor:"pointer" }}>{t("shell.tentar_de_novo")}</button>}<a href="/conheca" style={{ background:erroRede ? "none" : C.gold, color:erroRede ? C.gold : "#0B3D2E", border:erroRede ? `1px solid ${C.gold}` : "none", borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.conhecer")}</a><a href="/" style={{ border:`1px solid ${C.gold}`, color:C.gold, borderRadius:8, padding:"11px 20px", fontWeight:800, textDecoration:"none" }}>{t("link.ir_inicio")}</a></div></div></main>;
 
   const jogo = dados?.jogo || {};
   const elegiveis = dados?.elegiveis || [];
@@ -97,7 +97,8 @@ function CraqueInner() {
     const craque = elegiveis.find(j => j.id_jogador === dados.id_craque);
     return (
       <main id="conteudo" style={wrap}>
-        <div style={{ ...card, textAlign: "center", marginTop: 30 }}>
+        <div style={{ marginBottom: 10 }}><SeletorIdioma C={C} /></div>
+        <div style={{ ...card, textAlign: "center", marginTop: 10 }}>
           <h1 style={{ fontSize: 13, color: C.gold, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", margin: 0 }}>{jogo.tipo === "encontro" ? t("craque.do_encontro") : t("craque.da_partida")}</h1>
           <div style={{ fontSize: 54, margin: "10px 0" }}>🏆</div>
           {craque ? (
@@ -118,7 +119,7 @@ function CraqueInner() {
 
   // votou com sucesso
   if (okMsg) return (
-    <main id="conteudo" style={wrap}><div style={{ ...card, textAlign: "center", marginTop: 60 }}>
+    <main id="conteudo" style={wrap}><div style={{ marginBottom: 10 }}><SeletorIdioma C={C} /></div><div style={{ ...card, textAlign: "center", marginTop: 40 }}>
       <div style={{ fontSize: 48, marginBottom: 12 }}>🏆</div>
       <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 8 }}>{okMsg}</div>
       <div style={{ fontSize: 13, color: C.dim }}>{t("craque.resultado_depois")}</div>

@@ -382,7 +382,27 @@ pisos de contagem subiram p/ perto do real (tabelas/views/funções/
 policies/triggers/buckets/seed/sequences). O seed ganhou `setval`
 das sequences dos ids explícitos (`tipo_time`/`posicao`/`jogador`):
 restaurar do zero não colide mais nos primeiros inserts. Cidade
-(IBGE) segue fora do seed — importar antes do uso real.
+(IBGE) segue fora do seed, mas com fonte/script versionados desde a
+v1.115: `node scripts/importar-cidades-ibge.mjs > /tmp/cidades.sql`
+(API pública do IBGE, 5.571 municípios, SQL idempotente por
+`codigo_ibge` + `setval`) e aplicar depois da cadeia+seed — sem ela
+o ambiente do zero não é utilizável (cadastro sem lista de cidade).
+**v1.115 (restauração completa provada):**
+`scripts/ensaio-restauracao-completa.py --backup <arquivo.cms>` num
+Postgres vazio aplica a cadeia inteira, carrega os dados do backup
+nas tabelas reais, sequences e `auth.users` sem senha, e confere
+contagem/hash por tabela + estrutura (tabelas/views/funções/
+policies/RLS/buckets). Provado em 2026-12-23 com o backup real do
+dia: 47 tabelas, 19.043 linhas, 27 views, 102 funções, 154
+policies, 4 buckets, 25 usuários Auth sem senha. Achado da prova:
+`temporada.ck_temporada_datas` é violada por linha real de produção
+(constraint guardada/não validada desde a v1.112) — o script
+rebaixa p/ `NOT VALID` durante a restauração e reporta, igual ao
+estado de origem. No CI roda a versão `--sintetico` (round-trip do
+banco ensaiado, sem dado real). Limites que seguem: senha de Auth
+(usuário redefine), arquivos do Storage (só inventário, assumido),
+Edge/envs/Vercel (repo + redeploy). Trava repo×cron do script de
+backup: `python3 scripts/backup_semanal.py conferir-copia`.
 
 Processo ao redor do banco (v1.100):
 - **Backup diário criptografado** (nome do script segue `backup_semanal.py` por histórico; processo diário desde a v1.111) (`scripts/backup_semanal.py`, cópia

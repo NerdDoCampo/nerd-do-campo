@@ -4,7 +4,7 @@ import { IdiomaProvider, useIdioma, SeletorIdioma, traduzirSalvo, localeSalvo} f
 import { agregarEstatisticas, montarGolsPublico, planoPaginacao, caminhoPagina, precoZeroPartes, fetchComTimeoutECorpo, criarErroBanco, ultimaEProximaPartida, timeVisivelDiretorio, chaveErroAuth, senhaAceitavel, procurandoAdversario, ehErroRede, linkWhatsApp, chaveErroContato } from "./regras";
 import { useModalAcessivel } from "./modalAcessivel";
 import { canalContatoTime, FormularioContatoEmail, abrirAbaContato, navegarAbaContato, fecharAbaContato } from "./contato";
-import { urlComParams, aplicarHistorico, ABAS_PUBLICAS, abaPublicaValida } from "./navegacao";
+import { urlComParams, aplicarHistorico, ABAS_PUBLICAS, abaPublicaValida, parametroInvalido } from "./navegacao";
 const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
 // ── Supabase ──────────────────────────────────────────────────
@@ -813,7 +813,7 @@ function VisaoGeralTurma({ temporada }) {
   const RankTable = ({ cols, rows }) => (
     <Card style={{ padding:0, overflow:"hidden" }}>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
-        <thead><tr style={{ background:C.surf2 }}>{cols.map((c,i) => <th key={i} style={{ padding:"8px 10px", textAlign: i===0?"center":"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{c}</th>)}</tr></thead>
+        <thead><tr style={{ background:C.surf2 }}>{cols.map((c,i) => <th scope="col" key={i} style={{ padding:"8px 10px", textAlign: i===0?"center":"left", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{c}</th>)}</tr></thead>
         <tbody>{rows}</tbody>
       </table></div>
     </Card>
@@ -851,7 +851,7 @@ function VisaoGeralTurma({ temporada }) {
       <Card style={{ padding:0, overflow:"hidden" }}>
         <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
           <thead><tr style={{ background:C.surf2 }}>
-            {[t("publico.time"),"J","V","E","D",t("publico.gols"),t("publico.aprov_curto")].map((h,i) => <th key={i} style={{ padding:"8px 10px", textAlign:i===0?"left":"center", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
+            {[t("publico.time"),"J","V","E","D",t("publico.gols"),t("publico.aprov_curto")].map((h,i) => <th scope="col" key={i} style={{ padding:"8px 10px", textAlign:i===0?"left":"center", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700 }}>{h}</th>)}
           </tr></thead>
           <tbody>
             {(aprov||[]).map(tm => (
@@ -1248,7 +1248,7 @@ function Calendario({ temporada }) {
         <div style={{ overflowX:"auto" }}>
           <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {[t("publico.data"),t("publico.hora"),t("publico.adversario"),t("publico.local"),t("publico.campo"),t("publico.placar"),t("publico.resultado")].map(h => <th key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:12, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
+              {[t("publico.data"),t("publico.hora"),t("publico.adversario"),t("publico.local"),t("publico.campo"),t("publico.placar"),t("publico.resultado")].map(h => <th scope="col" key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:12, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {lista.map((p,i) => {
@@ -1498,7 +1498,7 @@ function Gols({ temporada }) {
         <div style={{ overflowX:"auto" }}>
           <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:14 }}>
             <thead><tr style={{ background:C.surf2 }}>
-              {[t("publico.data"),t("publico.adversario"),t("publico.jogador"),t("publico.periodo"),t("publico.minuto"),t("publico.penalti"),t("publico.gol_contra"),t("publico.assistente")].map(h => <th key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:12, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
+              {[t("publico.data"),t("publico.adversario"),t("publico.jogador"),t("publico.periodo"),t("publico.minuto"),t("publico.penalti"),t("publico.gol_contra"),t("publico.assistente")].map(h => <th scope="col" key={h} style={{ padding:"12px 14px", textAlign:"left", fontSize:12, textTransform:"uppercase", letterSpacing:"0.08em", color:C.dim, fontWeight:700, whiteSpace:"nowrap" }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {lista.map((g,i) => (
@@ -1558,6 +1558,14 @@ function TimeApp({ time, onVoltar }) {
   }, []);
   const [toast, setToast] = useState("");
   const mostrarToast = (msg) => { setToast(msg); setTimeout(() => setToast(""), 3500); };
+  // v1.115 (B-T10): ?aba=xyz nao cai na visao geral em silencio.
+  useEffect(() => {
+    try {
+      const aba = new URLSearchParams(window.location.search).get("aba");
+      if (parametroInvalido(aba, ABAS_PUBLICAS)) mostrarToast(t("comum.parametro_invalido"));
+    } catch (e) { /* sem URL */ }
+    // eslint-disable-next-line
+  }, []);
   const { data: temporadas } = useQuery(
     () => sb(`temporada?id_time=eq.${time.id_time}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico&publico=eq.true&order=data_inicio.desc`),
     [time.id_time]
@@ -2188,12 +2196,11 @@ function AppConteudo() {
   );
 
   if (loadManut || deepLink === "carregando") return <div style={{minHeight:"100dvh",background:C.bg,color:C.cream,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>{traduzirSalvo("shell.carregando")}</div>;
-  if (erroManut) return (
-    <div style={{minHeight:"100dvh",background:C.bg,color:C.cream,display:"flex",flexDirection:"column",gap:16,alignItems:"center",justifyContent:"center",fontFamily:"inherit",padding:24,textAlign:"center"}}>
-      <div role="alert">{traduzirSalvo("shell.erro_vinculo")}</div>
-      <button onClick={() => window.location.reload()} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>{traduzirSalvo("shell.tentar_de_novo")}</button>
-    </div>
-  );
+  // v1.115 (auditoria v1.112 telas B-T6): erro na consulta auxiliar de
+  // manutencao nao trava mais a vitrine inteira -- home renderiza
+  // (manutencao desconhecida = desligada) e o banner global de erro
+  // de leitura avisa. Manutencao CONFIRMADA segue bloqueando abaixo.
+  void erroManut;
   if (["true","1"].includes(String(manut?.[0]?.valor ?? "").trim().toLowerCase())) return <TelaManutencao/>;
 
   return (<>

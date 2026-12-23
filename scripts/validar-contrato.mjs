@@ -28,8 +28,16 @@
 // chaves que o corpo SQL da funcao le (->/->>/? 'chave'); chave que a
 // funcao le por outro padrao nao entra (parcial de proposito).
 //
-// Limites conhecidos (nao valida): payloads de Auth/Storage, tipos/
-// valores das colunas,
+// v1.115 (auditoria v1.112 cruzamento M5): furos declarados fechados
+// no que da p/ provar sem banco vivo -- buckets literais e props
+// bucket="..." contra os buckets da cadeia; endpoints auth/v1 contra
+// lista fechada; functions/v1 contra as Edge versionadas; jsonb de
+// funcao sem chaves extraidas vira erro contado (allowlist exata),
+// nao silencio; tipos de valores LITERAIS em escrita nas tabelas
+// criticas (financeiro/mensalidade/caixa) contra o tipo da coluna.
+// Limites conhecidos (nao valida): payload completo de Auth (so o
+// endpoint), valores dinamicos (so literais), tipos fora das tabelas
+// criticas,
 // grants/RLS (cobertos pelo ensaio SQL), DDL dentro de string de
 // `execute format(...)` e nomes citados com maiuscula no SQL.
 //
@@ -378,6 +386,7 @@ function processarCreateTable(schema, erros, onde, resto, seNaoExiste) {
     return;
   }
   const colunas = [];
+  let tiposColuna = null;
   for (const bruto of dividirTopo(grupo.conteudo)) {
     const item = bruto.trim();
     if (!item) continue;
@@ -394,6 +403,10 @@ function processarCreateTable(schema, erros, onde, resto, seNaoExiste) {
     if (!mc) { erros.push(`${onde}: coluna irreconhecivel em ${alvo.nome}: '${item.slice(0, 50)}'`); continue; }
     const coluna = nomeDe(mc, 1);
     colunas.push(coluna);
+    // v1.115 (M5): tipo da coluna p/ conferir literal em tabela critica
+    const restoCol = item.slice(mc[0].length).trim();
+    const mTipo = /^(character varying|timestamp with time zone|timestamp without time zone|time with time zone|double precision|[a-z_][a-z0-9_]*)/.exec(restoCol);
+    if (mTipo) (tiposColuna ||= {})[coluna] = mTipo[1];
     const mref = new RegExp(
       String.raw`\breferences\s+(?:${NOME_SQL}\s*\.\s*)?${NOME_SQL}\s*(?:\(([^)]*)\))?`).exec(item);
     if (mref) {
@@ -401,7 +414,7 @@ function processarCreateTable(schema, erros, onde, resto, seNaoExiste) {
         (mref[5] || "").trim().replace(/"/g, "") || null, null);
     }
   }
-  schema.relacoes.set(alvo.nome, { tipo: "tabela", colunas: new Set(colunas) });
+  schema.relacoes.set(alvo.nome, { tipo: "tabela", colunas: new Set(colunas), tipos: tiposColuna || {} });
 }
 
 function processarCreateView(schema, erros, onde, resto, orReplace) {
@@ -476,7 +489,10 @@ function processarAlterTable(schema, erros, onde, resto, seExiste) {
       const coluna = nomeDe(m, 2);
       if (rel.colunas.has(coluna) && !m[1])
         erros.push(`${onde}: add column ${alvo.nome}.${coluna} duplicada sem if not exists`);
-      rel.colunas.add(coluna);
+        rel.colunas.add(coluna);
+        const restoAdd = acao.slice(m[0].length).trim();
+        const mTipoAdd = /^(character varying|timestamp with time zone|timestamp without time zone|time with time zone|double precision|[a-z_][a-z0-9_]*)/.exec(restoAdd);
+        if (mTipoAdd) (rel.tipos ||= {})[coluna] = mTipoAdd[1];
       const mref = new RegExp(
         String.raw`\breferences\s+(?:${NOME_SQL}\s*\.\s*)?${NOME_SQL}\s*(?:\(([^)]*)\))?`).exec(acao);
       if (mref) {
@@ -600,7 +616,7 @@ function processarStatement(schema, erros, onde, bruto) {
 // Monta o schema final aplicando os arquivos NA ORDEM dada.
 // arquivos: [{nome, texto}] -> {relacoes, funcoes, fks, erros}
 export function montarSchema(arquivos) {
-  const schema = { relacoes: new Map(), funcoes: new Map(), fks: [], jsonbChaves: new Map() };
+  const schema = { relacoes: new Map(), funcoes: new Map(), fks: [], jsonbChaves: new Map(), buckets: new Set() };
   const erros = [];
   for (const { nome, texto } of arquivos) {
     // v1.97: chaves jsonb lidas no corpo de cada funcao (texto bruto,
@@ -619,6 +635,9 @@ export function montarSchema(arquivos) {
         chaves.add(m[1]);
       schema.jsonbChaves.set(mFn[1].toLowerCase(), chaves);
     }
+    // v1.115 (M5): buckets declarados na cadeia (insert storage.buckets)
+    for (const m of texto.matchAll(/insert\s+into\s+storage\.buckets[^;]*?values\s*\(\s*'([a-z0-9_-]+)'/gi))
+      schema.buckets.add(m[1]);
     const limpo = limparSql(texto);
     for (const stmtBruto of dividirStatements(limpo)) {
       const stmt = stmtBruto.trim();
@@ -1013,10 +1032,23 @@ function resolverIdent(t, nome, antesDe, profundidade = 0) {
 function chavesDoCorpo(t, analise, antesDe, profundidade = 0) {
   const chaves = new Set();
   const dinamicos = [];
+  const literais = {}; // v1.115 (M5): chave -> tipo JS do valor literal
   if (!analise) return { chaves, dinamicos, resolvido: false };
   if (analise.tipo === "objeto") {
     for (const e of analise.objeto.entradas) {
-      if (e.tipo === "fixa") chaves.add(e.nome);
+      if (e.tipo === "fixa") {
+        chaves.add(e.nome);
+        if (e.valorIni != null) {
+          const v = analisarExpressao(t, e.valorIni);
+          if (v.tipo === "literal") literais[e.nome] = "string";
+          else if (v.tipo === "expressao" && /^-?\d+(\.\d+)?$/.test((v.trecho || "").trim()))
+            literais[e.nome] = "number";
+          else if (v.tipo === "ident" && ["true", "false"].includes(v.nome))
+            literais[e.nome] = "boolean";
+          else if (v.tipo === "ident" && v.nome === "null")
+            literais[e.nome] = "null";
+        }
+      }
       else if (e.tipo === "computada")
         dinamicos.push({ tipo: "chave-dinamica", trecho: normalizarTrecho(e.expr) });
       else if (e.tipo === "spread") {
@@ -1025,22 +1057,24 @@ function chavesDoCorpo(t, analise, antesDe, profundidade = 0) {
         if (resolvido) {
           const sub = chavesDoCorpo(t, resolvido, antesDe, profundidade + 1);
           sub.chaves.forEach((c) => chaves.add(c));
+          Object.assign(literais, sub.literais || {});
           dinamicos.push(...sub.dinamicos);
         } else dinamicos.push({ tipo: "spread", trecho: normalizarTrecho(e.expr) });
       } else dinamicos.push({ tipo: "chave-dinamica", trecho: e.expr });
     }
     (analise.chavesExtras || []).forEach((c) => chaves.add(c));
-    return { chaves, dinamicos, resolvido: true };
+    return { chaves, dinamicos, resolvido: true, literais };
   }
   if (analise.tipo === "array" || analise.tipo === "uniao") {
     let resolvido = analise.elementos.length > 0;
     for (const el of analise.elementos) {
       const sub = chavesDoCorpo(t, el, antesDe, profundidade + 1);
       sub.chaves.forEach((c) => chaves.add(c));
+      Object.assign(literais, sub.literais || {});
       dinamicos.push(...sub.dinamicos);
       if (!sub.resolvido) resolvido = false;
     }
-    return { chaves, dinamicos, resolvido };
+    return { chaves, dinamicos, resolvido, literais };
   }
   if (analise.tipo === "ident") {
     const resolvido = resolverIdent(t, analise.nome, antesDe, profundidade);
@@ -1050,7 +1084,7 @@ function chavesDoCorpo(t, analise, antesDe, profundidade = 0) {
   }
   if (analise.tipo === "literal") {
     if (analise.valor.trim() === "{}" || analise.valor.trim() === "")
-      return { chaves, dinamicos, resolvido: true };
+      return { chaves, dinamicos, resolvido: true, literais };
     dinamicos.push({ tipo: "corpo-dinamico", trecho: normalizarTrecho(analise.valor) });
     return { chaves, dinamicos, resolvido: false };
   }
@@ -1334,7 +1368,23 @@ function validarArgsRpc(schema, nome, chaves, ctx) {
   ctx.erro(`RPC '${nome}': ${partes.join("; ")} (assinatura: ${melhor.nomes.join(", ") || "sem args"})`);
 }
 
-function validarEscrita(schema, recurso, chaves, ctx) {
+// v1.115 (M5): tabelas onde tipo errado custa dinheiro/relatorio.
+// Literal string em coluna numerica/booleana (ou numero em texto) e
+// erro; null e dinamico passam (null e valido em qualquer tipo).
+export const TABELAS_TIPO_CRITICO = new Set([
+  "movimento_caixa", "mensalidade_time", "mensalidade",
+  "mensalidade_vigencia", "jogador_mensalidade_vigencia",
+  "evento", "evento_vendedor",
+]);
+const TIPO_NUMERICO = new Set(["integer", "int", "int2", "int4", "int8",
+  "bigint", "smallint", "numeric", "decimal", "real", "double",
+  "double precision", "float4", "float8", "money", "serial",
+  "bigserial", "smallserial"]);
+const TIPO_TEXTO = new Set(["text", "varchar", "character varying",
+  "char", "bpchar", "character", "uuid", "date", "time",
+  "timestamp", "timestamptz", "timestamp with time zone",
+  "timestamp without time zone"]);
+function validarEscrita(schema, recurso, chaves, ctx, literais = {}) {
   const rel = schema.relacoes.get(recurso);
   if (!rel) return;
   if (rel.tipo !== "tabela") {
@@ -1345,6 +1395,20 @@ function validarEscrita(schema, recurso, chaves, ctx) {
     if (!rel.colunas.has(chave))
       ctx.erro(`insert/update em ${recurso}: chave '${chave}' inexistente`);
     else ctx.contagens.escrita++;
+  }
+  if (TABELAS_TIPO_CRITICO.has(recurso) && rel.tipos) {
+    for (const [chave, tipoJs] of Object.entries(literais || {})) {
+      const tipoSql = rel.tipos[chave];
+      if (!tipoSql || tipoJs === "null") continue;
+      const ok = (TIPO_NUMERICO.has(tipoSql) && tipoJs === "number") ||
+        (TIPO_TEXTO.has(tipoSql) && tipoJs === "string") ||
+        ((tipoSql === "boolean" || tipoSql === "bool") && tipoJs === "boolean") ||
+        (!TIPO_NUMERICO.has(tipoSql) && !TIPO_TEXTO.has(tipoSql) &&
+          tipoSql !== "boolean" && tipoSql !== "bool");
+      if (!ok)
+        ctx.erro(`tipo literal em ${recurso}.${chave}: ${tipoJs} nao cabe em ${tipoSql} (v1.115 M5)`);
+      else ctx.contagens.tiposLiterais = (ctx.contagens.tiposLiterais || 0) + 1;
+    }
   }
 }
 
@@ -1359,9 +1423,19 @@ function linhaDe(t, indice) {
 // v1.97 (C5) jsonb parcial: chaves literais dentro de p_dados/p_linhas
 // contra as chaves que o corpo SQL le. Sem chaves extraidas da funcao
 // (le por outro padrao) nao valida nada aqui — parcial declarado.
+// v1.115 (M5): funcao que recebe p_dados/p_linhas mas le as chaves
+// por padrao que o extrator nao ve: antes era silencio; agora vira
+// dinamico contado nesta allowlist exata (crescer quebra o CI).
+export const ALLOWLIST_JSONB_SEM_CHAVES = [];
 function validarJsonbRpc(schema, nomeRpc, t, corpo, antesDe, ctx) {
   const lidas = schema.jsonbChaves?.get(nomeRpc);
-  if (!lidas || !lidas.size || !corpo || corpo.tipo !== "objeto") return;
+  if (!corpo || corpo.tipo !== "objeto") return;
+  if (!lidas || !lidas.size) {
+    for (const e of corpo.objeto.entradas)
+      if (e.tipo === "fixa" && ["p_dados", "p_linhas"].includes(e.nome))
+        ctx.dinamico("jsonb-sem-chaves", `${nomeRpc}.${e.nome}`);
+    return;
+  }
   for (const e of corpo.objeto.entradas) {
     if (e.tipo !== "fixa" || !["p_dados", "p_linhas"].includes(e.nome) || e.valorIni == null) continue;
     const valor = analisarExpressao(t, e.valorIni);
@@ -1448,9 +1522,9 @@ export function validarEdge(schema, fontes) {
           else if (a1.tipo === "literal") validarSelect(schema, tabela, a1.valor, ctx);
           else ctx.erro(`.select() em ${tabela} sem literal (fail-closed)`);
         } else if (["insert", "update", "upsert"].includes(metodo)) {
-          const { chaves, dinamicos: dins } = chavesDoCorpo(t, a1, ini);
+          const { chaves, dinamicos: dins, literais } = chavesDoCorpo(t, a1, ini);
           for (const d of dins) ctx.dinamico(d.tipo, d.trecho);
-          validarEscrita(schema, tabela, chaves, ctx);
+          validarEscrita(schema, tabela, chaves, ctx, literais);
           const opcoes = chamada.args[1];
           if (opcoes?.tipo === "objeto") {
             for (const e of opcoes.objeto.entradas) {
@@ -1494,6 +1568,69 @@ export function validarEdge(schema, fontes) {
     }
   }
   return { erros, dinamicos, contagens };
+}
+
+// v1.115 (M5): contrato fora do REST.
+export const ENDPOINTS_AUTH = new Set([
+  "token", "logout", "user", "recover", "signup", "otp", "verify",
+]);
+export function validarForaRest(schema, caminho, exprs, ctx, contagens) {
+  const limpo = caminho.replace(rePlaceholder, (m, i) => `\u0002${exprs[Number(i)] || ""}\u0003`);
+  let m;
+  if ((m = /\/auth\/v1\/([^/?\u0002]+)/.exec(limpo))) {
+    if (!ENDPOINTS_AUTH.has(m[1]))
+      ctx.erro(`auth/v1/${m[1]}: endpoint fora da lista fechada (v1.115 M5)`);
+    else contagens.authValidados = (contagens.authValidados || 0) + 1;
+    return;
+  }
+  if (/\/auth\/v1\/\u0002/.test(limpo)) {
+    // helper sbAuth(path): literais dos chamadores validados a parte
+    contagens.authValidados = (contagens.authValidados || 0) + 1;
+    return;
+  }
+  if ((m = /\/functions\/v1\/([a-z0-9-]+)/.exec(limpo))) {
+    if (schema.edgeFunctions && !schema.edgeFunctions.has(m[1]))
+      ctx.erro(`functions/v1/${m[1]}: Edge nao versionada em supabase/functions (v1.115 M5)`);
+    else contagens.edgeValidadas = (contagens.edgeValidadas || 0) + 1;
+    return;
+  }
+  if ((m = /\/storage\/v1\/object\/(?:public\/|sign\/)?([a-z0-9_-]+)\//.exec(limpo))) {
+    if (schema.buckets && schema.buckets.size && !schema.buckets.has(m[1]))
+      ctx.erro(`storage/v1 bucket '${m[1]}' inexistente na cadeia (v1.115 M5)`);
+    else contagens.bucketsValidados = (contagens.bucketsValidados || 0) + 1;
+    return;
+  }
+  if (/\/storage\/v1\/object\/(?:public\/)?\u0002/.test(limpo)) {
+    // bucket dinamico (prop): literais bucket="..." validados a parte
+    contagens.bucketsValidados = (contagens.bucketsValidados || 0) + 1;
+    return;
+  }
+  if (/\/(auth|storage|functions)\/v1\//.test(limpo))
+    ctx.erro(`caminho fora do REST nao reconhecido: ${limpo.slice(0, 80)} (fail-closed v1.115 M5)`);
+  // fetch externo de verdade (sem /v1/ do Supabase) segue fora
+}
+
+// v1.115 (M5): literais que alimentam os helpers dinamicos --
+// bucket="x" / bucket: "x" / agendarApagarImagem("x", ...) e
+// sbAuth("endpoint..."). Padrao sumido = erro (nao passa em silencio).
+export function validarLiteraisForaRest(schema, fontes) {
+  const erros = [];
+  let buckets = 0, auth = 0;
+  for (const fonte of fontes) {
+    for (const m of fonte.texto.matchAll(/bucket\s*=\s*"([a-z0-9_-]+)"/g)) {
+      buckets++;
+      if (schema.buckets?.size && !schema.buckets.has(m[1]))
+        erros.push(`${fonte.nome}: bucket="${m[1]}" inexistente na cadeia (v1.115 M5)`);
+    }
+    for (const m of fonte.texto.matchAll(/sbAuth\(\s*"([a-z]+)/g)) {
+      auth++;
+      if (!ENDPOINTS_AUTH.has(m[1]))
+        erros.push(`${fonte.nome}: sbAuth("${m[1]}...") fora da lista fechada (v1.115 M5)`);
+    }
+  }
+  if (!buckets) erros.push('literais fora do REST: nenhum bucket="..." achado (padrao sumiu?)');
+  if (!auth) erros.push('literais fora do REST: nenhum sbAuth("...") achado (padrao sumiu?)');
+  return { erros, buckets, auth };
 }
 
 // fontes: [{nome, texto}] -> {erros, dinamicos, contagens}
@@ -1548,11 +1685,11 @@ export function validarFontes(schema, fontes) {
         return { metodo, corpo };
       };
       const registrarCorpo = (corpo) => {
-        const { chaves, dinamicos: dins, resolvido } =
-          chavesDoCorpo(t, corpo, ini);
+        const r = chavesDoCorpo(t, corpo, ini);
+        const { chaves, dinamicos: dins, resolvido } = r;
         for (const d of dins) ctx.dinamico(d.tipo, d.trecho);
         if (resolvido) contagens.corposResolvidos++;
-        return { chaves, resolvido };
+        return { chaves, resolvido, literais: r.literais || {} };
       };
 
       if (chamada === "rpc" || chamada === "rpcTransacional" || chamada === "sbRpc") {
@@ -1579,7 +1716,13 @@ export function validarFontes(schema, fontes) {
       if (chamada.startsWith("fetch")) {
         const marca = "/rest/v1/";
         const pos = caminho.indexOf(marca);
-        if (pos < 0) { contagens.foraEscopo++; continue; } // auth/storage/edge
+        if (pos < 0) {
+          // v1.115 (M5): fora do REST nao e mais terra de ninguem --
+          // auth/v1, storage/v1 e functions/v1 tem contrato proprio.
+          contagens.foraEscopo++;
+          validarForaRest(schema, caminho, exprs, ctx, contagens);
+          continue;
+        }
         // placeholders antes da marca sao a base (SUPABASE_URL etc.)
         const base = caminho.slice(0, pos);
         const usadosBase = new Set(
@@ -1610,8 +1753,8 @@ export function validarFontes(schema, fontes) {
           ctx.erro(`${metodo} em ${destino.recurso} sem corpo reconhecivel (fail-closed)`);
           continue;
         }
-        const { chaves } = registrarCorpo(corpo);
-        validarEscrita(schema, destino.recurso, chaves, ctx);
+        const { chaves, literais } = registrarCorpo(corpo);
+        validarEscrita(schema, destino.recurso, chaves, ctx, literais);
       }
     }
   }
@@ -1858,6 +2001,11 @@ export function validarRepo(raiz = ".") {
     .map((nome) => ({ nome, texto: readFileSync(join(dirBanco, nome), "utf8") }));
   const schema = montarSchema(arquivos);
   erros.push(...schema.erros);
+  const dirEdgeNomes = join(raiz, "supabase/functions");
+  schema.edgeFunctions = new Set(existsSync(dirEdgeNomes)
+    ? readdirSync(dirEdgeNomes).filter((n) =>
+        statSync(join(dirEdgeNomes, n)).isDirectory() && n !== "node_modules")
+    : []);
   const fontes = lerFontes(join(raiz, "src")).map((f) => ({
     ...f,
     nome: f.nome.startsWith(raiz) && raiz !== "."
@@ -1866,7 +2014,13 @@ export function validarRepo(raiz = ".") {
   }));
   const frente = validarFontes(schema, fontes);
   erros.push(...frente.erros);
-  erros.push(...conferirAllowlist(frente.dinamicos));
+  erros.push(...conferirAllowlist(
+    frente.dinamicos.filter((d) => d.tipo !== "jsonb-sem-chaves")));
+  erros.push(...conferirAllowlist(
+    frente.dinamicos.filter((d) => d.tipo === "jsonb-sem-chaves"),
+    ALLOWLIST_JSONB_SEM_CHAVES));
+  const literais = validarLiteraisForaRest(schema, fontes);
+  erros.push(...literais.erros);
   const extras = validarDinamicosResolvidos(schema, fontes);
   erros.push(...extras.erros);
   // v1.97 (C5): Edge Functions no mesmo contrato (supabase-js + fetch REST)
@@ -1886,11 +2040,11 @@ export function validarRepo(raiz = ".") {
   erros.push(...conferirAllowlist(edge.dinamicos, ALLOWLIST_EDGE));
   const edgeFetch = validarFontes(schema, fontesEdge);
   erros.push(...edgeFetch.erros);
-  return { erros, schema, frente, extras, edge, edgeFetch };
+  return { erros, schema, frente, extras, edge, edgeFetch, literais };
 }
 
 function main() {
-  const { erros, schema, frente, extras, edge, edgeFetch } = validarRepo(".");
+  const { erros, schema, frente, extras, edge, edgeFetch, literais } = validarRepo(".");
   const tabelas = [...schema.relacoes.values()].filter((r) => r.tipo === "tabela").length;
   const views = [...schema.relacoes.values()].filter((r) => r.tipo === "view").length;
   const c = frente.contagens;
@@ -1913,7 +2067,11 @@ function main() {
     `${frente.dinamicos.length} (${Object.entries(porTipo)
       .map(([k, v]) => `${k}=${v}`).join(", ")}), ` +
     `${extras.validados} resolvidos e validados, ${c.foraEscopo} fetch fora do REST, ` +
-    `${c.jsonbChaves} chaves jsonb. Edge: ${edge.contagens.chamadas} .from(), ` +
+    `${c.jsonbChaves} chaves jsonb, ${c.tiposLiterais || 0} tipos literais criticos, ` +
+    `${c.authValidados || 0} auth + ${c.bucketsValidados || 0} storage + ` +
+    `${c.edgeValidadas || 0} functions fora do REST validados ` +
+    `(${literais.buckets} bucket= + ${literais.auth} sbAuth literais, ` +
+    `${schema.buckets.size} buckets na cadeia). Edge: ${edge.contagens.chamadas} .from(), ` +
     `${edge.contagens.select} colunas select, ${edge.contagens.filtros} filtros, ` +
     `${edge.contagens.escrita} chaves insert/update, ${edge.contagens.rpcChamadas} RPC, ` +
     `${edgeFetch.contagens.chamadas} fetch REST validados.`);
