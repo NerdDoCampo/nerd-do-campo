@@ -430,7 +430,7 @@ Processo ao redor do banco (v1.100):
 - **E2E real de RLS no dev (v1.110)**: `scripts/e2e-rls-dev.py`
   prova comportamento anon/authenticated/demo via REST/Auth contra o
   banco dev (leitura pública, escrita anon barrada, isolamento entre
-  times, demo somente leitura; 17 cenários). Não roda no push:
+  times, demo somente leitura; 23 cenários). Não roda no push:
   workflow `.github/workflows/e2e-dev.yml` agendado semanal + manual
   (v1.111), com secrets só do
   dev (`E2E_*`) ou local; o script recusa o ref de produção. No CI
