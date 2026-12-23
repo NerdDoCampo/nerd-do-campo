@@ -1510,14 +1510,14 @@ describe("LinkConfirmacao (v1.94)", () => {
     const { container, desmontar } = await montar(
       <LinkConfirmacao tipo="partida" idRef={9} idTime={1} dataRef={dia(7)} show={show} readOnly={false} />);
     await clicar(botao(container, /Gerar link/));
-    const post = escritas().find(c => c.metodo === "POST" && c.url.endsWith("link_confirmacao"));
+    const post = escritas().find(c => c.metodo === "POST" && c.url.endsWith("link_confirmacao?select=id_link"));
     expect(post.corpo).toMatchObject({ tipo: "partida", id_ref: 9, id_time: 1 });
     expect(post.corpo.expira_em).toBeTruthy();
     expect(show).toHaveBeenCalledWith(expect.stringMatching(/gerado/i));
     desmontar();
 
     mockFetch(handlerFicha({ links: [] },
-      (u, metodo) => (metodo === "POST" && u.endsWith("link_confirmacao") ? { __erro: "sem permissão" } : undefined)));
+      (u, metodo) => (metodo === "POST" && u.endsWith("link_confirmacao?select=id_link") ? { __erro: "sem permissão" } : undefined)));
     const show2 = jest.fn();
     const erro = await montar(
       <LinkConfirmacao tipo="partida" idRef={9} idTime={1} dataRef={dia(7)} show={show2} readOnly={false} />);
@@ -1709,7 +1709,7 @@ describe("BlocoCraque (v1.94)", () => {
   test("abrir votação com erro avisa e não chama onMudou", async () => {
     const onMudou = jest.fn(); const show = jest.fn();
     const { container, desmontar } = await craque({ onMudou, show }, {},
-      (u, metodo) => (metodo === "POST" && u.endsWith("link_craque") ? { __erro: "token falhou" } : undefined));
+      (u, metodo) => (metodo === "POST" && u.endsWith("link_craque?select=id_link") ? { __erro: "token falhou" } : undefined));
     await clicar(botao(container, /Abrir votação/));
     expect(show).toHaveBeenCalledWith(expect.stringContaining("não é válido"), "error");
     expect(onMudou).not.toHaveBeenCalled();
@@ -1795,7 +1795,7 @@ describe("Cards compartilhar/convocar (v1.94)", () => {
     await clicar(botao(container, /Convocar para o jogo/));
     await act(async () => {});
     // criou o link de confirmação
-    const post = escritas().find(c => c.metodo === "POST" && c.url.endsWith("link_confirmacao"));
+    const post = escritas().find(c => c.metodo === "POST" && c.url.endsWith("link_confirmacao?select=id_link"));
     expect(post.corpo).toMatchObject({ tipo: "partida", id_ref: 9, id_time: 1 });
     // card desenhado com confronto e local
     const desenhado = textosCanvas.join(" | ");
@@ -1826,7 +1826,7 @@ describe("Cards compartilhar/convocar (v1.94)", () => {
         time={MEU_TIME} idTime={1} show={show} />);
     await clicar(botao(container, /Convocar para o jogo/));
     await act(async () => {});
-    expect(escritas().filter(c => c.metodo === "POST" && c.url.endsWith("link_confirmacao"))).toHaveLength(0);
+    expect(escritas().filter(c => c.metodo === "POST" && c.url.endsWith("link_confirmacao?select=id_link"))).toHaveLength(0);
     expect(downloads).toHaveLength(1);
     expect(clipboardFalso.writeText).toHaveBeenCalledWith(expect.stringContaining("/confirmar?t="));
     expect(show).toHaveBeenCalledWith(expect.stringMatching(/baixada/i), "success");
@@ -1880,7 +1880,7 @@ describe("Cards compartilhar/convocar (v1.94)", () => {
         data={dia(10)} local="Salão da Sede" linkLocal="https://maps.exemplo.com/salao" time={MEU_TIME} show={show} />);
     await clicar(botao(container, /Compartilhar convite/));
     await act(async () => {});
-    const post = escritas().find(c => c.metodo === "POST" && c.url.endsWith("link_confirmacao"));
+    const post = escritas().find(c => c.metodo === "POST" && c.url.endsWith("link_confirmacao?select=id_link"));
     expect(post.corpo).toMatchObject({ tipo: "evento", id_ref: 4, id_time: 1 });
     const desenhado = textosCanvas.join(" | ");
     expect(desenhado).toMatch(/Rifa da Camisa/);

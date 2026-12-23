@@ -34,13 +34,13 @@ Demo: E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD; sem eles usa a conta publica
 de demonstracao divulgada no login do app (src/admin/compartilhado
 DEMO_EMAIL/DEMO_SENHA) -- e publica por desenho, nao e segredo.
 
-CI: nao roda no push (exigiria segredo no GitHub e banco vivo no
-caminho de todo commit). Roda no workflow .github/workflows/e2e-dev.yml
-agendado semanal + manual (workflow_dispatch, v1.111) com secrets SO do
-dev (E2E_*), ou local na maquina do dono. Os testes de logica deste
-script (scripts/e2e-rls-dev.test.py, transporte mockado) rodam no CI
-de push. Limite honesto: regressao de RLS aparece em ate 7 dias --
-nao e trava de merge.
+CI (v1.121): roda no push/PR quando docs/banco, supabase/ ou este
+script mudam (job e2e-rls-dev do ci.yml, na trava de deploy) e no
+workflow .github/workflows/e2e-dev.yml agendado semanal + manual
+(workflow_dispatch, v1.111) como rede de fundo, sempre com secrets
+SO do dev (E2E_*); tambem roda local na maquina do dono. Os testes
+de logica deste script (scripts/e2e-rls-dev.test.py, transporte
+mockado) rodam no CI de push.
 
 Saida: PASS/FAIL/SKIP por cenario; exit 1 se algum FAIL **ou SKIP**
 (v1.113, auditoria v1.112 cruzamento M2 parcial: todos os cenarios

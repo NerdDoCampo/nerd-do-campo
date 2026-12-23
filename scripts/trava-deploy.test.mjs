@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { decidir, main } from "./trava-deploy.mjs";
 
 const run = (name, status, conclusion, id = 1) => ({ name, status, conclusion, id });
-const verde = [run("testes-e-build", "completed", "success"), run("sql-executado", "completed", "success", 2), run("e2e-navegador", "completed", "success", 3)];
+const verde = [run("testes-e-build", "completed", "success"), run("sql-executado", "completed", "success", 2), run("e2e-navegador", "completed", "success", 3), run("e2e-rls-dev", "completed", "success", 4)];
 
 test("decidir: verde constroi, vermelho pula, pendente espera", () => {
   assert.equal(decidir(verde).acao, "build");
@@ -14,10 +14,13 @@ test("decidir: verde constroi, vermelho pula, pendente espera", () => {
   assert.equal(decidir([]).acao, "esperar");
   // re-run mais novo verde vence o vermelho antigo
   assert.equal(decidir([run("testes-e-build", "completed", "failure", 1),
-    run("testes-e-build", "completed", "success", 4), verde[1], verde[2]]).acao, "build");
+    run("testes-e-build", "completed", "success", 4), verde[1], verde[2], verde[3]]).acao, "build");
   // v1.117: navegador vermelho pula; navegador ausente espera
-  assert.equal(decidir([verde[0], verde[1], run("e2e-navegador", "completed", "failure", 5)]).acao, "pular");
-  assert.equal(decidir([verde[0], verde[1]]).acao, "esperar");
+  assert.equal(decidir([verde[0], verde[1], verde[3], run("e2e-navegador", "completed", "failure", 5)]).acao, "pular");
+  assert.equal(decidir([verde[0], verde[1], verde[3]]).acao, "esperar");
+  // v1.121: RLS vermelho pula; RLS ausente espera (job existe sempre)
+  assert.equal(decidir([verde[0], verde[1], verde[2], run("e2e-rls-dev", "completed", "failure", 6)]).acao, "pular");
+  assert.equal(decidir([verde[0], verde[1], verde[2]]).acao, "esperar");
 });
 
 test("main: semantica do ignoreCommand", async () => {
@@ -105,10 +108,10 @@ test("v1.113: buscarCheckRuns passa signal de timeout e pagina", async () => {
   const fetchFake = async (url, opts) => {
     urls.push(url); signal = opts.signal;
     const lote = /[?&]page=1(&|$)/.test(url) ? paginaCheia : verde;
-    return { ok: true, json: async () => ({ total_count: 103, check_runs: lote }) };
+    return { ok: true, json: async () => ({ total_count: 100 + verde.length, check_runs: lote }) };
   };
   const runs = await buscarCheckRuns("abc", "", fetchFake);
-  assert.equal(runs.length, 103);
+  assert.equal(runs.length, 100 + verde.length);
   assert.ok(/[?&]page=1(&|$)/.test(urls[0]) && /[?&]page=2(&|$)/.test(urls[1]));
   assert.ok(signal instanceof AbortSignal);
   // pagina curta nao busca a proxima

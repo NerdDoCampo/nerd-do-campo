@@ -299,7 +299,42 @@ begin
        not ilike '%[0-9]{1,9}%' then
     raise exception 'storage_pode_escrever sem limite de digitos (v1.116 B7)';
   end if;
+  -- v1.121 (freio de link + B6): colunas do freio, token_hash sem
+  -- SELECT p/ authenticated/anon (grant por coluna), freio nao
+  -- zeravel pela API e RPCs com o erro muitas_respostas.
+  select count(*) into n from information_schema.columns
+   where table_schema='public'
+     and table_name in ('link_confirmacao','link_craque')
+     and column_name in ('freio_janela','freio_contador');
+  if n <> 4 then raise exception 'colunas freio=% (esperado 4; v1.121)', n; end if;
+  if has_column_privilege('authenticated','public.link_confirmacao','token_hash','select')
+     or has_column_privilege('authenticated','public.link_craque','token_hash','select')
+     or has_column_privilege('anon','public.link_confirmacao','token_hash','select')
+     or has_column_privilege('anon','public.link_craque','token_hash','select') then
+    raise exception 'token_hash legivel fora do service_role (v1.121 B6)';
+  end if;
+  if not has_column_privilege('authenticated','public.link_confirmacao','id_link','select')
+     or not has_column_privilege('authenticated','public.link_craque','token_hash','update') then
+    raise exception 'grant por coluna quebrou criar/rotacionar link (v1.121 B6)';
+  end if;
+  if has_column_privilege('authenticated','public.link_confirmacao','freio_contador','update')
+     or has_column_privilege('authenticated','public.link_craque','freio_contador','update') then
+    raise exception 'freio zeravel pela API (v1.121)';
+  end if;
+  if pg_get_functiondef('public.confirmacao_responder(text,integer,text,text,text)'::regprocedure)
+       not ilike '%muitas_respostas%'
+     or pg_get_functiondef('public.craque_votar(text,integer,text,integer)'::regprocedure)
+       not ilike '%muitas_respostas%' then
+    raise exception 'RPC de link sem freio de rajada (v1.121)';
+  end if;
   raise notice 'asserts ensaio ok';
 end $$;
 SQL
+# v1.121 (cruzamento M1): fixture de RESPOSTA gerada neste banco
+# efemero (dado sintetico, rollback no fim) e validada contra o
+# formato que o front consome -- renomear chave de retorno no
+# delta quebra aqui, nao na tela do usuario.
+echo "== fixture de resposta das RPCs (contrato de resposta)"
+$PSQL -v ON_ERROR_STOP=1 -qAt -f scripts/fixture-resposta.sql.txt > "$TMP/fixture-resposta.json"
+python3 scripts/validar-resposta.py "$TMP/fixture-resposta.json"
 echo "ENSAIO_SQL_OK"

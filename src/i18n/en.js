@@ -1740,6 +1740,7 @@ export default {
     "avaliar.erro_enviar": "Error sending review: ",
     "avaliar.erro_limite": "You already have recent reviews awaiting moderation. Thanks for the feedback — try again later.",
     "confirmar.limite_convidados": "This link has already received many guest replies. Talk to the team manager.",
+    "confirmar.muitas_respostas": "Many people are replying on this link at the same time. Wait a minute and try again.",
     "avaliar.enviada": "Review sent!",
     "avaliar.obrigado": "Thanks for the feedback! It will go through a quick review before appearing on the home page. 💚",
     "avaliar.titulo": "Rate Nerd do Campo ⭐",

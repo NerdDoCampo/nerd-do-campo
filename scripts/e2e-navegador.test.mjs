@@ -35,7 +35,10 @@ test("job do CI roda o navegador sem continue-on-error", () => {
   const ci = ler(".github/workflows/ci.yml");
   const inicio = ci.indexOf("e2e-navegador:");
   assert.ok(inicio >= 0, "job e2e-navegador nao existe no CI");
-  const job = ci.slice(inicio);
+  // v1.121: job e2e-rls-dev vem depois (esse sim usa secrets do dev);
+  // o recorte do navegador para nele.
+  const fim = ci.indexOf("\n  e2e-rls-dev:", inicio);
+  const job = ci.slice(inicio, fim > inicio ? fim : undefined);
   assert.match(job, /playwright install/);
   assert.match(job, /npm run test:e2e/);
   assert.ok(!job.includes("continue-on-error"), "job e2e-navegador nao pode mascarar falha");

@@ -1740,6 +1740,7 @@ export default {
     "avaliar.erro_enviar": "Error al enviar la evaluación: ",
     "avaliar.erro_limite": "Ya tenés evaluaciones recientes esperando moderación. Gracias por tu opinión: probá de nuevo más tarde.",
     "confirmar.limite_convidados": "Este enlace ya recibió muchas respuestas de invitados. Hablá con el gestor del equipo.",
+    "confirmar.muitas_respostas": "Mucha gente respondiendo al mismo tiempo en este enlace. Esperá un minuto y probá de nuevo.",
     "avaliar.enviada": "¡Evaluación enviada!",
     "avaliar.obrigado": "¡Gracias por tu comentario! Pasará por una revisión rápida antes de aparecer en la página inicial. 💚",
     "avaliar.titulo": "Evaluar Nerd do Campo ⭐",
