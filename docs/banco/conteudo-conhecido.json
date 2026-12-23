@@ -138,29 +138,29 @@
   },
   "edge_functions": {
    "contato-email": {
-    "dev": "54f55d4beab9762a763876bcf71688b5bf8f660d748f589c9337094aeb0b7ae2",
-    "producao": "54f55d4beab9762a763876bcf71688b5bf8f660d748f589c9337094aeb0b7ae2",
-    "repo": "1ce3c2bfa4e30c5c936a7c9ea79160d97ef752f3ca2b2d2add17009269e57dbe"
+    "dev": "0fd333abad53378771cdddb7c6fcbf19293f64be3d0223810d8380029179bb4e",
+    "producao": "0fd333abad53378771cdddb7c6fcbf19293f64be3d0223810d8380029179bb4e",
+    "repo": "146d5521ce5004f575437b7e4fcb668b1c3eec7bc4c8959672e025cc92277646"
    },
    "criar-time-self": {
-    "dev": "8515256291cede03aa6410bdff429c2955a786958bc35e604e64f3848ea72a31",
-    "producao": "8515256291cede03aa6410bdff429c2955a786958bc35e604e64f3848ea72a31",
-    "repo": "6b92475f49dbca6e094ba93a5be56cb5efe4ba16aa8505424d1a17f80f345449"
+    "dev": "b56fec91603914df018235a4c9a1a09d2a2779172668c0a5358bdcd7767538e1",
+    "producao": "b56fec91603914df018235a4c9a1a09d2a2779172668c0a5358bdcd7767538e1",
+    "repo": "3ebc20c2e60432bbdd57d81ec30cd2879249f7177e1c4f9b736d9fd066ea6d3a"
    },
    "criar-usuario-time": {
-    "dev": "c687be2b12255edee437dedb22a427bf64aef9af2901546df6aed5c6ad796aee",
-    "producao": "c687be2b12255edee437dedb22a427bf64aef9af2901546df6aed5c6ad796aee",
-    "repo": "82d7a0a550d80270a387c0d88624d0b0f754a59e1a61560bc3ab29dacf4e5257"
+    "dev": "37227c0890743fe5cafce7c94781fb759327d2bd282673170d56376e2d5bb77f",
+    "producao": "37227c0890743fe5cafce7c94781fb759327d2bd282673170d56376e2d5bb77f",
+    "repo": "c7c735ec00476a291c0c044333828093ea3ba8095c86293294fe72e62c3310a4"
    },
    "manual-super": {
-    "dev": "2a7420ac040680dbcfaac4e59400458c3597e810b7a0d4172fd6f525f7c16363",
-    "producao": "2a7420ac040680dbcfaac4e59400458c3597e810b7a0d4172fd6f525f7c16363",
-    "repo": "ce916cf0d349114214986a0d69428c2f2e3a06bac38bc7b56505424a35ab7f6d"
+    "dev": "323bf700c8a70604fb126a1dec5289b2b8e77e39f9e88be4cb48766d2fc780b1",
+    "producao": "323bf700c8a70604fb126a1dec5289b2b8e77e39f9e88be4cb48766d2fc780b1",
+    "repo": "b76f67b21c642e9a82a195ddf4edb9017dc7e1fe2254f6bb281a13998a163540"
    },
    "notificar-solicitacao": {
-    "dev": "e007bcac251f8e11a55e544bb30f33d4ba466361d6788497bac06d78edcb51fe",
-    "producao": "e007bcac251f8e11a55e544bb30f33d4ba466361d6788497bac06d78edcb51fe",
-    "repo": "6fe299f7fd2b19c53e8247347428dffb0a8784574caa7d4c56de3694a4e55b02"
+    "dev": "3d92b5b4bbf52cc501376f86e49c8c86e15026e042c7c76211956f6c224d6439",
+    "producao": "3d92b5b4bbf52cc501376f86e49c8c86e15026e042c7c76211956f6c224d6439",
+    "repo": "a0da039b5d494752c0da35cd1eee3d83c47b73d50f0f5c6d4faf1f40b1eac43d"
    }
   },
   "event_triggers": {
@@ -294,8 +294,8 @@
     "producao": "41f010d57ca8bc2dd6e42d995995e0397458956f5adda90ecdec3575c65ac3c3"
    },
    "definir_contato_admin(p_id_time integer, p_aceita boolean, p_canal text, p_telefone text)": {
-    "dev": "11bf7885ea0d14c1846b2d85ff6d0781189e7aa1829f78482a55f49794d85139",
-    "producao": "11bf7885ea0d14c1846b2d85ff6d0781189e7aa1829f78482a55f49794d85139"
+    "dev": "f4ae5fc1b1e865c33f5c2e8803d41c1d3033a794b550ff6bd18c625a6653e5b2",
+    "producao": "f4ae5fc1b1e865c33f5c2e8803d41c1d3033a794b550ff6bd18c625a6653e5b2"
    },
    "eh_admin_de_algum_time()": {
     "dev": "9bd430ce572568ee266421c9a203fd2dcc7508024153ea101b4309f04c56ee88",
@@ -505,9 +505,9 @@
     "dev": "e91b3951b6567e08ac4b799af499b8a6804ccaccc78ac20e69627a354707177a",
     "producao": "e91b3951b6567e08ac4b799af499b8a6804ccaccc78ac20e69627a354707177a"
    },
-   "registrar_contato_email(p_user_id uuid, p_id_time integer, p_idempotencia text)": {
-    "dev": "a4435398207ba9b46e249e6d6173f401393ade7940f5fc727b3bf3cfe1e8e92b",
-    "producao": "a4435398207ba9b46e249e6d6173f401393ade7940f5fc727b3bf3cfe1e8e92b"
+   "registrar_contato_email(p_user_id uuid, p_id_time integer, p_idempotencia text, p_hash_mensagem text)": {
+    "dev": "0eb83303a3ee70a084b35b93143cd609db5198d4832ee18ed47ce00a5b33da2f",
+    "producao": "0eb83303a3ee70a084b35b93143cd609db5198d4832ee18ed47ce00a5b33da2f"
    },
    "registrar_tentativa_autocadastro(p_email text, p_ip text)": {
     "dev": "940fdc5b8d99bc6d5903c3325b962e0a2a7f01ac2e066afed819e4c61878faec",
@@ -546,8 +546,8 @@
     "producao": "3baef34e36211dbca32ca5a5faf212aa9b73f87314eadf18dbb824acdf701749"
    },
    "storage_pode_escrever(p_bucket text, p_name text)": {
-    "dev": "1bd6c5306553a8250c3276362786d2b81c9fd7d1462b7dc9eacb90d6ab763eed",
-    "producao": "1bd6c5306553a8250c3276362786d2b81c9fd7d1462b7dc9eacb90d6ab763eed"
+    "dev": "130fd8e47740744bdcdf456c7d0f04673a9b03d404acbb1bf5b9bba6dd7b772d",
+    "producao": "130fd8e47740744bdcdf456c7d0f04673a9b03d404acbb1bf5b9bba6dd7b772d"
    },
    "tem_acesso_time(p_id_time integer)": {
     "dev": "da6e3bbb78cbc43645556b39d15983fc32f678d37b3f7cc489734466892d512a",
@@ -672,8 +672,8 @@
     "producao": "1af082cb4f880b0b5cfe05b084100eea538acf4fb4122bf04f7284d097e4e476"
    },
    "funcao:contato_canal_disponivel(p_id_time integer)": {
-    "dev": "30de4ee6b53a7a248f4b6e3a91b82ddc27d007c1773326ee1a520a3756b7d9be",
-    "producao": "30de4ee6b53a7a248f4b6e3a91b82ddc27d007c1773326ee1a520a3756b7d9be"
+    "dev": "1af082cb4f880b0b5cfe05b084100eea538acf4fb4122bf04f7284d097e4e476",
+    "producao": "1af082cb4f880b0b5cfe05b084100eea538acf4fb4122bf04f7284d097e4e476"
    },
    "funcao:cota_time_excedida()": {
     "dev": "b4164372e5638a4c34de0a5b5911d4eb71a462f7a104e4ed86aa8a37ffc8d3b0",
@@ -915,7 +915,7 @@
     "dev": "1af082cb4f880b0b5cfe05b084100eea538acf4fb4122bf04f7284d097e4e476",
     "producao": "1af082cb4f880b0b5cfe05b084100eea538acf4fb4122bf04f7284d097e4e476"
    },
-   "funcao:registrar_contato_email(p_user_id uuid, p_id_time integer, p_idempotencia text)": {
+   "funcao:registrar_contato_email(p_user_id uuid, p_id_time integer, p_idempotencia text, p_hash_mensagem text)": {
     "dev": "b4164372e5638a4c34de0a5b5911d4eb71a462f7a104e4ed86aa8a37ffc8d3b0",
     "producao": "b4164372e5638a4c34de0a5b5911d4eb71a462f7a104e4ed86aa8a37ffc8d3b0"
    },
@@ -1196,8 +1196,8 @@
     "producao": "f15dfe05cb3ed61e41bda8d2aeee407805d8e29747aa4cb8605f59803a9cf2ad"
    },
    "tabela:avaliacao_resumo": {
-    "dev": "0a196b84b048e0e95bfaeaf24a874d7938f333b7f21b85152475562c4b7d5597",
-    "producao": "0a196b84b048e0e95bfaeaf24a874d7938f333b7f21b85152475562c4b7d5597"
+    "dev": "ee7ba6c5907bea0d59c19922657a6f0e54204efb732d3e7e351b1dc00ec2adb7",
+    "producao": "ee7ba6c5907bea0d59c19922657a6f0e54204efb732d3e7e351b1dc00ec2adb7"
    },
    "tabela:campo": {
     "dev": "a74b9e37ebc0dfd954c275e2e10bb74a8a172fd50d8f9b3dc30bf69eb91d6ff3",
@@ -2777,8 +2777,8 @@
     "producao": "ac9a0b3b54d1873f679efcbb8cfa8f595ba1fbaa74495388e4e267d6bcbe5654"
    },
    "contato_admin_log": {
-    "dev": "8e74c74c3eeae2debf8406dc4adb6209a4658f36827f79fa3a6fa06d878cffeb",
-    "producao": "8e74c74c3eeae2debf8406dc4adb6209a4658f36827f79fa3a6fa06d878cffeb"
+    "dev": "d3d85e9a5a84d7757b4163e231922275b6b4a989fd57e080dcdc7dc39755149e",
+    "producao": "d3d85e9a5a84d7757b4163e231922275b6b4a989fd57e080dcdc7dc39755149e"
    },
    "encontro": {
     "dev": "d7ea77b644435bea3367461cbbec1e01211de9d4b988c4f0b67e93c0db6d813b",
