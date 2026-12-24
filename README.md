@@ -38,3 +38,9 @@ Branch por versão → CI → dev → bateria → sim do dono → produção.
 Nada vai para produção sem o sim do dono. Delta SQL de cada versão é
 idempotente, ensaiado no CI (`scripts/ensaiar-sql.sh`) e aplicado no
 dev antes de produção.
+
+A Vercel no plano Hobby aceita 100 deploys/dia em janela móvel de
+24h (os dois projetos somam, inclusive os cancelados pelo
+`ignoreCommand`). Se o status do commit no GitHub disser
+"Deployment rate limited", é cota, não código: esperar a janela
+liberar e disparar com um commit real mínimo, sem `--force-empty`.

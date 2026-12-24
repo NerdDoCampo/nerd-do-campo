@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useIdioma } from "../i18n";
 import { camisaNormalizada, telefoneValido, emailValido, excecaoVigenteJogador, escudoNovaTemporada, publicoImportado } from "../regras";
-import { localeNerd, UFS_BR, C, NIVEIS_FORCA, api, achatarPrivado, timeAdmin, temporadasAdmin, exigirLinhas, ImageUpload, hojeLocalYMD, fmtDataParede, linkLocalValido, normalizarLink, carregarTodasCidades, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, calcularIdade, sortData, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, _semAcento, nomeNormalizado, nomePosicaoLimpo, nomePosicaoExibicao, descricaoPosicaoExibicao, posicoesSelecionaveis, posicoesSomenteAtivas, fmtData, resultado, _corAvatar, _iniciais, sb, fmtMoeda, nomeMes, limparCamposModulo } from "./compartilhado";
+import { localeNerd, UFS_BR, C, NIVEIS_FORCA, api, achatarPrivado, timeAdmin, temporadasAdmin, exigirLinhas, ImageUpload, hojeLocalYMD, fmtDataParede, linkLocalValido, normalizarLink, carregarTodasCidades, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, calcularIdade, sortData, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, SinalAtualizando, propsAtualizando, _semAcento, nomeNormalizado, nomePosicaoLimpo, nomePosicaoExibicao, descricaoPosicaoExibicao, posicoesSelecionaveis, posicoesSomenteAtivas, fmtData, resultado, _corAvatar, _iniciais, sb, fmtMoeda, nomeMes, limparCamposModulo } from "./compartilhado";
 import { EscolherModoGol } from "./acompanhar";
 
 export function TabelaJogadores({ grupo, lista, onEditar, onInativar, onReativar, readOnly, mapaPosJog }) {
@@ -381,6 +381,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
               texto={t("cadjogadores.vazio_texto")}
               acaoLabel={!readOnly ? t("cadjogadores.cadastrar_primeiro") : null} onAcao={!readOnly ? abrirNovo : null}/>
       )}
+      {refreshing && <div><SinalAtualizando ativo rotulo={t("comum.atualizando")}/></div>}
       {ativos.length > 0 && (
         <TabelaJogadores grupo="Ativos" lista={sortData(ativos, _sk, _asc)}
           onEditar={abrirEditar} onInativar={inativar} onReativar={reativar} readOnly={readOnly} mapaPosJog={mapaPosJog}/>
@@ -390,7 +391,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
           onEditar={abrirEditar} onInativar={inativar} onReativar={reativar} readOnly={readOnly} mapaPosJog={mapaPosJog}/>
       )}
       {modalColar && (
-        <Modal title={t("cadjogadores.colar_titulo")} onClose={() => setModalColar(false)} size="lg">
+        <Modal title={t("cadjogadores.colar_titulo")} onClose={() => setModalColar(false)} size="lg" bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
             <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>{t("cadjogadores.colar_texto")}</div>
             <textarea value={textoColar} onChange={e => setTextoColar(e.target.value)} rows={8}
@@ -416,7 +417,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
               </>
             )}
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <Btn variant="secondary" onClick={() => setModalColar(false)}>{t("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setModalColar(false)}>{t("comum.cancelar")}</Btn>
               <Btn onClick={salvarColados} disabled={salvandoColar || !novosColados.length}>
                 {salvandoColar ? t("comum.salvando") : t("cadjogadores.colar_salvar", { n: novosColados.length })}
               </Btn>
@@ -425,7 +426,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
         </Modal>
       )}
       {modal && (
-        <Modal title={modal === "novo" ? t("cadjogadores.modal_novo") : readOnly ? t("comum.ver") : t("cadjogadores.modal_editar")} onClose={() => setModal(null)} size="lg">
+        <Modal title={modal === "novo" ? t("cadjogadores.modal_novo") : readOnly ? t("comum.ver") : t("cadjogadores.modal_editar")} onClose={() => setModal(null)} size="lg" bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               <ImageUpload readOnly={readOnly}
@@ -477,7 +478,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
             <div style={{ fontSize:13, color:C.dim, marginTop:-6, lineHeight:1.5 }}>{t("cadjogadores.mensalidade_ajuda")}</div>
             <Input disabled={readOnly} label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
               <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? t("comum.salvando") : readOnly ? t("comum.somente_leitura") : t("comum.salvar")}</Btn>
             </div>
           </div>
@@ -635,7 +636,7 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
       <Input placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
         aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
       <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
-      <Card style={{ padding:0, overflow:"hidden" }}>
+      <Card {...propsAtualizando(refreshing, { padding:0, overflow:"hidden" })}>
         {(adversarios||[]).length === 0 && !loading && !refreshing && (
           <EstadoVazio icone="👥" titulo={t("cadadversarios.vazio_titulo")}
             texto={t("cadadversarios.vazio_texto")}
@@ -669,7 +670,7 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
         </div>
       </Card>
       {modal && (
-        <Modal title={modal === "novo" ? t("cadadversarios.modal_novo") : t("cadadversarios.modal_editar")} onClose={() => setModal(null)}>
+        <Modal title={modal === "novo" ? t("cadadversarios.modal_novo") : t("cadadversarios.modal_editar")} onClose={() => setModal(null)} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label={t("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} />
             <Select label={t("cadadversarios.campo")} value={form.id_campo||""} onChange={e => set("id_campo", e.target.value)}>
@@ -686,7 +687,7 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
             <Input label={t("cadadversarios.contato")} value={form.contato||""} onChange={e => set("contato", e.target.value)} />
             <Input label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
               <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? t("comum.salvando") : readOnly ? t("comum.somente_leitura") : t("comum.salvar")}</Btn>
             </div>
           </div>
@@ -806,7 +807,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
       <Input placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
         aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
       <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
-      <Card style={{ padding:0, overflow:"hidden" }}>
+      <Card {...propsAtualizando(refreshing, { padding:0, overflow:"hidden" })}>
         {(campos||[]).length === 0 && !loading && !refreshing && (
           <EstadoVazio icone="📍" titulo={t("cadcampos.vazio_titulo")}
             texto={t("cadcampos.vazio_texto")}
@@ -835,7 +836,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
         </div>
       </Card>
       {modal && (
-        <Modal title={modal === "novo" ? t("cadcampos.modal_novo") : t("cadcampos.modal_editar")} onClose={() => setModal(null)}>
+        <Modal title={modal === "novo" ? t("cadcampos.modal_novo") : t("cadcampos.modal_editar")} onClose={() => setModal(null)} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label={t("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} />
             <Input label={t("cadcampos.endereco")} value={form.endereco||""} onChange={e => set("endereco", e.target.value)} />
@@ -850,7 +851,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
             </Select>
             <Input label={t("comum.observacoes")} value={form.observacoes||""} onChange={e => set("observacoes", e.target.value)} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
               <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? t("comum.salvando") : readOnly ? t("comum.somente_leitura") : t("comum.salvar")}</Btn>
             </div>
           </div>
@@ -964,7 +965,7 @@ export function CrudTimesInternos({ idTime, show, readOnly }) {
         </div>
       </div>
       <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
-      <Card style={{ padding:0, overflow:"hidden" }}>
+      <Card {...propsAtualizando(refreshing, { padding:0, overflow:"hidden" })}>
         {(times||[]).length === 0 && !loading && !refreshing && (
           <EstadoVazio icone="🎽" titulo={tr("timesint.vazio_titulo")}
             texto={tr("timesint.vazio_texto")}
@@ -999,7 +1000,7 @@ export function CrudTimesInternos({ idTime, show, readOnly }) {
         </div>
       </Card>
       {modal && (
-        <Modal title={modal === "novo" ? tr("timesint.modal_novo") : tr("timesint.modal_editar")} onClose={() => setModal(null)}>
+        <Modal title={modal === "novo" ? tr("timesint.modal_novo") : tr("timesint.modal_editar")} onClose={() => setModal(null)} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label={tr("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} placeholder={tr("timesint.nome_placeholder")} />
             <div>
@@ -1013,7 +1014,7 @@ export function CrudTimesInternos({ idTime, show, readOnly }) {
             <Input label={tr("timesint.encerrado_em_label")} type="date" value={form.data_fim||""} onChange={e => set("data_fim", e.target.value)} />
             <Input label={tr("comum.observacao")} value={form.observacao||""} onChange={e => set("observacao", e.target.value)} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>{tr("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setModal(null)}>{tr("comum.cancelar")}</Btn>
               <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? tr("comum.salvando") : readOnly ? tr("comum.somente_leitura") : tr("comum.salvar")}</Btn>
             </div>
           </div>
@@ -1100,7 +1101,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
         return (
           <div key={titulo}>
             <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, marginBottom:10, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>{titulo}</div>
-            <Card style={{ padding:0, overflow:"hidden" }}>
+            <Card {...propsAtualizando(refreshing, { padding:0, overflow:"hidden" })}>
               <div style={{ display:"flex", flexDirection:"column", gap:8, padding:14 }}>
                 {lista.map((p) => {
                   const inativo = !!p.data_fim;
@@ -1124,7 +1125,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
         );
       })}
       {modal && (
-        <Modal title={modal === "novo" ? t("cadposicoes.modal_novo") : t("cadposicoes.modal_editar")} onClose={() => setModal(null)}>
+        <Modal title={modal === "novo" ? t("cadposicoes.modal_novo") : t("cadposicoes.modal_editar")} onClose={() => setModal(null)} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label={t("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} />
             <Input label={t("cadposicoes.descricao_label")} value={form.descricao||""} onChange={e => set("descricao", e.target.value)} placeholder={t("cadposicoes.descricao_placeholder")} />
@@ -1136,7 +1137,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
               </Select>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setModal(null)}>{t("comum.cancelar")}</Btn>
               <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? t("comum.salvando") : readOnly ? t("comum.somente_leitura") : t("comum.salvar")}</Btn>
             </div>
           </div>
@@ -1273,7 +1274,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
       </div>
       {dialogo}
       <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImportTemporadas} salvando={saving}/>
-      <Card style={{ padding:0, overflow:"hidden" }}>
+      <Card {...propsAtualizando(refreshing, { padding:0, overflow:"hidden" })}>
         {(temporadas||[]).length === 0 && !loading && !refreshing && (
           <EstadoVazio icone="📆" titulo={tr("temporada.vazia_titulo")}
             texto={tr("temporada.vazia_texto")}
@@ -1358,7 +1359,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
         </div>
       </Card>
       {modal && (
-        <Modal title={modal === "novo" ? tr("temporada.nova") : tr("temporada.editar")} onClose={() => setModal(null)} size="lg">
+        <Modal title={modal === "novo" ? tr("temporada.nova") : tr("temporada.editar")} onClose={() => setModal(null)} size="lg" bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label={tr("comum.nome_label")} value={form.nome||""} onChange={e => set("nome", e.target.value)} placeholder={tr("temporada.nome_placeholder")} />
             <div className="form-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
@@ -1386,8 +1387,8 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                 : <div style={{ width:64, height:64, borderRadius:"50%", background:C.surf2, border:`2px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:24 }}>🏆</div>
               }
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                <ImageUpload readOnly={readOnly} bucket="escudos" onUpload={url => set("escudo_url", url)} style={{ fontSize:12 }}/>
-                {form.escudo_url && !readOnly && <button onClick={() => set("escudo_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>✕ {tr("comum.remover")}</button>}
+                <ImageUpload readOnly={readOnly} bucket="escudos" value={form.escudo_url} onUpload={url => set("escudo_url", url)} style={{ fontSize:12 }}/>
+                {form.escudo_url && !readOnly && <button data-guarda="escudo-temporada" onClick={() => set("escudo_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>✕ {tr("comum.remover")}</button>}
                 <div style={{ fontSize:12, color:C.dim }}>{tr("temporada.escudo_opcional")}</div>
               </div>
             </div>
@@ -1404,7 +1405,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                 )}
                 <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_1_url} onUpload={url => set("uniforme_1_url", url)} nomeArquivo={`uniforme_1_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_1_url && (
-                  <button onClick={() => !readOnly && set("uniforme_1_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>✕ {tr("comum.remover")}</button>
+                  <button data-guarda="uniforme-1" onClick={() => !readOnly && set("uniforme_1_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>✕ {tr("comum.remover")}</button>
                 )}
               </div>
               {/* Uniforme 2 */}
@@ -1416,7 +1417,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                 )}
                 <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_2_url} onUpload={url => set("uniforme_2_url", url)} nomeArquivo={`uniforme_2_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_2_url && (
-                  <button onClick={() => !readOnly && set("uniforme_2_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>✕ {tr("comum.remover")}</button>
+                  <button data-guarda="uniforme-2" onClick={() => !readOnly && set("uniforme_2_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>✕ {tr("comum.remover")}</button>
                 )}
               </div>
               {/* Uniforme 3 */}
@@ -1428,7 +1429,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                 )}
                 <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_3_url} onUpload={url => set("uniforme_3_url", url)} nomeArquivo={`uniforme_3_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_3_url && (
-                  <button onClick={() => !readOnly && set("uniforme_3_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>✕ {tr("comum.remover")}</button>
+                  <button data-guarda="uniforme-3" onClick={() => !readOnly && set("uniforme_3_url", null)} style={{ background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:12 }}>✕ {tr("comum.remover")}</button>
                 )}
               </div>
             </div>
@@ -1451,7 +1452,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
               </button>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:8 }}>
-              <Btn variant="secondary" onClick={() => setModal(null)}>{tr("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => setModal(null)}>{tr("comum.cancelar")}</Btn>
               <Btn onClick={salvar} disabled={saving || readOnly}>{saving ? tr("comum.salvando") : readOnly ? tr("comum.somente_leitura") : tr("comum.salvar")}</Btn>
             </div>
           </div>

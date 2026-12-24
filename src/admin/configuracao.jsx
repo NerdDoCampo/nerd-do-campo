@@ -68,7 +68,7 @@ export function ModalSolicitarAdmin({ idTime, onClose, show }) {
     </button>
   );
   return (
-    <Modal title={t("soladmin.titulo")} onClose={onClose}>
+    <Modal title={t("soladmin.titulo")} onClose={onClose} bloqueado={saving}>
       <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
         <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>
           {t("soladmin.intro_antes")}<b style={{color:C.cream}}>{t("soladmin.ver")}</b>{t("soladmin.intro_meio")}<b style={{color:C.cream}}>{t("soladmin.editar")}</b>{t("soladmin.intro_depois")}
@@ -92,7 +92,7 @@ export function ModalSolicitarAdmin({ idTime, onClose, show }) {
           ))}
         </div>
         <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
-          <Btn variant="secondary" onClick={onClose}>{t("comum.cancelar")}</Btn>
+          <Btn variant="secondary" disabled={saving} onClick={onClose}>{t("comum.cancelar")}</Btn>
           <Btn onClick={enviar} disabled={saving}>{saving ? t("login.enviando") : t("soladmin.enviar")}</Btn>
         </div>
       </div>
@@ -654,7 +654,7 @@ export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
       </div>
 
       {confirmaTroca && !readOnly && (
-        <Modal title={confirmaTroca.motivo === "subtipo" ? t("config.trocar_modalidade_titulo") : t("config.trocar_tipo_titulo")} onClose={() => { setConfirmaTroca(null); setTextoConfirma(""); }}>
+        <Modal title={confirmaTroca.motivo === "subtipo" ? t("config.trocar_modalidade_titulo") : t("config.trocar_tipo_titulo")} onClose={() => { setConfirmaTroca(null); setTextoConfirma(""); }} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <div style={{ background:`${C.loss}1A`, border:`1px solid ${C.loss}55`, borderRadius:8, padding:"12px 14px", fontSize:14, color:C.cream, lineHeight:1.5 }}>
               {confirmaTroca.motivo === "subtipo"
@@ -671,7 +671,7 @@ export function ConfigTime({ idTime, show, readOnly, onPendenteSemSalvar }) {
               <Input disabled={readOnly} value={textoConfirma} onChange={e => setTextoConfirma(e.target.value)} placeholder={t("config.digite_placeholder")}/>
             </div>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-              <Btn variant="secondary" onClick={() => { setConfirmaTroca(null); setTextoConfirma(""); }}>{t("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={() => { setConfirmaTroca(null); setTextoConfirma(""); }}>{t("comum.cancelar")}</Btn>
               <Btn variant="danger" disabled={![t("config.palavra_troca"), "TROCAR"].includes(textoConfirma.trim().toUpperCase()) || saving}
                 onClick={() => salvarDefinitivo(true)}>
                 {saving ? t("comum.salvando") : t("config.confirmar_troca")}

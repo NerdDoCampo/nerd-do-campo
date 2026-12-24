@@ -135,7 +135,7 @@ describe("v1.122 delta/CI/Super amarrados", () => {
     expect(sql).toContain("tentativa_autocadastro");
     expect(sql).toContain("contato_admin_log");
     const cadeia = JSON.parse(ler("docs/banco/cadeia.json")).cadeia;
-    expect(cadeia[cadeia.length - 1]).toBe("v1122-barata.sql.txt");
+    expect(cadeia).toContain("v1122-barata.sql.txt"); // v1.123: nao e mais o ultimo delta
   });
 
   test("CI: diff before/base + ci.yml gatilho, sem HEAD^ solto", () => {

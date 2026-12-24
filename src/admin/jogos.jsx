@@ -1844,7 +1844,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
 
       {/* Modais */}
       {!readOnly && modalSubst && (
-        <Modal title={tr("jogos.subst_modal_titulo")} onClose={() => setModalSubst(null)} size="sm">
+        <Modal title={tr("jogos.subst_modal_titulo")} onClose={() => setModalSubst(null)} size="sm" bloqueado={!!modalSubst.salvando}>
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
             <Select label={tr("jogos.quem_saiu")} value={modalSubst.sai} onChange={e=>setModalSubst(m=>({...m, sai:e.target.value, erro:""}))}>
               <option value="">{tr("comum.selecione")}</option>
@@ -1859,7 +1859,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
             <Input label={tr("jogos.minuto_opcional")} type="number" min="0" value={modalSubst.minuto} onChange={e=>setModalSubst(m=>({...m, minuto:e.target.value}))}/>
             {modalSubst.erro && <div role="alert" style={{fontSize:13,color:C.loss,background:C.loss+"18",border:`1px solid ${C.loss}55`,borderRadius:8,padding:"8px 10px"}}>❌ {modalSubst.erro}</div>}
             <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
-              <Btn variant="secondary" onClick={()=>setModalSubst(null)}>{tr("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={!!modalSubst.salvando} onClick={()=>setModalSubst(null)}>{tr("comum.cancelar")}</Btn>
               <Btn disabled={modalSubst.salvando} onClick={async()=>{
                 const sai=modalSubst.sai.trim(), entra=modalSubst.entra.trim(), min=modalSubst.minuto.trim();
                 if(!sai || !entra){ setModalSubst(m=>({...m, erro:tr("jogos.subst_informe")})); return; }
@@ -1896,7 +1896,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
         </Modal>
       )}
       {!readOnly && modalAdv && (
-        <Modal title={partida.id_adversario || p0.id_adversario ? tr("jogos.trocar_remover_adv_titulo") : tr("jogos.definir_adv_titulo")} onClose={() => setModalAdv(false)}>
+        <Modal title={partida.id_adversario || p0.id_adversario ? tr("jogos.trocar_remover_adv_titulo") : tr("jogos.definir_adv_titulo")} onClose={() => setModalAdv(false)} bloqueado={savingAdv}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <Select label={tr("comum.adversario")} value={advSel} onChange={e => setAdvSel(e.target.value)}>
               <option value="">{tr("jogos.procurando_adv_opcao")}</option>
@@ -1904,14 +1904,14 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
             </Select>
             <div style={{ fontSize: 13, color: C.dim }}>{tr("jogos.adv_modal_dica")}</div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-              <Btn variant="secondary" onClick={() => setModalAdv(false)}>{tr("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={savingAdv} onClick={() => setModalAdv(false)}>{tr("comum.cancelar")}</Btn>
               <Btn onClick={definirAdversario} disabled={savingAdv}>{savingAdv ? tr("comum.salvando") : tr("comum.salvar")}</Btn>
             </div>
           </div>
         </Modal>
       )}
       {!readOnly && modalMovP && (
-        <Modal title={tr("jogos.lancar_mov_partida_titulo")} onClose={() => setModalMovP(false)}>
+        <Modal title={tr("jogos.lancar_mov_partida_titulo")} onClose={() => setModalMovP(false)} bloqueado={savingMovP}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Select label={tr("jogos.tipo_receita_despesa_label")} value={formMovP.id_tipo_movimento} onChange={e=>setFormMovP(f=>({...f,id_tipo_movimento:e.target.value}))}>
               <option value="">{tr("comum.selecione")}</option>
@@ -1928,7 +1928,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
             </div>
             <Input label={tr("comum.observacao")} value={formMovP.observacao||""} onChange={e=>setFormMovP(f=>({...f,observacao:e.target.value}))}/>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-              <Btn variant="secondary" onClick={()=>setModalMovP(false)}>{tr("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={savingMovP} onClick={()=>setModalMovP(false)}>{tr("comum.cancelar")}</Btn>
               <Btn onClick={salvarMovP} disabled={savingMovP}>{savingMovP?tr("comum.salvando"):tr("comum.adicionar")}</Btn>
             </div>
           </div>

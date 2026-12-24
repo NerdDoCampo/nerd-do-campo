@@ -1,12 +1,12 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma, localeAtual } from "../i18n";
 import { extratoAcumulado, resumoCaixa, resumoPeriodo, montarCsv, celulaPlanilhaSegura } from "../regras";
-import { C, emailUsuarioLogado, api, timeAdmin, temporadasAdmin, exigirLinhas, hojeLocalYMD, fmtDataParede, carregarXLSX, exportarExcel, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, ErroLeitura, nomeTipoMovExibicao, nomeMes, erroCaixaAmigavel, fmtMoeda, fmtNumeroExport } from "./compartilhado";
+import { C, emailUsuarioLogado, api, timeAdmin, temporadasAdmin, exigirLinhas, hojeLocalYMD, fmtDataParede, carregarXLSX, exportarExcel, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, SinalAtualizando, propsAtualizando, ErroLeitura, nomeTipoMovExibicao, nomeMes, erroCaixaAmigavel, fmtMoeda, fmtNumeroExport } from "./compartilhado";
 
 export function CrudTiposMov({ idTime, show, readOnly }) {
   const { t: tr } = useIdioma();
   // idTime recebido por prop (filtrado pelo usuário logado no componente pai)
-  const { data: tipos, loading, reload } = useQuery(
+  const { data: tipos, loading, refreshing, reload } = useQuery(
     () => idTime ? api.get(`tipo_movimento?id_time=eq.${idTime}&select=id_tipo_movimento,id_time,descricao,natureza,status,criado_em,codigo&order=natureza.asc,descricao.asc`) : Promise.resolve([]),
     [idTime]
   );
@@ -43,7 +43,7 @@ export function CrudTiposMov({ idTime, show, readOnly }) {
   const despesas = (tipos||[]).filter(item => item.natureza === "despesa");
 
   const Tabela = ({ titulo, lista, cor }) => (
-    <Card style={{ padding:0, overflow:"hidden" }}>
+    <Card {...propsAtualizando(refreshing, { padding:0, overflow:"hidden" })}>
       <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, fontSize:14, fontWeight:700, color:cor }}>{titulo} ({lista.length})</div>
       <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
         <tbody>
@@ -67,10 +67,11 @@ export function CrudTiposMov({ idTime, show, readOnly }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       {!readOnly && <div><Btn onClick={abrirNovo}>{tr("tiposmov.novo_btn")}</Btn></div>}
+      {refreshing && <div><SinalAtualizando ativo rotulo={tr("comum.atualizando")}/></div>}
       <Tabela titulo={tr("tiposmov.receitas_titulo")} lista={receitas} cor={C.win}/>
       <Tabela titulo={tr("tiposmov.despesas_titulo")} lista={despesas} cor={C.loss}/>
       {!readOnly && modal && (
-        <Modal title={modal==="novo"?tr("tiposmov.modal_novo"):tr("tiposmov.modal_editar")} onClose={()=>setModal(null)}>
+        <Modal title={modal==="novo"?tr("tiposmov.modal_novo"):tr("tiposmov.modal_editar")} onClose={()=>setModal(null)} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label={tr("comum.descricao")} value={form.descricao||""} onChange={e=>set("descricao",e.target.value)} placeholder={tr("tiposmov.descricao_ph")}/>
             <Select label={tr("tiposmov.natureza")} value={form.natureza} onChange={e=>set("natureza",e.target.value)}>
@@ -84,7 +85,7 @@ export function CrudTiposMov({ idTime, show, readOnly }) {
               </Select>
             )}
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-              <Btn variant="secondary" onClick={()=>setModal(null)}>{tr("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={()=>setModal(null)}>{tr("comum.cancelar")}</Btn>
               <Btn onClick={salvar} disabled={saving||readOnly}>{saving?tr("comum.salvando"):tr("comum.salvar")}</Btn>
             </div>
           </div>
@@ -104,7 +105,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
   const { data: timeData } = useQuery(() => idTime ? timeAdmin(idTime) : Promise.resolve([]), [idTime]);
   const saldoInicial = Number(timeData?.[0]?.saldo_inicial || 0);
 
-  const { data: movimentos, loading, reload, error: erroMovs } = useQuery(
+  const { data: movimentos, loading, refreshing, reload, error: erroMovs } = useQuery(
     () => idTime ? api.getAll(`movimento_caixa?id_time=eq.${idTime}&select=id_movimento,id_time,id_tipo_movimento,natureza,valor,data_movimento,observacao,origem,id_partida,id_evento,id_mensalidade,criado_em,registrado_por,id_evento_vendedor,id_encontro,tipo_movimento(descricao),evento(nome,id_temporada),partida(data,adversario(nome)),encontro(data)&order=data_movimento.asc,id_movimento.asc`) : Promise.resolve([]),
     [idTime]
   );
@@ -432,7 +433,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
       </Card>
 
       {/* Extrato cronológico */}
-      <Card style={{ padding:0, overflow:"hidden" }}>
+      <Card {...propsAtualizando(refreshing, { padding:0, overflow:"hidden" })}>
         <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
           <span style={{ fontSize:14, fontWeight:700, color:C.cream }}>{tr("caixa.extrato_movimentos")}</span>
           {!readOnly && <Btn style={{fontSize:12,padding:"6px 12px"}} onClick={()=>{setFormManual({natureza:"despesa",valor:"",data_movimento:hojeLocalYMD(),observacao:"",id_tipo_movimento:""});setErroManual("");setModalManual("novo");}}>{tr("caixa.lancamento_manual_btn")}</Btn>}
@@ -473,7 +474,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
         </div>
       </Card>
       {!readOnly && modalManual && (
-        <Modal title={modalManual==="novo"?tr("caixa.modal_novo_manual"):tr("caixa.modal_editar_manual")} onClose={()=>setModalManual(null)}>
+        <Modal title={modalManual==="novo"?tr("caixa.modal_novo_manual"):tr("caixa.modal_editar_manual")} onClose={()=>setModalManual(null)} bloqueado={salvandoManual}>
           <div style={{display:"flex",flexDirection:"column",gap:12}}>
             <Select label={tr("comum.tipo")} value={formManual.id_tipo_movimento||""} onChange={e=>{const tp=(tiposManual||[]).find(x=>String(x.id_tipo_movimento)===e.target.value); setFormManual(f=>({...f,id_tipo_movimento:e.target.value,natureza:tp?.natureza||f.natureza}));}}>
               <option value="">{tr("comum.selecione")}</option>
@@ -488,7 +489,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
             {(tiposManual||[]).length === 0 && <div role="alert" style={{fontSize:13,color:C.gold,background:C.gold+"18",border:`1px solid ${C.gold}55`,borderRadius:8,padding:"8px 10px"}}>{tr("caixa.sem_tipo_ativo")}</div>}
             {erroManual && <div role="alert" style={{fontSize:13,color:C.loss,background:C.loss+"18",border:`1px solid ${C.loss}55`,borderRadius:8,padding:"8px 10px"}}>❌ {erroManual}</div>}
             <div style={{display:"flex",justifyContent:"flex-end",gap:8}}>
-              <Btn variant="secondary" onClick={()=>setModalManual(null)}>{tr("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={salvandoManual} onClick={()=>setModalManual(null)}>{tr("comum.cancelar")}</Btn>
               <Btn onClick={salvarManual} disabled={salvandoManual}>{salvandoManual ? tr("comum.salvando") : tr("comum.salvar")}</Btn>
             </div>
           </div>

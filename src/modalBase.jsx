@@ -75,7 +75,20 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
   // nascimento via MutationObserver; editar esse campo tambem marca
   // pendencia. Campo tardio pre-preenchido e intacto nao alarma (v1.112).
   const fotoRef = useRef(null); // WeakMap elemento -> valor inicial
+  // v1.123 (auditoria v1.121 telas M-T6): registro forte dos elementos
+  // fotografados p/ detectar LINHA REMOVIDA -- campo que sai do DOM
+  // depois de interacao e pendencia (antes sumia da foto e fechar
+  // descartava a remocao em silencio).
+  const registradosRef = useRef(null); // Set de elementos
   const mexeuRef = useRef(false);
+  // v1.123 (M-T1): salvando detectado no proprio modal -- Btn marca
+  // aria-busy enquanto a acao assincrona roda; qualquer botao ocupado
+  // dentro do modal bloqueia fechar/cancelar mesmo se o chamador
+  // esquecer bloqueado={saving} (os CRUDs passam explicito tambem).
+  const [salvandoDetectado, setSalvandoDetectado] = useState(false);
+  const bloqueadoEfetivo = bloqueado || salvandoDetectado;
+  const bloqueadoRef = useRef(false);
+  bloqueadoRef.current = bloqueadoEfetivo;
   // v1.120 (M-T5): mudanca por BOTAO (remover/trocar imagem, linha
   // dinamica) nao aparece em campo nenhum p/ a foto comparar. Botao
   // com data-guarda marca pendencia direta: fechar pede confirmacao.
@@ -84,7 +97,11 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
   const campos = () => [...(ref.current?.querySelectorAll("input, select, textarea, [role=\"switch\"]") || [])].filter(ehCampoGuarda);
   const registrarNovos = () => {
     if (!fotoRef.current) fotoRef.current = new WeakMap();
-    campos().forEach((el) => { if (!fotoRef.current.has(el)) fotoRef.current.set(el, valorCampo(el)); });
+    if (!registradosRef.current) registradosRef.current = new Set();
+    campos().forEach((el) => {
+      if (!fotoRef.current.has(el)) fotoRef.current.set(el, valorCampo(el));
+      registradosRef.current.add(el);
+    });
   };
   const mudouDesdeFoto = () => {
     if (!fotoRef.current) return false;
@@ -96,8 +113,11 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
   useEffect(() => {
     registrarNovos();
     if (typeof MutationObserver === "undefined" || !ref.current) return undefined;
-    const obs = new MutationObserver(() => registrarNovos());
-    obs.observe(ref.current, { childList: true, subtree: true });
+    const obs = new MutationObserver(() => {
+      registrarNovos();
+      setSalvandoDetectado(!!ref.current?.querySelector('button[aria-busy="true"]'));
+    });
+    obs.observe(ref.current, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-busy"] });
     return () => obs.disconnect();
   }, []);
   // v1.112 (B-T5): Enter num campo submete pelo botao primario do
@@ -107,7 +127,7 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
   // primario e o primeiro DEPOIS do campo (modal com 2+ primarios
   // submetia o ultimo do DOM, que podia ser outra acao).
   const enterSubmete = (e) => {
-    if (e.key !== "Enter" || bloqueado || confirmarDescarte) return;
+    if (e.key !== "Enter" || bloqueadoEfetivo || confirmarDescarte) return;
     const alvo = e.target;
     if (!alvo || alvo.tagName !== "INPUT" ||
         !["text", "email", "tel", "url", "password", ""].includes(alvo.type)) return;
@@ -118,9 +138,14 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
       alvo.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     (seguinte || botoes[botoes.length - 1]).click();
   };
+  // Campo fotografado que saiu do DOM = linha removida (ou bloco
+  // condicional fechado): conta sozinho, sem exigir digitacao --
+  // remover linha e fechar nao descarta em silencio (M-T6).
+  const linhaRemovida = () => !!(registradosRef.current && ref.current &&
+    [...registradosRef.current].some((el) => !ref.current.contains(el)));
   const tentarFechar = () => {
-    if (bloqueado) return;
-    if (sujoBotaoRef.current || (mexeuRef.current && mudouDesdeFoto())) {
+    if (bloqueadoRef.current) return;
+    if (sujoBotaoRef.current || linhaRemovida() || (mexeuRef.current && mudouDesdeFoto())) {
       setConfirmarDescarte(true);
       return;
     }
@@ -140,9 +165,21 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
         }
       `}</style>
       <Card className="ndc-modal-card" style={{ width: "100%", maxWidth: larguras[size] || 560, maxHeight: "90vh", overflowY: "auto" }}>
-        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ outline: "none" }} className="ndc-modal-card-inner"
+        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={bloqueadoEfetivo || undefined} data-salvando={bloqueadoEfetivo || undefined} style={{ outline: "none" }} className="ndc-modal-card-inner"
           onFocusCapture={() => registrarNovos()}
           onClickCapture={(e) => {
+            // v1.123 (M-T1): salvando, nenhum outro botao do modal age
+            // (Cancelar incluso, mesmo sem disabled explicito do
+            // chamador): fechar achando que cancelou nao cancela.
+            // Excecao: dialogo de confirmacao aberto DE DENTRO do
+            // modal (o Btn que pediu confirmacao esta aria-busy
+            // esperando a resposta; barrar o Confirmar/Cancelar
+            // dele travaria o fluxo).
+            if (bloqueadoRef.current && e.target.closest?.("button") &&
+                !e.target.closest('button[aria-busy="true"]') &&
+                !e.target.closest("[data-confirmacao]")) {
+              e.preventDefault(); e.stopPropagation(); return;
+            }
             if (e.target.closest?.("[data-guarda]")) { mexeuRef.current = true; sujoBotaoRef.current = true; }
             if (e.target.closest?.('[role="switch"]') || (e.target.type === "checkbox" || e.target.type === "radio")) mexeuRef.current = true;
           }}
@@ -151,7 +188,7 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
           onChangeCapture={() => { mexeuRef.current = true; }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: `1px solid ${paleta.border}` }}>
             <span id={titleId} style={{ fontWeight: 700, fontSize: 16, textTransform: "uppercase", letterSpacing: "0.06em", color: paleta.cream }}>{title}</span>
-            <button className="ndc-modal-fechar" onClick={tentarFechar} disabled={bloqueado} aria-label={textos.fechar} style={{ background: "none", border: "none", color: paleta.dim, fontSize: 20, cursor: bloqueado ? "not-allowed" : "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
+            <button className="ndc-modal-fechar" onClick={tentarFechar} disabled={bloqueadoEfetivo} aria-label={textos.fechar} style={{ background: "none", border: "none", color: paleta.dim, fontSize: 20, cursor: bloqueadoEfetivo ? "not-allowed" : "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
           </div>
           <div style={{ padding: 20 }}>
             {confirmarDescarte && (
@@ -193,10 +230,10 @@ export function useConfirmBase({ Modal, Btn, paleta, textos }) {
   useEffect(() => () => { estadoRef.current?.resolve(false); estadoRef.current = null; }, []);
   const dialogo = estado ? (
     <Modal title={estado.titulo || textos.titulo} onClose={() => responder(false)} size="sm">
-      <div style={{ fontSize: 14, color: paleta.cream, whiteSpace: "pre-line", marginBottom: 20, lineHeight: 1.5 }}>
+      <div data-confirmacao="true" style={{ fontSize: 14, color: paleta.cream, whiteSpace: "pre-line", marginBottom: 20, lineHeight: 1.5 }}>
         {estado.msg}
       </div>
-      <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+      <div data-confirmacao="true" style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
         <Btn variant="secondary" onClick={() => responder(false)}>{textos.cancelar}</Btn>
         <Btn variant={estado.perigoso ? "danger" : "primary"} onClick={() => responder(true)}>
           {estado.textoOk || textos.confirmar}

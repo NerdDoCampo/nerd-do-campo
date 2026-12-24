@@ -343,8 +343,8 @@ begin
            where split_part(a::text,'=',1)=''));
   if n <> 0 then raise exception 'funcoes com EXECUTE via PUBLIC: % (v1.122 M1)', n; end if;
   if (select valor from public.config_sistema where chave='versao_banco')
-       is distinct from '1.122.0' then
-    raise exception 'versao_banco ausente/divergente (v1.122 M3)';
+       is distinct from '1.123.0' then
+    raise exception 'versao_banco ausente/divergente (v1.123 carimbo)';
   end if;
   if not exists (select 1 from pg_policies where schemaname='public'
                   and tablename='config_sistema'

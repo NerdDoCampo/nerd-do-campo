@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma, localeAtual } from "../i18n";
 import { eventoVencido, montarCsv } from "../regras";
-import { C, emailUsuarioLogado, api, temporadasAdmin, hojeLocalYMD, temporadaPadrao, linkLocalValido, normalizarLink, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, MenuAcoes, useQuery, ErroLeitura, _semAcento, nomeTipoMovExibicao, nomeMes, resultado, fmtMoeda, fmtNumeroExport, rpcTransacional } from "./compartilhado";
+import { C, emailUsuarioLogado, api, temporadasAdmin, hojeLocalYMD, temporadaPadrao, linkLocalValido, normalizarLink, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, MenuAcoes, useQuery, SinalAtualizando, ErroLeitura, _semAcento, nomeTipoMovExibicao, nomeMes, resultado, fmtMoeda, fmtNumeroExport, rpcTransacional } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao } from "./jogos";
 
 export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
@@ -671,6 +671,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       {dialogo}
       {!readOnly && <div><Btn onClick={abrirNovo}>{tr("eventos.novo_btn")}</Btn></div>}
+      {refreshing && <div><SinalAtualizando ativo rotulo={tr("comum.atualizando")}/></div>}
 
       {(eventos||[]).length === 0 && !loading && !refreshing && (
         <EstadoVazio icone="🎉" titulo={tr("eventos.vazio_titulo")}
@@ -860,7 +861,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
 
       {/* Modal criar/editar evento */}
       {!readOnly && modal && (
-        <Modal title={modal==="novo"?tr("eventos.modal_novo"):tr("eventos.modal_editar")} onClose={()=>setModal(null)}>
+        <Modal title={modal==="novo"?tr("eventos.modal_novo"):tr("eventos.modal_editar")} onClose={()=>setModal(null)} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label={tr("eventos.nome_evento")} value={form.nome||""} onChange={e=>set("nome",e.target.value)} placeholder={tr("eventos.nome_evento_ph")}/>
             <Input label={tr("comum.data")} type="date" value={form.data_evento||""} onChange={e=>set("data_evento",e.target.value)}/>
@@ -906,7 +907,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
             </>)}
             <Input label={tr("comum.observacoes")} value={form.observacoes||""} onChange={e=>set("observacoes",e.target.value)}/>
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
-              <Btn variant="secondary" onClick={()=>setModal(null)}>{tr("comum.cancelar")}</Btn>
+              <Btn variant="secondary" disabled={saving} onClick={()=>setModal(null)}>{tr("comum.cancelar")}</Btn>
               <Btn onClick={salvar} disabled={saving||readOnly}>{saving?tr("comum.salvando"):tr("comum.salvar")}</Btn>
             </div>
           </div>
@@ -937,7 +938,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
         <RelatorioVendas evento={relatorioDe} idTime={idTime} onClose={()=>setRelatorioDe(null)} />
       )}
       {!readOnly && detalhe && (
-        <Modal title={tr("eventos.lancar_em_titulo", { nome: detalhe.nome })} onClose={()=>setDetalhe(null)}>
+        <Modal title={tr("eventos.lancar_em_titulo", { nome: detalhe.nome })} onClose={()=>setDetalhe(null)} bloqueado={saving}>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Select label={tr("eventos.tipo_receita_despesa")} value={formMov.id_tipo_movimento} onChange={e=>setM("id_tipo_movimento",e.target.value)}>
               <option value="">{tr("comum.selecione")}</option>
