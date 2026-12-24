@@ -34,7 +34,8 @@
     "v1120-super-filtro.sql.txt",
     "v1121-freio-link-token-hash.sql.txt",
     "v1122-barata.sql.txt",
-    "v1123-telas.sql.txt"
+    "v1123-telas.sql.txt",
+    "v1124-processo.sql.txt"
   ],
   "fora_da_cadeia": {
     "schema.sql.txt": "snapshot DEV antigo (v1.74); fonte e o de producao",

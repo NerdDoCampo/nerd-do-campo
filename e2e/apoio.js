@@ -3,7 +3,9 @@
 // nao existe) e cada cenario declara as respostas que espera.
 // Chamada nao declarada responde 500 e fica registrada -- tela que
 // passa a depender de endpoint novo quebra o smoke em vez de passar
-// em silencio. Recurso externo (fonte/analytics) e abortado: o
+// em silencio (v1.124: coletarErros reprova >=500/console.error,
+// match de rota e EXATO -- prefixo casava rota errada). Recurso
+// externo (fonte/analytics) e abortado: o
 // smoke e hermetico e nao depende de rede de terceiro.
 const { expect } = require("@playwright/test");
 
@@ -27,7 +29,7 @@ async function mockApi(page, rotas = {}) {
     let corpoReq = null;
     try { corpoReq = route.request().postDataJSON(); } catch { /* sem corpo JSON */ }
     chamadas.push({ metodo: route.request().method(), caminho, corpo: corpoReq, busca: url.search });
-    const chave = Object.keys(rotas).find((k) => caminho === k || caminho.startsWith(k));
+    const chave = Object.prototype.hasOwnProperty.call(rotas, caminho) ? caminho : null;
     if (!chave) {
       return route.fulfill({
         status: 500, contentType: "application/json",
@@ -46,11 +48,37 @@ async function mockApi(page, rotas = {}) {
   return chamadas;
 }
 
-// Erro de JS nao tratado na pagina reprova o cenario no fim.
+// v1.124 (cruzamento M4): erro de JS, console.error, resposta
+// >=500 (API mockada ou servidor local -- rota nao declarada
+// responde 500) e request falhada da API/local reprovam o cenario.
+// Antes so pageerror: tela que tolerava o 500 passava verde.
+// Recurso externo abortado de proposito nao conta (hermetico).
 function coletarErros(page) {
   const erros = [];
-  page.on("pageerror", (e) => erros.push(String(e?.message || e)));
-  return () => expect(erros, "erros de JS nao tratados na pagina").toEqual([]);
+  page.on("pageerror", (e) => erros.push(`pageerror: ${e?.message || e}`));
+  page.on("console", (msg) => {
+    if (msg.type() !== "error") return;
+    // recurso externo abortado de proposito (fonte/analytics)
+    // gera console.error generico; o que reprova e erro da
+    // pagina/API local (500 da API tem entrada propria acima).
+    const origem = msg.location()?.url || "";
+    if (origem && !origem.includes("127.0.0.1") && !origem.includes(HOST_API)) return;
+    if (!origem && msg.text().includes("ERR_FAILED")) return;
+    // "Failed to load resource" duplica o HTTP (capturado acima
+    // se >=500); 400 esperado (login errado) nao e erro de pagina.
+    if (msg.text().startsWith("Failed to load resource")) return;
+    erros.push(`console.error: ${msg.text()}`);
+  });
+  page.on("response", (res) => {
+    if (res.status() >= 500) erros.push(`HTTP ${res.status()}: ${res.url()}`);
+  });
+  page.on("requestfailed", (req) => {
+    const url = new URL(req.url());
+    if (url.hostname === HOST_API || url.hostname === "127.0.0.1") {
+      erros.push(`request falhou: ${req.method()} ${req.url()} ${req.failure()?.errorText || ""}`);
+    }
+  });
+  return () => expect(erros, "erros na pagina (JS/console/500/rede)").toEqual([]);
 }
 
 module.exports = { mockApi, coletarErros };

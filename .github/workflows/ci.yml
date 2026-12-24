@@ -46,8 +46,10 @@ jobs:
         run: python3 scripts/conferir-banco-vivo.test.py
       - name: Testes de logica do E2E RLS (sem rede; E2E real no job e2e-rls-dev + semanal)
         run: python3 scripts/e2e-rls-dev.test.py
-      - name: Testes do contrato de resposta (fixture do ensaio SQL)
-        run: python3 scripts/validar-resposta.test.py
+      - name: Testes do contrato de resposta (fixture do ensaio + mocks E2E + inventario RPC)
+        run: |
+          python3 scripts/validar-resposta.test.py
+          python3 scripts/validar-resposta.py --mocks e2e/mocks-rpc.json
       - name: Testes do backup externo (amarrado ao enviado, fail-closed)
         run: python3 scripts/backup_semanal.test.py
       - name: i18n sem chave morta
@@ -64,7 +66,7 @@ jobs:
           import glob, sys
           from pglast import parse_sql
           ruins = []
-          for f in glob.glob('docs/banco/v*.sql.txt') + ['docs/banco/schema-producao.sql.txt','docs/banco/schema.sql.txt','docs/banco/seed.sql.txt','scripts/ensaio-sql-bootstrap.sql.txt','scripts/fixture-resposta.sql.txt']:
+          for f in glob.glob('docs/banco/v*.sql.txt') + ['docs/banco/schema-producao.sql.txt','docs/banco/schema.sql.txt','docs/banco/seed.sql.txt','scripts/ensaio-sql-bootstrap.sql.txt','scripts/fixture-resposta.sql.txt','scripts/ensaio-dado-sujo.sql.txt']:
               try: parse_sql(open(f).read())
               except Exception as e: ruins.append((f, str(e)[:200]))
           if ruins:

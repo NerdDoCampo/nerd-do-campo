@@ -6,7 +6,8 @@
 > única** da cadeia desde a v1.113 (auditoria v1.112, A1: as 3 cópias
 > da lista divergiram e o delta v1.112 nunca foi executado no CI).
 > Contrato (`validar-contrato.mjs`), ensaio (`ensaiar-sql.sh`, que
-> reaplica o último delta da lista) e conferência banco-vivo leem o
+> desde a v1.124 reaplica a cadeia inteira sobre dado sujo) e
+> conferência banco-vivo leem o
 > mesmo arquivo; delta novo entra **só** no `cadeia.json`. O `schema.sql.txt`
 > descrito abaixo é a fotografia histórica do **dev** de 2026-12-16 —
 > referência de comparação, **não** é a fonte para restaurar produção.
@@ -490,3 +491,18 @@ Processo ao redor do banco (v1.100):
   anon extraída do bundle (ou secret de leitura por ambiente). Atenção: workflow de
   `workflow_run` só passa a rodar depois que o arquivo estiver na
   branch padrão (`main`).
+
+- **Ensaio cadeia inteira + dado sujo (v1.124, auditoria v1.121
+  cruzamento M5)**: `scripts/ensaiar-sql.sh` semeia linhas sujas
+  plausíveis de produção (`scripts/ensaio-dado-sujo.sql.txt`:
+  temporada com datas invertidas, craque de outro time, link de
+  token curto, telefone/valor nas colunas velhas) antes dos deltas
+  e **reaplica todos os deltas** (não só o último); asserts e
+  fixture de resposta rodam sobre o estado final. Guardas
+  acrescentadas aos deltas v1.86 (limpeza por `token` puro só se a
+  coluna existir — pós-v1.118 ela some) e v1.87 (Bearer vazio do
+  placeholder) p/ reaplicação não quebrar; banco vivo não muda
+  (delta antigo não é reaplicado em produção). O dado sujo achou
+  craque de outro time não anulado — o delta `v1124-processo`
+  anula (partida e encontro) + carimbo `versao_banco = 1.124.0`.
+  Limite: dado sujo sintético não prova o dado real de produção.

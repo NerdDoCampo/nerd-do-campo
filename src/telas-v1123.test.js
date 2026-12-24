@@ -216,7 +216,7 @@ describe("v1.123 M-T5 cadastro publico (fonte)", () => {
     const delta = ler("docs/banco/v1123-telas.sql.txt");
     expect(delta).toContain("'versao_banco', '1.123.0'");
     expect(ler("docs/banco/cadeia.json")).toContain('"v1123-telas.sql.txt"');
-    expect(ler("scripts/ensaiar-sql.sh")).toContain("is distinct from '1.123.0'");
+    expect(ler("scripts/ensaiar-sql.sh")).toContain("is distinct from '1.124.0'"); // v1.124: carimbo avancou
   });
 });
 

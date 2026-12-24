@@ -49,6 +49,43 @@ values (990121,
         encode(sha256(convert_to('fixture-craque', 'UTF8')), 'hex'),
         'partida', 990121, 990121, now() + interval '7 days');
 
+-- v1.124 (cruzamento M2): leituras Super/admin + retornos com chave
+-- lida que faltavam (8 de 43 RPCs -> todas as consumidas; escrita
+-- com retorno ignorado fica fora, declarado em contrato-resposta).
+insert into auth.users (id, email)
+values ('00000000-0000-4000-8000-000000000122', 'fixture-admin@exemplo.invalid');
+insert into public."time" (id_time, nome, publico, status)
+values (990122, 'FIXTURE DESTINO', true, 'Ativo'),
+       (990123, 'FIXTURE PROPRIO', true, 'Ativo');
+insert into public.usuario_time
+  (user_id, id_time, role, eh_dono, aceita_contato, canal_contato, telefone)
+values ('00000000-0000-4000-8000-000000000122', 990122, 'admin', true,
+        true, 'whatsapp', '11977776666'),
+       ('00000000-0000-4000-8000-000000000121', 990123, 'admin', true,
+        false, 'whatsapp', null);
+-- modulo de TODOS os times (dado sujo incluso): times_super_resumo/
+-- time_admin so trazem as chaves de modulo se a linha existir, e o
+-- contrato de chaves exatas precisa do formato completo.
+insert into public.time_contato_modulo (id_time, telefone)
+select id_time, '11966665555' from public."time"
+on conflict (id_time) do nothing;
+insert into public.time_financeiro_modulo (id_time, valor_mensalidade, nivel_mensalidade)
+select id_time, 50.00, 1 from public."time"
+on conflict (id_time) do nothing;
+insert into public.temporada_dados_modulo (id_temporada, observacoes)
+values (990121, 'obs fixture') on conflict (id_temporada) do nothing;
+insert into public.jogador_dados_privados (id_jogador, id_time, data_nascimento)
+values (990121, 990121, date '1990-05-10')
+on conflict (id_jogador) do update set data_nascimento = excluded.data_nascimento;
+insert into public.avaliacao
+  (id, user_id, id_time, nota, texto, publicar_identidade, nome_exibicao, nome_time, status)
+values (990121, '00000000-0000-4000-8000-000000000121', 990121, 5,
+        'Fixture avaliacao', true, 'Fixture', 'FIXTURE RESPOSTA', 'aprovado');
+insert into public.mensalidade_time
+  (id_time, mes, ano, status, valor_esperado, valor_pago)
+values (990121, 12, 2026, 'pago', 50.00, 50.00)
+on conflict do nothing;
+
 create temp table fixture_resposta (ordem int, chave text, valor jsonb);
 -- um insert por RPC, na ordem: responder/votar antes de reler
 insert into fixture_resposta values (1, 'confirmacao_dados', public.confirmacao_dados('fixture-confirmacao')::jsonb);
@@ -63,6 +100,58 @@ insert into fixture_resposta values (8, 'craque_apurar_ref', public.craque_apura
 insert into fixture_resposta values (9, 'link_confirmacao_resumo', public.link_confirmacao_resumo('partida', 990121)::jsonb);
 insert into fixture_resposta values (10, 'links_confirmacao_eventos', public.links_confirmacao_eventos(990121)::jsonb);
 insert into fixture_resposta values (11, 'super_times_ids', public.super_times_ids(null, null));
+
+insert into fixture_resposta values (12, 'times_super_resumo', public.times_super_resumo());
+insert into fixture_resposta values (13, 'listar_usuarios_time',
+  (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.listar_usuarios_time() x));
+insert into fixture_resposta values (14, 'totais_mensalidade_sistema',
+  public.totais_mensalidade_sistema(12, 2026)::jsonb);
+insert into fixture_resposta values (15, 'avaliacoes_super', public.avaliacoes_super());
+insert into fixture_resposta values (16, 'aniversariantes_time',
+  (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.aniversariantes_time(990121) x));
+insert into fixture_resposta values (17, 'time_admin', public.time_admin(990121));
+insert into fixture_resposta values (18, 'temporadas_admin', public.temporadas_admin(990121));
+insert into fixture_resposta values (19, 'contato_canal_disponivel',
+  to_jsonb(public.contato_canal_disponivel(990122)));
+insert into fixture_resposta values (20, 'contato_admin_time',
+  public.contato_admin_time(990122)::jsonb);
+insert into fixture_resposta values (21, 'definir_contato_admin',
+  public.definir_contato_admin(990123, true, 'email', null)::jsonb);
+insert into fixture_resposta values (22, 'criar_admin_time',
+  public.criar_admin_time('fixture-admin@exemplo.invalid', 990121, 'admin'));
+insert into fixture_resposta values (23, 'vincular_admin_time',
+  public.vincular_admin_time('fixture-admin@exemplo.invalid', 990123, 'admin'));
+insert into fixture_resposta values (24, 'imagem_referencias',
+  to_jsonb(public.imagem_referencias('https://exemplo.invalid/foto-fixture.png')));
+insert into fixture_resposta values (25, 'salvar_mensalidade_caixa',
+  public.salvar_mensalidade_caixa(990121, 990121, 12, 2026, 'pago',
+    50.00, 50.00, current_date, null, 'Um', 'fixture@exemplo.invalid')::jsonb);
+insert into fixture_resposta values (26, 'salvar_encontro_cabecalho',
+  public.salvar_encontro_transacional('cabecalho', jsonb_build_object(
+    'id_encontro', null, 'id_temporada', 990121,
+    'data', '2026-12-20T14:00:00Z'))::jsonb);
+-- link de confirmacao do encontro criado + respostas p/ trazer
+insert into public.link_confirmacao
+  (id_link, token_hash, tipo, id_ref, id_time, expira_em)
+select 990123, encode(sha256(convert_to('fixture-encontro', 'UTF8')), 'hex'),
+       'encontro', (valor->>'id_encontro')::integer, 990121, now() + interval '7 days'
+  from fixture_resposta where chave = 'salvar_encontro_cabecalho';
+insert into public.confirmacao_presenca (id_link, id_jogador, status)
+values (990123, 990121, 'vou');
+insert into public.confirmacao_presenca (id_link, nome_convidado, status)
+values (990123, 'Convidado Fixture', 'vou');
+insert into fixture_resposta values (27, 'salvar_encontro_trazer',
+  public.salvar_encontro_transacional('trazer_confirmados', jsonb_build_object(
+    'id_encontro', (select (valor->>'id_encontro')::integer
+                      from fixture_resposta
+                     where chave = 'salvar_encontro_cabecalho')))::jsonb);
+insert into fixture_resposta values (28, 'salvar_encontro_conferencia',
+  public.salvar_encontro_transacional('conferencia', jsonb_build_object(
+    'id_encontro', (select (valor->>'id_encontro')::integer
+                      from fixture_resposta
+                     where chave = 'salvar_encontro_cabecalho')))::jsonb);
+insert into fixture_resposta values (29, 'encerrar_evento',
+  public.encerrar_evento(990121, '{}'::jsonb)::jsonb);
 
 select jsonb_object_agg(chave, valor order by ordem)::text
   from fixture_resposta;

@@ -59,6 +59,21 @@ BOA = {
 
 falhas = []
 
+# v1.124 (M2): chaves novas do contrato ganham fixture sintetica
+# a partir da propria spec (a de verdade vem do ensaio SQL).
+def sintetizar(spec):
+    if isinstance(spec, (str, list)):
+        t = spec[0] if isinstance(spec, list) else spec
+        return {"texto": "x", "numero": 1, "booleano": True, "nulo": None}[t]
+    if spec.get("tipo") == "objeto":
+        return {k: sintetizar(v) for k, v in spec["chaves"].items()}
+    return [sintetizar(spec["item"])]
+
+
+for chave, spec in CONTRATO.items():
+    if not chave.startswith("_") and chave not in BOA:
+        BOA[chave] = sintetizar(spec)
+
 
 def caso(nome, fixture, deve_passar):
     erros = mod.validar(fixture, CONTRATO)
@@ -103,5 +118,79 @@ f = copy.deepcopy(BOA)
 f["super_times_ids"] = ["1"]
 caso("item de lista com tipo errado reprova", f, False)
 
-print(f"{9 - len(falhas)}/9 casos ok")
+caso("fixture completa (29 chaves) passa", copy.deepcopy(BOA), True)
+
+f = copy.deepcopy(BOA)
+f["times_super_resumo"][0]["telefone"] = 11999990000
+caso("tipo trocado em RPC nova reprova", f, False)
+
+# v1.124 (M2): mocks do E2E contra o contrato
+with open(os.path.join(AQUI, "..", "e2e", "mocks-rpc.json"),
+          encoding="utf-8") as fh:
+    MOCKS = json.load(fh)
+erros = mod.validar_mocks(MOCKS, CONTRATO)
+ok = not erros
+print(("PASS" if ok else "FAIL"), "mocks E2E batem com o contrato",
+      "" if ok else f"erros={erros}")
+if not ok:
+    falhas.append("mocks")
+m = copy.deepcopy(MOCKS)
+m["craque_dados"]["elegiveis"][0]["camisa"] = 10
+ok = bool(mod.validar_mocks(m, CONTRATO))
+print(("PASS" if ok else "FAIL"), "mock camisa numero reprova")
+if not ok:
+    falhas.append("mock camisa")
+m = copy.deepcopy(MOCKS)
+m["confirmacao_dados"]["jogadores"][0]["data_fim"] = None
+ok = bool(mod.validar_mocks(m, CONTRATO))
+print(("PASS" if ok else "FAIL"), "mock chave inventada reprova")
+if not ok:
+    falhas.append("mock chave")
+
+# v1.124 (M2): inventario -- toda RPC chamada pela tela esta no
+# contrato (ou variante dele) ou declarada fora com motivo. RPC
+# nova consumida sem contrato reprova aqui, nao volta a 8/43.
+import glob
+import re
+chamadas = set()
+for caminho in glob.glob(os.path.join(AQUI, "..", "src", "**", "*.jsx"),
+                         recursive=True) + \
+        glob.glob(os.path.join(AQUI, "..", "src", "**", "*.js"),
+                  recursive=True):
+    if ".test." in caminho:
+        continue
+    fonte = open(caminho, encoding="utf-8").read()
+    chamadas |= set(re.findall(r'rpc/([a-z_0-9]+)["\'`]', fonte))
+    chamadas |= set(re.findall(
+        r'(?:rpcTransacional|sbRpc|rpc)\(\s*["\']([a-z_0-9]+)["\']', fonte))
+# startsWith("rpc/marcar_atividade") e prefixo, nao chamada
+chamadas.discard("marcar_atividade")
+VARIANTES = {
+    "confirmacao_dados": {"confirmacao_dados", "confirmacao_dados_depois",
+                          "confirmacao_erro"},
+    "craque_apurar_ref": {"craque_apurar_ref", "craque_apurar"},
+    "salvar_encontro_transacional": {"salvar_encontro_cabecalho",
+                                     "salvar_encontro_trazer",
+                                     "salvar_encontro_conferencia"},
+}
+cobertas = {k for k in CONTRATO if not k.startswith("_")}
+for rpc, variantes in VARIANTES.items():
+    if variantes <= cobertas:
+        cobertas.add(rpc)
+fora = set(CONTRATO["_fora_do_contrato"]["rpcs"])
+sem = sorted(chamadas - cobertas - fora)
+ok = not sem and len(chamadas) >= 42
+print(("PASS" if ok else "FAIL"),
+      f"inventario RPC da tela ({len(chamadas)} chamadas, "
+      f"{len(chamadas & cobertas)} no contrato, {len(fora)} fora declarado)",
+      "" if ok else f"sem contrato nem declaracao: {sem}")
+if not ok:
+    falhas.append("inventario")
+ok = fora <= chamadas and not (fora & cobertas)
+print(("PASS" if ok else "FAIL"), "fora declarado so RPC real e nao coberta")
+if not ok:
+    falhas.append("fora")
+
+total = 9 + 7
+print(f"{total - len(falhas)}/{total} casos ok")
 sys.exit(1 if falhas else 0)

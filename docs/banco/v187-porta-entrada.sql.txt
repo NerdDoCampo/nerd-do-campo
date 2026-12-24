@@ -103,7 +103,9 @@ begin
     return;
   end if;
   -- remove ,"Authorization":"Bearer <jwt>" (com ou sem espaco apos :)
-  v_nova := regexp_replace(v_def, ',\s*"Authorization"\s*:\s*"Bearer [^"]+"', '', 'g');
+  -- v1.124: Bearer vazio (placeholder sanitizado do snapshot no
+  -- ensaio) tambem sai; reaplicar a cadeia nao pode travar aqui.
+  v_nova := regexp_replace(v_def, ',\s*"Authorization"\s*:\s*"Bearer ?[^"]*"', '', 'g');
   if v_nova like '%Bearer%' then
     raise exception 'v1.87: nao consegui remover o Bearer do trigger nova-solicitacao';
   end if;
