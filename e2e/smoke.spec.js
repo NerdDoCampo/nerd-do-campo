@@ -4,10 +4,15 @@
 // do E2E usa host/chave falsos e nada sai da maquina.
 const { test, expect } = require("@playwright/test");
 const { mockApi, coletarErros } = require("./apoio");
+// v1.124 (cruzamento M2): mock de RPC mora em mocks-rpc.json e e
+// validado contra scripts/contrato-resposta.json no CI
+// (validar-resposta.py --mocks) -- formato imaginado reprova.
+const MOCKS_RPC = require("./mocks-rpc.json");
 
 test("conheca abre, service worker registra e demo leva ao login", async ({ page }) => {
   const semErros = coletarErros(page);
-  await mockApi(page, { avaliacao_publica: { corpo: [] }, config_sistema: { corpo: [] } });
+  await mockApi(page, { avaliacao_publica: { corpo: [] }, config_sistema: { corpo: [] },
+    cidade: { corpo: [] }, posicao: { corpo: [] } });
   await page.goto("/conheca");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("no papel");
   await expect(page).toHaveTitle(/Nerd do Campo/);
@@ -39,19 +44,8 @@ test("rota inexistente mostra 404 com saida p/ conheca", async ({ page }) => {
 test("confirmar presenca: escolher nome, vou e registrar", async ({ page }) => {
   const semErros = coletarErros(page);
   const chamadas = await mockApi(page, {
-    "rpc/confirmacao_dados": {
-      corpo: {
-        tipo: "partida",
-        info: { titulo: "Partida vs Rival FC", nome_time: "Time Real FC",
-          quando: "2099-12-20T14:00:00", local: "Campo Central" },
-        jogadores: [
-          { id_jogador: 1, nome: "Ana Um", apelido: null, data_fim: null },
-          { id_jogador: 2, nome: "Bia Dois", apelido: null, data_fim: null },
-        ],
-        confirmacoes: [],
-      },
-    },
-    "rpc/confirmacao_responder": { corpo: {} },
+    "rpc/confirmacao_dados": { corpo: MOCKS_RPC.confirmacao_dados },
+    "rpc/confirmacao_responder": { corpo: MOCKS_RPC.confirmacao_responder },
   });
   await page.goto("/confirmar?t=token-e2e");
   await page.getByRole("button", { name: /Ana Um/ }).click();
@@ -79,17 +73,8 @@ test("confirmar com link invalido explica em vez de tela muda", async ({ page })
 test("craque: tocar no proprio nome, escolher e votar", async ({ page }) => {
   const semErros = coletarErros(page);
   const chamadas = await mockApi(page, {
-    "rpc/craque_dados": {
-      corpo: {
-        estado: "aberta",
-        jogo: { titulo: "Time x Rival", data: "2099-12-20", tipo: "partida" },
-        elegiveis: [
-          { id_jogador: 1, nome: "Ana Um", apelido: null, camisa: 10, foto_url: null },
-          { id_jogador: 2, nome: "Bia Dois", apelido: null, camisa: 5, foto_url: null },
-        ],
-      },
-    },
-    "rpc/craque_votar": { corpo: {} },
+    "rpc/craque_dados": { corpo: MOCKS_RPC.craque_dados },
+    "rpc/craque_votar": { corpo: MOCKS_RPC.craque_votar },
   });
   await page.goto("/craque?t=token-e2e");
   await expect(page.getByText("Primeiro, toque no seu nome.")).toBeVisible();
@@ -109,7 +94,8 @@ test("admin: login com credencial errada mostra erro e nao entra", async ({ page
   const semErros = coletarErros(page);
   const chamadas = await mockApi(page, {
     "auth/token": { status: 400, corpo: { error: "invalid_grant" } },
-    config_sistema: { corpo: [] },
+    config_sistema: { corpo: [] }, avaliacao_publica: { corpo: [] },
+    cidade: { corpo: [] }, posicao: { corpo: [] },
   });
   await page.goto("/admin");
   await page.getByLabel(/E-mail/).fill("gestor@time.com");
@@ -144,10 +130,9 @@ test("admin logado: painel abre, jogadores (lazy) e salvar jogador escreve", asy
     usuario_time: { corpo: [{ id: 5, user_id: "u1", id_time: 1, role: "admin",
       deve_trocar_senha: false, eh_dono: true, time }] },
     usuario_permissao: vazio,
-    "rpc/time_admin": { corpo: time },
-    "rpc/temporadas_admin": { corpo: [{ id_temporada: 1, nome: "2026",
-      data_inicio: "2026-01-01", data_fim: "2026-12-31", atual: true }] },
-    "rpc/aniversariantes_time": vazio,
+    "rpc/time_admin": { corpo: MOCKS_RPC.time_admin },
+    "rpc/temporadas_admin": { corpo: MOCKS_RPC.temporadas_admin },
+    "rpc/aniversariantes_time": { corpo: MOCKS_RPC.aniversariantes_time },
     tipo_time: vazio,
     cidade: vazio,
     campo: vazio,

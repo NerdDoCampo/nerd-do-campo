@@ -37,13 +37,25 @@ rodar() {
 rodar scripts/ensaio-sql-bootstrap.sql.txt
 rodar "$TMP/snapshot.sql"
 rodar docs/banco/seed.sql.txt
+# v1.124 (cruzamento M5): dado sujo plausivel de producao ANTES dos
+# deltas (temporada invertida, craque de outro time, link curto/
+# expirado, telefone/valor nas colunas velhas) -- delta que quebra
+# com linha real reprova aqui, nao na aplicacao em producao.
+echo "== dado sujo (scripts/ensaio-dado-sujo.sql.txt)"
+rodar scripts/ensaio-dado-sujo.sql.txt
 for d in "${CADEIA[@]:1}"; do
   rodar "docs/banco/$d"
 done
-# Idempotencia do delta mais novo (derivado da cadeia): reaplicar nao
-# pode quebrar.
-echo "== idempotencia: reaplicando ultimo delta $ULTIMO_DELTA"
-rodar "docs/banco/$ULTIMO_DELTA"
+# v1.124 (cruzamento M5): idempotencia da CADEIA INTEIRA, nao so do
+# ultimo delta -- reaplicar qualquer delta antigo (restauracao
+# parcial, operador rodando arquivo errado) nao pode quebrar nem
+# regredir definicao (os asserts + fixture abaixo rodam DEPOIS da
+# reaplicacao, sobre o estado final). Snapshot nao reaplica: e a
+# base, nao delta.
+echo "== idempotencia: reaplicando a cadeia inteira (${#CADEIA[@]} arquivos)"
+for d in "${CADEIA[@]:1}"; do
+  rodar "docs/banco/$d"
+done
 # v1.113 (M6 parcial): seed reaplicado apos os deltas tambem nao pode
 # quebrar nem duplicar (on conflict do nothing + setval no fim dele).
 echo "== idempotencia: reaplicando seed"
@@ -259,11 +271,37 @@ begin
        'ck_partida_observacoes','ck_solicitacao_admin_tamanho',
        'ck_usuario_permissao_modulo','ck_temporada_datas')
      and convalidated;
-  -- no ensaio nao ha linha violando ck_temporada_datas (seed sem
-  -- temporada), entao as 8 validam; em producao a guardada pode
-  -- seguir nao validada ate corrigir as datas (ver delta v1112).
-  if n <> 8 then
-    raise exception 'constraints validadas v1.112=% (esperado 8)', n;
+  -- v1.124 (M5): o dado sujo tem temporada invertida igual a de
+  -- producao, entao a guardada ck_temporada_datas NAO valida (7
+  -- validadas) e a linha suja sobrevive -- prova a guarda da
+  -- v1.112 contra dado realista, nao so contra banco vazio.
+  if n <> 7 then
+    raise exception 'constraints validadas v1.112=% (esperado 7 com dado sujo)', n;
+  end if;
+  if exists (select 1 from pg_constraint
+             where conname='ck_temporada_datas' and convalidated) then
+    raise exception 'ck_temporada_datas validou com temporada invertida (guarda v1.112 quebrou)';
+  end if;
+  if not exists (select 1 from public.temporada
+                 where id_temporada=990201 and data_inicio > data_fim) then
+    raise exception 'temporada invertida do dado sujo sumiu/foi alterada';
+  end if;
+  -- dado sujo: craque de outro time anulado, links sujos apagados,
+  -- telefone/valor movidos p/ modulo (coluna velha nula).
+  if exists (select 1 from public.partida
+             where id_partida=990201 and id_craque is not null) then
+    raise exception 'craque de outro time nao foi anulado (v1.86)';
+  end if;
+  if exists (select 1 from public.link_confirmacao where id_link=990201) then
+    raise exception 'link sujo de token curto nao foi apagado (v1.86)';
+  end if;
+  -- link_craque expirado do dado sujo FICA (expirado nao e invalido;
+  -- quem barra e a RPC pelo expira_em) -- assert so do curto.
+  if not exists (select 1 from public.time_contato_modulo
+                 where id_time=990201 and telefone='11999990000')
+     or not exists (select 1 from public.time_financeiro_modulo
+                    where id_time=990201 and valor_mensalidade=50.00) then
+    raise exception 'telefone/valor do dado sujo nao moveram p/ modulo (v1.86)';
   end if;
   -- v1.116 barata (M1+B1+B5+B7): canal so logado, avaliacao_resumo
   -- fechada, hash na idempotencia, definir com travas demo/senha,
@@ -343,8 +381,8 @@ begin
            where split_part(a::text,'=',1)=''));
   if n <> 0 then raise exception 'funcoes com EXECUTE via PUBLIC: % (v1.122 M1)', n; end if;
   if (select valor from public.config_sistema where chave='versao_banco')
-       is distinct from '1.123.0' then
-    raise exception 'versao_banco ausente/divergente (v1.123 carimbo)';
+       is distinct from '1.124.0' then
+    raise exception 'versao_banco ausente/divergente (v1.124 carimbo)';
   end if;
   if not exists (select 1 from pg_policies where schemaname='public'
                   and tablename='config_sistema'

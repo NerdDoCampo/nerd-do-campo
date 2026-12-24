@@ -22,13 +22,31 @@ test("specs do navegador sem skip/only/fixme e com cenarios minimos", () => {
     assert.ok(!/\bdescribe\.(skip|only)\b/.test(fonte), `${spec} tem suite pulada/focada`);
     cenarios += (fonte.match(/\btest\(/g) || []).length;
   }
-  assert.ok(cenarios >= 5, `smoke de navegador com ${cenarios} cenarios (< 5)`);
+  assert.ok(cenarios >= 7, `smoke de navegador com ${cenarios} cenarios (< 7)`);
 });
 
 test("config do Playwright barra only e nao mascara com retry", () => {
   const config = ler("playwright.config.js");
   assert.match(config, /forbidOnly:\s*true/);
   assert.match(config, /retries:\s*0/);
+  // v1.124 (M4): projeto mobile 390x844 com touch ao lado do desktop
+  assert.match(config, /name:\s*"mobile"/);
+  assert.match(config, /width:\s*390,\s*height:\s*844/);
+  assert.match(config, /hasTouch:\s*true/);
+  assert.match(config, /name:\s*"desktop"/);
+});
+
+test("apoio reprova console.error/500 e casa rota exata (v1.124 M4)", () => {
+  const apoio = ler("e2e/apoio.js");
+  assert.match(apoio, /console\.error/);
+  assert.match(apoio, /status\(\) >= 500/);
+  assert.match(apoio, /requestfailed/);
+  assert.ok(!apoio.includes("caminho.startsWith(k)"),
+    "match de rota por prefixo casava rota errada");
+  // mocks de RPC do smoke vem do JSON validado contra o contrato
+  const smoke = ler("e2e/smoke.spec.js");
+  assert.match(smoke, /mocks-rpc\.json/);
+  assert.ok(!/camisa:\s*\d/.test(smoke), "camisa numero no mock (banco devolve texto)");
 });
 
 test("job do CI roda o navegador sem continue-on-error", () => {

@@ -1,0 +1,55 @@
+-- v1.124 (auditoria v1.121 cruzamento M5): linhas "sujas" plausiveis
+-- de producao, semeadas no ensaio DEPOIS do snapshot+seed e ANTES
+-- dos deltas -- delta que quebra com dado real (constraint nova
+-- sobre linha violadora) reprova aqui, nao na aplicacao em
+-- producao. O caso real: 2 temporadas de producao com datas
+-- invertidas (placeholder) -- a ck_temporada_datas da v1.112 e
+-- guardada e segue NAO validada; o assert do ensaio confere isso.
+-- Tambem: time com telefone/valor nas colunas velhas (v1.86 move
+-- p/ modulo), craque de outro time (v1.86 anula), link com token
+-- curto e link expirado (v1.86 apaga), jogador duplicado/sem
+-- apelido/sem camisa, avaliacao e evento com texto real.
+-- IDs na faixa 9902xx, longe do seed e da fixture de resposta
+-- (9901xx). Nao e dado de producao: e sintetico, so do ensaio.
+-- Limite declarado: nao prova delta contra o dado REAL de
+-- producao (backup/restauracao real segue local, ver docs/ci).
+
+insert into public."time" (id_time, nome, publico, status, telefone, valor_mensalidade)
+values (990201, 'TIME SUJO UM', true, 'Ativo', '11999990000', 50.00),
+       (990202, 'TIME SUJO DOIS', false, 'Ativo', '11888880000', 30.00);
+
+-- datas invertidas estilo placeholder de producao (inicio > fim)
+insert into public.temporada (id_temporada, nome, id_time, data_inicio, data_fim, observacoes)
+-- observacoes nula na invertida de proposito: update que toca a
+-- linha esbarra na ck_temporada_datas (check vale p/ linha nova/
+-- alterada mesmo nao validada) -- igual producao, onde a linha
+-- invertida existe mas ninguem a atualiza.
+values (990201, 'Temporada invertida', 990201, date '2026-12-31', date '2026-01-01', null),
+       (990202, 'Temporada normal', 990202, date '2026-01-01', date '2026-12-31', 'obs suja');
+
+insert into public.jogador (id_jogador, nome, apelido, camisa, id_time)
+values (990201, 'Jogador Repetido', null, null, 990201),
+       (990202, 'Jogador Repetido', 'Rep', '10', 990201),
+       (990203, 'Jogador Outro Time', null, '7', 990202);
+
+-- craque apontando p/ jogador de outro time (v1.86 anula)
+insert into public.partida (id_partida, id_temporada, data, em_casa, id_craque)
+values (990201, 990201, now() - interval '30 days', 'S', 990203);
+
+-- link com token curto e link ja expirado (v1.86 apaga os dois)
+insert into public.link_confirmacao (id_link, token, tipo, id_ref, id_time, expira_em)
+values (990201, 'curto', 'partida', 990201, 990201, now() + interval '7 days');
+insert into public.link_craque (id_link, token, tipo, id_ref, id_time, criado_em, expira_em)
+values (990201, repeat('a', 40), 'partida', 990201, 990201,
+        now() - interval '10 days', now() - interval '9 days');
+
+insert into auth.users (id, email)
+values ('00000000-0000-4000-8000-000000000201', 'dado-sujo@exemplo.invalid')
+on conflict (id) do nothing;
+insert into public.avaliacao
+  (id, user_id, id_time, nota, texto, publicar_identidade, nome_exibicao, nome_time, status)
+values (990201, '00000000-0000-4000-8000-000000000201', 990201, 5,
+        'Sistema otimo, uso toda semana', true, 'Gestor Sujo', 'TIME SUJO UM', 'aprovado');
+
+insert into public.evento (id_evento, id_time, nome, observacoes)
+values (990201, 990201, 'Evento sujo', 'observacao com texto real do gestor');

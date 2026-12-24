@@ -1,0 +1,125 @@
+{
+  "confirmacao_dados": {
+    "tipo": "partida",
+    "id_ref": 1,
+    "id_time": 1,
+    "expira_em": "2099-12-27T14:00:00+00:00",
+    "expirado": false,
+    "info": {
+      "titulo": "Partida vs Rival FC",
+      "nome_time": "Time Real FC",
+      "quando": "2099-12-20T14:00:00",
+      "local": "Campo Central",
+      "descricao": null
+    },
+    "jogadores": [
+      {
+        "id_jogador": 1,
+        "nome": "Ana Um",
+        "apelido": null,
+        "camisa": "10"
+      },
+      {
+        "id_jogador": 2,
+        "nome": "Bia Dois",
+        "apelido": null,
+        "camisa": "5"
+      }
+    ],
+    "confirmacoes": []
+  },
+  "confirmacao_responder": {
+    "ok": true
+  },
+  "craque_dados": {
+    "tipo": "partida",
+    "id_craque": null,
+    "estado": "aberta",
+    "jogo": {
+      "titulo": "Time x Rival",
+      "data": "2099-12-20",
+      "tipo": "partida"
+    },
+    "elegiveis": [
+      {
+        "id_jogador": 1,
+        "nome": "Ana Um",
+        "apelido": null,
+        "camisa": "10",
+        "foto_url": null
+      },
+      {
+        "id_jogador": 2,
+        "nome": "Bia Dois",
+        "apelido": null,
+        "camisa": "5",
+        "foto_url": null
+      }
+    ]
+  },
+  "craque_votar": {
+    "ok": true
+  },
+  "time_admin": {
+    "nome": "Time Real FC",
+    "status": "Ativo",
+    "id_time": 1,
+    "interno": false,
+    "publico": true,
+    "tecnico": null,
+    "data_fim": null,
+    "destaque": false,
+    "id_campo": null,
+    "modo_gol": "detalhado",
+    "telefone": "11966665555",
+    "escudo_url": null,
+    "financeiro": null,
+    "id_subtipo": null,
+    "presidente": null,
+    "marca_jogos": null,
+    "observacoes": null,
+    "id_tipo_time": 1,
+    "resp_eventos": null,
+    "data_fundacao": null,
+    "raio_busca_km": 50,
+    "saldo_inicial": 0.0,
+    "id_cidade_sede": 1,
+    "vice_financeiro": null,
+    "vice_presidente": null,
+    "numero_titulares": null,
+    "ultima_atividade": null,
+    "nivel_mensalidade": 1,
+    "valor_mensalidade": null,
+    "cobranca_desde_ano": null,
+    "cobranca_desde_mes": null,
+    "permite_acrescimos": "N",
+    "resp_redes_sociais": null,
+    "saldo_inicial_data": null,
+    "quantidade_periodos": null,
+    "minutos_padrao_periodo": null
+  },
+  "temporadas_admin": [
+    {
+      "nome": "2026",
+      "id_time": 1,
+      "publico": true,
+      "tecnico": null,
+      "data_fim": "2026-12-31",
+      "escudo_url": null,
+      "financeiro": null,
+      "presidente": null,
+      "data_inicio": "2026-01-01",
+      "marca_jogos": null,
+      "observacoes": "obs fixture",
+      "id_temporada": 1,
+      "resp_eventos": null,
+      "uniforme_1_url": null,
+      "uniforme_2_url": null,
+      "uniforme_3_url": null,
+      "vice_financeiro": null,
+      "vice_presidente": null,
+      "resp_redes_sociais": null
+    }
+  ],
+  "aniversariantes_time": []
+}

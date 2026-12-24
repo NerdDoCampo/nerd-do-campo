@@ -302,8 +302,17 @@ delete from public.voto_craque v where (v.tipo='partida' and not exists(select 1
 delete from public.link_confirmacao l where (l.tipo='partida' and not exists(select 1 from public.partida p where p.id_partida=l.id_ref))
   or (l.tipo='encontro' and not exists(select 1 from public.encontro e where e.id_encontro=l.id_ref));
 
-delete from public.link_craque where length(token)<32 or expira_em<=criado_em or expira_em>criado_em+interval '366 days';
-delete from public.link_confirmacao where length(token)<32 or expira_em<=criado_em or expira_em>criado_em+interval '366 days';
+-- v1.124 (ensaio cadeia inteira): reaplicar este delta DEPOIS da
+-- v1.118 (token virou token_hash) nao pode quebrar -- a limpeza por
+-- token puro so roda se a coluna ainda existir.
+do $$ begin
+  if exists (select 1 from information_schema.columns
+             where table_schema='public' and table_name='link_craque'
+               and column_name='token') then
+    execute 'delete from public.link_craque where length(token)<32 or expira_em<=criado_em or expira_em>criado_em+interval ''366 days''';
+    execute 'delete from public.link_confirmacao where length(token)<32 or expira_em<=criado_em or expira_em>criado_em+interval ''366 days''';
+  end if;
+end $$;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname='ck_participacao_stats') then
     alter table public.participacao add constraint ck_participacao_stats check (
@@ -318,13 +327,17 @@ do $$ begin
   if not exists (select 1 from pg_constraint where conname='ck_gol_minuto') then
     alter table public.gol add constraint ck_gol_minuto check (minuto is null or (minuto>=0 and minuto<=200));
   end if;
-  if not exists (select 1 from pg_constraint where conname='ck_link_craque_token') then
-    alter table public.link_craque add constraint ck_link_craque_token check (
-      length(token)>=32 and expira_em>criado_em and expira_em<=criado_em+interval '366 days');
-  end if;
-  if not exists (select 1 from pg_constraint where conname='ck_link_conf_token') then
-    alter table public.link_confirmacao add constraint ck_link_conf_token check (
-      length(token)>=32 and expira_em>criado_em and expira_em<=criado_em+interval '366 days');
+  -- idem: constraint sobre token puro so nasce se a coluna existir
+  -- (reaplicacao pos-v1.118 pula; a v1.118 cria as de token_hash).
+  if exists (select 1 from information_schema.columns
+             where table_schema='public' and table_name='link_craque'
+               and column_name='token') then
+    if not exists (select 1 from pg_constraint where conname='ck_link_craque_token') then
+      execute 'alter table public.link_craque add constraint ck_link_craque_token check (length(token)>=32 and expira_em>criado_em and expira_em<=criado_em+interval ''366 days'')';
+    end if;
+    if not exists (select 1 from pg_constraint where conname='ck_link_conf_token') then
+      execute 'alter table public.link_confirmacao add constraint ck_link_conf_token check (length(token)>=32 and expira_em>criado_em and expira_em<=criado_em+interval ''366 days'')';
+    end if;
   end if;
 end $$;
 

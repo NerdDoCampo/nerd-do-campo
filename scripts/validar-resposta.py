@@ -36,7 +36,7 @@ def tipo_de(valor):
     return type(valor).__name__
 
 
-def conferir(valor, spec, caminho, erros):
+def conferir(valor, spec, caminho, erros, exigir_min=True):
     """spec: 'texto' | ['texto','nulo'] | {tipo: objeto|lista, ...}"""
     if isinstance(spec, (str, list)):
         aceitos = [spec] if isinstance(spec, str) else spec
@@ -57,19 +57,19 @@ def conferir(valor, spec, caminho, erros):
                 f"{caminho}.{chave}: chave nova nao declarada no contrato")
         for chave in sorted(esperadas & reais):
             conferir(valor[chave], spec["chaves"][chave],
-                     f"{caminho}.{chave}", erros)
+                     f"{caminho}.{chave}", erros, exigir_min)
         return
     if spec.get("tipo") == "lista":
         if not isinstance(valor, list):
             erros.append(f"{caminho}: esperado lista, veio {tipo_de(valor)}")
             return
-        minimo = spec.get("min", 0)
+        minimo = spec.get("min", 0) if exigir_min else 0
         if len(valor) < minimo:
             erros.append(
                 f"{caminho}: {len(valor)} itens, esperado >= {minimo} "
                 "(fixture nao provou o formato do item)")
         for i, item in enumerate(valor):
-            conferir(item, spec["item"], f"{caminho}[{i}]", erros)
+            conferir(item, spec["item"], f"{caminho}[{i}]", erros, exigir_min)
         return
     erros.append(f"{caminho}: spec desconhecida {spec!r}")
 
@@ -88,20 +88,40 @@ def validar(fixture, contrato):
     return erros
 
 
+def validar_mocks(mocks, contrato):
+    """v1.124 (M2): mocks do E2E (e2e/mocks-rpc.json) contra o mesmo
+    contrato -- mock inventado (camisa numero, chave a mais/menos)
+    reprova. Lista vazia vale no mock (min e da fixture do banco)."""
+    erros = []
+    if not isinstance(mocks, dict):
+        return ["mocks nao e objeto JSON"]
+    for chave in sorted(mocks):
+        if chave not in contrato or chave.startswith("_"):
+            erros.append(f"{chave}: mock de RPC sem contrato declarado")
+        else:
+            conferir(mocks[chave], contrato[chave], chave, erros,
+                     exigir_min=False)
+    return erros
+
+
 def main(argv):
-    if len(argv) != 2:
-        print("uso: validar-resposta.py <fixture.json>")
+    mocks = len(argv) == 3 and argv[1] == "--mocks"
+    if len(argv) != 2 and not mocks:
+        print("uso: validar-resposta.py [--mocks] <arquivo.json>")
         return 2
-    with open(argv[1], encoding="utf-8") as f:
+    with open(argv[2] if mocks else argv[1], encoding="utf-8") as f:
         fixture = json.load(f)
     with open(CONTRATO, encoding="utf-8") as f:
         contrato = json.load(f)
-    erros = validar(fixture, contrato)
+    erros = validar_mocks(fixture, contrato) if mocks else validar(fixture, contrato)
     if erros:
         print("CONTRATO DE RESPOSTA QUEBRADO:")
         for erro in erros:
             print(" -", erro)
         return 1
+    if mocks:
+        print(f"mocks E2E ok ({len(fixture)} RPCs: {', '.join(sorted(fixture))})")
+        return 0
     rpcs = [k for k in contrato if not k.startswith("_")]
     print(f"contrato de resposta ok ({len(rpcs)} RPCs: {', '.join(rpcs)})")
     return 0

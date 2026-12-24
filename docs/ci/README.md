@@ -100,15 +100,29 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
 
 Postgres efêmero (imagem pinada) executando a cadeia de restauração
 da fonte única `docs/banco/cadeia.json` (v1.113, A1): stubs do
-Supabase → snapshot → seed → deltas na ordem até o atual →
-reaplicação do **último delta da lista** e do seed (idempotência),
-tudo com `ON_ERROR_STOP=1` (`scripts/ensaiar-sql.sh`). No fim,
+Supabase → snapshot → seed → **dado sujo** plausível de produção
+(`scripts/ensaio-dado-sujo.sql.txt`, v1.124 M5: temporada com datas
+invertidas igual às 2 de produção, craque de outro time, link de
+token curto, telefone/valor nas colunas velhas) → deltas na ordem
+até o atual → **reaplicação da cadeia inteira** (todos os deltas,
+não só o último) e do seed, tudo com `ON_ERROR_STOP=1`
+(`scripts/ensaiar-sql.sh`). Asserts e fixture de resposta rodam
+depois da reaplicação, sobre o estado final. No fim,
 asserts que falham: contagens com piso perto do real
 (tabelas/views/funções/policies/triggers/buckets/seed/sequences),
 RLS ligado em todas as tabelas públicas, asserts dos deltas
 (incl. v1.112: 10 views `_base` com `security_invoker` e constraints
-validadas), policy pública com filtro `interno` e views wrapper
-legíveis por `anon` filtrando público/aprovado.
+validadas — com o dado sujo, a guardada `ck_temporada_datas` segue
+**não** validada e a linha invertida sobrevive, provando a guarda),
+policy pública com filtro `interno` e views wrapper legíveis por
+`anon` filtrando público/aprovado. A fixture de resposta
+(`scripts/fixture-resposta.sql.txt`) gera a resposta real de 29
+chaves de RPC (v1.124 M2: leituras Super/admin + retornos com chave
+lida; escrita com retorno ignorado declarada fora em
+`contrato-resposta.json`, inventário das 42 RPCs da tela em
+`validar-resposta.test.py`) e valida contra o contrato. Limite:
+dado sujo é sintético — não prova delta contra o dado **real** de
+produção (restauração com backup real segue local).
 
 ## Job `e2e-navegador` (v1.117, auditoria v1.115 cruzamento M2)
 
@@ -123,7 +137,13 @@ admin com credencial errada e login autenticado salvando jogador
 (`e2e/apoio.js`): o build do job usa
 `REACT_APP_SUPABASE_URL=https://e2e.supabase.co` e chave falsa —
 nenhum segredo, nenhum banco tocado, recurso externo abortado
-(hermético); chamada não declarada responde 500 e reprova o cenário.
+(hermético); chamada não declarada responde 500 e reprova o cenário
+(v1.124 M4: match de rota exato, `console.error`, resposta ≥500 e
+request falhada da API/local reprovam; mocks de RPC em
+`e2e/mocks-rpc.json` validados contra o contrato de resposta).
+Os 7 cenários rodam em **desktop e mobile** (390×844, touch —
+projetos no `playwright.config.js`); WebKit/Safari segue fora
+(custo de CI p/ sistema gratuito).
 Cenário pulado não sai verde: `forbidOnly`, retries 0, trava
 `scripts/e2e-navegador.test.mjs` (sem `.skip`/`.only`, mínimo de
 cenários, job sem `continue-on-error` nem `secrets.`) e o job entra

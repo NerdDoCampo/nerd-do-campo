@@ -1,0 +1,37 @@
+-- v1.124.0 processo da auditoria v1.121 (3a das 3 versoes:
+-- cruzamento M2 contrato de resposta estendido + mocks validados,
+-- M4 E2E mobile/console, M5 ensaio SQL cadeia inteira com dado
+-- sujo). Sem mudanca de estrutura. O ensaio com dado sujo achou
+-- um buraco real: craque apontando p/ jogador de OUTRO time nao
+-- era anulado (a v1.86 so anulava orfao; o trigger de tenant so
+-- barra escrita nova) -- este delta anula os dois casos, igual a
+-- intencao da v1.86. Mais o carimbo versao_banco, obrigatorio
+-- desde a v1.122. Idempotente (reaplicar nao acha linha).
+-- Ordem: depois de v1123-telas. Front velho nao quebra na janela:
+-- nada que ele chama muda; o carimbo so avanca.
+--
+-- Ordem de promocao: (1) aplicar no DEV 2x; (2) negativo no dev
+-- (anon le versao_banco = 1.124.0 e nenhuma outra chave fora das
+-- 4 publicas); (3) com o sim do dono, SQL em PRODUCAO -> Edge
+-- manual-super (manual novo) -> push unico main -> smoke + base
+-- do banco vivo regerada.
+
+update public.partida p set id_craque = null
+ where p.id_craque is not null
+   and not exists (select 1 from public.jogador j
+                   join public.temporada te on te.id_temporada = p.id_temporada
+                   where j.id_jogador = p.id_craque and j.id_time = te.id_time);
+update public.encontro e set id_craque = null
+ where e.id_craque is not null
+   and not exists (select 1 from public.jogador j
+                   join public.temporada te on te.id_temporada = e.id_temporada
+                   where j.id_jogador = e.id_craque and j.id_time = te.id_time);
+
+insert into public.config_sistema (chave, valor, descricao, atualizado_em)
+values ('versao_banco', '1.124.0',
+        'Versao do banco (carimbo do ultimo delta aplicado; vigia de deploy confere)',
+        now())
+on conflict (chave) do update
+  set valor = excluded.valor,
+      descricao = excluded.descricao,
+      atualizado_em = excluded.atualizado_em;

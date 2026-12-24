@@ -30,6 +30,26 @@ module.exports = defineConfig({
     locale: "pt-BR",
     trace: "retain-on-failure",
   },
+  // v1.124 (cruzamento M4): os mesmos cenarios em desktop E mobile
+  // (390x844, touch) -- a base real chega por link de WhatsApp no
+  // celular e a gaveta mobile nao tinha prova em navegador.
+  // Chromium nos dois (WebKit/Safari fora: custo de CI p/ sistema
+  // gratis, declarado em docs/ci).
+  projects: [
+    { name: "desktop", use: { viewport: { width: 1280, height: 720 } } },
+    {
+      name: "mobile",
+      use: {
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        deviceScaleFactor: 2,
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
+          "(KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
+      },
+    },
+  ],
   webServer: {
     command: "node e2e/servidor.mjs",
     url: `http://127.0.0.1:${porta}/conheca`,
