@@ -329,7 +329,7 @@ em `contato_admin_log` sem policy pública) e `definir_contato_admin`
 v1.102 — contato por e-mail pelo sistema, versão 2 do plano:
 `contato_admin_log` ganha `canal` (default `'whatsapp'`), RPC
 `contato_canal_disponivel` (só o canal `'whatsapp'|'email'|null`, sem
-dado pessoal, anon pode) e RPC `registrar_contato_email` executável
+dado pessoal; anon perdeu o acesso depois — hoje só `authenticated`, conferido no catálogo v1.127) e RPC `registrar_contato_email` executável
 **só por `service_role`** (a Edge Function `contato-email` valida o
 token, a RPC valida admin/demo/membro/opt-in email/time público-ativo,
 aplica os mesmos tetos 10/24h e 3/24h por destino no mesmo log e
@@ -545,3 +545,19 @@ Processo ao redor do banco (v1.100):
   de cobertura, backup com gerações/sanidade/carimbo DDL/chave de
   assinatura separada, telas M4/M6/M9/M10. Edge `manual-super`
   redeployada só pelo manual novo.
+- **Barata (v1.128, auditoria rigorosa v1.127)**: delta
+  `v1128-barata` — baixos baratos de banco: guarda anon das 4 views
+  de turma alinhada com `time.interno=false` (B5);
+  `confirmacao_dados`/`craque_apurar` VOLATILE, fora de GET com
+  token na URL (B2); índices nas FKs `voto_craque` votante/votado
+  (B4); tetos generosos de placar/gols/assistências (999) e valor de
+  vigência (≤ 999999.99, 2 casas), guardados NOT VALID → VALIDATE
+  (B8); carimbo `versao_banco = 1.128.0`. Fora do schema: idioma
+  EN/ES com fallback e tentar de novo (alto A1), média de avaliações
+  sem NaN, backup com assinatura legada só p/ formato antigo,
+  sanidade por tabela/semanal e carimbo conferido na restauração,
+  helper de push versionado com ancestralidade e varredura de
+  segredo no CI. Decisão registrada (B6): senha provisória não barra
+  superadmin por anti-lockout (a conta do dono não pode ficar presa
+  fora do sistema); admin de time segue barrado. Edge
+  `manual-super` redeployada só pelo manual novo.

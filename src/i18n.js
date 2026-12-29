@@ -31,7 +31,7 @@ export function idiomaSalvo() {
 }
 export function localeSalvo() { return localeAtual(idiomaSalvo()); }
 // Manual do usuário por idioma (v1.70): EN/ES têm PDF próprio.
-export function manualDoIdioma(codigo, versao = process.env.REACT_APP_VERSION || "1.127.0") {
+export function manualDoIdioma(codigo, versao = process.env.REACT_APP_VERSION || "1.128.0") {
   const arquivo = codigo === "en" ? "manual-en.pdf" : codigo === "es" ? "manual-es.pdf" : "manual.pdf";
   return `/${arquivo}?v=${versao}`;
 }
@@ -48,6 +48,10 @@ const CARREGADORES = {
 };
 const cache = { pt: PT };
 const pendentes = {};
+// v1.128 (auditoria v1.127 telas A1): falha de chunk era capturada e
+// esquecida -- cache nunca enchia e o placeholder virava tela vazia
+// permanente. Agora a falha fica registrada e o provider cai no PT
+// renderizavel com aviso + tentar de novo.
 export function carregarIdioma(codigo) {
   if (cache[codigo]) return Promise.resolve(cache[codigo]);
   if (!CARREGADORES[codigo]) return Promise.resolve(PT);
@@ -73,14 +77,27 @@ function textoDe(idioma, chave, vars) {
 // ── Contexto ─────────────────────────────────────────────────────
 const IdiomaContext = createContext(null);
 
-export function IdiomaProvider({ children }) {
+export function IdiomaProvider({ children, semAvisoFalha = false }) {
   const [idioma, setIdiomaState] = useState(idiomaSalvo);
   const [, setVersao] = useState(0);
+  // v1.128 (A1): idioma que nao baixou (falha ou prazo estourado).
+  // null = tudo certo/carregando; codigo = mostrar PT + aviso/retry.
+  const [falha, setFalha] = useState(null);
 
   // Idioma salvo EN/ES: baixa o chunk e rerenderiza quando chegar.
-  // Até lá t() cai no PT (nunca chave crua).
+  // Ate la placeholder neutro (sem flash PT, v1.127); se falhar ou
+  // passar do prazo, cai no PT com aviso -- nunca tela vazia eterna.
   useEffect(() => {
-    if (!cache[idioma]) carregarIdioma(idioma).then(() => setVersao(v => v + 1));
+    if (cache[idioma]) return;
+    let vivo = true;
+    const prazo = setTimeout(() => { if (vivo && !cache[idioma]) setFalha(idioma); }, 10000);
+    carregarIdioma(idioma).then(() => {
+      if (!vivo) return;
+      clearTimeout(prazo);
+      if (cache[idioma]) { setFalha(null); setVersao(v => v + 1); }
+      else setFalha(idioma);
+    });
+    return () => { vivo = false; clearTimeout(prazo); };
   }, [idioma]);
 
   const seqIdioma = useRef(0);
@@ -88,6 +105,10 @@ export function IdiomaProvider({ children }) {
     const seq = ++seqIdioma.current;
     const aplicar = () => {
       if (seq !== seqIdioma.current) return; // troca mais nova venceu
+      // A1: idioma que nao carregou NAO e aplicado nem salvo (senao
+      // recarregar repete o branco); fica o atual + aviso com retry.
+      if (CARREGADORES[novo] && !cache[novo]) { setFalha(novo); return; }
+      setFalha(null);
       setIdiomaState(novo);
       try { sessionStorage.setItem(CHAVE_STORAGE, novo); } catch (e) { /* segue só na memória */ }
       try { localStorage.setItem(CHAVE_STORAGE, novo); } catch (e) { /* preferência inicial indisponível */ }
@@ -96,6 +117,15 @@ export function IdiomaProvider({ children }) {
     else carregarIdioma(novo).then(aplicar);
   }, []);
 
+  const tentarDeNovo = useCallback(() => {
+    const alvo = falha;
+    setFalha(null);
+    carregarIdioma(alvo).then(() => {
+      if (cache[alvo]) { setIdioma(alvo); setVersao(v => v + 1); }
+      else setFalha(alvo);
+    });
+  }, [falha, setIdioma]);
+
   const t = useCallback((chave, vars) => textoDe(idioma, chave, vars), [idioma]);
 
   const value = useMemo(() => ({ idioma, setIdioma, t }), [idioma, setIdioma, t]);
@@ -103,14 +133,30 @@ export function IdiomaProvider({ children }) {
   // v1.127 (M10): idioma salvo EN/ES nao pinta em portugues ate o
   // chunk chegar (flash). Segura com placeholder neutro sem texto;
   // PT (padrao, no bundle) pinta na hora como antes.
-  if (!cache[idioma]) {
+  // v1.128 (A1): se o chunk falhou/estourou o prazo, o placeholder
+  // NAO fica: renderiza em PT (fallback) com aviso e tentar de novo.
+  if (!cache[idioma] && falha !== idioma) {
     return (
       <IdiomaContext.Provider value={value}>
-        <div aria-busy="true" style={{ minHeight: "100dvh", background: "#0B3D2E" }} />
+        <div aria-busy="true" role="status" aria-label={PT["comum.carregando"]}
+          style={{ minHeight: "100dvh", background: "#0B3D2E" }} />
       </IdiomaContext.Provider>
     );
   }
-  return <IdiomaContext.Provider value={value}>{children}</IdiomaContext.Provider>;
+  const aviso = falha && !semAvisoFalha ? (
+    <div role="alert" style={{ background: "#7A2E0E", color: "#FFF3E0", padding: "10px 16px",
+      display: "flex", gap: 12, alignItems: "center", justifyContent: "center",
+      flexWrap: "wrap", fontSize: 14, fontWeight: 700, textAlign: "center" }}>
+      <span>{textoDe("pt", "comum.idioma_falhou")}</span>
+      <button type="button" onClick={tentarDeNovo}
+        style={{ background: "transparent", border: "1px solid #FFF3E0", color: "#FFF3E0",
+          borderRadius: 8, padding: "6px 14px", minHeight: 44, fontFamily: "inherit",
+          fontWeight: 800, cursor: "pointer" }}>
+        {textoDe("pt", "shell.tentar_de_novo")}
+      </button>
+    </div>
+  ) : null;
+  return <IdiomaContext.Provider value={value}>{aviso}{children}</IdiomaContext.Provider>;
 }
 
 // Tradução fora do React (helpers globais sem hook: cards, planilhas,

@@ -1,0 +1,118 @@
+-- v1.128.0 barata (auditoria rigorosa v1.127, plano 1 de 3): o alto
+-- A1 (idioma), o NaN de avaliacoes, backup legado/sanidade/carimbo,
+-- helper de push e varredura de segredo nao mudam schema; o delta
+-- fecha os baixos baratos de banco (frente banco B2/B4/B5/B8).
+-- Idempotente. Ordem: depois de v1127-profundidade. Front velho nao
+-- quebra: tetos muito acima do uso real, guarda anon alinhada as
+-- outras views, RPC de token so muda volatilidade (POST igual).
+--
+-- B5 guarda anon das views de turma: vw_turma_aproveitamento e
+-- vw_turma_goleadas (e as irmas jogador/lavagens, mesmo padrao)
+-- liberavam anon com temporada+time publicos sem time.interno=false,
+-- divergindo de todas as outras views. Time interno marcado publico
+-- exporia estatistica de turma que o resto esconde. Hoje 0 casos.
+-- B2 RPC de leitura por token STABLE aceita GET com token na URL
+-- (log); VOLATILE forca POST, padrao de craque_dados.
+-- B4 FKs voto_craque.id_jogador_votante/votado sem indice de apoio
+-- (existentes comecam por tipo,id_ref).
+-- B8 faixas so por baixo: placar/gols/assistencias ate 2 bilhoes e
+-- valor de vigencia numeric sem precisao. Tetos generosos (999 por
+-- partida/jogador, valor ate 999999.99 com 2 casas), constraint
+-- guardada NOT VALID -> VALIDATE se o dado couber.
+--
+-- Ordem de promocao: (1) aplicar no DEV 2x + negativos; (2) push
+-- dev; (3) com o sim do dono: SQL em PRODUCAO -> Edge manual-super
+-- (manual novo) -> push unico main -> smoke + base do banco vivo.
+begin;
+
+-- ============ B5: guarda anon das views de turma =================
+create or replace view public.vw_turma_aproveitamento as
+  select b.* from public.vw_turma_aproveitamento_base b
+  where is_superadmin() or pode_modulo(b.id_time,'partidas','ver')
+     or (auth.role()='anon' and exists (select 1 from temporada te join "time" t on t.id_time=te.id_time
+          where te.id_temporada=b.id_temporada and te.publico=true and t.publico=true and t.interno=false));
+create or replace view public.vw_turma_goleadas as
+  select b.* from public.vw_turma_goleadas_base b
+  where is_superadmin()
+     or exists (select 1 from temporada te where te.id_temporada=b.id_temporada and pode_modulo(te.id_time,'partidas','ver'))
+     or (auth.role()='anon' and exists (select 1 from temporada te join "time" t on t.id_time=te.id_time
+          where te.id_temporada=b.id_temporada and te.publico=true and t.publico=true and t.interno=false));
+create or replace view public.vw_turma_jogador as
+  select b.* from public.vw_turma_jogador_base b
+  where is_superadmin() or pode_modulo(b.id_time,'partidas','ver')
+     or (auth.role()='anon' and exists (select 1 from temporada te join "time" t on t.id_time=te.id_time
+          where te.id_temporada=b.id_temporada and te.publico=true and t.publico=true and t.interno=false));
+create or replace view public.vw_turma_lavagens as
+  select b.* from public.vw_turma_lavagens_base b
+  where is_superadmin() or pode_modulo(b.id_time,'partidas','ver')
+     or (auth.role()='anon' and exists (select 1 from temporada te join "time" t on t.id_time=te.id_time
+          where te.id_temporada=b.id_temporada and te.publico=true and t.publico=true and t.interno=false));
+alter view public.vw_turma_aproveitamento set (security_barrier = true);
+alter view public.vw_turma_goleadas set (security_barrier = true);
+alter view public.vw_turma_jogador set (security_barrier = true);
+alter view public.vw_turma_lavagens set (security_barrier = true);
+revoke all on table public.vw_turma_aproveitamento from public;
+revoke all on table public.vw_turma_goleadas from public;
+revoke all on table public.vw_turma_jogador from public;
+revoke all on table public.vw_turma_lavagens from public;
+grant select on table public.vw_turma_aproveitamento to anon, authenticated;
+grant select on table public.vw_turma_goleadas to anon, authenticated;
+grant select on table public.vw_turma_jogador to anon, authenticated;
+grant select on table public.vw_turma_lavagens to anon, authenticated;
+
+-- ============ B2: RPC de token fora de GET =======================
+alter function public.confirmacao_dados(text) volatile;
+alter function public.craque_apurar(text) volatile;
+
+-- ============ B4: indices das FKs de voto_craque =================
+create index if not exists idx_voto_craque_votante
+  on public.voto_craque (id_jogador_votante);
+create index if not exists idx_voto_craque_votado
+  on public.voto_craque (id_jogador_votado);
+
+-- ============ B8: tetos generosos (guardados) ====================
+do $$
+declare
+  r record;
+begin
+  for r in
+    select * from (values
+      ('partida', 'ck_v1128_partida_placar_teto',
+       'coalesce(gols_marcados,0) <= 999 and coalesce(gols_sofridos,0) <= 999'),
+      ('encontro_jogo', 'ck_v1128_encontro_jogo_placar_teto',
+       'placar_a <= 999 and placar_b <= 999'),
+      ('participacao', 'ck_v1128_participacao_stats_teto',
+       'coalesce(gols,0) <= 999 and coalesce(assistencias,0) <= 999 and coalesce(gols_contra,0) <= 999'),
+      ('encontro_participacao', 'ck_v1128_encontro_part_stats_teto',
+       'coalesce(gols,0) <= 999 and coalesce(assistencias,0) <= 999 and coalesce(gols_contra,0) <= 999'),
+      ('mensalidade_vigencia', 'ck_v1128_vigencia_valor_teto',
+       'valor <= 999999.99 and valor = round(valor, 2)'),
+      ('jogador_mensalidade_vigencia', 'ck_v1128_jvigencia_valor_teto',
+       'valor <= 999999.99 and valor = round(valor, 2)')
+    ) as t(tabela, nome, regra)
+  loop
+    if not exists (select 1 from pg_constraint
+                    where conrelid = ('public.' || r.tabela)::regclass
+                      and conname = r.nome) then
+      execute format('alter table public.%I add constraint %I check (%s) not valid',
+                     r.tabela, r.nome, r.regra);
+    end if;
+    begin
+      execute format('alter table public.%I validate constraint %I',
+                     r.tabela, r.nome);
+    exception when check_violation then
+      raise notice 'v1.128 % segue NOT VALID (dado velho acima do teto)', r.nome;
+    end;
+  end loop;
+end $$;
+
+insert into public.config_sistema (chave, valor, descricao, atualizado_em)
+values ('versao_banco', '1.128.0',
+        'Versao do banco (carimbo do ultimo delta aplicado; vigia de deploy confere)',
+        now())
+on conflict (chave) do update
+  set valor = excluded.valor,
+      descricao = excluded.descricao,
+      atualizado_em = excluded.atualizado_em;
+
+commit;

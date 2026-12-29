@@ -287,7 +287,7 @@ describe("v1.126 banco M2 cotas (delta)", () => {
   test("ensaio cobra funcao/trigger/checks e carimbo novo", () => {
     const ensaio = ler("scripts/ensaiar-sql.sh");
     expect(ensaio).toContain("n < 105");
-    expect(ensaio).toContain("is distinct from '1.127.0'");
+    expect(ensaio).toContain("is distinct from '1.128.0'");
     expect(ensaio).toContain("zz_trg_cota_storage_bytes");
     expect(ensaio).toContain("ck_v1126_%");
   });

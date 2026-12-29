@@ -333,7 +333,7 @@ describe("arquivos fracos: testes reais (cruzamento M2)", () => {
     ]));
     const { container, desmontar } = await montar(<Conheca />, false);
     await esperarAte(() => /Depoimento 1/.test(container.textContent), { descricao: "depoimentos" });
-    expect(container.textContent).toContain("4.8"); // media (5+4+5+5)/4
+    expect(container.textContent).toContain("4,8"); // media (5+4+5+5)/4 localizada (v1.128 Md2)
     expect(container.textContent).not.toContain("Depoimento 4");
     await clicar(botao(container, /Ver todas|ver todas/i));
     expect(container.textContent).toContain("Depoimento 4");

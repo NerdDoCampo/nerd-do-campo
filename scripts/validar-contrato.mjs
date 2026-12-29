@@ -351,6 +351,8 @@ const SQL_IGNORADO = [
   /^alter owner\b/, /^vacuum\b/, /^analyze\b/, /^refresh\b/,
   // v1.112: opcao de view (security_invoker) nao muda colunas
   /^alter view\b[^;]*\bset\s*\(\s*security_(invoker|barrier)\b/,
+  // v1.128 (banco B2): volatilidade de funcao nao muda assinatura
+  /^alter function\b[^;]*\b(volatile|stable|immutable)\s*$/,
 ];
 // create materialized view fora da lista de proposito: fail-closed
 

@@ -27,7 +27,7 @@ repo, redeploy a parte -- ver docs/banco/README.md).
 import argparse, json, os, shlex, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from backup_semanal import ler_pacote, hash_rows, conferir_fk_orfa
+from backup_semanal import ler_pacote, hash_rows, conferir_fk_orfa, conferir_carimbo
 
 
 def psql(sql, tuplas=False):
@@ -61,7 +61,10 @@ def pacote_sintetico():
         "select coalesce(jsonb_agg(jsonb_build_object('nome', sequencename,"
         " 'ultimo', last_value)), '[]'::jsonb) from pg_sequences "
         "where schemaname='public';", tuplas=True) or "[]")
+    versao = psql("select valor from public.config_sistema "
+                  "where chave='versao_banco';", tuplas=True)
     return {
+        "versao_banco": versao or None,
         "tabelas": tabelas,
         "manifesto": {t: {"linhas": len(r), "sha256": hash_rows(r)}
                       for t, r in tabelas.items()},
@@ -159,7 +162,8 @@ def conferir(pacote):
         if len(rows) != esperado["linhas"] or \
                 hash_canonico(rows) != hash_canonico(pacote["tabelas"][t]):
             falhas.append(f"tabela {t}: contagem/hash nao confere apos restaurar")
-    # estrutura: pisos = real-2 (mesmos do ensaio da cadeia)
+    # estrutura: pisos = contagem real da cadeia (v1.128, cruzamento
+    # B1: estavam 45/25/100/152, abaixo do real 47/27/105/154)
     estrutura = psql("""
 select (select count(*) from pg_tables where schemaname='public'),
        (select count(*) from pg_tables where schemaname='public' and not rowsecurity),
@@ -171,11 +175,11 @@ select (select count(*) from pg_tables where schemaname='public'),
        (select count(*) from auth.users);""", tuplas=True)
     tab, sem_rls, views, funcoes, policies, buckets, auth = (
         int(x) for x in estrutura.split("|"))
-    if tab < 45: falhas.append(f"tabelas={tab} (<45)")
+    if tab < 47: falhas.append(f"tabelas={tab} (<47)")
     if sem_rls: falhas.append(f"tabelas sem RLS={sem_rls}")
-    if views < 25: falhas.append(f"views={views} (<25)")
-    if funcoes < 100: falhas.append(f"funcoes={funcoes} (<100)")
-    if policies < 152: falhas.append(f"policies={policies} (<152)")
+    if views < 27: falhas.append(f"views={views} (<27)")
+    if funcoes < 105: falhas.append(f"funcoes={funcoes} (<105)")
+    if policies < 154: falhas.append(f"policies={policies} (<154)")
     if buckets != 4: falhas.append(f"buckets={buckets} (!=4)")
     esperado_auth = len(pacote.get("auth_usuarios_sem_senha") or [])
     if esperado_auth and auth < esperado_auth:
@@ -189,6 +193,9 @@ def main():
     ap.add_argument("--backup", help="arquivo .json.gz.cms do backup real")
     ap.add_argument("--sintetico", action="store_true",
                     help="pacote do banco atual (CI, apos a cadeia)")
+    ap.add_argument("--aceitar-versao-antiga", action="store_true",
+                    help="restaura pacote mais antigo/sem carimbo que a "
+                         "cadeia (seed de tabela nova se perde)")
     args = ap.parse_args()
     if bool(args.backup) == args.sintetico:
         raise SystemExit("use --backup ARQUIVO ou --sintetico")
@@ -204,6 +211,21 @@ def main():
     else:
         pacote = pacote_sintetico()
         origem = "sintetico (banco ensaiado)"
+    # v1.128 (M3): carimbo do pacote x cadeia aplicada, ANTES do
+    # truncate -- pacote de geracao antiga nao apaga seed em silencio.
+    versao_cadeia = psql("select valor from public.config_sistema "
+                         "where chave='versao_banco';", tuplas=True)
+    problemas = conferir_carimbo(pacote, versao_cadeia,
+                                 aceitar_antiga=args.aceitar_versao_antiga)
+    if problemas:
+        raise SystemExit("RESTAURACAO RECUSADA (carimbo): "
+                         + "; ".join(problemas))
+    fora = [t for t in tabelas_public() if t not in pacote["tabelas"]]
+    if fora:
+        print(f"AVISO tabelas da cadeia fora do pacote (ficam vazias "
+              f"apos o truncate): {fora}")
+    print(f"carimbo pacote={pacote.get('versao_banco')} "
+          f"cadeia={versao_cadeia} confere")
     falhas = conferir_fk_orfa(pacote) if pacote.get("fks") else []
     rebaixadas = restaurar_dados(pacote)
     falhas_conf, estrutura = conferir(pacote)
