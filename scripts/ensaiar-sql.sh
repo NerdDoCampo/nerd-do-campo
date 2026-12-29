@@ -517,7 +517,8 @@ begin
     raise exception 'bases estatisticas v1.126 M2c=% (esperado 3 sem invoker e sem grant)', n;
   end if;
   -- v1.127: vw_gols_partida_base sem invoker/sem grant direto e
-  -- wrapper com ramo anon separado (sem pode_modulo p/ anon).
+  -- wrapper com ramo anon separado; v1.129: ramo logado por
+  -- conjunto times_com_modulo (sem pode_modulo por linha).
   if coalesce((select reloptions::text from pg_class
                 where oid = 'public.vw_gols_partida_base'::regclass), '')
        like '%security_invoker=true%'
@@ -526,7 +527,7 @@ begin
      or pg_get_viewdef('public.vw_gols_partida'::regclass, true)
           not ilike '%auth.role() = ''anon''%'
      or pg_get_viewdef('public.vw_gols_partida'::regclass, true)
-          not ilike '%pode_modulo%' then
+          not ilike '%times_com_modulo%' then
     raise exception 'vw_gols_partida v1.127 sem otimizacao/guarda';
   end if;
   raise notice 'asserts ensaio ok';
