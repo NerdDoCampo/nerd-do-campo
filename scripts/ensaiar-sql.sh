@@ -505,10 +505,11 @@ begin
   -- v1.126 telas+cotas (banco M2): teto de bytes do storage com
   -- lock por prefixo no INSERT e no UPDATE, e checks de
   -- comprimento do texto livre (58, validadas no ensaio).
+  -- v1.131: teto virou por bucket (jogadores 104857600).
   if pg_get_functiondef('public.cota_storage_bytes()'::regprocedure)
        not ilike '%pg_advisory_xact_lock%cota_storage:%'
      or pg_get_functiondef('public.cota_storage_bytes()'::regprocedure)
-       not ilike '%209715200%'
+       not ilike '%104857600%'
      or pg_get_functiondef('public.cota_storage_bytes()'::regprocedure)
        not ilike '%cota_storage_excedida%' then
     raise exception 'cota_storage_bytes sem lock/teto/erro (v1.126 M2)';
