@@ -3,7 +3,7 @@
 // (admin/jogos.jsx). O endereco do admin destino nunca chega aqui: a
 // mensagem vai p/ a Edge Function contato-email, que resolve o destino
 // no banco (RPC so service_role) e envia com reply-to do chamador.
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { SUPABASE_URL, SUPABASE_KEY } from "./supabaseConfig";
 import { useIdioma } from "./i18n";
 import { chaveErroContato, fetchComTimeoutECorpo } from "./regras";
@@ -93,8 +93,25 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
   // direto) pede confirmacao dentro do modal; vale p/ overlay, Esc
   // e Cancelar. Enviando nem fecha; sucesso fecha direto (onFechar).
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  // v1.126 (telas M3): mesmo padrão do ModalBase — alerta de descarte
+  // recebe foco no botão seguro, é descrito pelo título e Escape
+  // cancela o alerta (não re-dispara fechar), devolvendo o foco.
+  const descarteRef = useRef(null);
+  const descarteTituloId = React.useId();
+  const focoAntesDescarteRef = useRef(null);
+  useEffect(() => {
+    if (!confirmarDescarte) return;
+    focoAntesDescarteRef.current = document.activeElement;
+    descarteRef.current?.querySelector("button")?.focus();
+  }, [confirmarDescarte]);
+  const cancelarDescarte = () => {
+    setConfirmarDescarte(false);
+    const alvo = focoAntesDescarteRef.current;
+    if (alvo && alvo !== document.body && document.contains(alvo)) alvo.focus();
+  };
   const tentarFechar = () => {
     if (enviando) return;
+    if (confirmarDescarte) { cancelarDescarte(); return; }
     if (mensagem !== mensagemInicial) { setConfirmarDescarte(true); return; }
     onFechar();
   };
@@ -132,9 +149,9 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
       style={{ position: "fixed", inset: 0, background: "#00000088", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 600, padding: 16 }}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={tituloId}
         style={{ background: C.surface, borderRadius: 16, padding: 24, maxWidth: 520, width: "100%", maxHeight: "90dvh", overflowY: "auto", border: `1px solid ${C.border}`, outline: "none", boxSizing: "border-box" }}>
-        <div id={tituloId} style={{ fontSize: 17, fontWeight: 800, color: C.cream, marginBottom: 8 }}>
+        <h2 id={tituloId} style={{ fontSize: 17, fontWeight: 800, color: C.cream, margin: "0 0 8px" }}>
           {t("contato.email_titulo", { time: nomeTime || "" })}
-        </div>
+        </h2>
         <div style={{ fontSize: 13, color: C.dim, lineHeight: 1.5, marginBottom: 14 }}>
           {t("contato.email_desc")}
         </div>
@@ -142,10 +159,10 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
           {t("contato.email_mensagem")}
         </label>
         {confirmarDescarte && (
-          <div role="alert" style={{ background: "#E5393522", border: "1px solid #E5393555", borderRadius: 8, padding: "12px 16px", marginBottom: 14 }}>
-            <div style={{ color: "#FF9E94", fontWeight: 700, marginBottom: 10 }}>⚠️ {t("contato.descartar_mensagem")}</div>
+          <div ref={descarteRef} role="alertdialog" aria-describedby={descarteTituloId} style={{ background: "#E5393522", border: "1px solid #E5393555", borderRadius: 8, padding: "12px 16px", marginBottom: 14 }}>
+            <div id={descarteTituloId} style={{ color: "#FF9E94", fontWeight: 700, marginBottom: 10 }}>⚠️ {t("contato.descartar_mensagem")}</div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
-              <button type="button" onClick={() => setConfirmarDescarte(false)}
+              <button type="button" onClick={cancelarDescarte}
                 style={{ ...botao, background: C.surf2, color: C.cream }}>
                 {t("comum.continuar_editando")}
               </button>

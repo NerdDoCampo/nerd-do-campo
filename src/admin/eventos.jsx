@@ -189,8 +189,8 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
         {!readOnly && !eventoEncerrado && (
           <div style={{ background:C.surf2, borderRadius:8, padding:12, display:"flex", flexDirection:"column", gap:10 }}>
             <div style={{ display:"flex", gap:8 }}>
-              <button onClick={()=>setNovoTipo("atleta")} style={{ flex:1, padding:"7px", borderRadius:6, border:`1px solid ${novoTipo==="atleta"?C.gold:C.border}`, background: novoTipo==="atleta"?C.gold+"22":"transparent", color:C.cream, fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>{tr("eventos.atleta")}</button>
-              <button onClick={()=>setNovoTipo("convidado")} style={{ flex:1, padding:"7px", borderRadius:6, border:`1px solid ${novoTipo==="convidado"?C.gold:C.border}`, background: novoTipo==="convidado"?C.gold+"22":"transparent", color:C.cream, fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>{tr("eventos.convidado")}</button>
+              <button type="button" aria-pressed={novoTipo==="atleta"} onClick={()=>setNovoTipo("atleta")} style={{ flex:1, padding:"7px", borderRadius:6, border:`1px solid ${novoTipo==="atleta"?C.gold:C.border}`, background: novoTipo==="atleta"?C.gold+"22":"transparent", color:C.cream, fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>{tr("eventos.atleta")}</button>
+              <button type="button" aria-pressed={novoTipo==="convidado"} onClick={()=>setNovoTipo("convidado")} style={{ flex:1, padding:"7px", borderRadius:6, border:`1px solid ${novoTipo==="convidado"?C.gold:C.border}`, background: novoTipo==="convidado"?C.gold+"22":"transparent", color:C.cream, fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>{tr("eventos.convidado")}</button>
             </div>
             {novoTipo === "atleta" ? (
               <Select label="" value={novoJogador} onChange={e=>setNovoJogador(e.target.value)}>
@@ -367,7 +367,7 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
   );
 
   return (
-    <Modal title="" onClose={onClose}>
+    <Modal title="" ariaLabel={tr("eventos.rel_vendas_titulo")} onClose={onClose}>
       <div className="rel-vendas">
         <style>{`
           @media print {
@@ -382,7 +382,7 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", flexWrap:"wrap", gap:10, marginBottom:16 }}>
           <div>
-            <div style={{ fontSize:18, fontWeight:800, color:C.cream }} className="clr">{tr("eventos.rel_vendas_titulo")}</div>
+            <h2 style={{ fontSize:18, fontWeight:800, color:C.cream, margin:0 }} className="clr">{tr("eventos.rel_vendas_titulo")}</h2>
             <div style={{ fontSize:13, color:C.dim }} className="clr">{evento.nome} · {dataStr} · {fm(valorUnit)}{tr("eventos.por_unidade")}</div>
           </div>
           <div style={{ display:"flex", gap:8 }} className="no-print">

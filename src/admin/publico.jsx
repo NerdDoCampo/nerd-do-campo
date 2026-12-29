@@ -310,7 +310,7 @@ export function Calendario({ temporada }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
         {[["todos",t("jogos.filtro_todos",{n:all.length})],["jogados",t("jogos.filtro_jogados",{n:jogados.length})],["pendentes",t("jogos.filtro_pendentes",{n:pendentes.length})],["casa",t("jogos.em_casa").replace("🏠 ","")],["fora",t("jogos.fora").replace("✈️ ","")]].map(([v,l]) => (
-          <button key={v} onClick={()=>setFiltro(v)} style={{ background:filtro===v?C.gold:C.surf2, color:filtro===v?"#0B3D2E":C.dim, border:"none", padding:"6px 14px", borderRadius:8, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{l}</button>
+          <button key={v} type="button" aria-pressed={filtro===v} onClick={()=>setFiltro(v)} style={{ background:filtro===v?C.gold:C.surf2, color:filtro===v?"#0B3D2E":C.dim, border:"none", padding:"6px 14px", borderRadius:8, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{l}</button>
         ))}
       </div>
       <Card style={{ padding:0, overflow:"hidden" }}>

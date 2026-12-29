@@ -297,7 +297,7 @@ describe("porta de entrada (v1.87)", () => {
   test("aba publica sem shadowing, card teclado, gate e erro central", () => {
     const app = ler("src/App.jsx");
     expect(app).toContain("TABS.map((aba,i)");
-    expect(app).toContain('role="button" tabIndex={0}');
+    expect(app).toContain('t("cardtime.ligar_para"'); // v1.126 M12 card acessivel + tel:
     expect(app).toContain("criarErroBanco");
     const adm = ler("src/Admin.jsx");
     expect(adm).toContain("menuLiberado");

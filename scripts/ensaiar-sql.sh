@@ -75,7 +75,7 @@ begin
   if n < 154 then raise exception 'policies_public=% (esperado >=154)', n; end if;
   select count(*) into n from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace
    where ns.nspname='public';
-  if n < 104 then raise exception 'funcoes=% (esperado >=104)', n; end if;
+  if n < 105 then raise exception 'funcoes=% (esperado >=105)', n; end if;
   select count(*) into n from information_schema.columns
    where table_schema='public' and table_name='time' and column_name='interno';
   if n <> 1 then raise exception 'coluna_interno=% (esperado 1)', n; end if;
@@ -206,9 +206,9 @@ begin
 
   -- v1.113 (M6 parcial) + v1.125 (cruzamento B1): piso = real
   -- (antes real-2: apagar 2 objetos passava). Contagens da cadeia
-  -- v1.125: 47 tabelas, 27 views, 104 funcoes (102 + log_redigir
-  -- 2 args + registrar_solicitacao_fallback), 154+17 policies,
-  -- 77 triggers, 4 buckets. Delta que muda contagem atualiza o piso.
+  -- v1.126: 47 tabelas, 27 views, 105 funcoes (104 da v1.125 +
+  -- cota_storage_bytes), 154+17 policies, 77 triggers publicos
+  -- (+1 no storage), 4 buckets. Delta que muda contagem atualiza.
   select count(*) into n from pg_views where schemaname='public';
   if n < 27 then raise exception 'views=% (esperado >=27)', n; end if;
   select count(*) into n from pg_trigger t
@@ -381,8 +381,8 @@ begin
            where split_part(a::text,'=',1)=''));
   if n <> 0 then raise exception 'funcoes com EXECUTE via PUBLIC: % (v1.122 M1)', n; end if;
   if (select valor from public.config_sistema where chave='versao_banco')
-       is distinct from '1.125.0' then
-    raise exception 'versao_banco ausente/divergente (v1.125 carimbo)';
+       is distinct from '1.126.0' then
+    raise exception 'versao_banco ausente/divergente (v1.126 carimbo)';
   end if;
   if not exists (select 1 from pg_policies where schemaname='public'
                   and tablename='config_sistema'
@@ -448,6 +448,28 @@ begin
      or pg_get_functiondef('public.salvar_partida_gols(text,jsonb)'::regprocedure)
        not ilike '%invalid_text_representation%' then
     raise exception 'mensagem crua de tenant/importacao/cast (v1.125 B8)';
+  end if;
+  -- v1.126 telas+cotas (banco M2): teto de bytes do storage com
+  -- lock por prefixo no INSERT e no UPDATE, e checks de
+  -- comprimento do texto livre (58, validadas no ensaio).
+  if pg_get_functiondef('public.cota_storage_bytes()'::regprocedure)
+       not ilike '%pg_advisory_xact_lock%cota_storage:%'
+     or pg_get_functiondef('public.cota_storage_bytes()'::regprocedure)
+       not ilike '%209715200%'
+     or pg_get_functiondef('public.cota_storage_bytes()'::regprocedure)
+       not ilike '%cota_storage_excedida%' then
+    raise exception 'cota_storage_bytes sem lock/teto/erro (v1.126 M2)';
+  end if;
+  if not exists (select 1 from pg_trigger
+                  where tgname = 'zz_trg_cota_storage_bytes'
+                    and tgrelid = 'storage.objects'::regclass
+                    and (tgtype & 4) <> 0 and (tgtype & 16) <> 0) then
+    raise exception 'trigger cota storage sem insert+update (v1.126 M2)';
+  end if;
+  select count(*) into n from pg_constraint
+   where conname like 'ck_v1126_%' and contype = 'c' and convalidated;
+  if n <> 58 then
+    raise exception 'checks texto livre v1.126=% (esperado 58 validadas)', n;
   end if;
   raise notice 'asserts ensaio ok';
 end $$;

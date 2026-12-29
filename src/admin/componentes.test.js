@@ -30,7 +30,7 @@ describe("componentes-base do painel", () => {
     const [salvar, apagar] = container.querySelectorAll("button");
     act(() => { salvar.click(); });
     expect(onClick).toHaveBeenCalledTimes(1);
-    expect(apagar.disabled).toBe(true);
+    expect(apagar.getAttribute("aria-disabled")).toBe("true"); // v1.126 M2
     act(() => { apagar.click(); });
     expect(onClick).toHaveBeenCalledTimes(1);
     desmontar();
@@ -80,11 +80,11 @@ describe("tela não mente (v1.77)", () => {
     const btn = container.querySelector("button");
     act(() => { btn.click(); });
     expect(onClick).toHaveBeenCalledTimes(1);
-    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute("aria-disabled")).toBe("true"); // v1.126 M2
     act(() => { btn.click(); });
     expect(onClick).toHaveBeenCalledTimes(1);
     await act(async () => { liberar(); });
-    expect(btn.disabled).toBe(false);
+    expect(btn.getAttribute("aria-disabled")).toBeNull();
     desmontar();
   });
 

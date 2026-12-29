@@ -257,7 +257,7 @@ describe("v1.114 acompanhar fatias fracas (M1)", () => {
       <PaginaAvaliar idTime={7} meusTimes={[{ id_time: 7, time: { nome: "Time Real", escudo_url: null } }]}
         session={{ user: { id: "u-1" } }} show={show} onEnviado={jest.fn()} />);
     const enviar = botao(container, PT["avaliar.enviar"]);
-    expect(enviar.disabled).toBe(true);
+    expect(enviar.getAttribute("aria-disabled")).toBe("true"); // v1.126 M2
     const estrelas = container.querySelectorAll('[role="radio"]');
     await act(async () => { estrelas[4].click(); });
     const area = container.querySelector("textarea");

@@ -1586,7 +1586,7 @@ describe("SeletorTemporada", () => {
       temporadaSel={{ id_temporada: 2 }} onSelect={onSelect} />);
     const pilulas = botoes(container);
     expect(pilulas).toHaveLength(3);
-    expect(pilulas[1].getAttribute("aria-current")).toBe("true");
+    expect(pilulas[1].getAttribute("aria-pressed")).toBe("true"); // v1.126 M1
     expect(pilulas[1].textContent).toContain("🔒"); // não pública
     expect(pilulas[0].textContent).toContain("🌐");
     await clicar(pilulas[2]);

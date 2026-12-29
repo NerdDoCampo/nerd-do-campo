@@ -24,10 +24,10 @@ export function TourBoasVindas({ ehTurmaFechada, onFechar, onIr }) {
   const ultima = passo === telas.length - 1;
   const tela = telas[passo];
   return (
-    <Modal title="" onClose={onFechar}>
+    <Modal title="" ariaLabel={t("tour.bemvindo")} onClose={onFechar}>
       <div style={{ textAlign:"center", padding:"8px 4px" }}>
         <div style={{ fontSize:56, marginBottom:16 }}>{tela.ic}</div>
-        <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:12 }}>{tela.tit}</div>
+        <h2 style={{ fontSize:22, fontWeight:800, color:C.cream, margin:"0 0 12px" }}>{tela.tit}</h2>
         <div style={{ fontSize:15, color:C.dim, lineHeight:1.6, marginBottom:24, maxWidth:420, marginLeft:"auto", marginRight:"auto" }}>{tela.txt}</div>
         {/* indicadores de passo */}
         <div style={{ display:"flex", gap:8, justifyContent:"center", marginBottom:24 }}>
@@ -452,13 +452,13 @@ export function PaginaInicio({ dados, onNavegar, idTime, time, show, onModoGolDe
         <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:6 }}>
           {t("inicio.bemvindo")}
         </div>
-        <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:12 }}>
+        <h2 style={{ fontSize:22, fontWeight:800, color:C.cream, margin:"0 0 12px" }}>
           {pct === 100 ? t("inicio.config_completa") : t("inicio.configure_passos", { n: etapas.length })}
-        </div>
+        </h2>
 
         {/* Barra de progresso */}
         <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:12 }}>
-          <div style={{ flex:1, height:10, background:C.bg, borderRadius:5, overflow:"hidden" }}>
+          <div role="progressbar" aria-label={t("inicio.progresso_config")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${pct}%`} style={{ flex:1, height:10, background:C.bg, borderRadius:5, overflow:"hidden" }}>
             <div style={{ width:`${pct}%`, height:"100%", background:C.gold, borderRadius:5, transition:"width 0.4s" }}/>
           </div>
           <span style={{ fontSize:14, fontWeight:800, color:C.gold, minWidth:40 }}>{pct}%</span>
@@ -645,7 +645,7 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, rea
   const estrelaAtiva = hover || nota;
   return (
     <Card>
-      <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:6 }}>{t("avaliar.titulo")}</div>
+      <h2 style={{ fontSize:22, fontWeight:800, color:C.cream, margin:"0 0 6px" }}>{t("avaliar.titulo")}</h2>
       <div style={{ fontSize:14, color:C.dim, marginBottom:26, lineHeight:1.5 }}>
         {t("avaliar.intro")}
       </div>
@@ -733,7 +733,7 @@ export function PaginaIndique({ show }) {
   return (
     <Card>
       <div style={{ textAlign:"center", marginBottom:24 }}>
-        <div style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:8 }}>{t("indique.titulo")}</div>
+        <h2 style={{ fontSize:20, fontWeight:800, color:C.cream, margin:"0 0 8px" }}>{t("indique.titulo")}</h2>
         <div style={{ fontSize:14, color:C.dim, maxWidth:560, margin:"0 auto", lineHeight:1.6 }}>
           {t("indique.intro")}
         </div>
@@ -994,7 +994,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
   if (erroPremiacao) return <ErroLeitura onRetry={() => { reloadCfg && reloadCfg(); reloadBase && reloadBase(); }} />;
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-      <div style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10 }}>🏆 {t("premio.titulo")}</div>
+      <h2 style={{ fontSize:12, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700, borderLeft:`3px solid ${C.gold}`, paddingLeft:10, margin:0 }}>🏆 {t("premio.titulo")}</h2>
 
       {/* CONFIG */}
       <Card style={{ padding:"14px 16px" }}>
@@ -1112,9 +1112,9 @@ export function PaginaDicas({ ehTurmaFechada }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16, maxWidth:720 }}>
       <div style={{ marginBottom:4 }}>
-        <div style={{ fontSize:22, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em" }}>
+        <h2 style={{ fontSize:22, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em", margin:0 }}>
           {t("dicas.voce_sabia")}
-        </div>
+        </h2>
         <div style={{ fontSize:13, color:C.dim, marginTop:6, lineHeight:1.6 }}>
           {t("dicas.intro")}
         </div>
@@ -1138,9 +1138,9 @@ export function PaginaAjuda() {
     <div style={{ display:"flex", flexDirection:"column", gap:24, maxWidth:640 }}>
       <Card style={{ padding:32, textAlign:"center" }}>
         <div style={{ fontSize:48, marginBottom:16 }}>📖</div>
-        <div style={{ fontSize:22, fontWeight:800, color:C.cream, marginBottom:8, textTransform:"uppercase", letterSpacing:"0.06em" }}>
+        <h2 style={{ fontSize:22, fontWeight:800, color:C.cream, margin:"0 0 8px", textTransform:"uppercase", letterSpacing:"0.06em" }}>
           {t("ajuda.manual_titulo")}
-        </div>
+        </h2>
         <div style={{ fontSize:13, color:C.dim, marginBottom:24, lineHeight:1.7 }}>
           {t("ajuda.manual_desc")}
         </div>

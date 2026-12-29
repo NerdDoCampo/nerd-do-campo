@@ -360,7 +360,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
       {/* Filtro de origem */}
       <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
         {[["todos",tr("comum.todos")],["partida",tr("caixa.filtro_partidas")],["evento",tr("caixa.filtro_eventos")],["mensalidade",tr("caixa.filtro_mensalidades")],["encontro",tr("caixa.filtro_encontros")],["manual",tr("caixa.filtro_manuais")]].map(([k,l]) => (
-          <button key={k} onClick={()=>setFiltroOrigem(k)}
+          <button key={k} type="button" aria-pressed={filtroOrigem===k} onClick={()=>setFiltroOrigem(k)}
             style={{ background: filtroOrigem===k?C.gold:C.surface, color: filtroOrigem===k?"#0B3D2E":C.dim,
               border:`1px solid ${filtroOrigem===k?C.gold:C.border}`, borderRadius:8, padding:"6px 14px",
               fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>{l}</button>

@@ -64,7 +64,7 @@ function ehCampoGuarda(el) {
   return el && el.type !== "search" && !(el.dataset && el.dataset.semGuarda);
 }
 
-export function ModalBase({ title, children, onClose, size = "md", bloqueado = false, paleta, textos, Btn, Card }) {
+export function ModalBase({ title, children, onClose, size = "md", bloqueado = false, paleta, textos, Btn, Card, ariaLabel, ariaDescribedby }) {
   const ref = useRef(null);
   const titleId = React.useId();
   const larguras = { sm: 420, md: 560, lg: 760 };
@@ -94,6 +94,25 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
   // com data-guarda marca pendencia direta: fechar pede confirmacao.
   const sujoBotaoRef = useRef(false);
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  // v1.126 (telas M3): alerta de descarte recebe o foco (botão seguro
+  // "continuar editando"), é descrito pelo título do alerta e Escape
+  // cancela o ALERTA (não re-dispara fechar); cancelar devolve o foco
+  // a quem estava focado quando o alerta abriu.
+  const descarteRef = useRef(null);
+  const descarteTituloId = React.useId();
+  const focoAntesDescarteRef = useRef(null);
+  const confirmarDescarteRef = useRef(false);
+  confirmarDescarteRef.current = confirmarDescarte;
+  useEffect(() => {
+    if (!confirmarDescarte) return;
+    focoAntesDescarteRef.current = document.activeElement;
+    descarteRef.current?.querySelector("button")?.focus();
+  }, [confirmarDescarte]);
+  const cancelarDescarte = () => {
+    setConfirmarDescarte(false);
+    const alvo = focoAntesDescarteRef.current;
+    if (alvo && alvo !== document.body && document.contains(alvo)) alvo.focus();
+  };
   const campos = () => [...(ref.current?.querySelectorAll("input, select, textarea, [role=\"switch\"]") || [])].filter(ehCampoGuarda);
   const registrarNovos = () => {
     if (!fotoRef.current) fotoRef.current = new WeakMap();
@@ -131,7 +150,7 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
     const alvo = e.target;
     if (!alvo || alvo.tagName !== "INPUT" ||
         !["text", "email", "tel", "url", "password", ""].includes(alvo.type)) return;
-    const botoes = [...(ref.current?.querySelectorAll('button[data-variant="primary"]:not([disabled])') || [])];
+    const botoes = [...(ref.current?.querySelectorAll('button[data-variant="primary"]:not([disabled]):not([aria-disabled="true"])') || [])];
     if (!botoes.length) return;
     e.preventDefault();
     const seguinte = botoes.find((b) =>
@@ -145,6 +164,9 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
     [...registradosRef.current].some((el) => !ref.current.contains(el)));
   const tentarFechar = () => {
     if (bloqueadoRef.current) return;
+    // v1.126 (M3): com o alerta de descarte aberto, Escape (e qualquer
+    // nova tentativa de fechar) cancela o alerta e volta a editar.
+    if (confirmarDescarteRef.current) { cancelarDescarte(); return; }
     if (sujoBotaoRef.current || linhaRemovida() || (mexeuRef.current && mudouDesdeFoto())) {
       setConfirmarDescarte(true);
       return;
@@ -165,7 +187,7 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
         }
       `}</style>
       <Card className="ndc-modal-card" style={{ width: "100%", maxWidth: larguras[size] || 560, maxHeight: "90vh", overflowY: "auto" }}>
-        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={bloqueadoEfetivo || undefined} data-salvando={bloqueadoEfetivo || undefined} style={{ outline: "none" }} className="ndc-modal-card-inner"
+        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : ariaLabel} aria-describedby={ariaDescribedby} aria-busy={bloqueadoEfetivo || undefined} data-salvando={bloqueadoEfetivo || undefined} style={{ outline: "none" }} className="ndc-modal-card-inner"
           onFocusCapture={() => registrarNovos()}
           onClickCapture={(e) => {
             // v1.123 (M-T1): salvando, nenhum outro botao do modal age
@@ -187,15 +209,15 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
           onInputCapture={() => { mexeuRef.current = true; }}
           onChangeCapture={() => { mexeuRef.current = true; }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: `1px solid ${paleta.border}` }}>
-            <span id={titleId} style={{ fontWeight: 700, fontSize: 16, textTransform: "uppercase", letterSpacing: "0.06em", color: paleta.cream }}>{title}</span>
+            <h2 id={titleId} style={{ fontWeight: 700, fontSize: 16, textTransform: "uppercase", letterSpacing: "0.06em", color: paleta.cream, margin: 0 }}>{title}</h2>
             <button className="ndc-modal-fechar" onClick={tentarFechar} disabled={bloqueadoEfetivo} aria-label={textos.fechar} style={{ background: "none", border: "none", color: paleta.dim, fontSize: 20, cursor: bloqueadoEfetivo ? "not-allowed" : "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
           </div>
           <div style={{ padding: 20 }}>
             {confirmarDescarte && (
-              <div role="alert" style={{ background: "#E5393522", border: "1px solid #E5393555", borderRadius: 8, padding: "12px 16px", marginBottom: 16 }}>
-                <div style={{ color: "#FF9E94", fontWeight: 700, marginBottom: 10 }}>⚠️ {textos.descartarTitulo}</div>
+              <div ref={descarteRef} role="alertdialog" aria-describedby={descarteTituloId} style={{ background: "#E5393522", border: "1px solid #E5393555", borderRadius: 8, padding: "12px 16px", marginBottom: 16 }}>
+                <div id={descarteTituloId} style={{ color: "#FF9E94", fontWeight: 700, marginBottom: 10 }}>⚠️ {textos.descartarTitulo}</div>
                 <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
-                  <Btn variant="secondary" onClick={() => setConfirmarDescarte(false)}>{textos.continuarEditando}</Btn>
+                  <Btn variant="secondary" onClick={cancelarDescarte}>{textos.continuarEditando}</Btn>
                   <Btn variant="danger" onClick={() => { setConfirmarDescarte(false); onClose(); }}>{textos.descartar}</Btn>
                 </div>
               </div>
@@ -212,6 +234,19 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
 // Modal/Btn/paleta/textos do chamador (Admin i18n x Super pt fixo).
 export function useConfirmBase({ Modal, Btn, paleta, textos }) {
   const [estado, setEstado] = useState(null); // { msg, resolve, titulo?, perigoso?, textoOk? }
+  const msgId = React.useId();
+  const botoesRef = useRef(null);
+  // v1.126 (telas M3): a mensagem descreve o diálogo (aria-describedby)
+  // e o foco pousa num botão — Cancelar quando é destrutivo (seguro),
+  // Confirmar nos demais. setTimeout: depois do foco inicial do modal.
+  useEffect(() => {
+    if (!estado) return undefined;
+    const id = setTimeout(() => {
+      const botoes = botoesRef.current?.querySelectorAll("button");
+      if (botoes?.length) botoes[estado.perigoso ? 0 : botoes.length - 1].focus();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [estado]);
   const estadoRef = useRef(null);
   // v1.77: segunda confirmação resolve a anterior com false — nenhuma
   // Promise fica pendurada esperando um diálogo que já foi trocado.
@@ -229,11 +264,11 @@ export function useConfirmBase({ Modal, Btn, paleta, textos }) {
   };
   useEffect(() => () => { estadoRef.current?.resolve(false); estadoRef.current = null; }, []);
   const dialogo = estado ? (
-    <Modal title={estado.titulo || textos.titulo} onClose={() => responder(false)} size="sm">
-      <div data-confirmacao="true" style={{ fontSize: 14, color: paleta.cream, whiteSpace: "pre-line", marginBottom: 20, lineHeight: 1.5 }}>
+    <Modal title={estado.titulo || textos.titulo} onClose={() => responder(false)} size="sm" ariaDescribedby={msgId}>
+      <div id={msgId} data-confirmacao="true" style={{ fontSize: 14, color: paleta.cream, whiteSpace: "pre-line", marginBottom: 20, lineHeight: 1.5 }}>
         {estado.msg}
       </div>
-      <div data-confirmacao="true" style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+      <div ref={botoesRef} data-confirmacao="true" style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
         <Btn variant="secondary" onClick={() => responder(false)}>{textos.cancelar}</Btn>
         <Btn variant={estado.perigoso ? "danger" : "primary"} onClick={() => responder(true)}>
           {estado.textoOk || textos.confirmar}

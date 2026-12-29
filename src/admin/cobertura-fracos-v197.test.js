@@ -220,11 +220,11 @@ describe("configuracao: ConfigTime (v1.97)", () => {
     expect(container.textContent).toMatch(/Trocar o tipo de time/);
     expect(container.textContent).toContain("2 jogador(es)");
     const confirmar = botao(container, /Confirmar troca/);
-    expect(confirmar.disabled).toBe(true);
+    expect(confirmar.getAttribute("aria-disabled")).toBe("true"); // v1.126 M2
     const campo = container.querySelector('input[placeholder*="TROCAR"]');
     digitar(campo, "trocar");
     await assentar(container);
-    expect(botao(container, /Confirmar troca/).disabled).toBe(false);
+    expect(botao(container, /Confirmar troca/).getAttribute("aria-disabled")).toBeNull(); // v1.126 M2
     await clicar(botao(container, /Confirmar troca/));
     const limpar = escritas("jogador?id_time=eq.1").find(c => c.metodo === "PATCH");
     expect(limpar.corpo).toEqual({ id_posicao: null });

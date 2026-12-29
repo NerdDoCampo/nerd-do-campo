@@ -354,12 +354,12 @@ function fmtHora(ts) { const d=dataParede(ts); return d ? d.toLocaleTimeString(l
 function CardTime({ t: time, onSelect, destaque = false }) {
   const { t } = useIdioma();
   return (
+    // v1.126 (telas M12): card NAO e mais um botao gigante com
+    // aria-label so do nome (cidade/campo/contato sumiam do leitor de
+    // tela). O nome e o botao real; o resto do conteudo e texto
+    // anunciavel e o telefone e link tel: de verdade.
     <div
-      role="button" tabIndex={0} aria-label={time.nome}
       onClick={() => onSelect(time)}
-      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(time); } }}
-      onFocus={e => { e.currentTarget.style.outline = `2px solid ${C.gold}`; e.currentTarget.style.outlineOffset = "2px"; }}
-      onBlur={e => { e.currentTarget.style.outline = "none"; }}
       style={{ background:C.surface, borderRadius:16, padding:"28px 24px", border:`1px solid ${destaque ? C.gold : C.border}`, boxShadow: destaque ? `0 0 0 1px ${C.gold}33` : "none", cursor:"pointer", transition:"all 0.2s", textAlign:"center", position:"relative" }}
       onMouseEnter={e => { e.currentTarget.style.background = C.surf2; e.currentTarget.style.borderColor = C.gold; e.currentTarget.style.transform = "translateY(-2px)"; }}
       onMouseLeave={e => { e.currentTarget.style.background = C.surface; e.currentTarget.style.borderColor = destaque ? C.gold : C.border; e.currentTarget.style.transform = "none"; }}>
@@ -367,10 +367,13 @@ function CardTime({ t: time, onSelect, destaque = false }) {
         <div style={{ position:"absolute", top:12, right:12, fontSize:12, fontWeight:800, color:C.gold, background:`${C.gold}1A`, border:`1px solid ${C.gold}55`, borderRadius:6, padding:"2px 8px", textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("cardtime.oficial")}</div>
       )}
       {time.escudo_url
-        ? <img loading="lazy" decoding="async" src={time.escudo_url} alt={time.nome} style={{ width:96, height:96, borderRadius:"50%", objectFit:"cover", border:`3px solid ${C.gold}`, margin:"0 auto 16px", display:"block" }}/>
+        ? <img loading="lazy" decoding="async" src={time.escudo_url} alt="" style={{ width:96, height:96, borderRadius:"50%", objectFit:"cover", border:`3px solid ${C.gold}`, margin:"0 auto 16px", display:"block" }}/>
         : <div style={{ width:96, height:96, borderRadius:"50%", background:C.surf2, border:`3px solid ${C.gold}`, display:"flex", alignItems:"center", justifyContent:"center", margin:"0 auto 16px", fontSize:36 }}>⚽</div>
       }
-      <div style={{ fontSize:22, fontWeight:800, textTransform:"uppercase", marginBottom:10 }}>{time.nome}</div>
+      <button type="button" onClick={e => { e.stopPropagation(); onSelect(time); }}
+        onFocus={e => { e.currentTarget.style.outline = `2px solid ${C.gold}`; e.currentTarget.style.outlineOffset = "2px"; }}
+        onBlur={e => { e.currentTarget.style.outline = "none"; }}
+        style={{ fontSize:22, fontWeight:800, textTransform:"uppercase", marginBottom:10, background:"none", border:"none", color:C.cream, fontFamily:"inherit", cursor:"pointer", padding:"4px 8px", borderRadius:8 }}>{time.nome}</button>
       {time.data_fundacao && (
         <div style={{ fontSize:13, color:C.dim, marginBottom:8 }}>{t("cardtime.fundado")} {String(time.data_fundacao).slice(0, 4)}</div>
       )}
@@ -378,7 +381,9 @@ function CardTime({ t: time, onSelect, destaque = false }) {
         <div style={{ fontSize:15, color:C.dim, marginBottom:6 }}>📋 <span style={{ color:C.cream }}>{t("cardtime.marca_jogos")}</span> {time.marca_jogos}</div>
       )}
       {time.telefone && (
-        <div style={{ fontSize:15, color:C.dim, marginBottom:4 }}>📞 <span style={{ color:C.cream }}>{time.telefone}</span></div>
+        <div style={{ fontSize:15, color:C.dim, marginBottom:4 }}>📞 <a href={`tel:${String(time.telefone).replace(/[^+\d]/g, "")}`} onClick={e => e.stopPropagation()}
+          aria-label={t("cardtime.ligar_para", { nome: time.nome, telefone: time.telefone })}
+          style={{ color:C.cream, fontWeight:700, textDecoration:"underline", textUnderlineOffset:3 }}>{time.telefone}</a></div>
       )}
       {time.resp_redes_sociais && (
         <div style={{ fontSize:15, color:C.dim, marginTop:4 }}>📱 <span style={{ color:C.cream }}>{time.resp_redes_sociais}</span></div>
@@ -604,12 +609,12 @@ function SeletorTimes({ onSelect }) {
         {/* Filtro de tipo de time */}
         {(tiposAtivos||[]).length > 0 && (
           <div style={{ display:"flex", gap:8, flexWrap:"wrap", justifyContent:"center", marginBottom:8 }}>
-            <button onClick={() => setTipoFiltro("todos")}
+            <button type="button" aria-pressed={tipoFiltro==="todos"} onClick={() => setTipoFiltro("todos")}
               style={{ background: tipoFiltro==="todos" ? C.gold : C.surface, color: tipoFiltro==="todos" ? "#0B3D2E" : C.dim, border:`1px solid ${tipoFiltro==="todos" ? C.gold : C.border}`, borderRadius:8, padding:"7px 16px", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>
               {t("home.filtro.todos")}
             </button>
             {tiposUnicos.map(tp => (
-              <button key={tp.id_tipo_time} onClick={() => setTipoFiltro(tp.descricao)}
+              <button key={tp.id_tipo_time} type="button" aria-pressed={tipoFiltro===tp.descricao} onClick={() => setTipoFiltro(tp.descricao)}
                 style={{ background: tipoFiltro===tp.descricao ? C.gold : C.surface, color: tipoFiltro===tp.descricao ? "#0B3D2E" : C.dim, border:`1px solid ${tipoFiltro===tp.descricao ? C.gold : C.border}`, borderRadius:8, padding:"7px 16px", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>
                 {tp.descricao}
               </button>
@@ -1255,7 +1260,7 @@ function Calendario({ temporada }) {
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
         {[["todos",t("jogos.filtro_todos",{n:all.length})],["jogados",t("jogos.filtro_jogados",{n:jogados.length})],["pendentes",t("jogos.filtro_pendentes",{n:pendentes.length})],["casa",t("jogos.em_casa").replace("🏠 ","")],["fora",t("jogos.fora").replace("✈️ ","")]].map(([v,l]) => (
-          <button key={v} onClick={()=>setFiltro(v)} style={{ background:filtro===v?C.gold:C.surf2, color:filtro===v?"#0B3D2E":C.dim, border:"none", padding:"6px 14px", borderRadius:8, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{l}</button>
+          <button key={v} type="button" aria-pressed={filtro===v} onClick={()=>setFiltro(v)} style={{ background:filtro===v?C.gold:C.surf2, color:filtro===v?"#0B3D2E":C.dim, border:"none", padding:"6px 14px", borderRadius:8, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{l}</button>
         ))}
       </div>
       <Card style={{ padding:0, overflow:"hidden" }}>
@@ -1581,7 +1586,11 @@ function TimeApp({ time, onVoltar }) {
     } catch (e) { /* sem URL */ }
     // eslint-disable-next-line
   }, []);
-  const { data: temporadas } = useQuery(
+  // v1.126 (telas M7): erro nas temporadas nao e mais spinner eterno
+  // sem explicacao local — a tela avisa e oferece tentar de novo aqui
+  // mesmo (alem do banner global). Temporada publica nenhuma tambem
+  // ganha estado proprio em vez de girar para sempre.
+  const { data: temporadas, error: erroTemporadas, reload: reloadTemporadas } = useQuery(
     () => sb(`temporada?id_time=eq.${time.id_time}&select=id_temporada,nome,id_time,data_inicio,data_fim,escudo_url,uniforme_1_url,uniforme_2_url,uniforme_3_url,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico&publico=eq.true&order=data_inicio.desc`),
     [time.id_time]
   );
@@ -1596,13 +1605,28 @@ function TimeApp({ time, onVoltar }) {
     // eslint-disable-next-line
   }, [temporadas, manual, time.id_time]);
 
+  const avisoTemporadas = (texto, comRetry) => (
+    <div style={{ textAlign:"center", padding:"48px 16px", color:C.dim }}>
+      <div role="alert" style={{ fontSize:16, fontWeight:700, color:C.cream, marginBottom:8 }}>{texto}</div>
+      {comRetry && (
+        <button type="button" onClick={() => reloadTemporadas && reloadTemporadas()}
+          style={{ background:C.gold, border:"none", borderRadius:8, color:"#0B3D2E", fontFamily:"inherit", fontWeight:800, fontSize:13, padding:"10px 20px", cursor:"pointer" }}>
+          {t("shell.tentar_de_novo")}
+        </button>
+      )}
+    </div>
+  );
   const screens = temporadaSel ? [
     <VisaoGeral   key="vg"    temporada={temporadaSel}/>,
     <Calendario   key="cal"   temporada={temporadaSel}/>,
     <Elenco       key="el"    time={time} temporada={temporadaSel}/>,
     <Estatisticas key="st"    time={time} temporada={temporadaSel}/>,
     <Gols         key="gols"  temporada={temporadaSel}/>,
-  ] : [<Spinner key="s"/>];
+  ] : erroTemporadas && !temporadas
+    ? [avisoTemporadas(t("publico.erro_carregar_temporadas"), true)]
+    : temporadas && temporadas.length === 0
+      ? [avisoTemporadas(t("publico.sem_temporada_publica"), false)]
+      : [<Spinner key="s"/>];
 
   return (
     <div style={{ minHeight:"100dvh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream, paddingBottom:70 }}>
@@ -1708,7 +1732,7 @@ function BlocoAvaliacoes() {
 
   return (
     <div style={{ maxWidth:760, margin:"0 auto 40px", background:`linear-gradient(135deg, ${C.surface}, ${C.surf2})`, border:`1px solid ${C.border}`, borderRadius:16, padding:"32px 24px" }}>
-      <div style={{ fontSize:22, fontWeight:800, color:C.cream, textAlign:"center", marginBottom:20 }}>{t("aval.titulo")} 💬</div>
+      <h2 style={{ fontSize:22, fontWeight:800, color:C.cream, textAlign:"center", margin:"0 0 20px" }}>{t("aval.titulo")} 💬</h2>
       {/* resumo média */}
       <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:16, marginBottom:24, paddingBottom:20, borderBottom:`1px solid ${C.border}` }}>
         <div style={{ fontSize:56, fontWeight:900, color:C.gold, lineHeight:1 }}>{media}</div>
@@ -1905,7 +1929,7 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
     <div style={{ position:"fixed", inset:0, background:"#00000099", zIndex:1000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
       <div ref={refModal} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={tituloModalId} style={{ background:C.surface, borderRadius:16, padding:40, maxWidth:400, width:"100%", textAlign:"center", border:`1px solid ${C.gold}66`, outline:"none" }}>
         <div style={{ fontSize:56, marginBottom:16 }}>🎉</div>
-        <div id={tituloModalId} style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:12 }}>{t("cadastro.entrando.titulo")}</div>
+        <h2 id={tituloModalId} style={{ fontSize:20, fontWeight:800, color:C.cream, margin:"0 0 12px" }}>{t("cadastro.entrando.titulo")}</h2>
         <div style={{ fontSize:13, color:C.dim, lineHeight:1.6 }}>
           {t("cadastro.entrando.texto1")} <b style={{color:C.gold}}>{t("cadastro.entrando.texto2")}</b><br/>
           {t("cadastro.entrando.texto3")}
@@ -1918,7 +1942,7 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
     <div style={{ position:"fixed", inset:0, background:"#00000099", zIndex:1000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
       <div ref={refModal} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={tituloModalId} style={{ background:C.surface, borderRadius:16, padding:40, maxWidth:400, width:"100%", textAlign:"center", border:`1px solid ${C.border}`, outline:"none" }}>
         <div style={{ fontSize:56, marginBottom:16 }}>✅</div>
-        <div id={tituloModalId} style={{ fontSize:20, fontWeight:800, color:C.cream, marginBottom:12 }}>{t("cadastro.enviado.titulo")}</div>
+        <h2 id={tituloModalId} style={{ fontSize:20, fontWeight:800, color:C.cream, margin:"0 0 12px" }}>{t("cadastro.enviado.titulo")}</h2>
         <div style={{ fontSize:13, color:C.dim, lineHeight:1.7, marginBottom:20 }}>
           {t("cadastro.enviado.texto1")} <b style={{ color:C.cream }}>{form.nome_time}</b>.
           {" "}{t("cadastro.enviado.texto2")} <b style={{ color:C.gold }}>{form.email_responsavel}</b>.
@@ -1942,7 +1966,7 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
         {/* Header */}
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:20 }}>
           <div>
-            <div id={tituloModalId} style={{ fontSize:18, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("cadastro.titulo")}</div>
+            <h2 id={tituloModalId} style={{ fontSize:18, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em", margin:0 }}>{t("cadastro.titulo")}</h2>
             <div style={{ fontSize:13, color:C.dim, marginTop:2 }}>{t("cadastro.passo", { n: step })}</div>
           </div>
           <button onClick={tentarFechar} disabled={saving} aria-label={t("comum.fechar")}

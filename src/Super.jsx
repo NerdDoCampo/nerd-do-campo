@@ -210,20 +210,22 @@ function Card({ children, style: s = {}, className, ...p }) {
 }
 function Btn({ children, variant="primary", onClick, disabled, style:s={}, type="button" }) {
   // v1.77: trava de reentrada desde o primeiro clique (ação assíncrona
-  // desabilita o próprio botão até terminar).
+  // trava o próprio botão até terminar). v1.126 (telas M2): trava por
+  // aria-disabled + guarda lógica, nunca disabled (foco não cai no body).
   const [ocupado, setOcupado] = useState(false);
   const travado = disabled || ocupado;
   const bg = travado?C.surf2:variant==="primary"?C.gold:variant==="danger"?C.lossBg:C.surf2;
   const color = travado?C.dim:variant==="primary"?"#0B1A2E":variant==="danger"?"#FFFFFF":C.cream;
   const clicar = async (e) => {
-    if (travado || !onClick) return;
+    if (travado) { e.preventDefault(); return; }
+    if (!onClick) return;
     const r = onClick(e);
     if (r && typeof r.then === "function") {
       setOcupado(true);
       try { await r; } finally { setOcupado(false); }
     }
   };
-  return <button type={type} data-variant={variant} onClick={clicar} disabled={travado} aria-busy={ocupado || undefined} style={{ background:bg, color, border:"none", borderRadius:8, padding:"9px 18px", minHeight:44, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:travado?"not-allowed":"pointer", textTransform:"uppercase", letterSpacing:"0.06em", ...s }}>{children}</button>;
+  return <button type={type} data-variant={variant} onClick={clicar} aria-disabled={travado || undefined} aria-busy={ocupado || undefined} style={{ background:bg, color, border:"none", borderRadius:8, padding:"9px 18px", minHeight:44, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:travado?"not-allowed":"pointer", textTransform:"uppercase", letterSpacing:"0.06em", ...s }}>{children}</button>;
 }
 function Input({ label, error, style:s={}, maxLength, ...p }) {
   const id = useId();
@@ -254,9 +256,9 @@ function Spinner() {
 function Toast({ msg, type, onClose }) {
   return <ToastBase msg={msg} type={type} onClose={onClose} paleta={C} fecharRotulo="Fechar aviso" />;
 }
-function Modal({ title, children, onClose, size="md", bloqueado=false }) {
+function Modal({ title, children, onClose, size="md", bloqueado=false, ariaLabel, ariaDescribedby }) {
   return (
-    <ModalBase title={title} onClose={onClose} size={size} bloqueado={bloqueado} paleta={C} Btn={Btn} Card={Card}
+    <ModalBase title={title} onClose={onClose} size={size} bloqueado={bloqueado} paleta={C} Btn={Btn} Card={Card} ariaLabel={ariaLabel} ariaDescribedby={ariaDescribedby}
       textos={{ fechar: "Fechar", descartarTitulo: "Você alterou campos desta janela. Fechar agora descarta as alterações não salvas.", continuarEditando: "Continuar editando", descartar: "Descartar alterações" }}>
       {children}
     </ModalBase>
@@ -1498,7 +1500,7 @@ function GestaoAvaliacoes({ show, onMudou }) {
       {/* filtros */}
       <div style={{ display:"flex", gap:8, marginBottom:20, flexWrap:"wrap" }}>
         {[["pendente","Pendentes"],["aprovado","Publicadas"],["recusado","Recusadas"],["todas","Todas"]].map(([id,lbl]) => (
-          <button key={id} onClick={() => setFiltro(id)}
+          <button key={id} type="button" aria-pressed={filtro===id} onClick={() => setFiltro(id)}
             style={{ background: filtro===id ? C.gold : C.surface, color: filtro===id ? "#0B3D2E" : C.dim,
               border:`1px solid ${filtro===id ? C.gold : C.border}`, borderRadius:8, padding:"7px 16px",
               fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer" }}>{lbl}</button>
@@ -1608,13 +1610,13 @@ function CrudErros({ show, onMudou }) {
       </Card>
       <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
         {[["abertos","🔴 Abertos"],["resolvidos","✅ Resolvidos"],["todos","Todos"]].map(([k,l]) => (
-          <button key={k} onClick={() => setFiltroStatus(k)}
+          <button key={k} type="button" aria-pressed={filtroStatus===k} onClick={() => setFiltroStatus(k)}
             style={{ background: filtroStatus===k ? C.gold : C.surface, color: filtroStatus===k ? "#0B1A2E" : C.dim,
               border:`1px solid ${filtroStatus===k ? C.gold : C.border}`, borderRadius:8, padding:"7px 14px", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>{l}</button>
         ))}
         <span style={{ width:1, background:C.border, margin:"0 4px" }}/>
         {APPS.map(([k,l]) => (
-          <button key={k} onClick={() => setFiltroApp(k)}
+          <button key={k} type="button" aria-pressed={filtroApp===k} onClick={() => setFiltroApp(k)}
             style={{ background: filtroApp===k ? C.surf2 : "none", color: filtroApp===k ? C.cream : C.dim,
               border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 12px", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>{l}</button>
         ))}
@@ -1784,7 +1786,7 @@ Abraço do Nerd!`,
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
         {[["todos","Todos"],["pendente","⏳ Pendentes"],["aprovado","✅ Aprovados"],["recusado","❌ Recusados"],["cancelada","🚫 Canceladas"]].map(([k,l]) => (
-          <button key={k} onClick={() => setFiltro(k)}
+          <button key={k} type="button" aria-pressed={filtro===k} onClick={() => setFiltro(k)}
             style={{ background: filtro===k ? C.gold : C.surface, color: filtro===k ? "#0B3D2E" : C.dim,
               border:`1px solid ${filtro===k ? C.gold : C.border}`, borderRadius:8, padding:"7px 14px", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" }}>
             {l} {k !== "todos" && `(${(solicitacoes||[]).filter(s=>s.status===k).length})`}
@@ -2085,7 +2087,7 @@ nerddocampo.com.br/admin`;
       {/* Filtros */}
       <div style={{ display:"flex", gap:8 }}>
         {[["todos","Todos"],["pendente","⏳ Pendentes"],["aprovado","✅ Aprovados"],["recusado","❌ Recusados"]].map(([k,l]) => (
-          <button key={k} onClick={() => setFiltro(k)}
+          <button key={k} type="button" aria-pressed={filtro===k} onClick={() => setFiltro(k)}
             style={{ background: filtro===k ? C.gold : C.surface, color: filtro===k ? "#0B3D2E" : C.dim,
               border:`1px solid ${filtro===k ? C.gold : C.border}`, borderRadius:8, padding:"7px 16px",
               fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>
@@ -2662,7 +2664,7 @@ function ModalNivelMensalidade({ time, onClose, onSalvo, show }) {
           {[1,2,3,4,5,6,7,8,9,10].map(n => {
             const sel = String(n) === nivel;
             return (
-              <button key={n} onClick={() => setNivel(String(n))}
+              <button key={n} type="button" aria-pressed={sel} onClick={() => setNivel(String(n))}
                 style={{ background: sel ? C.gold+"22" : C.surf2,
                   border:`2px solid ${sel ? C.gold : C.border}`, borderRadius:8,
                   padding:"12px", cursor:"pointer", textAlign:"left",
@@ -3051,7 +3053,7 @@ function CrudMensalidadeTimes({ show }) {
       {/* Filtros */}
       <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
         {[["todos","Todos",C.cream], ...Object.entries(STATUS_MT).map(([k,v])=>[k,v.label,v.cor])].map(([k,l,c]) => (
-          <button key={k} onClick={() => setFiltroStatus(k)}
+          <button key={k} type="button" aria-pressed={filtroStatus===k} onClick={() => setFiltroStatus(k)}
             style={{ background: filtroStatus===k ? c+"33" : C.surface, color: filtroStatus===k ? c : C.dim,
               border:`1px solid ${filtroStatus===k ? c : C.border}`, borderRadius:8, padding:"5px 14px",
               fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
@@ -3803,7 +3805,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.125.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.126.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   const emailSessaoRef = useRef(null);

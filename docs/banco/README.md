@@ -523,3 +523,14 @@ Processo ao redor do banco (v1.100):
   tenant/importação genéricas e cast inválido como
   `dados_invalidos`; carimbo `versao_banco = 1.125.0`. Pisos do
   ensaio SQL = contagem real (47/154/104/27/77).
+- **Telas/acessibilidade + cotas (v1.126, auditoria rigorosa
+  v1.124)**: delta `v1126-telas-cotas` — teto de bytes do storage
+  por bucket/prefixo de time (200 MB, soma de `metadata->>'size'`
+  com advisory lock, trigger em INSERT **e** UPDATE nos buckets
+  `escudos`/`jogadores`/`uniformes`; contagem de 1000 objetos no
+  mesmo trigger; service/superadmin fora, `comprovantes` fora) e
+  58 checks de comprimento do texto livre (observações 5000,
+  URL/link 2048, nome 100–200, e-mail 254, telefone 20), guardados
+  NOT VALID → VALIDATE se o dado couber; carimbo
+  `versao_banco = 1.126.0`. Pisos do ensaio: 47/154/105/27/77
+  (+1 trigger no storage). Sem Edge nova nesta versão.

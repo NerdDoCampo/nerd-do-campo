@@ -8,7 +8,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.125.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.126.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1256,7 +1256,7 @@ export function EstadoVazio({ icone, titulo, texto, acaoLabel, onAcao }) {
   return (
     <Card style={{ padding:"40px 24px", textAlign:"center" }}>
       <div style={{ fontSize:48, marginBottom:12 }}>{icone}</div>
-      <div style={{ fontSize:17, fontWeight:700, color:C.cream, marginBottom:6 }}>{titulo}</div>
+      <h2 style={{ fontSize:17, fontWeight:700, color:C.cream, margin:"0 0 6px" }}>{titulo}</h2>
       <div style={{ fontSize:14, color:C.dim, marginBottom: acaoLabel?20:0, maxWidth:400, marginLeft:"auto", marginRight:"auto", lineHeight:1.5 }}>{texto}</div>
       {acaoLabel && onAcao && <Btn onClick={onAcao}>{acaoLabel}</Btn>}
     </Card>
@@ -1264,14 +1264,20 @@ export function EstadoVazio({ icone, titulo, texto, acaoLabel, onAcao }) {
 }
 export function Btn({ children, variant = "primary", onClick, disabled, style: s = {}, type = "button" }) {
   // v1.77: trava de reentrada desde o primeiro clique — ação assíncrona
-  // desabilita o próprio botão até terminar (duplo clique não duplica
+  // trava o próprio botão até terminar (duplo clique não duplica
   // escrita nem dispara confirmação concorrente).
+  // v1.126 (auditoria v1.124 telas M2): trava por aria-disabled +
+  // guarda lógica, NUNCA pelo atributo disabled — botão focado que
+  // vira disabled perde o foco p/ o body e o teclado recomeça do
+  // topo; aria-disabled mantém o foco, anuncia o estado e o clique
+  // (mouse/teclado/submit) é barrado no clicar.
   const [ocupado, setOcupado] = useState(false);
   const travado = disabled || ocupado;
   const bg = travado ? C.surf2 : variant === "primary" ? C.gold : variant === "danger" ? C.lossBg : C.surf2;
   const color = travado ? C.dim : variant === "primary" ? "#0B3D2E" : variant === "danger" ? "#FFFFFF" : C.cream;
   const clicar = async (e) => {
-    if (travado || !onClick) return;
+    if (travado) { e.preventDefault(); return; }
+    if (!onClick) return;
     const r = onClick(e);
     if (r && typeof r.then === "function") {
       setOcupado(true);
@@ -1279,7 +1285,7 @@ export function Btn({ children, variant = "primary", onClick, disabled, style: s
     }
   };
   return (
-    <button type={type} data-variant={variant} onClick={clicar} disabled={travado} aria-busy={ocupado || undefined} style={{ background: bg, color, border: "none", borderRadius: 8, padding: "9px 18px", minHeight: 44, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: travado ? "not-allowed" : "pointer", textTransform: "uppercase", letterSpacing: "0.06em", transition: "opacity 0.15s", ...s }}>
+    <button type={type} data-variant={variant} onClick={clicar} aria-disabled={travado || undefined} aria-busy={ocupado || undefined} style={{ background: bg, color, border: "none", borderRadius: 8, padding: "9px 18px", minHeight: 44, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: travado ? "not-allowed" : "pointer", textTransform: "uppercase", letterSpacing: "0.06em", transition: "opacity 0.15s", ...s }}>
       {children}
     </button>
   );
@@ -1323,10 +1329,10 @@ export function Toast({ msg, type, onClose }) {
   const { t } = useIdioma();
   return <ToastBase msg={msg} type={type} onClose={onClose} paleta={C} fecharRotulo={t("comum.fechar_aviso")} paisagemBaixa />;
 }
-export function Modal({ title, children, onClose, size = "md", bloqueado = false }) {
+export function Modal({ title, children, onClose, size = "md", bloqueado = false, ariaLabel, ariaDescribedby }) {
   const { t } = useIdioma();
   return (
-    <ModalBase title={title} onClose={onClose} size={size} bloqueado={bloqueado} paleta={C} Btn={Btn} Card={Card}
+    <ModalBase title={title} onClose={onClose} size={size} bloqueado={bloqueado} paleta={C} Btn={Btn} Card={Card} ariaLabel={ariaLabel} ariaDescribedby={ariaDescribedby}
       textos={{ fechar: t("comum.fechar"), descartarTitulo: t("comum.descartar_alteracoes"), continuarEditando: t("comum.continuar_editando"), descartar: t("comum.descartar") }}>
       {children}
     </ModalBase>
@@ -1704,7 +1710,7 @@ export function BlocoAvaliacoesLogin() {
 
   return (
     <div style={{ width:"100%", maxWidth:760, margin:"26px auto 0", background:`linear-gradient(135deg, ${C.surface}, ${C.surf2})`, border:`1px solid ${C.border}`, borderRadius:16, padding:"28px 24px" }}>
-      <div style={{ fontSize:21, fontWeight:800, color:C.cream, textAlign:"center", marginBottom:18 }}>{t("aval.titulo")} 💬</div>
+      <h2 style={{ fontSize:21, fontWeight:800, color:C.cream, textAlign:"center", margin:"0 0 18px" }}>{t("aval.titulo")} 💬</h2>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:16, marginBottom:22, paddingBottom:18, borderBottom:`1px solid ${C.border}` }}>
         <div style={{ fontSize:52, fontWeight:900, color:C.gold, lineHeight:1 }}>{media}</div>
         <div>
@@ -1872,7 +1878,7 @@ export function TrocarSenhaProvisoria({ onDone, onSair }) {
       <Card style={{ width:"100%", maxWidth:380, padding:"32px 24px" }}>
         <div style={{ textAlign:"center", marginBottom:20 }}>
           <div style={{ fontSize:40, marginBottom:10 }}>🔑</div>
-          <div style={{ fontSize:21, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em" }}>{t("login.troca_titulo")}</div>
+          <h1 style={{ fontSize:21, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em", margin:0 }}>{t("login.troca_titulo")}</h1>
           <div style={{ fontSize:13, color:C.dim, marginTop:10, lineHeight:1.6 }}>{t("login.troca_texto")}</div>
         </div>
         <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
@@ -1967,7 +1973,7 @@ export function Login({ onLogin, aviso }) {
                 border:`3px solid ${C.gold}`, position:"relative",
                 boxShadow:`0 8px 28px ${C.gold}44` }}/>
           </div>
-          <div style={{ fontSize: 24, fontWeight: 800, color: C.cream, textTransform: "uppercase", letterSpacing: "0.08em" }}>Nerd do Campo</div>
+          <h1 style={{ fontSize: 24, fontWeight: 800, color: C.cream, textTransform: "uppercase", letterSpacing: "0.08em", margin: 0 }}>Nerd do Campo</h1>
           <div style={{ fontSize: 13, color: C.gold, marginTop: 4, textTransform: "uppercase", letterSpacing: "0.12em" }}>{t("login.painel_admin")}</div>
         </div>
         <form onSubmit={e => { e.preventDefault(); handleLogin(); }} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -2081,7 +2087,7 @@ export function SeletorTemporada({ temporadas, temporadaSel, onSelect }) {
         {lista.map(tp => {
           const on = temporadaSel?.id_temporada === tp.id_temporada;
           return (
-            <button key={tp.id_temporada} onClick={() => onSelect(tp)} aria-current={on ? "true" : undefined}
+            <button key={tp.id_temporada} type="button" onClick={() => onSelect(tp)} aria-pressed={on}
               style={{ background: on?C.gold:C.surf2, color: on?"#0B3D2E":C.cream, border:`1px solid ${on?C.gold:C.border}`, borderRadius:20, padding:"7px 16px", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", gap:6 }}>
               {tp.publico !== false ? "🌐" : "🔒"} {tp.nome}
             </button>

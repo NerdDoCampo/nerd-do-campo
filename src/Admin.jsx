@@ -1034,9 +1034,8 @@ function AdminAppConteudo() {
               readOnly={!canEdit("inicio")}
             />)}
           {mostrarTour && <TourBoasVindas ehTurmaFechada={ehTurmaFechada} onFechar={fecharTour} onIr={navMenu} />}
-          {menuLiberado && menu === "app" && (
-            <VisaoAppPublico time={(times||[])[0]} temporadas={temporadas} onNavegar={navMenu} readOnly={!canEdit("temporadas")}/>
-          )}
+          {menuLiberado && menu === "app" && (<>{secTitle(t("menu.visaoapp"))}
+            <VisaoAppPublico time={(times||[])[0]} temporadas={temporadas} onNavegar={navMenu} readOnly={!canEdit("temporadas")}/></>)}
           {/* Turma fechada: "Partidas" vira "Encontros" */}
           {menuLiberado && menu === "partidas" && ehTurmaFechada && (<>{secTitle(t("menu.encontros"))}
             <SeletorTemporada temporadas={temporadas} temporadaSel={temporadaSel} onSelect={selecionarTemporada}/>
@@ -1085,11 +1084,11 @@ function AdminAppConteudo() {
           {menuLiberado && menu === "times_internos" && (<>{secTitle(t("menu.times_internos"))}<CrudTimesInternos idTime={idTime} show={show} readOnly={!canEdit("times_internos")} /></>)}
           {menuLiberado && menu === "temporadas"  && (<>{secTitle(t("menu.temporadas"))}<CrudTemporadas idTime={idTime} show={show} readOnly={!canEdit("temporadas")} ehTurmaFechada={ehTurmaFechada} onMudou={reloadTemporadas} /></>)}
           {menuLiberado && menu === "premiacao"   && (<PaginaPremiacao idTime={idTime} temporada={temporadaSel} ehTurmaFechada={ehTurmaFechada} show={show} readOnly={!canEdit("premiacao")} onPendenteSemSalvar={(pend) => { pendenteRef.current = { ...pendenteRef.current, premiacao: pend }; }} />)}
-          {menuLiberado && menu === "mensalidades" && (<CrudMensalidades idTime={idTime} show={show} readOnly={!canEdit("mensalidades")}/>)}
-          {menuLiberado && menu === "caixa"         && (<CrudCaixa idTime={idTime} show={show} readOnly={!canEdit("caixa")}/>)}
+          {menuLiberado && menu === "mensalidades" && (<>{secTitle(t("menu.mensalidades"))}<CrudMensalidades idTime={idTime} show={show} readOnly={!canEdit("mensalidades")}/></>)}
+          {menuLiberado && menu === "caixa"         && (<>{secTitle(t("menu.caixa"))}<CrudCaixa idTime={idTime} show={show} readOnly={!canEdit("caixa")}/></>)}
           {menuLiberado && menu === "relatorio"     && (canVer("caixa") ? <RelatorioFinanceiro idTime={idTime} show={show}/> : <EstadoVazio icone="🔒" titulo={t("fin.sem_acesso_titulo")} texto={t("fin.sem_acesso_texto")}/>)}
-          {menuLiberado && menu === "eventos"       && (<CrudEventos idTime={idTime} show={show} readOnly={!canEdit("eventos")}/>)}
-          {menuLiberado && menu === "tiposmov"      && (<CrudTiposMov idTime={idTime} show={show} readOnly={!canEdit("tiposmov")}/>)}
+          {menuLiberado && menu === "eventos"       && (<>{secTitle(t("menu.eventos"))}<CrudEventos idTime={idTime} show={show} readOnly={!canEdit("eventos")}/></>)}
+          {menuLiberado && menu === "tiposmov"      && (<>{secTitle(t("menu.tiposmov"))}<CrudTiposMov idTime={idTime} show={show} readOnly={!canEdit("tiposmov")}/></>)}
           {menuLiberado && menu === "dicas"         && (<PaginaDicas ehTurmaFechada={ehTurmaFechada}/>)}
           {menuLiberado && menu === "indique"       && (<PaginaIndique show={show}/>)}
           {menuLiberado && menu === "avaliar"       && (<PaginaAvaliar idTime={idTime} meusTimes={meusTimes} session={session} show={show} onEnviado={() => {}} readOnly={!canEdit("avaliar")} onPendenteSemSalvar={(pend) => { pendenteRef.current = { ...pendenteRef.current, avaliar: pend }; }}/>)}

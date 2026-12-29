@@ -1,0 +1,202 @@
+-- v1.126.0 telas/acessibilidade + cotas (2a das 3 versoes da
+-- auditoria rigorosa v1.124): banco M2 teto de bytes. As telas
+-- (M1/M2/M3/M7/M11/M12) nao mudam contrato; este delta e so cota.
+-- Idempotente (create or replace, trigger recriado, constraint
+-- guardada). Ordem: depois de v1125-barata. Front velho nao quebra:
+-- tetos muito acima do uso real (producao: 28 objetos, ~11,5 MB nos
+-- buckets publicos; maior escudo_url do dev: 119 caracteres).
+--
+-- M2a storage: a cota era so contagem (1000 objetos/bucket/prefixo
+-- x 2 MB = ~2 GB por bucket, ~6 GB por time), contada sem lock na
+-- policy (insert paralelo furava) e so no INSERT (UPDATE trocava o
+-- conteudo ate o limite quantas vezes quisesse). Agora trigger
+-- BEFORE INSERT OR UPDATE nos 3 buckets publicos soma
+-- metadata->>'size' do prefixo (1o segmento do nome = id do time)
+-- com advisory lock por bucket+prefixo e barra acima de 200 MB por
+-- bucket/prefixo (= 100 fotos no teto de 2 MB, ou centenas de fotos
+-- tipicas; 10x menos que o teto teorico anterior por bucket). O
+-- teto de contagem de 1000 entra no mesmo trigger com lock (a
+-- policy restritiva de insert fica como defesa em profundidade).
+-- UPDATE que troca conteudo/prefixo passa pela mesma soma,
+-- excluindo o proprio objeto. Sessao sem usuario (service_role,
+-- migracao, restauracao de backup) e superadmin nao sao barrados,
+-- mesmo padrao de cota_time_excedida. Bucket comprovantes (privado,
+-- so superadmin) fora do teto. Erro cota_storage_excedida:<bucket>
+-- traduzido pela tela como limite (chaveErroBanco).
+--
+-- M2b texto livre: colunas text gravaveis por editor de modulo sem
+-- teto de comprimento ganham check generoso (observacoes 5000, no
+-- padrao de ck_evento_observacoes; URL/link 2048; nome 100-200;
+-- e-mail 254; telefone 20). Constraint nasce NOT VALID e valida na
+-- hora se nao houver violacao; se houver dado velho acima do teto,
+-- fica NOT VALID (barra escrita nova, nao apaga nem altera dado) e
+-- o aviso sai no log da aplicacao. Enum/status com check proprio
+-- (status, tipo, canal, modulo, token_hash) ja tem teto implicito
+-- e nao entra.
+--
+-- Ordem de promocao: (1) aplicar no DEV 2x + negativos; (2) push
+-- dev; (3) com o sim do dono: SQL em PRODUCAO -> push unico main
+-- (sem Edge nova nesta versao) -> smoke + base do banco vivo
+-- regerada.
+begin;
+
+-- ============ M2a: teto de bytes do storage por prefixo =========
+create or replace function public.cota_storage_bytes()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_prefixo text;
+  v_tamanho bigint;
+  v_bytes bigint;
+  v_objetos bigint;
+  -- 200 MB por bucket e prefixo de time.
+  v_teto_bytes constant bigint := 209715200;
+  v_teto_objetos constant bigint := 1000;
+begin
+  if new.bucket_id not in ('escudos', 'jogadores', 'uniformes') then
+    return new;
+  end if;
+  if auth.uid() is null or public.is_superadmin() then
+    return new;
+  end if;
+  v_prefixo := split_part(coalesce(new.name, ''), '/', 1);
+  v_tamanho := case
+    when coalesce(new.metadata ->> 'size', '') ~ '^[0-9]{1,12}$'
+      then (new.metadata ->> 'size')::bigint
+    else 0
+  end;
+  -- Serializa a soma por bucket+prefixo: insert/update paralelo do
+  -- mesmo time nao fura o teto (antes a policy contava sem lock).
+  perform pg_advisory_xact_lock(
+    hashtext('cota_storage:' || new.bucket_id || ':' || v_prefixo));
+  select count(*),
+         coalesce(sum(case
+           when coalesce(o.metadata ->> 'size', '') ~ '^[0-9]{1,12}$'
+             then (o.metadata ->> 'size')::bigint
+           else 0
+         end), 0)
+    into v_objetos, v_bytes
+    from storage.objects o
+   where o.bucket_id = new.bucket_id
+     and split_part(coalesce(o.name, ''), '/', 1) = v_prefixo
+     and o.id is distinct from new.id;
+  if v_objetos + 1 > v_teto_objetos
+     or v_bytes + v_tamanho > v_teto_bytes then
+    raise exception 'cota_storage_excedida:%', new.bucket_id
+      using errcode = '54000';
+  end if;
+  return new;
+end
+$function$;
+revoke all on function public.cota_storage_bytes()
+  from public, anon, authenticated;
+drop trigger if exists zz_trg_cota_storage_bytes on storage.objects;
+create trigger zz_trg_cota_storage_bytes
+  before insert or update on storage.objects
+  for each row execute function public.cota_storage_bytes();
+
+-- ============ M2b: teto de comprimento do texto livre ===========
+do $$
+declare r record;
+begin
+  for r in select * from (values
+    -- observacao/observacoes livres: 5000 (padrao ja vigente)
+    ('confirmacao_presenca', 'observacao', 5000),
+    ('encontro_jogo', 'observacao', 5000),
+    ('encontro_participacao', 'observacao', 5000),
+    ('jogador_dados_privados', 'observacoes', 5000),
+    ('mensalidade', 'observacoes', 5000),
+    ('mensalidade_time', 'observacoes', 5000),
+    ('movimento_caixa', 'observacao', 5000),
+    ('solicitacao_time', 'observacoes_admin', 5000),
+    ('temporada_dados_modulo', 'observacoes', 5000),
+    ('time_contato_modulo', 'observacoes', 5000),
+    ('time_interno', 'observacao', 5000),
+    ('time_observacao_super', 'observacao', 5000),
+    -- link/URL livres: 2048
+    ('campo', 'link_local', 2048),
+    ('encontro', 'link_local', 2048),
+    ('evento', 'link_local', 2048),
+    ('partida', 'link_local', 2048),
+    ('jogador', 'foto_url', 2048),
+    ('mensalidade_time', 'comprovante_url', 2048),
+    ('temporada', 'escudo_url', 2048),
+    ('temporada', 'uniforme_1_url', 2048),
+    ('temporada', 'uniforme_2_url', 2048),
+    ('temporada', 'uniforme_3_url', 2048),
+    ('time', 'escudo_url', 2048),
+    -- nomes livres
+    ('evento', 'nome', 200),
+    ('time_interno', 'nome', 100),
+    ('confirmacao_presenca', 'nome_convidado', 120),
+    ('evento_vendedor', 'nome_convidado', 120),
+    ('voto_craque', 'nome_convidado', 120),
+    ('solicitacao_time', 'nome_time', 120),
+    ('solicitacao_time', 'nome_responsavel', 120),
+    ('temporada_dados_modulo', 'financeiro', 120),
+    ('temporada_dados_modulo', 'vice_financeiro', 120),
+    ('time_contato_modulo', 'financeiro', 120),
+    ('time_contato_modulo', 'vice_financeiro', 120),
+    -- contato/identificacao
+    ('jogador_contato', 'email', 254),
+    ('jogador_contato', 'telefone', 20),
+    ('solicitacao_time', 'email_responsavel', 254),
+    ('solicitacao_time', 'telefone', 20),
+    ('time_contato_modulo', 'telefone', 20),
+    ('usuario_time', 'telefone', 20),
+    ('solicitacao_time', 'cidade', 120),
+    ('solicitacao_time', 'campo_principal', 200),
+    ('solicitacao_time', 'redes_sociais', 500),
+    ('solicitacao_time', 'origem', 100),
+    ('solicitacao_time', 'ip', 64),
+    ('tentativa_autocadastro', 'email', 254),
+    ('tentativa_autocadastro', 'ip', 64),
+    -- catalogo/config/trilha (so superadmin grava, teto mesmo assim)
+    ('tipo_movimento', 'codigo', 50),
+    ('tipo_movimento', 'descricao', 500),
+    ('tipo_time', 'descricao', 500),
+    ('time_interno', 'cor', 32),
+    ('config_sistema', 'chave', 100),
+    ('config_sistema', 'descricao', 500),
+    ('config_sistema', 'valor', 2000),
+    ('log_acao', 'usuario', 254),
+    ('movimento_caixa', 'registrado_por', 254),
+    ('evento', 'reaberto_por', 254),
+    ('solicitacao_admin', 'solicitado_por', 254)
+  ) as t(tabela, coluna, teto) loop
+    if not exists (
+      select 1 from pg_constraint
+       where conname = 'ck_v1126_' || r.tabela || '_' || r.coluna
+    ) then
+      execute format(
+        'alter table public.%I add constraint %I '
+        || 'check (char_length(coalesce(%I, '''')) <= %s) not valid',
+        r.tabela, 'ck_v1126_' || r.tabela || '_' || r.coluna,
+        r.coluna, r.teto);
+    end if;
+    -- Valida se o dado existente couber; violacao velha mantem
+    -- NOT VALID (escrita nova ja barrada) sem travar a promocao.
+    begin
+      execute format('alter table public.%I validate constraint %I',
+        r.tabela, 'ck_v1126_' || r.tabela || '_' || r.coluna);
+    exception when check_violation then
+      raise notice 'ck_v1126_%_% NOT VALID: dado existente acima de %',
+        r.tabela, r.coluna, r.teto;
+    end;
+  end loop;
+end $$;
+
+-- ============ carimbo ===========================================
+insert into public.config_sistema (chave, valor, descricao, atualizado_em)
+values ('versao_banco', '1.126.0',
+        'Versao do banco (carimbo do ultimo delta aplicado; vigia de deploy confere)',
+        now())
+on conflict (chave) do update
+  set valor = excluded.valor,
+      descricao = excluded.descricao,
+      atualizado_em = excluded.atualizado_em;
+
+commit;
