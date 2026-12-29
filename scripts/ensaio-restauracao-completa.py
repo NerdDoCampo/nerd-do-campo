@@ -163,9 +163,10 @@ def conferir(pacote):
                 hash_canonico(rows) != hash_canonico(pacote["tabelas"][t]):
             falhas.append(f"tabela {t}: contagem/hash nao confere apos restaurar")
     # estrutura: pisos = contagem real da cadeia (v1.130, cruzamento
-    # B1 da v1.129: funcoes 105->106 e policies 154->159, contagem
-    # da cadeia v1.129; delta que cria funcao/policy sobe o piso
-    # junto, senao a folga reabre)
+    # B1 da v1.129: funcoes 105->106 (contagem da cadeia v1.129;
+    # policies da cadeia sao 154 -- 159 era banco vivo, o ensaio
+    # mediu e reprovou o piso errado); delta que cria
+    # funcao/policy sobe o piso junto, senao a folga reabre)
     estrutura = psql("""
 select (select count(*) from pg_tables where schemaname='public'),
        (select count(*) from pg_tables where schemaname='public' and not rowsecurity),
@@ -181,7 +182,7 @@ select (select count(*) from pg_tables where schemaname='public'),
     if sem_rls: falhas.append(f"tabelas sem RLS={sem_rls}")
     if views < 27: falhas.append(f"views={views} (<27)")
     if funcoes < 106: falhas.append(f"funcoes={funcoes} (<106)")
-    if policies < 159: falhas.append(f"policies={policies} (<159)")
+    if policies < 154: falhas.append(f"policies={policies} (<154)")
     if buckets != 4: falhas.append(f"buckets={buckets} (!=4)")
     esperado_auth = len(pacote.get("auth_usuarios_sem_senha") or [])
     if esperado_auth and auth < esperado_auth:
