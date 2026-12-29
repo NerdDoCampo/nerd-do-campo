@@ -343,7 +343,7 @@ function resultado(p) {
   return { label:traduzirSalvo("jogos.res_empate"), cor:C.draw };
 }
 function hojeLocalYMD(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
-function temporadaPadrao(lista){const l=(lista||[]).filter(Boolean);if(!l.length)return null;const hoje=hojeLocalYMD();const ini=t=>String(t.data_inicio||"").slice(0,10),fim=t=>String(t.data_fim||"").slice(0,10);const atual=l.find(t=>t.atual===true||t.atual==="S"||t.eh_atual===true);if(atual)return atual;const contem=l.filter(t=>ini(t)&&ini(t)<=hoje&&(!fim(t)||fim(t)>=hoje)).sort((a,b)=>ini(b).localeCompare(ini(a)));if(contem.length)return contem[0];const futuras=l.filter(t=>ini(t)>hoje).sort((a,b)=>ini(a).localeCompare(ini(b)));if(futuras.length)return futuras[0];return [...l].sort((a,b)=>ini(b).localeCompare(ini(a)))[0];}
+export function temporadaPadrao(lista){const l=(lista||[]).filter(Boolean);if(!l.length)return null;const hoje=hojeLocalYMD();const ini=t=>String(t.data_inicio||"").slice(0,10),fim=t=>String(t.data_fim||"").slice(0,10);const atual=l.find(t=>t.atual===true||t.atual==="S"||t.eh_atual===true);if(atual)return atual;const contem=l.filter(t=>ini(t)&&ini(t)<=hoje&&(!fim(t)||fim(t)>=hoje)).sort((a,b)=>ini(b).localeCompare(ini(a)));if(contem.length)return contem[0];const futuras=l.filter(t=>ini(t)>hoje).sort((a,b)=>ini(a).localeCompare(ini(b)));if(futuras.length)return futuras[0];return [...l].sort((a,b)=>ini(b).localeCompare(ini(a)))[0];}
 // Hora da parede: componentes literais da string, ignorando sufixo de fuso.
 // O banco pode devolver sem fuso ("2026-12-20T14:00:00"); new Date() nisso
 // interpreta como hora local e formatar em UTC somava +3h (P0-4).
@@ -973,7 +973,7 @@ export function VisaoGeralTurma({ temporada }) {
   );
 }
 
-function VisaoGeral({ temporada }) {
+export function VisaoGeral({ temporada }) { // export p/ teste v1.129
   const { t } = useIdioma();
   // Detecta se o time desta temporada é turma fechada → delega para a visão própria.
   const { data: _tdt } = useQuery(

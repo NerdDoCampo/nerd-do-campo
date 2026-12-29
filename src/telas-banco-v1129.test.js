@@ -10,7 +10,7 @@ import path from "path";
 import { IdiomaProvider } from "./i18n";
 import { CampoInline, Btn, parseNumeroInline } from "./admin/compartilhado";
 import { elementosFocaveis } from "./modalAcessivel";
-import { AvisoSecundario, Gols, Estatisticas, VisaoGeralTurma } from "./App";
+import { AvisoSecundario, Gols, Estatisticas, VisaoGeral, VisaoGeralTurma, temporadaPadrao } from "./App";
 import { esperarAte } from "./espera-teste";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -172,6 +172,24 @@ describe("v1.129 Md6 impressao + Md8 estados", () => {
     desmontar();
   });
 
+  test("temporadaPadrao: atual, contendo hoje, futura, passada", () => {
+    const dia = (off) => new Date(Date.now() + off * 864e5).toISOString().slice(0, 10);
+    expect(temporadaPadrao([])).toBeNull();
+    expect(temporadaPadrao([null])).toBeNull();
+    const marcada = { id_temporada: 9, atual: true, data_inicio: dia(-400), data_fim: dia(-300) };
+    expect(temporadaPadrao([{ id_temporada: 1, data_inicio: dia(-30), data_fim: dia(30) }, marcada]))
+      .toBe(marcada);
+    const recente = { id_temporada: 2, data_inicio: dia(-10), data_fim: dia(30) };
+    expect(temporadaPadrao([{ id_temporada: 1, data_inicio: dia(-30), data_fim: dia(30) }, recente]))
+      .toBe(recente);
+    const proxima = { id_temporada: 3, data_inicio: dia(10), data_fim: dia(100) };
+    expect(temporadaPadrao([{ id_temporada: 4, data_inicio: dia(50), data_fim: dia(100) }, proxima]))
+      .toBe(proxima);
+    const ultima = { id_temporada: 5, data_inicio: dia(-100), data_fim: dia(-10) };
+    expect(temporadaPadrao([{ id_temporada: 6, data_inicio: dia(-300), data_fim: dia(-200) }, ultima]))
+      .toBe(ultima);
+  });
+
   test("Gols/Estatisticas/Turma: erro secundario com retry (Md8)", async () => {
     const fetchOriginal = global.fetch;
     let chamadas = 0;
@@ -184,6 +202,7 @@ describe("v1.129 Md6 impressao + Md8 estados", () => {
         <Gols temporada={{ id_temporada: 1 }} />,
         <Estatisticas time={{ id_time: 1 }} temporada={{ id_temporada: 1 }} />,
         <VisaoGeralTurma temporada={{ id_temporada: 1 }} />,
+        <VisaoGeral temporada={{ id_temporada: 1 }} />,
       ]) {
         const { container, desmontar } = montar(elemento);
         const botao = await esperarAte(
