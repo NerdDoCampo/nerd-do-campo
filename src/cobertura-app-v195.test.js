@@ -558,11 +558,11 @@ describe("home pública (v1.95)", () => {
   test("troca de idioma no seletor traduz a home (EN) e volta (PT)", async () => {
     mockFetch();
     const { container: c, desmontar } = await montar();
-    await clicar(porAria(c, "English"));
+    await clicar(porAria(c, "EN — English"));
     await flush(); await flush();
     expect([...c.querySelectorAll("input")].some(i => /Search team by name/.test(i.placeholder || ""))).toBe(true);
     expect(sessionStorage.getItem("nerd_idioma")).toBe("en");
-    await clicar(porAria(c, "Português"));
+    await clicar(porAria(c, "PT — Português"));
     await flush();
     expect([...c.querySelectorAll("input")].some(i => /Buscar time pelo nome/.test(i.placeholder || ""))).toBe(true);
     desmontar();

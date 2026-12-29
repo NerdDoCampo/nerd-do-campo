@@ -527,7 +527,7 @@ function SeletorTimes({ onSelect }) {
             <div style={{ position:"absolute", inset:-12, borderRadius:"50%",
               background:`radial-gradient(circle, ${C.gold}33 0%, transparent 70%)`,
               filter:"blur(8px)" }}/>
-            <img src="/logo.webp" alt="Nerd do Campo" width="120" height="120" fetchPriority="high"
+            <img src="/logo.webp" alt="Nerd do Campo" width="120" height="120" fetchpriority="high"
               style={{ width:120, height:120, borderRadius:"50%", objectFit:"cover",
                 border:`3px solid ${C.gold}`, position:"relative",
                 boxShadow:`0 8px 32px ${C.gold}44` }}/>

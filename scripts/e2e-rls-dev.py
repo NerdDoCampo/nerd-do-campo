@@ -448,6 +448,10 @@ def rodar(cliente, cfg):
                 "DELETE", f"/rest/v1/jogador?id_time=eq.{id_time}"
                           "&nome=eq.E2E%20SENTINELA%20APAGAR",
                 token=token, prefer="return=representation")
+            cliente.chamar(
+                "DELETE", f"/rest/v1/mensalidade_time?id_time=eq.{id_time}"
+                          "&ano=eq.2099&mes=eq.1",
+                token=token, prefer="return=representation")
             st, dados = cliente.chamar(
                 "POST", "/rest/v1/jogador",
                 {"nome": "E2E SENTINELA APAGAR", "id_time": id_time},
@@ -455,6 +459,7 @@ def rodar(cliente, cfg):
             id_sentinela = dados[0].get("id_jogador") if st in (200, 201) \
                 and isinstance(dados, list) and dados else None
             semeou = id_sentinela is not None
+            status_semente = [f"jogador={st}"]
             if semeou:
                 for tabela, corpo in (
                         ("jogador_dados_privados",
@@ -471,6 +476,7 @@ def rodar(cliente, cfg):
                     st_ins, _ = cliente.chamar(
                         "POST", f"/rest/v1/{tabela}", corpo, token=token,
                         prefer="return=representation")
+                    status_semente.append(f"{tabela}={st_ins}")
                     semeou = semeou and st_ins in (200, 201)
             # existe p/ o dono...
             existe = False
@@ -492,7 +498,8 @@ def rodar(cliente, cfg):
                                            or dados == [])
             registrar("sentinela_privada_existe_e_anon_nao_le",
                       bool(semeou and existe and anon_fora),
-                      f"semeou={semeou} existe={existe} anon_fora={anon_fora}")
+                      f"semeou={semeou} existe={existe} anon_fora={anon_fora} "
+                      + " ".join(status_semente))
             # guarda p/ demo conferir a mesma sentinela depois
             cfg["_id_sentinela"] = id_sentinela
         finally:
@@ -504,6 +511,9 @@ def rodar(cliente, cfg):
             "89504e470d0a1a0a0000000d49484452000000010000000108060000"
             "001f15c4890000000a49444154789c6360000000020001e221bc3300"
             "00000049454e44ae426082")
+        cliente.chamar(
+            "DELETE", "/storage/v1/object/escudos",
+            {"prefixes": [f"{id_time}/e2e-sentinela.png"]}, token=token)
         st_prop, _ = cliente.chamar_bruto(
             "POST", f"/storage/v1/object/escudos/{id_time}/e2e-sentinela.png",
             png, token=token)

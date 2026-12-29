@@ -49,9 +49,14 @@ async function loginAdmin(page, extras = {}) {
   await page.goto("/admin");
   await page.getByLabel(/E-mail/).fill("gestor@time.com");
   await page.getByLabel(/Senha/).fill("senha-certa");
+  const fundo = Promise.all([
+    page.waitForResponse((r) => r.url().includes("rpc/marcar_atividade_time")),
+    page.waitForResponse((r) => r.url().includes("rpc/aniversariantes_time")),
+  ]);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page.getByRole("button", { name: /Jogadores/ }).first())
     .toBeVisible();
+  await fundo;
   return chamadas;
 }
 

@@ -477,10 +477,14 @@ begin
     raise exception 'freio log_erro/avaliacao sem criado_em do servidor (v1.125 M1/B5)';
   end if;
   if pg_get_functiondef('public.log_redigir(jsonb,text)'::regprocedure)
-       not ilike '%allowlist%'
+       not ilike '%jsonb_object_agg%'
      or pg_get_functiondef('public.log_redigir(jsonb,text)'::regprocedure)
-       ilike '%token_hash%' then
-    raise exception 'log_redigir sem allowlist ou expondo token_hash (v1.132 B8)';
+       not ilike '%k = any (case p_tabela%'
+     or pg_get_functiondef('public.log_redigir(jsonb,text)'::regprocedure)
+       ilike '%token_hash%'
+     or pg_get_functiondef('public.log_redigir(jsonb,text)'::regprocedure)
+       ilike '%aceita_contato%' then
+    raise exception 'log_redigir sem allowlist ou expondo segredo (v1.132 B8)';
   end if;
   if not exists (select 1 from pg_indexes where schemaname='public'
                   and indexname='link_craque_tipo_id_ref_key'

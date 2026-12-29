@@ -71,7 +71,7 @@ test("assinatura intacta sem opacity que derrubava contraste (axe)", () => {
 
 test("B12 logo do hero com dimensao e prioridade; B15 alvos 24px", () => {
   const app = ler("src/App.jsx");
-  expect(app).toContain('width="120" height="120" fetchPriority="high"');
+  expect(app).toContain('width="120" height="120" fetchpriority="high"');
   expect(ler("src/admin/mensalidades.jsx")).toContain("minHeight:24");
   expect(ler("src/admin/cadastros.jsx")).toContain("minHeight:24");
 });
