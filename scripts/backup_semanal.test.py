@@ -30,7 +30,7 @@ class LerPacoteTest(unittest.TestCase):
             f.write(b"cifrado-fake")
         self._verificar = bs.verificar_assinatura
         self._descriptografar = bs.descriptografar
-        bs.verificar_assinatura = lambda dados, sig: True
+        bs.verificar_assinatura = lambda dados, sig, formato=None: True
         bs.descriptografar = lambda dados: pacote_gzip()
         self.addCleanup(setattr, bs, "verificar_assinatura", self._verificar)
         self.addCleanup(setattr, bs, "descriptografar", self._descriptografar)
@@ -59,7 +59,7 @@ class LerPacoteTest(unittest.TestCase):
 
     def test_assinatura_ruim_recusa(self):
         self.manifesto()
-        bs.verificar_assinatura = lambda dados, sig: False
+        bs.verificar_assinatura = lambda dados, sig, formato=None: False
         with self.assertRaises(SystemExit):
             bs.ler_pacote(self.caminho)
 
@@ -121,6 +121,81 @@ class ExternoTest(unittest.TestCase):
             {"tabelas": 40, "linhas": 19100}, ant))
         self.assertEqual(bs.conferir_sanidade(
             {"tabelas": 1, "linhas": 1}, None), [])
+
+    def test_sanidade_por_tabela_e_semanal(self):
+        # v1.128 (M2): tabela critica zerada some no total se log cresce
+        ant = {"tabelas": 47, "linhas": 19000, "manifesto_tabelas": {
+            "config_sistema": {"linhas": 40}, "jogador": {"linhas": 500},
+            "log_erro": {"linhas": 100}}}
+        novo = {"tabelas": 47, "linhas": 19100, "manifesto_tabelas": {
+            "config_sistema": {"linhas": 0}, "jogador": {"linhas": 500},
+            "log_erro": {"linhas": 300}}}
+        alarmes = bs.conferir_sanidade(novo, ant)
+        self.assertTrue(any("config_sistema" in a for a in alarmes), alarmes)
+        # queda gradual: -19% vs anterior passa, vs semanal alarma
+        gradual = {"tabelas": 47, "linhas": 15390}
+        self.assertEqual(bs.conferir_sanidade(
+            gradual, {"tabelas": 47, "linhas": 19000}), [])
+        self.assertTrue(bs.conferir_sanidade(
+            gradual, {"tabelas": 47, "linhas": 19000},
+            {"tabelas": 47, "linhas": 30000}))
+        # crescimento explosivo alarma
+        self.assertTrue(bs.conferir_sanidade(
+            {"tabelas": 47, "linhas": 50000},
+            {"tabelas": 47, "linhas": 19000}))
+        # tabela que sumiu do manifesto alarma
+        sumiu = {"tabelas": 47, "linhas": 19100, "manifesto_tabelas": {
+            "jogador": {"linhas": 500}}}
+        self.assertTrue(bs.conferir_sanidade(sumiu, ant))
+
+    def test_assinatura_legada_so_formato_antigo(self):
+        # v1.128 (M1): formato >=3 nao aceita a chave de criptografia
+        import subprocess as sp
+        with tempfile.TemporaryDirectory() as tmp:
+            def chave(nome):
+                priv = os.path.join(tmp, nome + ".pem")
+                sp.run(["openssl", "genrsa", "-out", priv, "2048"],
+                       check=True, capture_output=True)
+                return priv
+            priv_cripto = chave("cripto")
+            priv_assinatura = chave("assinatura")
+            cert = os.path.join(tmp, "cert.pem")
+            sp.run(["openssl", "req", "-new", "-x509", "-key", priv_cripto,
+                    "-out", cert, "-days", "1", "-subj", "/CN=teste"],
+                   check=True, capture_output=True)
+            pub_assinatura = os.path.join(tmp, "assinatura-pub.pem")
+            sp.run(["openssl", "rsa", "-in", priv_assinatura, "-pubout",
+                    "-out", pub_assinatura], check=True, capture_output=True)
+            dados = b"manifesto"
+            sig_legada = bs.openssl(
+                ["dgst", "-sha256", "-sign", priv_cripto], dados)
+            sig_nova = bs.openssl(
+                ["dgst", "-sha256", "-sign", priv_assinatura], dados)
+            orig = (bs.CHAVE_ASSINATURA_PUBLICA, bs.CERT_PUBLICO)
+            bs.CHAVE_ASSINATURA_PUBLICA, bs.CERT_PUBLICO = \
+                pub_assinatura, cert
+            try:
+                self.assertTrue(bs.verificar_assinatura(dados, sig_nova, 3))
+                self.assertFalse(bs.verificar_assinatura(dados, sig_legada, 3))
+                self.assertTrue(bs.verificar_assinatura(dados, sig_legada, 2))
+                self.assertTrue(bs.verificar_assinatura(dados, sig_legada, None))
+            finally:
+                bs.CHAVE_ASSINATURA_PUBLICA, bs.CERT_PUBLICO = orig
+
+    def test_conferir_carimbo(self):
+        # v1.128 (M3)
+        self.assertEqual(bs.conferir_carimbo(
+            {"versao_banco": "1.128.0"}, "1.128.0"), [])
+        self.assertTrue(bs.conferir_carimbo(
+            {"versao_banco": "1.129.0"}, "1.128.0"))
+        self.assertTrue(bs.conferir_carimbo(
+            {"versao_banco": "1.127.0"}, "1.128.0"))
+        self.assertEqual(bs.conferir_carimbo(
+            {"versao_banco": "1.127.0"}, "1.128.0",
+            aceitar_antiga=True), [])
+        self.assertTrue(bs.conferir_carimbo({}, "1.128.0"))
+        self.assertEqual(bs.conferir_carimbo(
+            {}, "1.128.0", aceitar_antiga=True), [])
 
     def _ensaio_externo_falso(self, conteudo, com_manifesto=True):
         """ensaio_externo com gmail/ensaio falsos; devolve capturas."""

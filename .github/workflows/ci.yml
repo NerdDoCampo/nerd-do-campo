@@ -33,6 +33,11 @@ jobs:
         # v1.113 (B2+B3): substitui os greps substring de manuais/sw.js;
         # fallback hardcoded esquecido ou title velho quebra aqui.
         run: node scripts/validar-versao.mjs
+      - name: Varredura de segredo em arquivo rastreado
+        # v1.128 (auditoria v1.127 cruzamento M7): nenhum workflow
+        # rodava secret scanning. Padrao de credencial conhecida
+        # reprova sem imprimir o valor; JWT anon publico passa.
+        run: node scripts/varrer-segredos.mjs
       - name: Raiz sem SQL solto (SQL versionado so em docs/banco)
         # v1.116 (auditoria v1.115 cruzamento M1): cherry-pick ja perdeu
         # a remocao de avaliacoes.sql/sorteio_times.sql da raiz de
@@ -41,15 +46,15 @@ jobs:
       - name: Contrato tela x banco (colunas/embeds/args vs schema ordenado)
         run: node scripts/validar-contrato.mjs
       - name: Testes dos scripts de processo (contrato, cadeia, vigia, trava, manuais, pins, versao)
-        run: node --test scripts/validar-contrato.test.mjs scripts/cadeia-banco.test.mjs scripts/conferir-deploy.test.mjs scripts/trava-deploy.test.mjs scripts/validar-manuais.test.mjs scripts/validar-pins.test.mjs scripts/validar-versao.test.mjs scripts/validar-bundle.test.mjs scripts/importar-cidades-ibge.test.mjs scripts/podar-i18n.test.mjs scripts/validar-raiz.test.mjs scripts/sw.test.mjs scripts/e2e-navegador.test.mjs scripts/mudanca-banco.test.mjs scripts/validar-cobertura.test.mjs
+        run: node --test scripts/validar-contrato.test.mjs scripts/cadeia-banco.test.mjs scripts/conferir-deploy.test.mjs scripts/trava-deploy.test.mjs scripts/validar-manuais.test.mjs scripts/validar-pins.test.mjs scripts/validar-versao.test.mjs scripts/validar-bundle.test.mjs scripts/importar-cidades-ibge.test.mjs scripts/podar-i18n.test.mjs scripts/validar-raiz.test.mjs scripts/sw.test.mjs scripts/e2e-navegador.test.mjs scripts/mudanca-banco.test.mjs scripts/validar-cobertura.test.mjs scripts/varrer-segredos.test.mjs
       - name: Testes da conferencia banco vivo por conteudo (legado nao alarma, mudanca alarma)
         run: python3 scripts/conferir-banco-vivo.test.py
       - name: Testes de logica do E2E RLS (sem rede; E2E real no job e2e-rls-dev + semanal)
         run: python3 scripts/e2e-rls-dev.test.py
-      - name: Testes dos helpers de push (recusas; helpers fora do repo pulam no CI)
+      - name: Testes dos helpers de push (recusas; helpers no repo desde v1.128)
         # v1.125 (A1): branch errada/arvore suja/base incoerente recusam
-        # antes da API. Helper vive fora do checkout: aqui pula com aviso,
-        # a prova roda na maquina do dono (mesmo comando).
+        # antes da API. v1.128 (M9): helpers versionados no repo, o
+        # teste roda aqui tambem (ancestralidade e no push real).
         run: python3 scripts/push-helpers.test.py
       - name: Testes do contrato de resposta (fixture do ensaio + mocks E2E + inventario RPC)
         run: |

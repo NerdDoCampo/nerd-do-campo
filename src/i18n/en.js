@@ -555,6 +555,7 @@ export default {
     "comum.fechar_aviso": "Close notice",
     "comum.mais_acoes": "More actions",
     "comum.selecionar_idioma": "Select language",
+    "comum.idioma_falhou": "The chosen language could not be loaded. Showing Portuguese for now.",
     "comum.data_dia_mes_ano": "day, month and year",
     "comum.mostrar_seletor_datas": "Show date picker",
     "comum.mostrar_seletor_horas": "Show time picker",

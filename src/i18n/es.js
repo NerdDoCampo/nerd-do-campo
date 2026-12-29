@@ -555,6 +555,7 @@ export default {
     "comum.fechar_aviso": "Cerrar aviso",
     "comum.mais_acoes": "Más acciones",
     "comum.selecionar_idioma": "Seleccionar idioma",
+    "comum.idioma_falhou": "No se pudo cargar el idioma elegido. Mostrando en portugués por ahora.",
     "comum.data_dia_mes_ano": "día, mes y año",
     "comum.mostrar_seletor_datas": "Mostrar selector de fechas",
     "comum.mostrar_seletor_horas": "Mostrar selector de horas",

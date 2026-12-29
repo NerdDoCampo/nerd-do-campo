@@ -562,6 +562,7 @@ export default {
     "comum.fechar_aviso": "Fechar aviso",
     "comum.mais_acoes": "Mais ações",
     "comum.selecionar_idioma": "Selecionar idioma",
+    "comum.idioma_falhou": "Não foi possível carregar o idioma escolhido. Mostrando em português por enquanto.",
     "comum.data_dia_mes_ano": "dia, mês e ano",
     "comum.mostrar_seletor_datas": "Mostrar seletor de datas",
     "comum.mostrar_seletor_horas": "Mostrar seletor de horas",

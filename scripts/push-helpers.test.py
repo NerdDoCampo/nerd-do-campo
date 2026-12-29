@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
 """Testes dos helpers de push (v1.125, auditoria v1.124 cruzamento A1).
 
-Os helpers moram FORA do repo (~/workspace/custom-connectors/
-custom.github/bin/push_dev.py e push_main.py, com credencial do
-conector) e empurram a arvore local para dev/main. Antes nao tinham
+Os helpers moram NO repo desde a v1.128 (scripts/push_dev.py e
+push_main.py; a copia em ~/workspace/custom-connectors/
+custom.github/bin/ so delega p/ ca) e empurram a arvore local para
+dev/main. Antes nao tinham
 teste nenhum e empurravam qualquer arvore: branch errada, edicao
 pela metade e arquivo novo nao rastreado subiam em silencio.
 
 Aqui so RECUSAS e --dry-run sao exercitados, contra um repo git de
 mentira (NDC_REPO_ROOT): nenhum teste empurra nada nem chama a API
-(as travas rodam antes de importar a credencial). No CI os helpers
-nao existem (fora do checkout): o teste pula com aviso explicito --
-a prova real roda na maquina do dono, onde os helpers vivem.
+(as travas rodam antes de importar a credencial). Desde a v1.128 o
+teste roda tambem no CI (helpers no checkout). A ancestralidade da
+arvore remota (M9) e conferida no push real, antes de qualquer
+blob; aqui a trava de codigo e conferida por leitura da fonte.
 """
 import json, os, subprocess, sys, tempfile, unittest
 
 HELPERS = os.environ.get(
     "PUSH_HELPERS_DIR",
-    os.path.expanduser("~/workspace/custom-connectors/custom.github/bin"))
+    os.path.join(os.path.dirname(os.path.abspath(__file__))))
 
 
 def git(repo, *args):
@@ -53,10 +55,6 @@ def rodar_helper(alvo, repo, *args):
     return r.returncode, r.stdout + r.stderr
 
 
-@unittest.skipUnless(
-    os.path.exists(os.path.join(HELPERS, "push_dev.py")),
-    "helpers fora do repo nao existem neste ambiente (CI): "
-    "prova roda na maquina do dono")
 class PushHelpersTest(unittest.TestCase):
     def test_help_e_argumento_desconhecido_nao_empurram(self):
         repo = repo_de_mentira()
@@ -116,6 +114,16 @@ class PushHelpersTest(unittest.TestCase):
         codigo, saida = rodar_helper("dev", repo)
         self.assertEqual(codigo, 2, saida)
         self.assertIn("versao_banco=1.125.0", saida)
+
+    def test_ancestralidade_e_deleted_na_fonte(self):
+        # v1.128 (M9): trava roda no push real (precisa da API);
+        # aqui garante que ela existe nos dois helpers, antes do blob.
+        for alvo in ("dev", "main"):
+            fonte = open(os.path.join(HELPERS, f"push_{alvo}.py")).read()
+            self.assertIn("arvores_conhecidas", fonte)
+            self.assertIn("--aceitar-divergencia-remota", fonte)
+            self.assertLess(fonte.index("arvores_conhecidas"),
+                            fonte.index('"/git/blobs"'))
 
     def test_dry_run_limpo_passa_sem_empurrar(self):
         for alvo in ("dev", "main"):

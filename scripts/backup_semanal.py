@@ -61,13 +61,23 @@ Como funciona:
 - Carimbo DDL (v1.127, M3): pacote e manifesto externo gravam
   versao_banco lido na exportacao + versao_formato; restaurar sabe
   ate qual delta a cadeia deve ir.
-- Assinatura (v1.127, M1 parcial): chave de ASSINATURA separada da
-  de criptografia (assinatura-privada.pem/publica.pem, geradas se
-  faltarem, sem tocar na chave do dono); manifesto novo assina com
-  ela, ensaio aceita tambem a assinatura legada (certificado) dos
-  backups antigos. Residual declarado: as duas privadas seguem na
-  mesma maquina p/ o ensaio diario automatico; a copia externa da
-  chave de criptografia ja esta com o dono.
+- Assinatura (v1.127, M1 parcial; v1.128 fecha a verificacao):
+  chave de ASSINATURA separada da de criptografia
+  (assinatura-privada.pem/publica.pem, geradas se faltarem, sem
+  tocar na chave do dono); manifesto novo (versao_formato >= 3)
+  assina E verifica SO com ela -- assinatura legada (certificado de
+  criptografia) vale apenas p/ formato antigo, entao vazar a chave
+  que descriptografa nao forja manifesto novo. Residual declarado:
+  as duas privadas seguem na mesma maquina p/ o ensaio diario
+  automatico; a copia externa da chave de criptografia ja esta com
+  o dono.
+- Sanidade (v1.128, M2): alem do total -20%, compara POR TABELA
+  (critica -20%, qualquer tabela zerada ou -50% com volume) contra o
+  anterior E contra a referencia de ~7 dias (queda gradual de
+  19%/dia nao passa), e crescimento explosivo do total alarma.
+- Carimbo (v1.128, M3): versao_banco ausente REPROVA o backup (nao
+  grava pacote sem carimbo); a restauracao completa confere o
+  carimbo do pacote contra o da cadeia aplicada.
 - Ensaio: descriptografa, verifica manifesto/assinatura/hash, confere
   FK orfa dentro do pacote (falha se FK validada tiver orfao), restaura
   num schema isolado e unico do dev (ensaio_backup_<pid>), confere
@@ -204,13 +214,17 @@ def assinar(dados):
                     CHAVE_ASSINATURA_PRIVADA], dados)
 
 
-def verificar_assinatura(dados, assinatura):
-    # v1.127: tenta a chave de assinatura; backup antigo (assinado
-    # com a chave de criptografia) verifica pelo certificado legado.
+def verificar_assinatura(dados, assinatura, versao_formato=None):
+    # v1.128 (M1): formato >= 3 verifica SO com a chave de
+    # assinatura. O legado (certificado de criptografia) vale apenas
+    # p/ manifesto antigo (sem versao_formato ou < 3): quem vaza so a
+    # chave que descriptografa nao forja manifesto novo.
     if os.path.exists(CHAVE_ASSINATURA_PUBLICA):
         pub = open(CHAVE_ASSINATURA_PUBLICA, "rb").read()
         if _verificar_com_pub(dados, assinatura, pub):
             return True
+    if versao_formato is not None and versao_formato >= 3:
+        return False
     pub = openssl(["x509", "-in", CERT_PUBLICO, "-pubkey", "-noout"], b"")
     return _verificar_com_pub(dados, assinatura, pub)
 
@@ -289,6 +303,11 @@ def backup():
     versao_banco = next(
         (r.get("valor") for r in dados.get("config_sistema", [])
          if r.get("chave") == "versao_banco"), None)
+    # v1.128 (M3): pacote sem carimbo nao prova ate qual delta a
+    # cadeia deve ir -- reprova em vez de gravar versao_banco=None.
+    if not versao_banco:
+        raise SystemExit("BACKUP FALHOU config_sistema sem versao_banco "
+                         "(carimbo ausente; nada foi gravado)")
     manifesto = {t: {"linhas": len(rows), "sha256": hash_rows(rows)}
                  for t, rows in dados.items()}
     pacote = {
@@ -343,34 +362,116 @@ def backup():
     return caminho
 
 
-def conferir_sanidade(novo, anterior):
-    """M2: queda brusca vs manifesto anterior = suspeito.
-    novo/anterior: {tabelas, linhas}. Devolve lista de alarmes."""
+# v1.128 (M2): tabelas cuja queda parcial some no total (config,
+# vinculo, cadastro) -- piso por tabela, nao so total -20%.
+TABELAS_CRITICAS = ("config_sistema", "time", "temporada", "jogador",
+                    "usuario_time", "mensalidade_vigencia",
+                    "jogador_mensalidade_vigencia")
+CRESCIMENTO_ALARME = 1.0  # total dobrando de um dia p/ outro alarma
+
+
+def _alarmes_contra(novo, referencia, rotulo):
     alarmes = []
-    if not anterior:
+    if not referencia:
         return alarmes
-    if novo["tabelas"] < anterior["tabelas"]:
+    if novo["tabelas"] < referencia["tabelas"]:
         alarmes.append(
-            f"tabelas {anterior['tabelas']}->{novo['tabelas']}")
-    antes, agora = anterior["linhas"], novo["linhas"]
+            f"tabelas {referencia['tabelas']}->{novo['tabelas']} ({rotulo})")
+    antes, agora = referencia["linhas"], novo["linhas"]
     if antes > 0 and agora < antes * (1 - QUEDA_LINHAS_ALARME):
         alarmes.append(f"linhas {antes}->{agora} "
-                       f"(-{100 * (1 - agora / antes):.0f}%)")
+                       f"(-{100 * (1 - agora / antes):.0f}%, {rotulo})")
+    if antes > 0 and agora > antes * (1 + CRESCIMENTO_ALARME):
+        alarmes.append(f"linhas {antes}->{agora} "
+                       f"(+{100 * (agora / antes - 1):.0f}%, crescimento "
+                       f"explosivo, {rotulo})")
+    # Por tabela (manifesto_tabelas): critica -20%, qualquer tabela
+    # zerada ou -50% com volume alarma mesmo com total estavel
+    # (log_erro crescendo escondia a tabela apagada).
+    man_novo = novo.get("manifesto_tabelas") or {}
+    man_ref = referencia.get("manifesto_tabelas") or {}
+    for tabela, ref in man_ref.items():
+        ref_linhas = ref.get("linhas", 0)
+        if ref_linhas <= 0:
+            continue
+        if tabela not in man_novo:
+            alarmes.append(f"tabela {tabela} sumiu ({rotulo})")
+            continue
+        agora_t = man_novo[tabela].get("linhas", 0)
+        if agora_t == 0:
+            alarmes.append(f"tabela {tabela} zerou "
+                           f"({ref_linhas}->0, {rotulo})")
+        elif tabela in TABELAS_CRITICAS and \
+                agora_t < ref_linhas * (1 - QUEDA_LINHAS_ALARME):
+            alarmes.append(f"tabela critica {tabela} "
+                           f"{ref_linhas}->{agora_t} ({rotulo})")
+        elif ref_linhas >= 10 and agora_t < ref_linhas * 0.5:
+            alarmes.append(f"tabela {tabela} {ref_linhas}->{agora_t} "
+                           f"(-{100 * (1 - agora_t / ref_linhas):.0f}%, {rotulo})")
     return alarmes
 
 
-def manifesto_anterior(excluir=None):
-    """Manifesto externo do backup anterior ao recem-gerado."""
+def conferir_sanidade(novo, anterior, referencia_semanal=None):
+    """M2: queda brusca/gradual ou crescimento explosivo = suspeito.
+    novo/anterior/referencia: manifesto externo {tabelas, linhas,
+    manifesto_tabelas}. Compara contra o anterior E contra a
+    referencia de ~7 dias (a quarentena nao dura so um dia: queda de
+    19%/dia passa no anterior e alarma na semanal)."""
+    alarmes = _alarmes_contra(novo, anterior, "anterior")
+    alarmes += _alarmes_contra(novo, referencia_semanal, "semanal")
+    return alarmes
+
+
+def manifestos_anteriores(excluir=None):
+    """Manifestos externos existentes, do mais novo p/ o mais velho."""
+    saida = []
     for nome in reversed(arquivos_backup()):
         if nome == excluir:
             continue
         caminho = os.path.join(DIR, nome + ".manifest.json")
         if os.path.exists(caminho):
             try:
-                return json.load(open(caminho, encoding="utf-8"))
+                saida.append(json.load(open(caminho, encoding="utf-8")))
             except Exception:
-                return None
-    return None
+                continue
+    return saida
+
+
+def manifesto_anterior(excluir=None):
+    """Manifesto externo do backup anterior ao recem-gerado."""
+    anteriores = manifestos_anteriores(excluir)
+    return anteriores[0] if anteriores else None
+
+
+def conferir_carimbo(pacote, versao_cadeia, aceitar_antiga=False):
+    """M3 (v1.128): carimbo do pacote x carimbo da cadeia aplicada.
+    Devolve lista de problemas (vazia = ok). Pacote mais NOVO que a
+    cadeia recusa sempre (estrutura nao alcanca o dado); pacote
+    antigo/sem carimbo so passa com aceitar_antiga explicito (a
+    restauracao apaga seed de tabela criada depois dele)."""
+    def tupla(v):
+        try:
+            return tuple(int(x) for x in str(v).split("."))
+        except Exception:
+            return None
+    versao_pacote = pacote.get("versao_banco")
+    if not versao_pacote:
+        return [] if aceitar_antiga else [
+            "pacote sem versao_banco (formato antigo): restauracao "
+            "exige --aceitar-versao-antiga explicito"]
+    if tupla(versao_pacote) is None or tupla(versao_cadeia) is None:
+        return [f"versao ilegivel pacote={versao_pacote!r} "
+                f"cadeia={versao_cadeia!r}"]
+    if tupla(versao_pacote) > tupla(versao_cadeia):
+        return [f"pacote v{versao_pacote} mais novo que a cadeia "
+                f"aplicada v{versao_cadeia}: aplique os deltas ate o "
+                "carimbo do pacote antes de restaurar"]
+    if tupla(versao_pacote) < tupla(versao_cadeia) and not aceitar_antiga:
+        return [f"pacote v{versao_pacote} mais antigo que a cadeia "
+                f"v{versao_cadeia}: tabela criada depois dele perde o "
+                "seed no truncate; use --aceitar-versao-antiga se for "
+                "a geracao certa"]
+    return []
 
 
 def arquivos_backup():
@@ -426,9 +527,10 @@ def ler_pacote(caminho, permitir_claro=False):
             raise SystemExit("ENSAIO FALHOU sem manifesto/assinatura ao lado "
                              "do arquivo (fail-closed)")
         man_bytes = open(man_path, "rb").read()
-        if not verificar_assinatura(man_bytes, open(sig_path, "rb").read()):
-            raise SystemExit("ENSAIO FALHOU assinatura do manifesto nao confere")
         externo = json.loads(man_bytes)
+        if not verificar_assinatura(man_bytes, open(sig_path, "rb").read(),
+                                    externo.get("versao_formato")):
+            raise SystemExit("ENSAIO FALHOU assinatura do manifesto nao confere")
         if externo.get("arquivo") != os.path.basename(caminho):
             raise SystemExit("ENSAIO FALHOU manifesto e de outro arquivo: "
                              f"{externo.get('arquivo')}")
@@ -592,7 +694,12 @@ def enviar_externo(caminho=None):
     for sufixo in (".manifest.json", ".manifest.sig"):
         if not os.path.exists(caminho + sufixo):
             raise SystemExit(f"copia externa recusada: falta {nome}{sufixo}")
-    manifesto = json.load(open(caminho + ".manifest.json", encoding="utf-8"))
+    man_bytes = open(caminho + ".manifest.json", "rb").read()
+    manifesto = json.loads(man_bytes)
+    if not verificar_assinatura(man_bytes,
+                                open(caminho + ".manifest.sig", "rb").read(),
+                                manifesto.get("versao_formato")):
+        raise SystemExit("copia externa recusada: assinatura do manifesto nao confere")
     sha = hashlib.sha256(open(caminho, "rb").read()).hexdigest()
     if manifesto.get("sha256_arquivo") != sha or manifesto.get("arquivo") != nome:
         raise SystemExit("copia externa recusada: manifesto nao bate com o arquivo")
@@ -766,8 +873,11 @@ if __name__ == "__main__":
         ensaio_externo(envio["nome"], envio["sha256"])
         # v1.127 (M2): sanidade vs manifesto anterior bloqueia a poda.
         man = json.load(open(caminho + ".manifest.json", encoding="utf-8"))
-        alarmes = conferir_sanidade(man, manifesto_anterior(
-            excluir=os.path.basename(caminho)))
+        anteriores = manifestos_anteriores(
+            excluir=os.path.basename(caminho))
+        alarmes = conferir_sanidade(
+            man, anteriores[0] if anteriores else None,
+            anteriores[6] if len(anteriores) > 6 else None)
         if alarmes:
             raise SystemExit(
                 "SANIDADE: queda brusca vs backup anterior ("

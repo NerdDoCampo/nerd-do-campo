@@ -216,7 +216,10 @@ function BlocoDepoimentos() {
   );
   if (!lista || lista.length < 3) return null;
 
-  const media = (lista.reduce((s, a) => s + a.nota, 0) / lista.length).toFixed(1);
+  // v1.128 (Md2): numero p/ estrela/aria, texto localizado p/ exibir
+  // (toFixed mostrava "4.5" em pt/es).
+  const mediaNum = lista.reduce((s, a) => s + a.nota, 0) / lista.length;
+  const media = new Intl.NumberFormat(localeNerd(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(mediaNum);
   const mostrar = verTodas ? lista.slice(0, 30) : lista.slice(0, 3);
   const estrelas = (n) => "★".repeat(n) + "☆".repeat(5 - n);
   const tempoRel = (iso) => {
@@ -233,7 +236,7 @@ function BlocoDepoimentos() {
       <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:16, marginBottom:20 }}>
         <div style={{ fontSize:52, fontWeight:900, color:C.gold, lineHeight:1 }}>{media}</div>
         <div>
-          <div role="img" aria-label={t("avaliar.nota_aria", { n: Math.round(media) })} style={{ fontSize:24, color:C.gold, letterSpacing:2 }}>{estrelas(Math.round(media))}</div>
+          <div role="img" aria-label={t("avaliar.nota_aria", { n: Math.round(mediaNum) })} style={{ fontSize:24, color:C.gold, letterSpacing:2 }}>{estrelas(Math.min(5, Math.max(0, Math.round(mediaNum))))}</div>
           <div style={{ fontSize:14, color:C.dim, marginTop:3 }}>{lista.length} {t("aval.count_gestores")}</div>
         </div>
       </div>

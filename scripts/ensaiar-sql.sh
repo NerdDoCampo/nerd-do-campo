@@ -383,8 +383,28 @@ begin
            where split_part(a::text,'=',1)=''));
   if n <> 0 then raise exception 'funcoes com EXECUTE via PUBLIC: % (v1.122 M1)', n; end if;
   if (select valor from public.config_sistema where chave='versao_banco')
-       is distinct from '1.127.0' then
-    raise exception 'versao_banco ausente/divergente (v1.127 carimbo)';
+       is distinct from '1.128.0' then
+    raise exception 'versao_banco ausente/divergente (v1.128 carimbo)';
+  end if;
+  -- v1.128 baixos de banco: guarda anon de turma com interno=false,
+  -- RPC de token VOLATILE (fora de GET), indices de voto_craque e
+  -- tetos ck_v1128 validados no ensaio.
+  select count(*) into n from pg_views where schemaname='public'
+    and viewname in ('vw_turma_aproveitamento','vw_turma_goleadas',
+                     'vw_turma_jogador','vw_turma_lavagens')
+    and definition ilike '%interno = false%';
+  if n <> 4 then raise exception 'views turma sem interno=false: %/4 (v1.128 B5)', n; end if;
+  select count(*) into n from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace
+   where ns.nspname='public' and p.proname in ('confirmacao_dados','craque_apurar')
+     and p.provolatile = 'v';
+  if n <> 2 then raise exception 'RPC de token nao VOLATILE: %/2 (v1.128 B2)', n; end if;
+  select count(*) into n from pg_indexes where schemaname='public'
+    and indexname in ('idx_voto_craque_votante','idx_voto_craque_votado');
+  if n <> 2 then raise exception 'indices voto_craque: %/2 (v1.128 B4)', n; end if;
+  select count(*) into n from pg_constraint
+   where connamespace='public'::regnamespace
+     and conname like 'ck_v1128%' and convalidated;
+  if n <> 6 then raise exception 'tetos ck_v1128 validados: %/6 (v1.128 B8)', n;
   end if;
   if not exists (select 1 from pg_policies where schemaname='public'
                   and tablename='config_sistema'

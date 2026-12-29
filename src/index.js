@@ -142,7 +142,7 @@ root.render(
   <React.StrictMode>
     <ErroFatal>
       <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#A8C3B2', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontSize: 15, letterSpacing: '0.06em' }}><img src="/logo.webp" alt="" width="72" height="72" style={{ borderRadius: '50%', animation: 'pulse 1.2s ease-in-out infinite' }} />{_textoFatal().carregando}</div>}>
-        <SkipLink /><IdiomaProvider><AvisoOffline /></IdiomaProvider>{is404 ? <Pagina404 /> : _entrada.tela === 'craque' ? <Craque /> : _entrada.tela === 'confirmar' ? <Confirmar /> : _entrada.tela === 'recuperar' ? <RecuperarSenha /> : _entrada.tela === 'super' ? <SuperApp /> : _entrada.tela === 'admin' ? <AdminApp /> : _entrada.tela === 'conheca' ? <Conheca /> : <App />}
+        <SkipLink /><IdiomaProvider semAvisoFalha><AvisoOffline /></IdiomaProvider>{is404 ? <Pagina404 /> : _entrada.tela === 'craque' ? <Craque /> : _entrada.tela === 'confirmar' ? <Confirmar /> : _entrada.tela === 'recuperar' ? <RecuperarSenha /> : _entrada.tela === 'super' ? <SuperApp /> : _entrada.tela === 'admin' ? <AdminApp /> : _entrada.tela === 'conheca' ? <Conheca /> : <App />}
       </React.Suspense>
     </ErroFatal>
   </React.StrictMode>
