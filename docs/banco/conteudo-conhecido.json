@@ -157,9 +157,9 @@
     "repo": "c7c735ec00476a291c0c044333828093ea3ba8095c86293294fe72e62c3310a4"
    },
    "manual-super": {
-    "dev": "7fea350be3946ff3ace6a851d9c1f05b5d9fe387be3e80f806c8dae903773af3",
-    "producao": "7fea350be3946ff3ace6a851d9c1f05b5d9fe387be3e80f806c8dae903773af3",
-    "repo": "fd0aa377e43b15bada6a6dc044053f7a119c26019841143ead84929769e8827b"
+    "dev": "393be37982c3ef5d97e47e43e2720e6ed90336df03ef389bb8714ac9373edd55",
+    "producao": "393be37982c3ef5d97e47e43e2720e6ed90336df03ef389bb8714ac9373edd55",
+    "repo": "7bdcb2e193d43a604edb504390d753060d994f520fe19e0b7df37eb20d1452fc"
    },
    "notificar-solicitacao": {
     "dev": "5b08050cd225abec77b20c2723ff3c991e5691690cf2ca528d49ebf452540715",
@@ -254,8 +254,8 @@
     "producao": "c0f26e87de03875b57e89d597649434ae11e8ec6e00860ee1e1ed90cc2087ac6"
    },
    "confirmacao_dados(p_token text)": {
-    "dev": "d0d36052231826e7b5384cddffdeeee173f53f3a4e3cd63b717afabed1d9a3d8",
-    "producao": "d0d36052231826e7b5384cddffdeeee173f53f3a4e3cd63b717afabed1d9a3d8"
+    "dev": "098dfdc1154785614ba1d1c05e2250133f7d61fd57ea925f36bfff9fc52a57dc",
+    "producao": "098dfdc1154785614ba1d1c05e2250133f7d61fd57ea925f36bfff9fc52a57dc"
    },
    "confirmacao_responder(p_token text, p_id_jogador integer, p_nome_convidado text, p_status text, p_observacao text)": {
     "dev": "9d39554954b4a855e8b66030804fa46e36e74e65a56e6b61504e7fdac147d6c0",
@@ -278,8 +278,8 @@
     "producao": "75e18e5779c9ec05dd3fec36b949f0025a33a2286c41e32142ce32a11bf21f7c"
    },
    "craque_apurar(p_token text)": {
-    "dev": "687138b6dd81c0f09e2ffb0b9eef5e8348414ac0bf570e65bc051409dd98a379",
-    "producao": "687138b6dd81c0f09e2ffb0b9eef5e8348414ac0bf570e65bc051409dd98a379"
+    "dev": "e886685ced02a8f20ccb60a997deef7e82a26173e43e3ba88b9354b4f5293638",
+    "producao": "e886685ced02a8f20ccb60a997deef7e82a26173e43e3ba88b9354b4f5293638"
    },
    "craque_apurar_ref(p_tipo text, p_id_ref integer)": {
     "dev": "27562e6f945dfad30dc6ee820dc4b0fbfa66f4a060478e3cdb5604be6c0eed04",
@@ -2877,12 +2877,12 @@
     "producao": "fa79ae3f1c199113aa8189383c2fbf1ff58cbd30fbd15390125f2e23094bae84"
    },
    "encontro_jogo": {
-    "dev": "162cc45220de9c506afdb6206f0dd588bebbd1130fc3ad60258cc7d95b3c68c3",
-    "producao": "162cc45220de9c506afdb6206f0dd588bebbd1130fc3ad60258cc7d95b3c68c3"
+    "dev": "7ce0a29988ed99b5a39b72a33b84960774f6e795c488c1450a2e0607ffcacc1d",
+    "producao": "7ce0a29988ed99b5a39b72a33b84960774f6e795c488c1450a2e0607ffcacc1d"
    },
    "encontro_participacao": {
-    "dev": "6158973ac86a46963befe3cffe492f3b5f87eceb6822a1bf4db93a4dba2d0749",
-    "producao": "6158973ac86a46963befe3cffe492f3b5f87eceb6822a1bf4db93a4dba2d0749"
+    "dev": "d0b829c02a9b7f6c9166d0dcc24c55e00e9b1d2ba1780451722ae395b34ab140",
+    "producao": "d0b829c02a9b7f6c9166d0dcc24c55e00e9b1d2ba1780451722ae395b34ab140"
    },
    "evento": {
     "dev": "9ceee69e931248f8948a1e041f51a0bb25e9c98510b3c4a41f477760e6ee2329",
@@ -2915,8 +2915,8 @@
     "producao": "2a76d381894209eacb053dfd8648e127c010d1d72638889adbc71bd408d56ebb"
    },
    "jogador_mensalidade_vigencia": {
-    "dev": "b9a036a632d1ad0c9e0db14482d04848e36b52cb400fe68df30d896990fe183f",
-    "producao": "b9a036a632d1ad0c9e0db14482d04848e36b52cb400fe68df30d896990fe183f"
+    "dev": "b1da7bedfd81828680f4b27931982ab5d44c845d6bc70dfbf63b64629cad657b",
+    "producao": "b1da7bedfd81828680f4b27931982ab5d44c845d6bc70dfbf63b64629cad657b"
    },
    "link_confirmacao": {
     "dev": "258647f95ce9ada5547f6971b74772c7a0ccadfd05087808fea1cf1baa2d0de8",
@@ -2943,8 +2943,8 @@
     "producao": "ecd388d6c7aade6c33c27330590fc385915cf1de142eacdd910c524fc7ab3a11"
    },
    "mensalidade_vigencia": {
-    "dev": "62346509e465c378f890fd2145a69a821a9d01256d88aba8d058eb49e9c7dd20",
-    "producao": "62346509e465c378f890fd2145a69a821a9d01256d88aba8d058eb49e9c7dd20"
+    "dev": "d400ac40e3970eae06fac68c019e5736458e952d9ba24e49b1e4c7d7f6ea7d21",
+    "producao": "d400ac40e3970eae06fac68c019e5736458e952d9ba24e49b1e4c7d7f6ea7d21"
    },
    "movimento_caixa": {
     "dev": "94d1ce7028db4e7f95f39cb2927b33807e7da2d48d61d1c1c2cb9f79ea187172",
@@ -2952,14 +2952,14 @@
     "producao": "3f97e617ccd6a6dcae7d4d641a080dee5780cf6c53a168a911e0ef1638bb35a4"
    },
    "participacao": {
-    "dev": "ec7302ecbb180ec9fa829f4592a7be441f6513ba3f8e42845b918e84d07805a4",
+    "dev": "93be44dee236d7eeb4a8945575af1b8c314c4901e5009325d10b250170c7f504",
     "divergencia_conhecida": true,
-    "producao": "80fbde3596540855597051f71e3723624c5a68299dcc04e02138931ff5e3506e"
+    "producao": "cdd6a68ad4254495119ee00b8dd08d35aad20c3a718176cb61166b06c64dfb22"
    },
    "partida": {
-    "dev": "6a0a48c49066ec918a39fddadfd9cbbedb3b8c2504a6a89205c90a2d579154a9",
+    "dev": "4bf1ec3851048336dd4c049c368cf8219d8a41c8570d2931207fd2c70136ecfa",
     "divergencia_conhecida": true,
-    "producao": "d798d676338542d6b1b2aa540bd5f11905c971572a25e28d50fcef384dd4c252"
+    "producao": "e90ae4934adb2b6e8c1cb4f1b18c35d0bb1bc05a540f9fa6d8124535b9d80058"
    },
    "posicao": {
     "dev": "234b7ee3c7ec06821d65b718cc87409e4e710b1026b7555318e029e0844f1b79",
@@ -3035,8 +3035,8 @@
     "producao": "ccfaf51f62f0323541733b32c61d5d6d93009e14dc63e16905fb969723dfee32"
    },
    "voto_craque": {
-    "dev": "d89089305e4a6ec2310b886b53c1f92fbfb1cf32172b9d57d5897720540f159f",
-    "producao": "d89089305e4a6ec2310b886b53c1f92fbfb1cf32172b9d57d5897720540f159f"
+    "dev": "d8aa3522bbb0fcda819ac7e4276f4a7a5abef20fc452dcad25baf8eb160a5f7b",
+    "producao": "d8aa3522bbb0fcda819ac7e4276f4a7a5abef20fc452dcad25baf8eb160a5f7b"
    }
   },
   "triggers": {
@@ -3423,16 +3423,16 @@
     "producao": "eb7da9a7c56ff46cc7307e63856269034e42a27ebfbb7e93fd427f3f3041eb13"
    },
    "vw_turma_aproveitamento": {
-    "dev": "2e8a920d676add44659ae25f4431c13d5bfc724ed1d8e0772991f7a5054e6186",
-    "producao": "2e8a920d676add44659ae25f4431c13d5bfc724ed1d8e0772991f7a5054e6186"
+    "dev": "9d82740f897397a6aab9725ad818e0177d4aa69e032c876d1e74160cc53f1939",
+    "producao": "9d82740f897397a6aab9725ad818e0177d4aa69e032c876d1e74160cc53f1939"
    },
    "vw_turma_aproveitamento_base": {
     "dev": "91be5d99393bbb593efa2668cfac4eb7ce7179d0fc1f626027a2c0b23aeddcf4",
     "producao": "91be5d99393bbb593efa2668cfac4eb7ce7179d0fc1f626027a2c0b23aeddcf4"
    },
    "vw_turma_goleadas": {
-    "dev": "6215e1fc5bda6cbb39537d1d21e3684d6d350130c713d11561523476ff0d39d6",
-    "producao": "6215e1fc5bda6cbb39537d1d21e3684d6d350130c713d11561523476ff0d39d6"
+    "dev": "26429a118712fb396177929d3866bf8c1e14045eb3da0f21c6aa0d3f929bc3c4",
+    "producao": "26429a118712fb396177929d3866bf8c1e14045eb3da0f21c6aa0d3f929bc3c4"
    },
    "vw_turma_goleadas_base": {
     "dev": "46e68b440a155df1f4f76879181b6c4d23396206758cbb3a9cf1b8a1e299dbd0",
