@@ -282,7 +282,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
       {dialogo}
 
       {/* Abas */}
-      <div aria-label={tr("mensal.aba_mensal")} style={{ display:"flex", gap:8 }}>
+      <div role="group" aria-label={tr("mensal.aba_mensal")} style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
         {[{ id:"mensal", label:tr("mensal.aba_mensal") }, { id:"inadimplentes", label:tr("mensal.aba_inadimplentes") }, { id:"relatorio", label:tr("mensal.aba_relatorio") }].map(a => (
           <button key={a.id} type="button" aria-current={abaRel===a.id ? "page" : undefined} onClick={() => setAbaRel(a.id)}
             style={{ background: abaRel===a.id ? C.gold : C.surface, color: abaRel===a.id ? "#0B3D2E" : C.dim,

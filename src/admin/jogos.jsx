@@ -1098,6 +1098,15 @@ export function CompartilharPresenca({ tipo, idRef, idTime, titulo, data, local,
 // é criada sob demanda ao adicionar a linha — nunca fica indisponível.
 // Edita participacao.gols / .assistencias por jogador; jogador 0 só edita
 // gols_contra (sem período/minuto neste modo — REGRA 7 vale no detalhado).
+// v1.129 (telas Md1): componente de modulo (tipo estavel). Definido
+// dentro do render, remontava a cada rerender do pai e perdia foco,
+// texto em edicao e estado salvo/erro do CampoInline.
+export function NumInputGols({ valor, rotulo, readOnly, onSalvar }) {
+  return (
+    <CampoInline valor={valor || 0} disabled={readOnly} rotulo={rotulo}
+      onSalvar={onSalvar} style={{ width:54, textAlign:"center" }} />
+  );
+}
 export function GolsSimples({ partida, participacoes, jogadores, readOnly, show, onMudou }) {
   const { t: tr } = useIdioma();
   const { confirmar, dialogo } = useConfirm();
@@ -1160,12 +1169,8 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
     } catch (e) { show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
   }
 
-  // v1.127 (M4): estado por campo + reversao em erro (CampoInline).
-  const NumInput = ({ p, campo, valor, rotulo }) => (
-    <CampoInline valor={valor || 0} disabled={readOnly} rotulo={rotulo}
-      onSalvar={n => salvarCampo(p, campo, n)}
-      style={{ width:54, textAlign:"center" }} />
-  );
+  // v1.127 (M4): estado por campo + reversao em erro (CampoInline);
+  // v1.129 (Md1): NumInputGols de modulo, sem remontar.
 
   return (
     <Card style={{ padding:"20px 24px" }}>
@@ -1197,8 +1202,8 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
                   <td style={{ padding:"8px 12px", color:C.cream, fontWeight:600 }}>
                     {nomeDe(p)}{mapaJog[p.id_jogador]?.camisa ? <span style={{ color:C.dim, fontWeight:400 }}> · #{mapaJog[p.id_jogador].camisa}</span> : ""}
                   </td>
-                  <td style={{ padding:"8px 12px", textAlign:"center" }}><NumInput p={p} campo="gols" valor={p.gols} rotulo={tr("jogos.gols_de_aria", { nome: nomeDe(p) })} /></td>
-                  <td style={{ padding:"8px 12px", textAlign:"center" }}><NumInput p={p} campo="assistencias" valor={p.assistencias} rotulo={tr("jogos.assist_de_aria", { nome: nomeDe(p) })} /></td>
+                  <td style={{ padding:"8px 12px", textAlign:"center" }}><NumInputGols valor={p.gols} readOnly={readOnly} onSalvar={n => salvarCampo(p, "gols", n)} rotulo={tr("jogos.gols_de_aria", { nome: nomeDe(p) })} /></td>
+                  <td style={{ padding:"8px 12px", textAlign:"center" }}><NumInputGols valor={p.assistencias} readOnly={readOnly} onSalvar={n => salvarCampo(p, "assistencias", n)} rotulo={tr("jogos.assist_de_aria", { nome: nomeDe(p) })} /></td>
                 </tr>
               ))}
               {/* Linha do gol contra a nosso favor (jogador 0), só a coluna de gol contra */}
@@ -1208,7 +1213,7 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
                     {tr("jogos.gol_contra_favor")}
                     {!readOnly && <button onClick={removerGolContra} aria-label={tr("jogos.remover_linha_gol_contra_aria")} style={{ marginLeft:8, background:"none", border:"none", color:C.loss, cursor:"pointer", fontSize:13 }}>✕</button>}
                   </td>
-                  <td style={{ padding:"8px 12px", textAlign:"center" }}><NumInput p={partZero} campo="gols_contra" valor={partZero.gols_contra} rotulo={tr("jogos.gol_contra_favor_aria")} /></td>
+                  <td style={{ padding:"8px 12px", textAlign:"center" }}><NumInputGols valor={partZero.gols_contra} readOnly={readOnly} onSalvar={n => salvarCampo(partZero, "gols_contra", n)} rotulo={tr("jogos.gol_contra_favor_aria")} /></td>
                   <td style={{ padding:"8px 12px", textAlign:"center", color:C.dim }}>—</td>
                 </tr>
               )}

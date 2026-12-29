@@ -54,7 +54,7 @@ describe("RecuperarSenha: interação e escrita (v1.93)", () => {
     window.history.replaceState(null, "", "/admin");
     const { container, desmontar } = await montar();
     expect(container.querySelector('[role="alert"]').textContent).toMatch(/Link inválido ou expirado/);
-    expect(container.querySelector('button[type="submit"]').disabled).toBe(true);
+    expect(container.querySelector('button[type="submit"]').getAttribute("aria-disabled")).toBe("true"); // v1.129 Md5: sem disabled nativo
     expect(global.fetch).not.toHaveBeenCalled();
     desmontar();
   });

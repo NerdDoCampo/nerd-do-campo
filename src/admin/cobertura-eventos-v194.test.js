@@ -278,9 +278,9 @@ describe("GestaoVendedores: campos, acertar, reabrir, remover (v1.94)", () => {
     await sairDoCampo(numeros()[3]);
     expect(escritas("evento_vendedor").filter(c => c.metodo === "PATCH")).toHaveLength(3);
     // acertado (Beto) tem os campos travados
-    expect(numeros()[6].disabled).toBe(true);
-    expect(numeros()[7].disabled).toBe(true);
-    expect(numeros()[8].disabled).toBe(true);
+    expect(numeros()[6].readOnly).toBe(true); // v1.129
+    expect(numeros()[7].readOnly).toBe(true); // v1.129
+    expect(numeros()[8].readOnly).toBe(true); // v1.129
     desmontar();
   });
 
@@ -365,14 +365,14 @@ describe("GestaoVendedores: campos, acertar, reabrir, remover (v1.94)", () => {
     const a = await montar(<GestaoVendedores evento={EV()} idTime={1} show={jest.fn()} readOnly onClose={jest.fn()} />);
     expect(botao(a.container, /Adicionar vendedor/)).toBeUndefined();
     expect(botoes(a.container, /^Acertar$|^Remover$/)).toHaveLength(0);
-    expect([...a.container.querySelectorAll('input[type="number"]')].every(i => i.disabled)).toBe(true);
+    expect([...a.container.querySelectorAll('input[type="number"]')].every(i => i.readOnly)).toBe(true);
     expect(a.container.textContent).toContain("Maria Convidada"); // leitura continua
     a.desmontar();
     const b = await montar(<GestaoVendedores evento={EV({ status: "encerrado" })} idTime={1}
       show={jest.fn()} readOnly={false} onClose={jest.fn()} />);
     expect(botao(b.container, /Adicionar vendedor/)).toBeUndefined();
     expect(botoes(b.container, /^Acertar$|^Remover$|Reabrir/)).toHaveLength(0);
-    expect([...b.container.querySelectorAll('input[type="number"]')].every(i => i.disabled)).toBe(true);
+    expect([...b.container.querySelectorAll('input[type="number"]')].every(i => i.readOnly)).toBe(true);
     b.desmontar();
   });
 });

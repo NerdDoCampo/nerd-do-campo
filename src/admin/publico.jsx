@@ -693,7 +693,8 @@ export function VisaoAppPublico({ time, temporadas, onNavegar, readOnly }) {
           <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>{tr("comum.temporada")}</div>
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
             {(temporadas||[]).map(tp => (
-              <button key={tp.id_temporada}
+              <button key={tp.id_temporada} type="button"
+                aria-pressed={temporadaSel?.id_temporada === tp.id_temporada}
                 onClick={() => { setManual({ idTime: time?.id_time, idTemporada: tp.id_temporada }); setTemporadaSel(tp); }}
                 style={{ background: temporadaSel?.id_temporada === tp.id_temporada ? C.gold : C.surface,
                   color: temporadaSel?.id_temporada === tp.id_temporada ? "#0B3D2E" : C.cream,
@@ -711,7 +712,7 @@ export function VisaoAppPublico({ time, temporadas, onNavegar, readOnly }) {
         {/* Abas */}
         <div style={{ display:"flex", gap:6, flexWrap:"wrap", borderTop:`1px solid ${C.border}`, paddingTop:12 }}>
           {TABS_P.map((tab,i) => (
-            <button key={tab.chave} onClick={() => setAba(i)}
+            <button key={tab.chave} type="button" aria-current={aba===i ? "page" : undefined} onClick={() => setAba(i)}
               style={{ background: aba===i ? C.gold : "transparent", color: aba===i ? "#0B3D2E" : C.dim,
                 border:`1px solid ${aba===i ? C.gold : C.border}`, borderRadius:8, padding:"6px 14px",
                 fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase",

@@ -204,7 +204,7 @@ describe("Craque (link de votação) v1.97", () => {
     expect(container.textContent).toContain("Time Real x Rival");
     await clicar(botao(container, /Ze/));
     const eu = botao(container, /Ze/);
-    expect(eu.disabled).toBe(true); // não vota em si mesmo
+    expect(eu.getAttribute("aria-disabled")).toBe("true"); // v1.129 Md5: nao vota em si
     await clicar(botao(container, /Beto Silva/));
     await clicar(botao(container, /Confirmar meu voto/i));
     const voto = chamadasRpc().find(c => c.url.includes("craque_votar"));

@@ -268,7 +268,10 @@ export function CrudCaixa({ idTime, show, readOnly }) {
     const periodo = (dataDe||dataAte) ? tr("caixa.periodo_intervalo", { de: dataDe?new Date(dataDe+"T12:00:00").toLocaleDateString(localeAtual(idioma)):tr("caixa.inicio"), ate: dataAte?new Date(dataAte+"T12:00:00").toLocaleDateString(localeAtual(idioma)):tr("comum.hoje") }) : tr("caixa.periodo_completo");
     const html = `<!DOCTYPE html><html lang="${localeAtual(idioma)}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${escHtml(tr("caixa.extrato_titulo"))}</title>
       <style>
+        @page{size:landscape;margin:10mm;}
         body{font-family:Arial,sans-serif;color:#222;padding:24px;}
+        thead{display:table-header-group;} tr{page-break-inside:avoid;}
+        @media print{body{padding:0;} div{overflow:visible !important;}}
         h1{color:#0B3D2E;font-size:20px;margin:0;}
         .sub{color:#777;font-size:13px;margin:4px 0 16px;}
         .resumo{display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap;}
@@ -532,8 +535,8 @@ export function GraficoMensal({ porMes, maxMes, fm, fmtMesAno, tr }) {
           onClick={() => setSel(ma)} onFocus={() => setSel(ma)}
           style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:4, minWidth:48, minHeight:44, background: sel === ma ? C.surf2 : "none", border:`1px solid ${sel === ma ? C.gold : "transparent"}`, borderRadius:8, cursor:"pointer", fontFamily:"inherit", padding:"4px 2px" }}>
           <span style={{ display:"flex", alignItems:"flex-end", gap:3, height:140 }}>
-            <span title={tr("relfin.receita_tooltip", { valor: fm(v.rec) })} style={{ width:14, height:`${Math.max(2,(v.rec/maxMes)*140)}px`, background:C.win, borderRadius:"3px 3px 0 0" }}/>
-            <span title={tr("relfin.despesa_tooltip", { valor: fm(v.desp) })} style={{ width:14, height:`${Math.max(2,(v.desp/maxMes)*140)}px`, background:C.loss, borderRadius:"3px 3px 0 0" }}/>
+            <span className="grafico-barra" title={tr("relfin.receita_tooltip", { valor: fm(v.rec) })} style={{ width:14, height:`${Math.max(2,(v.rec/maxMes)*140)}px`, background:C.win, borderRadius:"3px 3px 0 0" }}/>
+            <span className="grafico-barra" title={tr("relfin.despesa_tooltip", { valor: fm(v.desp) })} style={{ width:14, height:`${Math.max(2,(v.desp/maxMes)*140)}px`, background:C.loss, borderRadius:"3px 3px 0 0" }}/>
           </span>
           <span style={{ fontSize:12, color:C.dim }} className="txt-dim">{fmtMesAno(ma)}</span>
         </button>
@@ -699,8 +702,22 @@ export function RelatorioFinanceiro({ idTime, show }) {
           .relatorio-print .card-rel { border: 1px solid #ccc !important; background: #fff !important; color: #000 !important; page-break-inside: avoid; }
           .relatorio-print .txt-claro { color: #000 !important; }
           .relatorio-print .txt-dim { color: #444 !important; }
-          .relatorio-print * { color: #1a1a1a !important; background: transparent !important; border-color: #ccc !important; }
+          .relatorio-print *:not(.grafico-barra) { color: #1a1a1a !important; background: transparent !important; border-color: #ccc !important; }
           .relatorio-print .txt-dim { color: #444 !important; }
+          /* v1.129 (Md6): a cor da barra E o dado -- nao apagar. */
+          .relatorio-print .grafico-barra { -webkit-print-color-adjust: exact; print-color-adjust: exact; border: 1px solid #555 !important; }
+          .relatorio-print table { page-break-inside: auto; }
+          .relatorio-print thead { display: table-header-group; }
+          .relatorio-print tr { page-break-inside: avoid; }
+        }
+        @page { margin: 12mm; }
+        /* Md6: sem :has() (navegador antigo) a regra de esconder o
+           resto cai; o relatorio ao menos sai estatico e legivel. */
+        @supports not selector(:has(div)) {
+          @media print {
+            .relatorio-print { position: static; width: 100%; background: #fff !important; color: #000 !important; }
+            .relatorio-print .no-print { display: none !important; }
+          }
         }
       `}</style>
 

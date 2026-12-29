@@ -6,7 +6,7 @@ funcoes, policies, triggers + contagem de linhas por tabela) entre si
 e com o esperado da cadeia versionada em docs/banco (snapshot + deltas).
 
 Uso (na maquina do dono, com o conector custom.supabase conectado):
-  python3 scripts/conferir-banco-vivo.py [--json]
+  python3 scripts/conferir-banco-vivo.py [--json|--invariantes]
   python3 scripts/conferir-banco-vivo.py --gerar-base
       (NAO grava: lista o que mudaria na base e sai 2; v1.108)
   python3 scripts/conferir-banco-vivo.py --gerar-base \
@@ -370,6 +370,26 @@ select jsonb_build_object(
   where n.nspname='public'
     and (p.proacl is null or exists (select 1 from unnest(p.proacl) a
           where split_part(a::text,'=',1)=''))),
+ -- v1.129 (banco M1): objeto em public com dono que nao e
+ -- postgres (criado pelo painel como supabase_admin nasce com
+ -- default_acl aberto) e policy permissiva (qual/with_check
+ -- true) fora das 3 tabelas de referencia publicas.
+ 'objetos_dono_estranho', (select coalesce(jsonb_agg(x order by x),'[]')
+   from (select c.relname||' ('||pg_get_userbyid(c.relowner)||')' as x
+           from pg_class c join pg_namespace n on n.oid=c.relnamespace
+          where n.nspname='public' and c.relkind in ('r','v','m','S')
+            and pg_get_userbyid(c.relowner) <> 'postgres'
+         union all
+         select p.proname||'() ('||pg_get_userbyid(p.proowner)||')'
+           from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+          where n.nspname='public'
+            and pg_get_userbyid(p.proowner) <> 'postgres') s),
+ 'policies_permissivas', (select coalesce(jsonb_agg(
+   tablename||'.'||policyname||' '||cmd order by 1),'[]')
+   from pg_policies
+  where schemaname='public' and (qual = 'true' or with_check = 'true')
+    and not (tablename in ('cidade','tipo_time','posicao')
+             and cmd = 'SELECT')),
  'definer_sem_search_path', (select coalesce(jsonb_agg(
    p.proname||'('||pg_get_function_identity_arguments(p.oid)||')'
    order by 1),'[]')
@@ -428,6 +448,15 @@ def avaliar_invariantes(ambiente, bruto):
         divergencias.append(
             f"invariante {ambiente}: funcao public.{funcao} "
             f"executavel via PUBLIC (revoke + grant nomeado)")
+    for objeto in bruto.get("objetos_dono_estranho") or []:
+        divergencias.append(
+            f"invariante {ambiente}: objeto public.{objeto} com dono "
+            f"que nao e postgres (criado fora do delta, default_acl "
+            f"do supabase_admin nasce aberto -- fechar/remover)")
+    for policy in bruto.get("policies_permissivas") or []:
+        divergencias.append(
+            f"invariante {ambiente}: policy permissiva {policy} "
+            f"(qual/with_check true fora das tabelas de referencia)")
     for funcao in bruto.get("definer_sem_search_path") or []:
         divergencias.append(
             f"invariante {ambiente}: SECURITY DEFINER "
@@ -749,6 +778,16 @@ def conferir_conteudo(dev_c, prod_c, repo_edge=None, fontes_dev=None,
 
 
 def main():
+    # v1.129 (banco M1): so invariantes (2 consultas, sem baixar
+    # bundle Edge) -- os helpers de push rodam isto antes de
+    # empurrar e RECUSAM com invariante quebrada: a conferencia
+    # semanal vira bloqueio de deploy, nao so alarme.
+    if "--invariantes" in sys.argv:
+        div = invariantes(DEV, "dev") + invariantes(PROD, "producao")
+        for d in div:
+            print(f"  - {d}")
+        print("invariantes: " + ("QUEBRADAS" if div else "ok (dev+producao)"))
+        return 2 if div else 0
     como_json = "--json" in sys.argv
     dev, prod = catalogo(DEV), catalogo(PROD)
     dev_c, prod_c = conteudo(DEV), conteudo(PROD)

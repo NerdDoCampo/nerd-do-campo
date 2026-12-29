@@ -187,7 +187,7 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
         }
       `}</style>
       <Card className="ndc-modal-card" style={{ width: "100%", maxWidth: larguras[size] || 560, maxHeight: "90vh", overflowY: "auto" }}>
-        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : ariaLabel} aria-describedby={ariaDescribedby} aria-busy={bloqueadoEfetivo || undefined} data-salvando={bloqueadoEfetivo || undefined} style={{ outline: "none" }} className="ndc-modal-card-inner"
+        <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={ariaLabel ? undefined : (title ? titleId : undefined)} aria-label={ariaLabel || undefined} aria-describedby={ariaDescribedby} aria-busy={bloqueadoEfetivo || undefined} data-salvando={bloqueadoEfetivo || undefined} style={{ outline: "none" }} className="ndc-modal-card-inner"
           onFocusCapture={() => registrarNovos()}
           onClickCapture={(e) => {
             // v1.123 (M-T1): salvando, nenhum outro botao do modal age
@@ -210,11 +210,11 @@ export function ModalBase({ title, children, onClose, size = "md", bloqueado = f
           onChangeCapture={() => { mexeuRef.current = true; }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: `1px solid ${paleta.border}` }}>
             <h2 id={titleId} style={{ fontWeight: 700, fontSize: 16, textTransform: "uppercase", letterSpacing: "0.06em", color: paleta.cream, margin: 0 }}>{title}</h2>
-            <button className="ndc-modal-fechar" onClick={tentarFechar} disabled={bloqueadoEfetivo} aria-label={textos.fechar} style={{ background: "none", border: "none", color: paleta.dim, fontSize: 20, cursor: bloqueadoEfetivo ? "not-allowed" : "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
+            <button className="ndc-modal-fechar" onClick={tentarFechar} aria-disabled={bloqueadoEfetivo || undefined} aria-label={textos.fechar} style={{ background: "none", border: "none", color: paleta.dim, fontSize: 20, cursor: bloqueadoEfetivo ? "not-allowed" : "pointer", lineHeight: 1, padding: 8, margin: -8 }}>✕</button>
           </div>
           <div style={{ padding: 20 }}>
             {confirmarDescarte && (
-              <div ref={descarteRef} role="alertdialog" aria-describedby={descarteTituloId} style={{ background: "#E5393522", border: "1px solid #E5393555", borderRadius: 8, padding: "12px 16px", marginBottom: 16 }}>
+              <div ref={descarteRef} role="alertdialog" aria-labelledby={descarteTituloId} style={{ background: "#E5393522", border: "1px solid #E5393555", borderRadius: 8, padding: "12px 16px", marginBottom: 16 }}>
                 <div id={descarteTituloId} style={{ color: "#FF9E94", fontWeight: 700, marginBottom: 10 }}>⚠️ {textos.descartarTitulo}</div>
                 <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
                   <Btn variant="secondary" onClick={cancelarDescarte}>{textos.continuarEditando}</Btn>
@@ -264,7 +264,7 @@ export function useConfirmBase({ Modal, Btn, paleta, textos }) {
   };
   useEffect(() => () => { estadoRef.current?.resolve(false); estadoRef.current = null; }, []);
   const dialogo = estado ? (
-    <Modal title={estado.titulo || textos.titulo} onClose={() => responder(false)} size="sm" ariaDescribedby={msgId}>
+    <Modal title={estado.titulo || textos.titulo} ariaLabel={estado.titulo || String(estado.msg || "").split("\n")[0].slice(0, 80) || textos.titulo} onClose={() => responder(false)} size="sm" ariaDescribedby={msgId}>
       <div id={msgId} data-confirmacao="true" style={{ fontSize: 14, color: paleta.cream, whiteSpace: "pre-line", marginBottom: 20, lineHeight: 1.5 }}>
         {estado.msg}
       </div>

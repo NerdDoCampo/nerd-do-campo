@@ -93,7 +93,7 @@ describe("v1.126 M3 descarte com foco, descricao e Escape", () => {
     act(() => { fechar.focus(); fechar.click(); });
     const alerta = container.querySelector('[role="alertdialog"]');
     expect(alerta).not.toBeNull();
-    const descId = alerta.getAttribute("aria-describedby");
+    const descId = alerta.getAttribute("aria-labelledby"); // v1.129 Md5 nome proprio
     expect(descId).toBeTruthy();
     expect(document.getElementById(descId).textContent)
       .toMatch(/descarta|alter/i);
@@ -287,7 +287,7 @@ describe("v1.126 banco M2 cotas (delta)", () => {
   test("ensaio cobra funcao/trigger/checks e carimbo novo", () => {
     const ensaio = ler("scripts/ensaiar-sql.sh");
     expect(ensaio).toContain("n < 105");
-    expect(ensaio).toContain("is distinct from '1.128.0'");
+    expect(ensaio).toContain("is distinct from '1.129.0'");
     expect(ensaio).toContain("zz_trg_cota_storage_bytes");
     expect(ensaio).toContain("ck_v1126_%");
   });

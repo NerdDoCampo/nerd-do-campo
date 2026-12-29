@@ -104,7 +104,7 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
   }
 
   async function atualizarCampo(v, campo, valor) {
-    if (eventoEncerrado) { show(tr("eventos.encerrado_reabra_antes"), "error"); return; }
+    if (eventoEncerrado) { show(tr("eventos.encerrado_reabra_antes"), "error"); throw new Error("evento_encerrado"); } // Md1: CampoInline reverte, nao mostra salvo
     try {
       await api.patch(`evento_vendedor?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { [campo]: valor, atualizado_em: new Date().toISOString() });
       reload();
@@ -281,6 +281,24 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
 
 // ── Relatório de vendas do evento (fase 5, só-leitura) ──
 // Retrato das vendas por vendedor. Lê evento_vendedor; NÃO olha o caixa.
+// v1.96 (A2): botao + aria-sort. v1.129 (Md1): de modulo, sem
+// remontar (foco do cabecalho ordenavel nao se perde no rerender).
+export function ThOrdenavel({ children, k, alin, ordem, onOrdenar, rotuloOrdenar }) {
+  const ativo = k && ordem === k;
+  return (
+    <th scope="col" aria-sort={ativo ? (k==="vendidos" || k==="arrecadado" ? "descending" : "ascending") : undefined}
+      style={{ padding:0, textAlign: alin||"left", background:C.surf2 }}>
+      {k ? (
+        <button type="button" onClick={()=>onOrdenar(k)} aria-label={rotuloOrdenar}
+          style={{ display:"block", width:"100%", padding:"8px 10px", background:"none", border:"none", textAlign: alin||"left", fontSize:12, fontFamily:"inherit", color: ativo ? C.cream : C.dim, textTransform:"uppercase", fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
+          {children}{ativo ? <span aria-hidden="true"> \u25be</span> : ""}
+        </button>
+      ) : (
+        <span style={{ display:"block", padding:"8px 10px", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{children}</span>
+      )}
+    </th>
+  );
+}
 export function RelatorioVendas({ evento, idTime, onClose }) {
   const { t: tr, idioma } = useIdioma();
   const fm = (v) => fmtMoeda(v, idioma);
@@ -353,21 +371,6 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
   }
   function exportarPDF() { window.print(); }
 
-  // v1.96 (A2): botao + aria-sort (antes th onClick, so mouse).
-  // Direcao espelha o sort acima: vendidos/arrecadado desc, resto asc.
-  const Th = ({ children, k, alin }) => (
-    <th scope="col" aria-sort={k && ordem===k ? (k==="vendidos" || k==="arrecadado" ? "descending" : "ascending") : undefined}
-      style={{ padding:0, textAlign: alin||"left", background:C.surf2 }}>
-      {k ? (
-        <button type="button" onClick={()=>setOrdem(k)} aria-label={tr("publico.ordenar_por", { coluna: children })}
-          style={{ display:"block", width:"100%", padding:"8px 10px", background:"none", border:"none", textAlign: alin||"left", fontSize:12, fontFamily:"inherit", color: ordem===k ? C.cream : C.dim, textTransform:"uppercase", fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
-          {children}{ordem===k ? <span aria-hidden="true"> ▾</span> : ""}
-        </button>
-      ) : (
-        <span style={{ display:"block", padding:"8px 10px", fontSize:12, color:C.dim, textTransform:"uppercase", fontWeight:700, whiteSpace:"nowrap" }}>{children}</span>
-      )}
-    </th>
-  );
 
   return (
     <Modal title="" ariaLabel={tr("eventos.rel_vendas_titulo")} onClose={onClose}>
@@ -381,6 +384,22 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
             .rel-vendas .no-print { display:none !important; }
             .rel-vendas * { color:#1a1a1a !important; background:transparent !important; border-color:#ccc !important; }
             .rel-vendas .clr { color:#000 !important; }
+            /* v1.129 (Md6): ancestrais do modal estaticos -- overlay
+               fixo + maxHeight/overflow truncavam relatorio longo. */
+            .ndc-modal-overlay, .ndc-modal-card, .ndc-modal-card-inner {
+              position:static !important; max-height:none !important;
+              max-width:none !important; width:100% !important;
+              overflow:visible !important; padding:0 !important;
+              background:#fff !important; box-shadow:none !important; }
+            .rel-vendas thead { display:table-header-group; }
+            .rel-vendas tr { page-break-inside:avoid; }
+          }
+          @page { size:landscape; margin:10mm; }
+          @supports not selector(:has(div)) {
+            @media print {
+              .rel-vendas { position:static; width:100%; background:#fff !important; color:#000 !important; }
+              .rel-vendas .no-print { display:none !important; }
+            }
           }
         `}</style>
 
@@ -419,14 +438,14 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
           <div style={{ overflowX:"auto" }}>
             <table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
               <thead><tr style={{ background:C.surf2 }}>
-                <Th k="nome">{tr("eventos.vendedor")}</Th>
-                <Th k="vendidos" alin="right">{tr("eventos.vendidos")}</Th>
-                <Th alin="right">{tr("eventos.venda")}</Th>
-                <Th alin="right">{tr("eventos.compl_curto")}</Th>
-                <Th alin="right">{tr("eventos.meta")}</Th>
-                <Th k="arrecadado" alin="right">{tr("eventos.entregue")}</Th>
-                <Th alin="right">{tr("eventos.falta")}</Th>
-                <Th k="status">{tr("comum.status")}</Th>
+                <ThOrdenavel k="nome" ordem={ordem} onOrdenar={setOrdem} rotuloOrdenar={tr("publico.ordenar_por", { coluna: tr("eventos.vendedor") })}>{tr("eventos.vendedor")}</ThOrdenavel>
+                <ThOrdenavel k="vendidos" alin="right" ordem={ordem} onOrdenar={setOrdem} rotuloOrdenar={tr("publico.ordenar_por", { coluna: tr("eventos.vendidos") })}>{tr("eventos.vendidos")}</ThOrdenavel>
+                <ThOrdenavel alin="right">{tr("eventos.venda")}</ThOrdenavel>
+                <ThOrdenavel alin="right">{tr("eventos.compl_curto")}</ThOrdenavel>
+                <ThOrdenavel alin="right">{tr("eventos.meta")}</ThOrdenavel>
+                <ThOrdenavel k="arrecadado" alin="right" ordem={ordem} onOrdenar={setOrdem} rotuloOrdenar={tr("publico.ordenar_por", { coluna: tr("eventos.entregue") })}>{tr("eventos.entregue")}</ThOrdenavel>
+                <ThOrdenavel alin="right">{tr("eventos.falta")}</ThOrdenavel>
+                <ThOrdenavel k="status" ordem={ordem} onOrdenar={setOrdem} rotuloOrdenar={tr("publico.ordenar_por", { coluna: tr("comum.status") })}>{tr("comum.status")}</ThOrdenavel>
               </tr></thead>
               <tbody>
                 {ordenadas.map((l,i) => (
@@ -693,7 +712,7 @@ export function CrudEventos({ idTime, show, readOnly }) {
           encerrado: (eventos||[]).filter(e=>e.status==="encerrado").length,
         };
         const chip = (ativo, label, onClick, key) => (
-          <button key={key} onClick={onClick} style={{ background: ativo?C.gold:C.surf2, color: ativo?"#0B3D2E":C.dim, border:`1px solid ${ativo?C.gold:C.border}`, borderRadius:7, padding:"6px 12px", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>{label}</button>
+          <button key={key} type="button" aria-pressed={ativo} onClick={onClick} style={{ background: ativo?C.gold:C.surf2, color: ativo?"#0B3D2E":C.dim, border:`1px solid ${ativo?C.gold:C.border}`, borderRadius:7, padding:"6px 12px", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>{label}</button>
         );
         return (
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>

@@ -129,7 +129,7 @@ function RecuperarSenhaConteudo() {
                 {erro}
               </div>
             )}
-            <button type="submit" disabled={salvando || !token}
+            <button type="submit" aria-disabled={salvando || !token || undefined} aria-busy={salvando || undefined}
               style={{ background: C.gold, color: "#0B3D2E", border: "none", borderRadius: 8, padding: "12px", fontFamily: "inherit", fontWeight: 800, fontSize: 15, cursor: salvando || !token ? "default" : "pointer", opacity: salvando || !token ? 0.6 : 1 }}>
               {salvando ? t("comum.salvando") : t("recuperar.botao")}
             </button>

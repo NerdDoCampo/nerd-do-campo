@@ -561,3 +561,17 @@ Processo ao redor do banco (v1.100):
   superadmin por anti-lockout (a conta do dono não pode ficar presa
   fora do sistema); admin de time segue barrado. Edge
   `manual-super` redeployada só pelo manual novo.
+- **Telas+banco (v1.129, auditoria rigorosa v1.127)**: delta
+  `v1129-telas-banco` — banco M2: função `times_com_modulo(modulo,
+  acao)` (conjunto de times do usuário, semântica idêntica a
+  `pode_modulo`, superadmin vê todos, senha provisória não vê) e as
+  11 views wrapper de estatística/turma/premiação sem função por
+  linha (`id_time IN (select times_com_modulo(...))`); ramo anon
+  público inalterado (`interno=false`), premiação segue sem SELECT
+  para anon; carimbo `versao_banco = 1.129.0`. Banco M1 fora do
+  schema: invariantes novas na conferência (objeto em `public` com
+  dono ≠ postgres e policy permissiva fora das tabelas de
+  referência reprovam mesmo regerando a base) e os helpers de push
+  rodam `conferir-banco-vivo.py --invariantes` antes de empurrar —
+  conferência vira bloqueio de deploy. Telas Md1/Md3–Md6/Md8 no
+  front. Edge `manual-super` redeployada só pelo manual novo.

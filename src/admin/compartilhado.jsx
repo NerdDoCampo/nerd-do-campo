@@ -8,7 +8,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.128.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.129.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1262,7 +1262,8 @@ export function EstadoVazio({ icone, titulo, texto, acaoLabel, onAcao }) {
     </Card>
   );
 }
-export function Btn({ children, variant = "primary", onClick, disabled, style: s = {}, type = "button" }) {
+export function Btn({ children, variant = "primary", onClick, disabled, motivoTravado, style: s = {}, type = "button" }) {
+  const motivoId = React.useId();
   // v1.77: trava de reentrada desde o primeiro clique — ação assíncrona
   // trava o próprio botão até terminar (duplo clique não duplica
   // escrita nem dispara confirmação concorrente).
@@ -1284,11 +1285,18 @@ export function Btn({ children, variant = "primary", onClick, disabled, style: s
       try { await r; } finally { setOcupado(false); }
     }
   };
-  return (
-    <button type={type} data-variant={variant} onClick={clicar} aria-disabled={travado || undefined} aria-busy={ocupado || undefined} style={{ background: bg, color, border: "none", borderRadius: 8, padding: "9px 18px", minHeight: 44, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: travado ? "not-allowed" : "pointer", textTransform: "uppercase", letterSpacing: "0.06em", transition: "opacity 0.15s", ...s }}>
+  // v1.129 (Md5): motivo da trava anunciado (aria-describedby),
+  // nao so cor/cursor.
+  return (<>
+    <button type={type} data-variant={variant} onClick={clicar} aria-disabled={travado || undefined} aria-busy={ocupado || undefined}
+      aria-describedby={travado && motivoTravado ? motivoId : undefined}
+      style={{ background: bg, color, border: "none", borderRadius: 8, padding: "9px 18px", minHeight: 44, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: travado ? "not-allowed" : "pointer", textTransform: "uppercase", letterSpacing: "0.06em", transition: "opacity 0.15s", ...s }}>
       {children}
     </button>
-  );
+    {travado && motivoTravado && (
+      <span id={motivoId} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>{motivoTravado}</span>
+    )}
+  </>);
 }
 export function Input({ label, error, style: s = {}, maxLength, ...p }) {
   const { t: trInput, idioma: idiomaInput } = useIdioma();
@@ -1313,8 +1321,21 @@ export function Input({ label, error, style: s = {}, maxLength, ...p }) {
 // local (negativo/decimal/vazio nao vai ao servidor), mostra
 // salvando/salvo/erro no campo (aria-describedby + role status),
 // erro REVERTE pro valor gravado e Escape desfaz a edicao.
+// v1.129 (auditoria v1.127 telas Md1): parse aceita milhar pt
+// ("1.234,56") e en ("1,234.56"); teto local espelha o do banco
+// (ck_v1128: 999 por campo inteiro) p/ recusar antes do servidor.
+export function parseNumeroInline(bruto) {
+  const t = String(bruto ?? "").trim().replace(/\s/g, "");
+  if (!t) return NaN;
+  if (t.includes(",") && t.includes("."))
+    return Number(t.lastIndexOf(",") > t.lastIndexOf(".")
+      ? t.replace(/\./g, "").replace(",", ".")
+      : t.replace(/,/g, ""));
+  return Number(t.replace(",", "."));
+}
 export function CampoInline({ valor, onSalvar, rotulo, disabled, readOnly,
-  step = "1", inteiro = true, style: s = {} }) {
+  step = "1", inteiro = true, maximo, style: s = {} }) {
+  const teto = maximo ?? (inteiro ? 999 : 999999.99);
   const { t: tr } = useIdioma();
   const id = React.useId();
   const statusId = `${id}-status`;
@@ -1328,9 +1349,8 @@ export function CampoInline({ valor, onSalvar, rotulo, disabled, readOnly,
   async function confirmar() {
     focado.current = false;
     if (ignorarBlur.current) { ignorarBlur.current = false; return; }
-    const bruto = String(texto).trim().replace(",", ".");
-    const n = Number(bruto);
-    const invalido = bruto === "" || !Number.isFinite(n) || n < 0
+    const n = parseNumeroInline(texto);
+    const invalido = !Number.isFinite(n) || n < 0 || n > teto
       || (inteiro && !Number.isInteger(n));
     if (invalido) {
       setTexto(String(valor ?? 0));
@@ -1351,7 +1371,8 @@ export function CampoInline({ valor, onSalvar, rotulo, disabled, readOnly,
   return (
     <span style={{ display: "inline-flex", flexDirection: "column", gap: 2 }}>
       <input type={inteiro ? "number" : "text"} inputMode={inteiro ? "numeric" : "decimal"}
-        min="0" step={step} disabled={disabled} readOnly={readOnly}
+        min="0" max={teto} step={step} aria-disabled={disabled || undefined}
+        readOnly={readOnly || disabled}
         value={texto} aria-label={rotulo}
         aria-invalid={estado === "erro" || undefined}
         aria-describedby={estado ? statusId : undefined}
@@ -1360,8 +1381,11 @@ export function CampoInline({ valor, onSalvar, rotulo, disabled, readOnly,
         onChange={e => setTexto(e.target.value)}
         onBlur={confirmar}
         onKeyDown={e => {
-          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); }
           if (e.key === "Escape") {
+            // Md1: Escape do campo NAO vaza pro modal (fechava e
+            // abria alerta de descarte pelo mesmo gesto).
+            e.preventDefault(); e.stopPropagation();
             ignorarBlur.current = true;
             setTexto(String(valor ?? 0)); setEstado(""); e.currentTarget.blur();
           }
@@ -1369,14 +1393,16 @@ export function CampoInline({ valor, onSalvar, rotulo, disabled, readOnly,
         style={{ background: disabled ? C.bg : C.surf2,
           border: `1px solid ${cor}`, borderRadius: 6, color: C.cream,
           fontFamily: "inherit", fontSize: 14, padding: "6px 4px", ...s }} />
-      {estado && (
-        <span id={statusId} role="status" style={{ fontSize: 11,
-          color: estado === "erro" ? C.loss : C.dim, lineHeight: 1.2 }}>
-          {estado === "salvando" ? tr("comum.salvando")
-            : estado === "salvo" ? tr("comum.salvo")
-            : tr("comum.nao_salvo_revertido")}
-        </span>
-      )}
+      {/* Md1: linha de status sempre reservada (sem deslocar a
+          tabela ao aparecer), 12px, erro com role=alert. */}
+      <span id={statusId} role={estado === "erro" ? "alert" : "status"}
+        aria-hidden={estado ? undefined : true}
+        style={{ fontSize: 12, minHeight: 15,
+          color: estado === "erro" ? C.loss : C.dim, lineHeight: 1.25 }}>
+        {estado === "salvando" ? tr("comum.salvando")
+          : estado === "salvo" ? tr("comum.salvo")
+          : estado === "erro" ? tr("comum.nao_salvo_revertido") : "\u00a0"}
+      </span>
     </span>
   );
 }
@@ -1986,8 +2012,11 @@ export function Login({ onLogin, aviso }) {
   const [enviandoRec, setEnviandoRec] = useState(false);
   const [msgRec, setMsgRec] = useState(null);
   const enviandoRecRef = useRef(false); // v1.119: Enter disparava 2x
+  const entrandoRef = useRef(false); // v1.129 Md5: Enter repetido no login
 
   async function handleLogin(emailArg, senhaArg) {
+    if (entrandoRef.current) return;
+    entrandoRef.current = true;
     // v1.122 (B-T9): espaco colado/caixa alta nao vira "credenciais erradas"
     const mail = (typeof emailArg === "string" ? emailArg : email).trim().toLowerCase();
     const pass = typeof senhaArg === "string" ? senhaArg : senha;
@@ -1999,6 +2028,7 @@ export function Login({ onLogin, aviso }) {
       setErro(t("login.erro_servidor"));
       return;
     } finally {
+      entrandoRef.current = false;
       setLoading(false);
     }
     if (res.access_token) {
@@ -2084,7 +2114,7 @@ export function Login({ onLogin, aviso }) {
           {t("login.demo_texto")}
         </div>
         <div style={{fontSize:13,color:C.dim,lineHeight:1.5,marginBottom:10}}>{t("login.demo_um_toque")}</div>
-        <button onClick={() => { setEmail(DEMO_EMAIL); setSenha(DEMO_SENHA); handleLogin(DEMO_EMAIL, DEMO_SENHA); }} disabled={loading}
+        <button type="button" onClick={() => { if (!loading) { setEmail(DEMO_EMAIL); setSenha(DEMO_SENHA); handleLogin(DEMO_EMAIL, DEMO_SENHA); } }} aria-disabled={loading || undefined} aria-busy={loading || undefined}
           style={{ width:"100%", background:C.gold, color:"#0B3D2E", border:"none", borderRadius:7, padding:"10px 8px", fontSize:12.5, fontWeight:700, cursor:loading?"default":"pointer", fontFamily:"inherit" }}>
           {loading ? t("login.entrando") : t("login.demo_botao")}
         </button>
