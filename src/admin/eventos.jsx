@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma, localeAtual } from "../i18n";
 import { eventoVencido, montarCsv } from "../regras";
-import { C, emailUsuarioLogado, api, temporadasAdmin, hojeLocalYMD, temporadaPadrao, linkLocalValido, normalizarLink, f, Card, EstadoVazio, Btn, Input, Select, Spinner, Modal, useConfirm, MenuAcoes, useQuery, SinalAtualizando, ErroLeitura, _semAcento, nomeTipoMovExibicao, nomeMes, resultado, fmtMoeda, fmtNumeroExport, rpcTransacional } from "./compartilhado";
+import { C, emailUsuarioLogado, api, temporadasAdmin, hojeLocalYMD, temporadaPadrao, linkLocalValido, normalizarLink, f, Card, EstadoVazio, Btn, Input, CampoInline, Select, Spinner, Modal, useConfirm, MenuAcoes, useQuery, SinalAtualizando, ErroLeitura, _semAcento, nomeTipoMovExibicao, nomeMes, resultado, fmtMoeda, fmtNumeroExport, rpcTransacional } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao } from "./jogos";
 
 export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
@@ -108,7 +108,7 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
     try {
       await api.patch(`evento_vendedor?id_evento_vendedor=eq.${v.id_evento_vendedor}`, { [campo]: valor, atualizado_em: new Date().toISOString() });
       reload();
-    } catch (e) { show(tr("eventos.erro_atualizar", { msg: e.message }), "error"); }
+    } catch (e) { show(tr("eventos.erro_atualizar", { msg: e.message }), "error"); throw e; } // M4
   }
 
   // ── Fase 4: integração com o caixa ──
@@ -231,21 +231,24 @@ export function GestaoVendedores({ evento, idTime, show, readOnly, onClose }) {
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, marginBottom:8 }}>
                 <div>
                   <div style={{ fontSize:12, color:C.dim, marginBottom:2 }}>{tr("eventos.vendidos")}</div>
-                  <input key={`vend-${v.id_evento_vendedor}-${v.vendidos}-${v.status}`} type="number" min="0" step="1" disabled={travado} defaultValue={v.vendidos||0}
-                    aria-label={`${tr("eventos.vendidos")} — ${nomeVend(v)}`} onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.vendidos||0)) atualizarCampo(v,"vendidos",n); }}
-                    style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
+                  <CampoInline valor={v.vendidos||0} disabled={travado} step="1" inteiro={true}
+                    rotulo={`${tr("eventos.vendidos")} — ${nomeVend(v)}`}
+                    onSalvar={n => atualizarCampo(v, "vendidos", n)}
+                    style={{ width:"100%", padding:"6px 8px", fontSize:13, boxSizing:"border-box" }} />
                 </div>
                 <div>
                   <div style={{ fontSize:12, color:C.dim, marginBottom:2 }}>{tr("eventos.meta_un")}</div>
-                  <input key={`meta-${v.id_evento_vendedor}-${v.meta_unidades}-${v.status}`} type="number" min="0" step="1" disabled={travado} defaultValue={v.meta_unidades||0}
-                    aria-label={`${tr("eventos.meta_un")} — ${nomeVend(v)}`} onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.meta_unidades||0)) atualizarCampo(v,"meta_unidades",n); }}
-                    style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
+                  <CampoInline valor={v.meta_unidades||0} disabled={travado} step="1" inteiro={true}
+                    rotulo={`${tr("eventos.meta_un")} — ${nomeVend(v)}`}
+                    onSalvar={n => atualizarCampo(v, "meta_unidades", n)}
+                    style={{ width:"100%", padding:"6px 8px", fontSize:13, boxSizing:"border-box" }} />
                 </div>
                 <div>
                   <div style={{ fontSize:12, color:C.dim, marginBottom:2 }}>{tr("eventos.complemento_rs")}</div>
-                  <input key={`comp-${v.id_evento_vendedor}-${v.complemento}-${v.status}`} type="number" min="0" step="0.01" disabled={travado} defaultValue={v.complemento||0}
-                    aria-label={`${tr("eventos.complemento_rs")} — ${nomeVend(v)}`} onBlur={e=>{ const n=Number(e.target.value)||0; if(n!==Number(v.complemento||0)) atualizarCampo(v,"complemento",n); }}
-                    style={{ width:"100%", background: travado?C.bg:C.surf2, border:`1px solid ${C.border}`, borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"6px 8px" }}/>
+                  <CampoInline valor={v.complemento||0} disabled={travado} step="0.01" inteiro={false}
+                    rotulo={`${tr("eventos.complemento_rs")} — ${nomeVend(v)}`}
+                    onSalvar={n => atualizarCampo(v, "complemento", n)}
+                    style={{ width:"100%", padding:"6px 8px", fontSize:13, boxSizing:"border-box" }} />
                 </div>
               </div>
               {/* linha informativa de meta/faltante */}
@@ -371,12 +374,13 @@ export function RelatorioVendas({ evento, idTime, onClose }) {
       <div className="rel-vendas">
         <style>{`
           @media print {
-            body * { visibility: hidden; }
-            .rel-vendas, .rel-vendas * { visibility: visible; }
-            .rel-vendas { position:absolute; left:0; top:0; width:100%; padding:20px; background:#fff !important; color:#000 !important; }
+            /* v1.127 (M6): display:none fora da area (sem paginas
+               em branco) + cores escuras legiveis no papel. */
+            body *:not(:has(.rel-vendas)):not(.rel-vendas):not(.rel-vendas *) { display:none !important; }
+            .rel-vendas { position:static; width:100%; padding:20px; background:#fff !important; color:#000 !important; }
             .rel-vendas .no-print { display:none !important; }
+            .rel-vendas * { color:#1a1a1a !important; background:transparent !important; border-color:#ccc !important; }
             .rel-vendas .clr { color:#000 !important; }
-            .rel-vendas table { color:#000 !important; }
           }
         `}</style>
 

@@ -31,7 +31,7 @@ export function idiomaSalvo() {
 }
 export function localeSalvo() { return localeAtual(idiomaSalvo()); }
 // Manual do usuário por idioma (v1.70): EN/ES têm PDF próprio.
-export function manualDoIdioma(codigo, versao = process.env.REACT_APP_VERSION || "1.126.0") {
+export function manualDoIdioma(codigo, versao = process.env.REACT_APP_VERSION || "1.127.0") {
   const arquivo = codigo === "en" ? "manual-en.pdf" : codigo === "es" ? "manual-es.pdf" : "manual.pdf";
   return `/${arquivo}?v=${versao}`;
 }
@@ -100,6 +100,16 @@ export function IdiomaProvider({ children }) {
 
   const value = useMemo(() => ({ idioma, setIdioma, t }), [idioma, setIdioma, t]);
   try { document.documentElement.lang = ({ pt:"pt-BR", en:"en", es:"es" })[idioma] || idioma; } catch (e) {}
+  // v1.127 (M10): idioma salvo EN/ES nao pinta em portugues ate o
+  // chunk chegar (flash). Segura com placeholder neutro sem texto;
+  // PT (padrao, no bundle) pinta na hora como antes.
+  if (!cache[idioma]) {
+    return (
+      <IdiomaContext.Provider value={value}>
+        <div aria-busy="true" style={{ minHeight: "100dvh", background: "#0B3D2E" }} />
+      </IdiomaContext.Provider>
+    );
+  }
   return <IdiomaContext.Provider value={value}>{children}</IdiomaContext.Provider>;
 }
 

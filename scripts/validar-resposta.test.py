@@ -47,11 +47,12 @@ BOA = {
     "craque_apurar": {"resultado": copy.deepcopy(RESULTADO)},
     "craque_apurar_ref": {"resultado": copy.deepcopy(RESULTADO)},
     "link_confirmacao_resumo": {
-        "links": [{"id_link": 1, "expira_em": "x", "criado_em": "y"}],
+        "links": [{"id_link": 1, "expira_em": "2026-12-30T00:00:00+00:00",
+               "criado_em": "2026-12-29T00:00:00+00:00"}],
         "respostas": [{"id_confirmacao": 1, "id_link": 1,
                        "id_jogador": 1, "nome_convidado": None,
                        "status": "vou", "observacao": None,
-                       "respondido_em": "z"}],
+                       "respondido_em": "2026-12-29T01:00:00+00:00"}],
     },
     "links_confirmacao_eventos": [{"id_link": 1, "id_ref": 1}],
     "super_times_ids": [1, 2],
@@ -62,6 +63,19 @@ falhas = []
 # v1.124 (M2): chaves novas do contrato ganham fixture sintetica
 # a partir da propria spec (a de verdade vem do ensaio SQL).
 def sintetizar(spec):
+    if isinstance(spec, dict) and spec.get("tipo") in (
+            "texto", "numero", "booleano"):
+        if spec.get("enum"):
+            return spec["enum"][0]
+        if spec["tipo"] == "numero":
+            return spec.get("min", 1)
+        if spec["tipo"] == "booleano":
+            return True
+        return {"data": "2026-01-01",
+                "datahora": "2026-01-01T00:00:00+00:00",
+                "uuid": "00000000-0000-4000-8000-000000000001",
+                "email": "fixture@exemplo.invalid"}.get(
+                    spec.get("formato"), "x")
     if isinstance(spec, (str, list)):
         t = spec[0] if isinstance(spec, list) else spec
         return {"texto": "x", "numero": 1, "booleano": True, "nulo": None}[t]
@@ -123,6 +137,28 @@ caso("fixture completa (29 chaves) passa", copy.deepcopy(BOA), True)
 f = copy.deepcopy(BOA)
 f["times_super_resumo"][0]["telefone"] = 11999990000
 caso("tipo trocado em RPC nova reprova", f, False)
+
+# v1.127 (M4 semantico): enum/nulo apertado/formato/faixa/Edge
+f = copy.deepcopy(BOA)
+f["craque_dados"]["estado"] = "talvez"
+caso("enum fora do dominio reprova", f, False)
+f = copy.deepcopy(BOA)
+f["craque_apurar"]["resultado"][0]["id_jogador"] = None
+caso("nulo em id provado reprova", f, False)
+f = copy.deepcopy(BOA)
+f["confirmacao_dados"]["expira_em"] = "amanha"
+caso("datahora malformada reprova", f, False)
+f = copy.deepcopy(BOA)
+f["craque_apurar"]["resultado"][0]["votos"] = -1
+caso("contagem negativa reprova", f, False)
+f = copy.deepcopy(BOA)
+f["aniversariantes_time"][0]["mes"] = 13
+caso("mes fora da faixa reprova", f, False)
+erros_edge = mod.validar_edge()
+print(("PASS" if not erros_edge else "FAIL"),
+      "contrato Edge (chaves na fonte)", erros_edge or "")
+if erros_edge:
+    falhas.append("edge")
 
 # v1.124 (M2): mocks do E2E contra o contrato
 with open(os.path.join(AQUI, "..", "e2e", "mocks-rpc.json"),
@@ -191,6 +227,6 @@ print(("PASS" if ok else "FAIL"), "fora declarado so RPC real e nao coberta")
 if not ok:
     falhas.append("fora")
 
-total = 9 + 7
+total = 15 + 7
 print(f"{total - len(falhas)}/{total} casos ok")
 sys.exit(1 if falhas else 0)

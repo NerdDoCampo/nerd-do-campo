@@ -1,0 +1,203 @@
+{
+  "_comentario": "v1.127 (cruzamento M7): ratchet de cobertura -- package.json nao pode baixar piso (global ou por arquivo) nem remover piso sem atualizar ESTE arquivo de proposito na mesma revisao. validar-cobertura.mjs confere; arquivo src novo sem piso reprova.",
+  "thresholds": {
+    "global": {
+      "statements": 93,
+      "branches": 84,
+      "functions": 92,
+      "lines": 95
+    },
+    "./src/Admin.jsx": {
+      "statements": 85,
+      "branches": 83,
+      "functions": 88,
+      "lines": 90
+    },
+    "./src/App.jsx": {
+      "statements": 92,
+      "branches": 83,
+      "functions": 96,
+      "lines": 94
+    },
+    "./src/Confirmar.jsx": {
+      "statements": 93,
+      "branches": 78,
+      "functions": 92,
+      "lines": 96
+    },
+    "./src/Conheca.jsx": {
+      "statements": 85,
+      "branches": 68,
+      "functions": 93,
+      "lines": 87
+    },
+    "./src/Craque.jsx": {
+      "statements": 90,
+      "branches": 84,
+      "functions": 88,
+      "lines": 94
+    },
+    "./src/RecuperarSenha.jsx": {
+      "statements": 92,
+      "branches": 95,
+      "functions": 89,
+      "lines": 98
+    },
+    "./src/Super.jsx": {
+      "statements": 95,
+      "branches": 85,
+      "functions": 94,
+      "lines": 96
+    },
+    "./src/admin/acompanhar.jsx": {
+      "statements": 84,
+      "branches": 70,
+      "functions": 80,
+      "lines": 89
+    },
+    "./src/admin/cadastros.jsx": {
+      "statements": 86,
+      "branches": 81,
+      "functions": 80,
+      "lines": 88
+    },
+    "./src/admin/compartilhado.jsx": {
+      "statements": 94,
+      "branches": 90,
+      "functions": 94,
+      "lines": 96
+    },
+    "./src/admin/configuracao.jsx": {
+      "statements": 89,
+      "branches": 84,
+      "functions": 84,
+      "lines": 90
+    },
+    "./src/admin/encontros.jsx": {
+      "statements": 95,
+      "branches": 86,
+      "functions": 95,
+      "lines": 96
+    },
+    "./src/admin/eventos.jsx": {
+      "statements": 92,
+      "branches": 87,
+      "functions": 94,
+      "lines": 96
+    },
+    "./src/admin/financeiro.jsx": {
+      "statements": 97,
+      "branches": 89,
+      "functions": 98,
+      "lines": 98
+    },
+    "./src/admin/jogos.jsx": {
+      "statements": 90,
+      "branches": 77,
+      "functions": 88,
+      "lines": 93
+    },
+    "./src/admin/mensalidades.jsx": {
+      "statements": 98,
+      "branches": 89,
+      "functions": 98,
+      "lines": 98
+    },
+    "./src/admin/menu.js": {
+      "statements": 98,
+      "branches": 98,
+      "functions": 98,
+      "lines": 98
+    },
+    "./src/admin/publico.jsx": {
+      "statements": 90,
+      "branches": 76,
+      "functions": 88,
+      "lines": 92
+    },
+    "./src/atualizando.jsx": {
+      "statements": 98,
+      "branches": 93,
+      "functions": 98,
+      "lines": 98
+    },
+    "./src/contato.jsx": {
+      "statements": 92,
+      "branches": 87,
+      "functions": 81,
+      "lines": 99
+    },
+    "./src/entrada.js": {
+      "statements": 99,
+      "branches": 93,
+      "functions": 99,
+      "lines": 99
+    },
+    "./src/i18n.js": {
+      "statements": 83,
+      "branches": 76,
+      "functions": 84,
+      "lines": 94
+    },
+    "./src/i18n/en.js": {
+      "statements": 98,
+      "branches": 98,
+      "functions": 98,
+      "lines": 98
+    },
+    "./src/i18n/es.js": {
+      "statements": 98,
+      "branches": 98,
+      "functions": 98,
+      "lines": 98
+    },
+    "./src/i18n/pt.js": {
+      "statements": 98,
+      "branches": 98,
+      "functions": 98,
+      "lines": 98
+    },
+    "./src/index.js": {
+      "statements": 92,
+      "branches": 80,
+      "functions": 79,
+      "lines": 97
+    },
+    "./src/modalAcessivel.js": {
+      "statements": 89,
+      "branches": 87,
+      "functions": 99,
+      "lines": 87
+    },
+    "./src/modalBase.jsx": {
+      "statements": 94,
+      "branches": 86,
+      "functions": 99,
+      "lines": 99
+    },
+    "./src/navegacao.js": {
+      "statements": 84,
+      "branches": 71,
+      "functions": 98,
+      "lines": 91
+    },
+    "./src/offline.jsx": {
+      "statements": 92,
+      "branches": 90,
+      "functions": 85,
+      "lines": 98
+    },
+    "./src/regras.js": {
+      "statements": 95,
+      "branches": 83,
+      "functions": 96,
+      "lines": 96
+    },
+    "./src/supabaseConfig.js": {
+      "statements": 98,
+      "branches": 81,
+      "functions": 98,
+      "lines": 98
+    }
+  }
+}

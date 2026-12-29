@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useIdioma, localeAtual } from "../i18n";
 import { limiteTitularesValido, camisaNormalizada, partesParede, dataParede, montarDataHoraUTC, horaDeTS, dataDeTS, contarGolsPorNome, contarAssistPorNome, somaPlacarConferencia, conferenciaGolsPartida, relatorioDivergenciasGols, expiracaoLinkConfirmacao, expiracaoEfetivaLink, procurandoAdversario, chaveErroContato } from "../regras";
-import { C, gerarTokenSeguro, hashTokenLink, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, achatarPrivado, timeAdmin, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, chamarAdminNoZap, obterSessionToken, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
+import { C, gerarTokenSeguro, hashTokenLink, carregarLogo, logoCacheAtual, cardSemFotoAtual, desenharLogoCard, calcularEsquema, distanciaKm, emailUsuarioLogado, api, achatarPrivado, timeAdmin, exigirLinhas, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, compartilharCanvas, resolverLimiteTitulares, contarTitularesBanco, camisaEmUsoBanco, mensagemCamisaDuplicada, partidaMesmaDataDoTime, mensagemPartidaMesmaData, agoraParede, fmtDataParede, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, chamarAdminNoZap, obterSessionToken, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, CampoInline, Select, Spinner, Toast, Modal, useToast, useConfirm, useQuery, nomePosicaoLimpo, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, Badge, fmtMoeda } from "./compartilhado";
 import { Gols } from "./publico";
 import { canalContatoTime, FormularioContatoEmail } from "../contato";
 
@@ -1132,7 +1132,7 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
       await rpcTransacional("salvar_partida_gols", { p_acao: "salvar_gol_simples", p_dados: { id_partida: partida.id_partida, id_participacao: p.id_participacao, campo, valor: Number(valor)||0 } });
       if (onMudou) onMudou();
       reloadZero();
-    } catch (e) { show(tr("comum.erro_salvar_detalhe", { msg: e.message }), "error"); }
+    } catch (e) { show(tr("comum.erro_salvar_detalhe", { msg: e.message }), "error"); throw e; }
     finally { setSalvandoId(null); }
   }
 
@@ -1160,12 +1160,11 @@ export function GolsSimples({ partida, participacoes, jogadores, readOnly, show,
     } catch (e) { show(tr("comum.erro_prefixo", { msg: e.message }), "error"); }
   }
 
+  // v1.127 (M4): estado por campo + reversao em erro (CampoInline).
   const NumInput = ({ p, campo, valor, rotulo }) => (
-    <input type="number" min="0" step="1" disabled={readOnly} defaultValue={valor || 0} aria-label={rotulo}
-      key={`${p.id_participacao}-${campo}-${valor}`}
-      onBlur={e => { const n = Number(e.target.value)||0; if (n !== (Number(valor)||0)) salvarCampo(p, campo, n); }}
-      style={{ width:54, textAlign:"center", background: readOnly?C.bg:C.surf2, border:`1px solid ${C.border}`,
-        borderRadius:6, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"6px 4px" }}/>
+    <CampoInline valor={valor || 0} disabled={readOnly} rotulo={rotulo}
+      onSalvar={n => salvarCampo(p, campo, n)}
+      style={{ width:54, textAlign:"center" }} />
   );
 
   return (

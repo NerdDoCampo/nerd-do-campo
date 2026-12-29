@@ -266,7 +266,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
       <td style="text-align:right">${brl(l[tr("comum.saldo")])}</td>
       <td>${escHtml(l[tr("comum.observacao")])}</td><td>${escHtml(l[tr("comum.lancado_por")]||"")}</td></tr>`).join("");
     const periodo = (dataDe||dataAte) ? tr("caixa.periodo_intervalo", { de: dataDe?new Date(dataDe+"T12:00:00").toLocaleDateString(localeAtual(idioma)):tr("caixa.inicio"), ate: dataAte?new Date(dataAte+"T12:00:00").toLocaleDateString(localeAtual(idioma)):tr("comum.hoje") }) : tr("caixa.periodo_completo");
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${escHtml(tr("caixa.extrato_titulo"))}</title>
+    const html = `<!DOCTYPE html><html lang="${localeAtual(idioma)}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${escHtml(tr("caixa.extrato_titulo"))}</title>
       <style>
         body{font-family:Arial,sans-serif;color:#222;padding:24px;}
         h1{color:#0B3D2E;font-size:20px;margin:0;}
@@ -289,7 +289,7 @@ export function CrudCaixa({ idTime, show, readOnly }) {
         <div class="box"><span>${tr("caixa.saidas")}</span><b style="color:#c62828">${brl(totD)}</b></div>
         <div class="box"><span>${tr("caixa.saldo_fechamento")}</span><b style="color:#0B3D2E">${brl(saldoFim)}</b></div>
       </div>
-      <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table><thead><tr>
+      <div style="overflow-x:auto"><table><thead><tr>
         <th scope="col">${tr("comum.data")}</th><th scope="col">${tr("comum.descricao")}</th><th scope="col">${tr("comum.origem")}</th><th scope="col">${tr("comum.tipo")}</th>
         <th scope="col" style="text-align:right">${tr("comum.valor")}</th><th scope="col" style="text-align:right">${tr("comum.saldo")}</th><th scope="col">${tr("comum.obs_curta")}</th><th scope="col">${tr("comum.lancado_por")}</th>
       </tr></thead><tbody>${linhasHtml || `<tr><td colspan="8" style="text-align:center;padding:16px">${tr("caixa.nenhum_movimento")}</td></tr>`}</tbody></table></div>
@@ -690,12 +690,16 @@ export function RelatorioFinanceiro({ idTime, show }) {
       {/* CSS de impressão: esconde menu/botões, mostra só o relatório */}
       <style>{`
         @media print {
-          body * { visibility: hidden; }
-          .relatorio-print, .relatorio-print * { visibility: visible; }
-          .relatorio-print { position: absolute; left: 0; top: 0; width: 100%; padding: 20px; background: #fff !important; color: #000 !important; }
+          /* v1.127 (M6): display:none no resto (visibility gerava
+             paginas em branco) e cores escuras legiveis no papel
+             (win/loss/gold da tela tem ~2:1 sobre branco). */
+          body *:not(:has(.relatorio-print)):not(.relatorio-print):not(.relatorio-print *) { display: none !important; }
+          .relatorio-print { position: static; width: 100%; padding: 20px; background: #fff !important; color: #000 !important; }
           .no-print { display: none !important; }
           .relatorio-print .card-rel { border: 1px solid #ccc !important; background: #fff !important; color: #000 !important; page-break-inside: avoid; }
           .relatorio-print .txt-claro { color: #000 !important; }
+          .relatorio-print .txt-dim { color: #444 !important; }
+          .relatorio-print * { color: #1a1a1a !important; background: transparent !important; border-color: #ccc !important; }
           .relatorio-print .txt-dim { color: #444 !important; }
         }
       `}</style>
@@ -713,7 +717,7 @@ export function RelatorioFinanceiro({ idTime, show }) {
       </div>
 
       {/* filtro de período */}
-      <Card style={{ padding:16, marginBottom:16 }}>
+      <Card style={{ padding:16, marginBottom:16 }} className="no-print">
         <div className="no-print" style={{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"center" }}>
           <select value={modoPeriodo} aria-label={tr("relfin.periodo_aria")} onChange={e=>setModoPeriodo(e.target.value)}
             style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"9px 12px", cursor:"pointer" }}>

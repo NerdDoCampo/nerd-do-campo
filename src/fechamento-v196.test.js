@@ -60,7 +60,7 @@ describe("A3 campos repetidos com nome acessível", () => {
   test("vendedores do evento: campo + nome da pessoa", () => {
     const ev = ler("src/admin/eventos.jsx");
     for (const chave of ["eventos.vendidos", "eventos.meta_un", "eventos.complemento_rs"]) {
-      expect(ev).toContain(`aria-label={\`\${tr("${chave}")} — \${nomeVend(v)}\`}`);
+      expect(ev).toContain(`rotulo={\`\${tr("${chave}")} — \${nomeVend(v)}\`}`); // v1.127 CampoInline
     }
   });
   test("avaliação, link de presença e placar A/B distintos", () => {

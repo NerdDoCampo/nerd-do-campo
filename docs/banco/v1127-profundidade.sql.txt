@@ -1,0 +1,54 @@
+-- v1.127.0 profundidade (3a das 3 versoes da auditoria rigorosa
+-- v1.124): contrato semantico/E2E/ratchet/backup/telas nao mudam
+-- schema; o delta e a ressalva da bateria v1.126 -- vw_gols_partida
+-- anonima lenta (1,3s dev / 1,9s producao medidos) -- + carimbo.
+-- Idempotente. Ordem: depois de v1126-telas-cotas. Front velho nao
+-- quebra (mesma view, mesmas colunas, mesma guarda).
+--
+-- Causa (mesmo padrao do M2c v1.126): vw_gols_partida_base com
+-- security_invoker=true forca RLS linha a linha em gol/
+-- participacao/partida/jogador, e a wrapper chamava
+-- is_superadmin()/pode_modulo() por linha mesmo p/ anon (OR sem
+-- curto-circuito garantido). Correcao sem abrir superficie:
+-- (1) base sem invoker (sem grant direto p/ anon/authenticated,
+-- leitura direta segue negada; wrapper e a unica porta);
+-- (2) wrapper separa o ramo anon (so temporada+time publicos,
+-- exists por PK) do ramo logado (superadmin/pode_modulo) por
+-- auth.role(), sem chamar funcao de permissao p/ anon.
+begin;
+
+alter view public.vw_gols_partida_base set (security_invoker = false);
+
+create or replace view public.vw_gols_partida as
+select b.id_gol, b.periodo, b.minuto, b.gol_contra, b.penalti,
+       b.id_partida, b.data_partida, b.id_temporada, b.em_casa,
+       b.adversario, b.jogador, b.camisa, b.id_time, b.assistente
+  from public.vw_gols_partida_base b
+ where (auth.role() = 'anon' and exists (
+          select 1
+            from public.temporada te
+            join public."time" t on t.id_time = te.id_time
+           where te.id_temporada = b.id_temporada
+             and te.publico = true
+             and t.publico = true
+             and t.interno = false))
+    or (auth.role() <> 'anon'
+        and (public.is_superadmin()
+             or public.pode_modulo(b.id_time, 'partidas', 'ver')));
+
+alter view public.vw_gols_partida set (security_barrier = true);
+revoke all on table public.vw_gols_partida from public;
+grant select on table public.vw_gols_partida to anon, authenticated;
+revoke all on table public.vw_gols_partida_base
+  from public, anon, authenticated;
+
+insert into public.config_sistema (chave, valor, descricao, atualizado_em)
+values ('versao_banco', '1.127.0',
+        'Versao do banco (carimbo do ultimo delta aplicado; vigia de deploy confere)',
+        now())
+on conflict (chave) do update
+  set valor = excluded.valor,
+      descricao = excluded.descricao,
+      atualizado_em = excluded.atualizado_em;
+
+commit;

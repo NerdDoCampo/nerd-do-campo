@@ -1,0 +1,10 @@
+{
+  "time": [{"id_time": 1, "nome": "Time Real FC", "escudo_url": null, "id_campo": null,
+    "data_fundacao": "2020-01-01", "publico": true, "id_tipo_time": 1, "id_cidade_sede": null,
+    "status": "Ativo", "interno": false, "destaque": false,
+    "temporada": [{"id_temporada": 1, "nome": "2026", "data_inicio": "2026-01-01",
+      "data_fim": "2026-12-31", "publico": true}]}],
+  "campo": [],
+  "tipo_time": [{"id_tipo_time": 1, "descricao": "Futebol de campo", "status": "Ativo"}],
+  "config_sistema": []
+}

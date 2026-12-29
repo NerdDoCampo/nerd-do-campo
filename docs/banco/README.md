@@ -534,3 +534,14 @@ Processo ao redor do banco (v1.100):
   NOT VALID → VALIDATE se o dado couber; carimbo
   `versao_banco = 1.126.0`. Pisos do ensaio: 47/154/105/27/77
   (+1 trigger no storage). Sem Edge nova nesta versão.
+- **Profundidade (v1.127, auditoria rigorosa v1.124)**: delta
+  `v1127-profundidade` — `vw_gols_partida` otimizada sem abrir
+  superfície (base sem `security_invoker` e sem grant direto;
+  wrapper com ramo anon separado por `auth.role()`, sem chamar
+  `pode_modulo` p/ anon; guarda idêntica: anon só temporada+time
+  públicos, logado superadmin/módulo partidas); carimbo
+  `versao_banco = 1.127.0`. Fora do schema: contrato de resposta
+  semântico + contrato Edge, E2E navegador/RLS ampliados, ratchet
+  de cobertura, backup com gerações/sanidade/carimbo DDL/chave de
+  assinatura separada, telas M4/M6/M9/M10. Edge `manual-super`
+  redeployada só pelo manual novo.
