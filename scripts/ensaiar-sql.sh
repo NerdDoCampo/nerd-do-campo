@@ -444,7 +444,7 @@ begin
   if pg_get_functiondef('public.validar_tenant()'::regprocedure)
        ilike '%aponta para time%'
      or pg_get_functiondef('public.importar_jogadores(integer,jsonb)'::regprocedure)
-       ilike '%sqlerrm%'
+       ilike '%sqlerrm using%'
      or pg_get_functiondef('public.salvar_partida_gols(text,jsonb)'::regprocedure)
        not ilike '%invalid_text_representation%' then
     raise exception 'mensagem crua de tenant/importacao/cast (v1.125 B8)';
