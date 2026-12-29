@@ -471,6 +471,21 @@ begin
   if n <> 58 then
     raise exception 'checks texto livre v1.126=% (esperado 58 validadas)', n;
   end if;
+  -- v1.126 M2c: bases de estatisticas sem security_invoker (com
+  -- invoker a pagina publica anon estoura statement timeout);
+  -- wrappers guardam e base nao tem grant anon/authenticated.
+  select count(*) into n from pg_class c
+    join pg_namespace ns on ns.oid = c.relnamespace
+   where ns.nspname = 'public'
+     and c.relname in ('vw_stats_temporada_base',
+                       'vw_estatisticas_jogadores_base',
+                       'vw_estatisticas_jogadores_publica_base')
+     and coalesce(c.reloptions::text, '') not like '%security_invoker=true%'
+     and not has_table_privilege('anon', c.oid, 'select')
+     and not has_table_privilege('authenticated', c.oid, 'select');
+  if n <> 3 then
+    raise exception 'bases estatisticas v1.126 M2c=% (esperado 3 sem invoker e sem grant)', n;
+  end if;
   raise notice 'asserts ensaio ok';
 end $$;
 SQL

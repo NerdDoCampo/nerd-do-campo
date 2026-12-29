@@ -1,6 +1,7 @@
 -- v1.126.0 telas/acessibilidade + cotas (2a das 3 versoes da
--- auditoria rigorosa v1.124): banco M2 teto de bytes. As telas
--- (M1/M2/M3/M7/M11/M12) nao mudam contrato; este delta e so cota.
+-- auditoria rigorosa v1.124): banco M2 teto de bytes + correcao
+-- achada na bateria visual (M2c, abaixo). As telas
+-- (M1/M2/M3/M7/M11/M12) nao mudam contrato.
 -- Idempotente (create or replace, trigger recriado, constraint
 -- guardada). Ordem: depois de v1125-barata. Front velho nao quebra:
 -- tetos muito acima do uso real (producao: 28 objetos, ~11,5 MB nos
@@ -188,6 +189,30 @@ begin
     end;
   end loop;
 end $$;
+
+-- ============ M2c: pagina publica sem timeout de estatistica ====
+-- Bateria visual da v1.126 (2026-12-29): pagina publica de time
+-- com temporada com dados exibia a faixa "Nao foi possivel
+-- carregar os dados" persistente. Causa medida, nao achismo:
+-- vw_stats_temporada e vw_estatisticas_jogadores como anon
+-- estouram o statement timeout (HTTP 500, codigo 57014, ~3,5s)
+-- em dev E producao (defeito pre-existente, nao da v1.126);
+-- temporada vazia responde em ~0,5s. EXPLAIN como anon: 4,78s,
+-- contra 51ms como dono do banco e 10,8ms com a correcao abaixo.
+-- O security_invoker=true nas 3 *_base de estatisticas (v1.112,
+-- segunda barreira) forca a RLS das tabelas-base linha a linha
+-- (acesso_*/partida_publica por participacao/gol de TODAS as
+-- temporadas, porque a agregacao nao empurra o filtro). As
+-- wrappers ja guardam a leitura (pode_modulo/superadmin no ramo
+-- logado; anon so temporada+time publicos em vw_stats_temporada
+-- e base publica com filtro proprio em
+-- vw_estatisticas_jogadores) e as *_base nao tem grant p/
+-- anon/authenticated (leitura direta segue negada). Desligar o
+-- invoker so nestas 3 volta ao desenho pre-v1.112 dessas views,
+-- sem abrir superficie nova; as outras 7 *_base seguem invoker.
+alter view public.vw_stats_temporada_base set (security_invoker = false);
+alter view public.vw_estatisticas_jogadores_base set (security_invoker = false);
+alter view public.vw_estatisticas_jogadores_publica_base set (security_invoker = false);
 
 -- ============ carimbo ===========================================
 insert into public.config_sistema (chave, valor, descricao, atualizado_em)
