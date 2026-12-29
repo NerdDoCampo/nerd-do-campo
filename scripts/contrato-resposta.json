@@ -526,7 +526,7 @@
           "data": {
             "tipo": "texto",
             "aceita_nulo": true,
-            "formato": "data"
+            "formato": "datahora"
           },
           "tipo": {
             "tipo": "texto",

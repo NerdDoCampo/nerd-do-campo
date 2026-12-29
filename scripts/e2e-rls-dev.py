@@ -404,6 +404,15 @@ def rodar(cliente, cfg):
         id_temp_outro = temps[0].get("id_temporada") if st_temp == 200 \
             and isinstance(temps, list) and temps else None
         if id_temp_outro is None:
+            # temporada do outro time pode ser privada p/ logado:
+            # temporada publica de qualquer outro time serve igual
+            st_pub, pubs = cliente.chamar(
+                "GET", "/rest/v1/vw_stats_temporada"
+                       "?select=id_temporada,id_time"
+                       f"&id_time=neq.{id_time}&limit=1")
+            if st_pub == 200 and isinstance(pubs, list) and pubs:
+                id_temp_outro = pubs[0].get("id_temporada")
+        if id_temp_outro is None:
             registrar("auth_nao_insere_partida_outro_time", False,
                       "sem temporada do outro time p/ provar")
         else:
