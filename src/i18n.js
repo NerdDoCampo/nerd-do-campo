@@ -52,15 +52,13 @@ const pendentes = {};
 // esquecida -- cache nunca enchia e o placeholder virava tela vazia
 // permanente. Agora a falha fica registrada e o provider cai no PT
 // renderizavel com aviso + tentar de novo.
-const falhas = {};
-export function idiomaFalhou(codigo) { return !!falhas[codigo]; }
 export function carregarIdioma(codigo) {
   if (cache[codigo]) return Promise.resolve(cache[codigo]);
   if (!CARREGADORES[codigo]) return Promise.resolve(PT);
   if (!pendentes[codigo]) {
     pendentes[codigo] = CARREGADORES[codigo]()
-      .then(m => { cache[codigo] = m.default || m; delete falhas[codigo]; return cache[codigo]; })
-      .catch(() => { delete pendentes[codigo]; falhas[codigo] = true; return PT; });
+      .then(m => { cache[codigo] = m.default || m; return cache[codigo]; })
+      .catch(() => { delete pendentes[codigo]; return PT; });
   }
   return pendentes[codigo];
 }
@@ -90,13 +88,13 @@ export function IdiomaProvider({ children, semAvisoFalha = false }) {
   // Ate la placeholder neutro (sem flash PT, v1.127); se falhar ou
   // passar do prazo, cai no PT com aviso -- nunca tela vazia eterna.
   useEffect(() => {
-    if (cache[idioma]) { setFalha(f => (f === idioma ? null : f)); return; }
+    if (cache[idioma]) return;
     let vivo = true;
     const prazo = setTimeout(() => { if (vivo && !cache[idioma]) setFalha(idioma); }, 10000);
     carregarIdioma(idioma).then(() => {
       if (!vivo) return;
       clearTimeout(prazo);
-      if (cache[idioma]) { setFalha(f => (f === idioma ? null : f)); setVersao(v => v + 1); }
+      if (cache[idioma]) { setFalha(null); setVersao(v => v + 1); }
       else setFalha(idioma);
     });
     return () => { vivo = false; clearTimeout(prazo); };
@@ -121,7 +119,6 @@ export function IdiomaProvider({ children, semAvisoFalha = false }) {
 
   const tentarDeNovo = useCallback(() => {
     const alvo = falha;
-    if (!alvo) return;
     setFalha(null);
     carregarIdioma(alvo).then(() => {
       if (cache[alvo]) { setIdioma(alvo); setVersao(v => v + 1); }

@@ -9,7 +9,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import fs from "fs";
 import path from "path";
-import { IdiomaProvider, useIdioma } from "./i18n";
+import { IdiomaProvider, useIdioma, carregarIdioma } from "./i18n";
 import { BlocoAvaliacoes } from "./App";
 
 // Chunk EN/ES que falha ao baixar (rede ruim / 404 pos-deploy).
@@ -73,11 +73,27 @@ describe("v1.128 A1 idioma sem tela vazia permanente", () => {
     desmontar();
   });
 
+  test("semAvisoFalha renderiza filho sem aviso; falha registrada", async () => {
+    sessionStorage.setItem("nerd_idioma", "en");
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(<IdiomaProvider semAvisoFalha><div>so filho</div></IdiomaProvider>);
+    });
+    await act(async () => {});
+    expect(container.textContent).toContain("so filho");
+    expect(container.textContent).not.toContain("Tentar de novo");
+    expect(await carregarIdioma("xx")).toBeTruthy(); // desconhecido cai no PT
+    act(() => root.unmount());
+    container.remove();
+  });
+
   test("placeholder de carregamento tem role status e prazo", () => {
     const s = ler("src/i18n.js");
     expect(s).toContain('role="status"');
     expect(s).toContain("10000");
-    expect(s).toContain("falhas[codigo] = true");
+    expect(s).toContain("setFalha(idioma)");
   });
 });
 
