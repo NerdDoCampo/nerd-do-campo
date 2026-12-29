@@ -96,8 +96,13 @@ def transporte_saudavel(metodo, url, cabecalhos, corpo):
                 return 200, json.dumps([{"id_jogador": 999}])
             return 200, "[]"
         return 403, json.dumps({"code": "42501"})
+    if metodo == "DELETE" and url.endswith("/storage/v1/object/escudos"):
+        prefixo = (dados.get("prefixes") or [""])[0]
+        if prefixo.startswith("59/"):
+            return 200, json.dumps([{"name": prefixo}])
+        return 200, "[]"
     if "/storage/v1/object/escudos/59/" in url:
-        return (200, "{}") if metodo in ("POST", "DELETE") else (403, "{}")
+        return (200, "{}") if metodo == "POST" else (403, "{}")
     if "/storage/v1/object/" in url:
         return 403, json.dumps({"code": "42501"})
     if "/rest/v1/temporada" in url:

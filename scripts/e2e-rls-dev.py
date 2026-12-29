@@ -467,7 +467,7 @@ def rodar(cliente, cfg):
                           "email": "sentinela@example.com"}),
                         ("mensalidade_time",
                          {"id_time": id_time, "mes": 1, "ano": 2099,
-                          "status": "pendente", "valor_esperado": 1})):
+                          "status": "nao_pago", "valor_esperado": 1})):
                     st_ins, _ = cliente.chamar(
                         "POST", f"/rest/v1/{tabela}", corpo, token=token,
                         prefer="return=representation")
@@ -510,15 +510,23 @@ def rodar(cliente, cfg):
         st_out, _ = cliente.chamar_bruto(
             "POST", f"/storage/v1/object/escudos/{id_outro}/e2e-nao-deve.png",
             png, token=token)
-        st_del_out, _ = cliente.chamar(
-            "DELETE", f"/storage/v1/object/escudos/{id_outro}/e2e-nao-deve.png",
-            token=token)
-        st_del_prop, _ = cliente.chamar(
-            "DELETE", f"/storage/v1/object/escudos/{id_time}/e2e-sentinela.png",
-            token=token)
+        # A API de storage apaga por lista de prefixos no bucket; DELETE
+        # direto no caminho do objeto responde 400 mesmo p/ o dono.
+        st_del_out, apagados_out = cliente.chamar(
+            "DELETE", "/storage/v1/object/escudos",
+            {"prefixes": [f"{id_outro}/e2e-nao-deve.png"]}, token=token)
+        st_del_prop, apagados_prop = cliente.chamar(
+            "DELETE", "/storage/v1/object/escudos",
+            {"prefixes": [f"{id_time}/e2e-sentinela.png"]}, token=token)
+        apagou_proprio = st_del_prop in (200, 204) and isinstance(
+            apagados_prop, list) and any(
+                isinstance(item, dict)
+                and item.get("name") == f"{id_time}/e2e-sentinela.png"
+                for item in apagados_prop)
+        nao_apagou_outro = st_del_out >= 400 or apagados_out == []
         registrar("auth_storage_proprio_ok_outro_barrado",
                   st_prop in (200, 201) and st_out >= 400
-                  and st_del_out >= 400 and st_del_prop in (200, 204),
+                  and nao_apagou_outro and apagou_proprio,
                   f"proprio={st_prop} outro={st_out} "
                   f"del_outro={st_del_out} del_proprio={st_del_prop}")
 
