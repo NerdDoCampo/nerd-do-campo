@@ -367,7 +367,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
         <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
           <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{t("comum.ordenar")}</span>
           {[["camisa",t("cadjogadores.ord_camisa")],["apelido",t("cadjogadores.ord_nome")],["idade_sort",t("cadjogadores.ord_idade")],["forca",t("cadjogadores.lbl_forca")]].map(([k,lbl]) => (
-            <button key={k} onClick={()=>{ if(_sk===k)_setAsc(a=>!a); else {_setSk(k); _setAsc(true);} }}
+            <button key={k} type="button" aria-pressed={_sk===k} onClick={()=>{ if(_sk===k)_setAsc(a=>!a); else {_setSk(k); _setAsc(true);} }}
               style={{ background:_sk===k?C.gold:C.surf2, color:_sk===k?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>
               {lbl}{_sk===k ? (_asc?" ↑":" ↓") : ""}
             </button>
@@ -1284,9 +1284,9 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
         {(temporadas||[]).length > 1 && (
           <div style={{ display:"flex", alignItems:"center", gap:8, padding:"12px 16px", borderBottom:`1px solid ${C.border}` }}>
             <span style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.06em", fontWeight:700 }}>{tr("comum.ordenar")}</span>
-            <button onClick={()=>{_setSk("data_inicio"); _setAsc(false);}} style={{ background: _sk==="data_inicio"&&!_asc?C.gold:C.surf2, color: _sk==="data_inicio"&&!_asc?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>{tr("temporada.mais_recentes")}</button>
-            <button onClick={()=>{_setSk("data_inicio"); _setAsc(true);}} style={{ background: _sk==="data_inicio"&&_asc?C.gold:C.surf2, color: _sk==="data_inicio"&&_asc?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>{tr("temporada.mais_antigas")}</button>
-            <button onClick={()=>{_setSk("nome"); _setAsc(true);}} style={{ background: _sk==="nome"?C.gold:C.surf2, color: _sk==="nome"?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>{tr("comum.nome_label").replace(" *","")}</button>
+            <button type="button" aria-pressed={_sk==="data_inicio"&&!_asc} onClick={()=>{_setSk("data_inicio"); _setAsc(false);}} style={{ background: _sk==="data_inicio"&&!_asc?C.gold:C.surf2, color: _sk==="data_inicio"&&!_asc?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>{tr("temporada.mais_recentes")}</button>
+            <button type="button" aria-pressed={_sk==="data_inicio"&&_asc} onClick={()=>{_setSk("data_inicio"); _setAsc(true);}} style={{ background: _sk==="data_inicio"&&_asc?C.gold:C.surf2, color: _sk==="data_inicio"&&_asc?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>{tr("temporada.mais_antigas")}</button>
+            <button type="button" aria-pressed={_sk==="nome"} onClick={()=>{_setSk("nome"); _setAsc(true);}} style={{ background: _sk==="nome"?C.gold:C.surf2, color: _sk==="nome"?"#0B3D2E":C.dim, border:"none", borderRadius:6, padding:"5px 10px", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>{tr("comum.nome_label").replace(" *","")}</button>
           </div>
         )}
 

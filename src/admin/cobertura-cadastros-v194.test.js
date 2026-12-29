@@ -377,7 +377,7 @@ describe("cadastros jogadores: busca, criar, editar, inativar (v1.94)", () => {
     expect(botao(container, /Colar lista/)).toBeUndefined();
     expect(botao(container, /^Inativar$/)).toBeUndefined();
     await clicar(botoes(container, /Ver/)[0]);
-    expect(ultimoBotao(container, /Somente Leitura/).disabled).toBe(true);
+    expect(ultimoBotao(container, /Somente Leitura/).getAttribute("aria-disabled")).toBe("true"); // v1.126 M2
     expect(campo(container, /^Nome \*$/).disabled).toBe(true);
     desmontar();
 

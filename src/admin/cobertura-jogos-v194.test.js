@@ -2045,7 +2045,7 @@ describe("FormNovaPartida ramos (v1.94)", () => {
     a.desmontar();
     const b = await montar(
       <FormNovaPartida temporada={TEMPORADA} onSalvo={jest.fn()} onCancelar={jest.fn()} readOnly />);
-    expect(botao(b.container, /Somente Leitura/i).disabled).toBe(true);
+    expect(botao(b.container, /Somente Leitura/i).getAttribute("aria-disabled")).toBe("true"); // v1.126 M2
     expect([...b.container.querySelectorAll("input, select")].every(el => el.disabled)).toBe(true);
     b.desmontar();
   });

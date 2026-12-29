@@ -63,6 +63,7 @@ export default {
     "cardtime.oficial": "⭐ Oficial",
     "cardtime.fundado": "Fundado em",
     "cardtime.marca_jogos": "Marca jogos:",
+    "cardtime.ligar_para": "Ligar para {nome}: {telefone}",
 
     // avaliações (BlocoAvaliacoes / BlocoDepoimentos)
     "aval.titulo": "O que os gestores estão achando",
@@ -97,6 +98,8 @@ export default {
     "shell.tentar_de_novo": "Tentar de novo",
     "publico.time_nao_encontrado": "Esse link de time não foi encontrado ou o time não é público.",
     "publico.erro_carregar_times": "Não foi possível carregar os times agora. Isso não quer dizer que não existam — tente de novo.",
+    "publico.erro_carregar_temporadas": "Não foi possível carregar as temporadas deste time agora. Isso não quer dizer que não existam — tente de novo.",
+    "publico.sem_temporada_publica": "Este time ainda não tem uma temporada pública para mostrar.",
     "login.email_invalido": "Informe um e-mail válido.",
     "login.recuperacao_enviada": "Se este e-mail estiver cadastrado, você receberá um link para redefinir a senha. Verifique a caixa de entrada e o spam.",
     "login.recuperacao_erro": "Não foi possível enviar agora. Tente novamente em instantes.",
@@ -1735,6 +1738,7 @@ export default {
     "inicio.config_completa": "✅ Configuração completa!",
     "inicio.configure_passos": "Configure seu time em {n} passos",
     "inicio.etapas_concluidas": "{n} de {total} etapas concluídas",
+    "inicio.progresso_config": "Progresso da configuração do time",
     "inicio.proxima_etapa": "Próxima: {titulo}",
     "inicio.tudo_pronto": "🎉 Tudo pronto! Seu time está configurado. Agora é só registrar os jogos e acompanhar as estatísticas.",
     "inicio.concluido": "CONCLUÍDO",

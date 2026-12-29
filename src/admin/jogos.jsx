@@ -162,7 +162,7 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
         <div style={{ display: "flex", gap: 8 }}>
           {[["pendentes", tr("jogos.filtro_pendentes", { n: pendentes.length })], ["jogados", tr("jogos.filtro_jogados", { n: jogados.length })], ["todos", tr("jogos.filtro_todos", { n: all.length })]].map(([v, l]) => (
-            <button key={v} onClick={() => setFiltro(v)} style={{ background: filtro === v ? C.gold : C.surf2, color: filtro === v ? "#0B3D2E" : C.dim, border: "none", padding: "6px 14px", borderRadius: 8, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: "pointer", textTransform: "uppercase" }}>{l}</button>
+            <button key={v} type="button" aria-pressed={filtro===v} onClick={() => setFiltro(v)} style={{ background: filtro === v ? C.gold : C.surf2, color: filtro === v ? "#0B3D2E" : C.dim, border: "none", padding: "6px 14px", borderRadius: 8, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: "pointer", textTransform: "uppercase" }}>{l}</button>
           ))}
         </div>
         <div style={{ display:"flex", gap:8 }}>
@@ -1500,7 +1500,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
 
       {/* Botão: ver times procurando jogo nesta data (quando a partida JÁ tem adversário) */}
       {!cancelada && !semAdversario && dataPartida && (
-        <button onClick={() => setVerProcurando(v => !v)}
+        <button type="button" aria-expanded={verProcurando} onClick={() => setVerProcurando(v => !v)}
           style={{ alignSelf: "flex-start", background: verProcurando ? C.surf2 : "none", border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 8, padding: "8px 14px", fontFamily: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
           {verProcurando ? tr("jogos.ocultar_times_procurando") : tr("jogos.ver_times_procurando")}
         </button>

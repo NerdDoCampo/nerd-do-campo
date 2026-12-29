@@ -335,7 +335,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
         <div style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center" }}>
           {!readOnly && <Btn onClick={marcarTodosPagos} disabled={saving} style={{fontSize:12,padding:"6px 14px"}}>{tr("mensal.marcar_todos_pagos")}</Btn>}
           {[["todos",tr("comum.todos"),C.cream], ...Object.entries(STATUS_CFG).map(([k,v])=>[k,tr(v.chave),v.cor])].map(([k,l,c]) => (
-            <button key={k} onClick={() => setFiltroStatus(k)}
+            <button key={k} type="button" aria-pressed={filtroStatus===k} onClick={() => setFiltroStatus(k)}
               style={{ background: filtroStatus===k ? c+"33" : C.surface, color: filtroStatus===k ? c : C.dim,
                 border:`1px solid ${filtroStatus===k ? c : C.border}`, borderRadius:8, padding:"5px 14px",
                 fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>

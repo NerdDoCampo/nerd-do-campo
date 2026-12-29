@@ -477,7 +477,7 @@ describe("SorteioTimes configuração e resultado (v1.95)", () => {
     expect(ro.container.textContent).toBe("");
     ro.desmontar();
     const sem = await montarSorteio({ timesInternos: [] });
-    expect(botao(sem.container, /Sortear times/).disabled).toBe(true);
+    expect(botao(sem.container, /Sortear times/).getAttribute("aria-disabled")).toBe("true"); // v1.126 M2
     sem.desmontar();
   });
 
@@ -962,7 +962,7 @@ describe("PresencaEncontro planilha, confirmados e conferência (v1.95)", () => 
       totais: { totalPlacares: 2, totalGolsJog: 1, totalAssist: 3, totalGolsContra: 0, somaConfere: false, assistExcede: true },
     });
     expect(excede.container.textContent).toMatch(/Assistências.*passar|exced/i);
-    expect(botao(excede.container, /Salvar conferência/).disabled).toBe(true);
+    expect(botao(excede.container, /Salvar conferência/).getAttribute("aria-disabled")).toBe("true"); // v1.126 M2
     excede.desmontar();
     const naoFecha = await montarPresenca({
       totais: { totalPlacares: 5, totalGolsJog: 2, totalAssist: 1, totalGolsContra: 1, somaConfere: false, assistExcede: false },

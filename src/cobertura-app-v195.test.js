@@ -267,7 +267,8 @@ function mouse(el, tipo) {
 }
 const botoes = (c, re) => [...c.querySelectorAll("button")].filter(b => re.test(b.textContent));
 const botao = (c, re) => botoes(c, re)[0];
-const cardTime = (c, nome) => [...c.querySelectorAll('[role="button"]')].find(el => el.getAttribute("aria-label") === nome);
+// v1.126 M12: card nao e botao gigante; o nome e o botao real.
+const cardTime = (c, nome) => [...c.querySelectorAll("button")].find(el => el.textContent.trim() === nome);
 const porAria = (c, rotulo) => c.querySelector(`[aria-label="${rotulo}"]`);
 // Dentro do modal: "Estado"/"Cidade" também existem no filtro da home.
 const noModal = (c, rotulo) => c.querySelector('[role="dialog"]').querySelector(`[aria-label="${rotulo}"]`);
@@ -414,7 +415,7 @@ describe("home pública (v1.95)", () => {
     desmontar();
   });
 
-  test("card abre por clique, Enter e Espaço; foco/hover não quebram; voltar retorna à home", async () => {
+  test("card abre pelo botao do nome (clique/teclado nativo); foco/hover não quebram; voltar retorna à home", async () => {
     mockFetch();
     const { container: c, desmontar } = await montar();
     const card = cardTime(c, "Real FC");
@@ -422,7 +423,7 @@ describe("home pública (v1.95)", () => {
     expect(card.style.outline).toContain("2px");
     mouse(card, "mouseover"); mouse(card, "mouseout");
     act(() => { card.blur(); });
-    tecla(card, "Enter");
+    await clicar(card); // Enter/Espaco em <button> real = click nativo
     await flush();
     expect(c.textContent).toContain("Visão Geral");
     expect(window.location.search).toBe("?time=1");
@@ -430,7 +431,7 @@ describe("home pública (v1.95)", () => {
     await clicar(porAria(c, "← Voltar"));
     expect(cardTime(c, "Real FC")).toBeTruthy();
     expect(window.location.search).toBe("");
-    tecla(cardTime(c, "Águia Azul"), " ");
+    await clicar(cardTime(c, "Águia Azul"));
     await flush();
     expect(c.textContent).toContain("Águia Azul");
     desmontar();
@@ -674,12 +675,12 @@ describe("visão pública do time (v1.95)", () => {
     segundo.desmontar();
   });
 
-  test("time sem temporada pública: fica carregando (sem mensagem de nenhuma temporada)", async () => {
+  test("time sem temporada pública: mensagem propria, sem spinner eterno (v1.126 M7)", async () => {
     mockFetch({ temporadas: { 1: [] } });
     const { container: c, desmontar } = await montar();
     await clicar(cardTime(c, "Real FC"));
-    expect(c.textContent).toContain("Carregando");
-    expect(c.textContent).not.toContain("Nenhuma temporada");
+    expect(c.textContent).toContain("ainda não tem uma temporada pública");
+    expect(c.textContent).not.toContain("Carregando");
     desmontar();
   });
 

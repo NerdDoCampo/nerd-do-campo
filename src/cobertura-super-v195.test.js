@@ -978,7 +978,7 @@ describe("Super v1.95: avaliações, erros e aprovações", () => {
     const senhaGerada = senhaInput.value;
     // senha fraca desabilita aprovar
     digitar(senhaInput, "fraca");
-    expect(botao(container, /^Aprovar e criar acesso$/).disabled).toBe(true);
+    expect(botao(container, /^Aprovar e criar acesso$/).getAttribute("aria-disabled")).toBe("true"); // v1.126 M2
     digitar(senhaInput, senhaGerada);
     digitar(campoLabel(container, "Observação (opcional)"), "indicado pelo dono");
     await clicar(botao(container, /^Aprovar e criar acesso$/));
