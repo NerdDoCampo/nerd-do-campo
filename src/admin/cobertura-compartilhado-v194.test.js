@@ -1696,11 +1696,12 @@ describe("BotoesImportExport", () => {
     const [exportar, importar] = botoes(container);
     await clicar(exportar);
     expect(onExportar).toHaveBeenCalledTimes(1);
-    expect(exportar.disabled).toBe(true);
+    expect(exportar.disabled).toBe(false); // v1.131 M7: aria-disabled, foco nao cai
+    expect(exportar.getAttribute("aria-disabled")).toBe("true");
     await clicar(exportar);
     expect(onExportar).toHaveBeenCalledTimes(1);
     await act(async () => { liberar(); });
-    expect(exportar.disabled).toBe(false);
+    expect(exportar.getAttribute("aria-disabled")).toBeNull();
 
     const input = container.querySelector('input[type="file"]');
     const clickSpy = jest.spyOn(input, "click");
@@ -1719,7 +1720,8 @@ describe("BotoesImportExport", () => {
     const { container, rerender, desmontar } = montar(
       <BotoesImportExport onExportar={onExportar} onImportar={() => {}} loadingImport />);
     const [exportar, importar] = botoes(container);
-    expect(importar.disabled).toBe(true);
+    expect(importar.disabled).toBe(false); // v1.131 M7
+    expect(importar.getAttribute("aria-disabled")).toBe("true");
     await clicar(exportar);
     expect(onExportar).not.toHaveBeenCalled();
 
@@ -1771,7 +1773,7 @@ describe("ModalImportacao", () => {
       <ModalImportacao resultado={{ erros: [], validos: 1, mensagem: "1 jogador pronto" }}
         onClose={onClose} onConfirmar={onConfirmar} salvando />);
     expect(container.textContent).toContain("1 jogador pronto");
-    const confirmar = botoes(container).find(b => b.disabled && /importando/i.test(b.textContent));
+    const confirmar = botoes(container).find(b => b.getAttribute("aria-disabled") === "true" && /importando/i.test(b.textContent));
     expect(confirmar).toBeTruthy();
     await clicar(container.querySelector('button[aria-label="Fechar"]'));
     expect(onClose).not.toHaveBeenCalled();

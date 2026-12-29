@@ -175,7 +175,10 @@ def esperado_da_cadeia():
               "partida", "encontro", "link_confirmacao", "link_craque",
               "usuario_time", "participacao", "gol", "encontro_participacao",
               "mensalidade", "movimento_caixa", "evento_vendedor",
-              "confirmacao_presenca", "voto_craque"):
+              "confirmacao_presenca", "voto_craque",
+              # v1.131 (banco M2): tabelas sem cota ganharam trigger
+              "solicitacao_admin", "time_interno", "tipo_movimento",
+              "encontro_jogo"):
         esp["triggers"].add(f"{t}.zz_trg_cota_time")
     for t in ("config_sistema", "evento", "jogador", "mensalidade",
               "movimento_caixa", "solicitacao_admin", "solicitacao_time",
@@ -336,7 +339,7 @@ select jsonb_build_object(
 # estado -- esta invariante reprova mesmo com base regerada:
 # tabela public sem RLS, ou default_acl do papel postgres em
 # public concedendo a anon/authenticated/PUBLIC.
-INVARIANTES_SQL = """
+INVARIANTES_SQL = r"""
 select jsonb_build_object(
  'tabelas_sem_rls', (select coalesce(jsonb_agg(c.relname order by 1),'[]')
    from pg_class c join pg_namespace n on n.oid=c.relnamespace
@@ -396,12 +399,64 @@ select jsonb_build_object(
    from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.prosecdef
     and coalesce(array_to_string(p.proconfig,','),'')
-        not ilike '%search_path%')
+        not ilike '%search_path%'),
+ -- v1.131 (auditoria v1.129 banco M1, residual): policy ampla sem
+ -- literal true (auth.role()='authenticated' sozinho, auth.uid()
+ -- is not null sozinho) -- a v1.129 so pegava qual/with_check true.
+ 'policies_amplas', (select coalesce(jsonb_agg(
+   schemaname||'.'||tablename||'.'||policyname||' '||cmd order by 1),'[]')
+   from pg_policies
+  where schemaname in ('public','storage')
+    and (coalesce(qual,'') ~ '^\(?\s*auth\.role\(\)\s*=\s*''(authenticated|anon)''::text\s*\)?$'
+      or coalesce(with_check,'') ~ '^\(?\s*auth\.role\(\)\s*=\s*''(authenticated|anon)''::text\s*\)?$'
+      or coalesce(qual,'') ~ '^\(?\s*auth\.uid\(\)\s+is\s+not\s+null\s*\)?$'
+      or coalesce(with_check,'') ~ '^\(?\s*auth\.uid\(\)\s+is\s+not\s+null\s*\)?$')),
+ -- v1.131 (banco M1): grant amplo novo em tabela existente --
+ -- destrutivo (TRUNCATE/REFERENCES/TRIGGER/MAINTAIN) p/
+ -- anon/authenticated/PUBLIC, ou escrita anon fora do log_erro.
+ 'grants_amplos', (select coalesce(jsonb_agg(x order by x),'[]') from (
+   select c.relname||' '||a.privilege_type||' p/ '
+          ||coalesce(r.rolname,'PUBLIC') as x
+     from pg_class c join pg_namespace n on n.oid=c.relnamespace
+     cross join lateral aclexplode(c.relacl) a
+     left join pg_roles r on r.oid=a.grantee
+    where n.nspname='public' and c.relkind in ('r','v','S')
+      and (r.rolname in ('anon','authenticated') or a.grantee = 0)
+      and (a.privilege_type in ('TRUNCATE','REFERENCES','TRIGGER','MAINTAIN')
+        or (r.rolname = 'anon'
+            and a.privilege_type in ('INSERT','UPDATE','DELETE')
+            and not (c.relname = 'log_erro'
+                     and a.privilege_type = 'INSERT')))) g),
+ -- v1.131 (banco M1): nomes vivos p/ cruzar com base conhecida +
+ -- cadeia no Python -- objeto criado pelo painel (policy/trigger/
+ -- bucket/tabela/view/funcao) fora dos dois bloqueia o push, nao
+ -- espera a conferencia semanal. Objeto do delta entra pela cadeia
+ -- (dev antes da base regerada nao se bloqueia).
+ 'catalogo_nomes', jsonb_build_object(
+   'tabelas', (select coalesce(jsonb_agg(tablename order by 1),'[]')
+                 from pg_tables where schemaname='public'),
+   'views', (select coalesce(jsonb_agg(viewname order by 1),'[]')
+               from pg_views where schemaname='public'),
+   'funcoes', (select coalesce(jsonb_agg(distinct p.proname),'[]')
+                 from pg_proc p join pg_namespace n
+                   on n.oid=p.pronamespace
+                where n.nspname='public'),
+   'policies', (select coalesce(jsonb_agg(
+                  schemaname||'.'||tablename||'.'||policyname
+                  order by 1),'[]')
+                  from pg_policies
+                 where schemaname in ('public','storage')),
+   'triggers', (select coalesce(jsonb_agg(distinct
+                  event_object_table||'.'||trigger_name),'[]')
+                  from information_schema.triggers
+                 where trigger_schema='public'),
+   'buckets', (select coalesce(jsonb_agg(id order by 1),'[]')
+                 from storage.buckets))
 ) as invariantes;
 """
 
 
-def avaliar_invariantes(ambiente, bruto):
+def avaliar_invariantes(ambiente, bruto, base=None, cadeia=None):
     """Divergencias da invariante M3 (pura, testavel sem rede)."""
     divergencias = []
     for tabela in bruto.get("tabelas_sem_rls") or []:
@@ -461,12 +516,51 @@ def avaliar_invariantes(ambiente, bruto):
         divergencias.append(
             f"invariante {ambiente}: SECURITY DEFINER "
             f"public.{funcao} sem search_path fixo")
+    for policy in bruto.get("policies_amplas") or []:
+        divergencias.append(
+            f"invariante {ambiente}: policy ampla {policy} "
+            f"(auth.role()/auth.uid() sozinho nao e regra de acesso)")
+    for grant in bruto.get("grants_amplos") or []:
+        divergencias.append(
+            f"invariante {ambiente}: grant amplo {grant} "
+            f"(destrutivo ou escrita anon fora do log_erro)")
+    # v1.131 (banco M1): objeto vivo fora da base conhecida E da
+    # cadeia = criado fora do fluxo (painel). So com base+cadeia
+    # (teste de logica antigo sem catalogo nao alarma).
+    catalogo = bruto.get("catalogo_nomes")
+    if catalogo and base is not None and cadeia is not None:
+        for categoria in ("tabelas", "views", "funcoes", "policies",
+                          "triggers", "buckets"):
+            conhecidos = set()
+            for nome, entrada in (base.get(categoria) or {}).items():
+                if isinstance(entrada, dict) and ambiente in entrada:
+                    conhecidos.add(nome.split("(", 1)[0]
+                                   if categoria == "funcoes" else nome)
+            conhecidos |= set(cadeia.get(categoria) or ())
+            for obj in catalogo.get(categoria) or []:
+                if obj in conhecidos:
+                    continue
+                if f"{categoria}:{obj}" in LEGADO_CONHECIDO:
+                    continue
+                divergencias.append(
+                    f"invariante {ambiente}: {categoria}:{obj} fora "
+                    f"da base conhecida e da cadeia (objeto criado "
+                    f"fora do delta -- fechar/remover ou versionar)")
     return divergencias
 
 
 def invariantes(ref, ambiente):
     bruto = query(ref, INVARIANTES_SQL)[0]["invariantes"]
-    return avaliar_invariantes(ambiente, bruto)
+    # v1.131 (banco M1): base conhecida + cadeia p/ o cruzamento de
+    # nomes. BASE_CONTEUDO e definido abaixo neste modulo; a leitura
+    # e em tempo de chamada, nao de import.
+    try:
+        with open(BASE_CONTEUDO, encoding="utf-8") as f:
+            base = json.load(f).get("objetos") or {}
+    except Exception:
+        base = {}
+    return avaliar_invariantes(ambiente, bruto, base=base,
+                               cadeia=esperado_da_cadeia())
 
 
 BASE_CONTEUDO = os.path.join(RAIZ, "docs", "banco", "conteudo-conhecido.json")

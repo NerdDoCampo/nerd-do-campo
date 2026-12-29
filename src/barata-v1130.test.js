@@ -97,8 +97,9 @@ describe("v1.130 M2/M8/XS (padrao no fonte)", () => {
   test("linha de mensalidade e card de partida sem role=button", () => {
     expect(ler("src/admin/mensalidades.jsx")).not.toContain('role="button"');
     const jogos = ler("src/admin/jogos.jsx");
-    // sobram so as celulas inline camisa/posicao (M3, v1.131)
-    expect(jogos.match(/role="button"/g)).toHaveLength(2);
+    // v1.131 (M3): celulas inline camisa/posicao tambem viraram
+    // botao real -- nao sobra role=button em jogos.jsx
+    expect(jogos.match(/role="button"/g)).toBeNull();
     expect(jogos).toContain('aria-label={tr("jogos.abrir_partida_aria"');
   });
 

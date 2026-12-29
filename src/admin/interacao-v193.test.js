@@ -145,7 +145,7 @@ describe("jogos: células de escalação gravam (v1.93)", () => {
     const pa = { id_participacao: 5, id_partida: 9, camisa: 10 };
     const { container, desmontar } = await montar(
       <CamisaCell pa={pa} reload={reload} show={show} readOnly={false} />);
-    await clicar(container.querySelector('[role="button"]'));
+    await clicar(container.querySelector('button'));
     let input = container.querySelector("input");
     digitar(input, "7");
     await act(async () => { input.blur(); });
@@ -155,7 +155,7 @@ describe("jogos: células de escalação gravam (v1.93)", () => {
     expect(reload).toHaveBeenCalled();
     // agora a 9 já é do Ze: não grava e volta o valor
     dono = { id_participacao: 6, id_jogador: 2, camisa: 9, jogador: { nome: "Ze Craque", apelido: "Ze" } };
-    await clicar(container.querySelector('[role="button"]'));
+    await clicar(container.querySelector('button'));
     input = container.querySelector("input");
     digitar(input, "9");
     await act(async () => { input.blur(); });
@@ -175,7 +175,7 @@ describe("jogos: células de escalação gravam (v1.93)", () => {
     ];
     const { container, desmontar } = await montar(
       <PosicaoCell pa={pa} posicoes={posicoes} reload={reload} show={jest.fn()} readOnly={false} />);
-    await clicar(container.querySelector('[role="button"]'));
+    await clicar(container.querySelector('button'));
     selecionar(container.querySelector("select"), "2");
     await act(async () => {});
     const patch = escritas().find(c => c.metodo === "PATCH");

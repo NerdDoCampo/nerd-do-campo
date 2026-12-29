@@ -36,7 +36,7 @@ describe("v1.125 A1/A2 processo", () => {
     expect(ensaio).toContain("n < 105"); // v1.126: +cota_storage_bytes
     expect(ensaio).toContain("n < 27");
     expect(ensaio).toContain("n < 77");
-    expect(ensaio).toContain("is distinct from '1.130.0'");
+    expect(ensaio).toContain("is distinct from '1.131.0'");
     const validar = ler("scripts/validar-versao.mjs");
     expect(validar).toContain("scripts/ensaiar-sql.sh");
     expect(validar).toContain("__ultimo_delta__");
@@ -101,7 +101,7 @@ describe("v1.125 telas M5/M8", () => {
   test("M5 trocar imagem com data-guarda", () => {
     const comp = ler("src/admin/compartilhado.jsx");
     expect(comp).toContain(
-      '<button data-guarda="imagem" onClick={() => inputRef.current?.click()}');
+      '<button data-guarda="imagem" onClick={() => { if (!uploading) inputRef.current?.click(); }}');
   });
   test("M8 limpar filtros limpa UF/cidade/raio tambem", () => {
     const app = ler("src/App.jsx");

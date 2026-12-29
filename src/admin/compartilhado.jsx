@@ -8,7 +8,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.130.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.131.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -701,7 +701,7 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
           {/* v1.125 (telas M5): trocar imagem entra na guarda de descarte
               igual ao remover -- fechar o modal apos trocar nao descarta
               a troca em silencio (upload orfao no bucket). */}
-          <button data-guarda="imagem" onClick={() => inputRef.current?.click()} disabled={uploading}
+          <button data-guarda="imagem" onClick={() => { if (!uploading) inputRef.current?.click(); }} aria-disabled={uploading || undefined} aria-busy={uploading || undefined}
             style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:uploading?"not-allowed":"pointer", textTransform:"uppercase" }}>
             {uploading ? t("comum.enviando") : value ? t("comum.trocar_imagem") : t("comum.escolher_imagem")}
           </button>
@@ -1098,10 +1098,10 @@ export function BotoesImportExport({ onExportar, onImportar, loadingImport, read
   };
   return (
     <div style={{ display:"flex", gap:8 }}>
-      <button onClick={exportarUmaVez} disabled={exportando || loadingImport} aria-busy={exportando || undefined} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:(exportando||loadingImport)?"not-allowed":"pointer", textTransform:"uppercase" }}>
+      <button onClick={exportarUmaVez} aria-disabled={exportando || loadingImport || undefined} aria-busy={exportando || undefined} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:(exportando||loadingImport)?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📥 {t("comum.exportar")} / {t("comum.modelo")}
       </button>
-      {!readOnly && <button onClick={() => inputRef.current?.click()} disabled={loadingImport} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
+      {!readOnly && <button onClick={() => { if (!loadingImport) inputRef.current?.click(); }} aria-disabled={loadingImport || undefined} aria-busy={loadingImport || undefined} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:loadingImport?"not-allowed":"pointer", textTransform:"uppercase" }}>
         📤 {loadingImport?t("comum.validando"):t("comum.importar")}
       </button>}
       {!readOnly && <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={e => { if(e.target.files[0]) onImportar(e.target.files[0]); e.target.value=""; }} style={{ display:"none" }}/>}
@@ -1150,7 +1150,7 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando, rea
           <span id={tituloId} style={{ fontWeight:700, fontSize:16, textTransform:"uppercase", color:temErros?"#FF9E94":"#81C784" }}>
             {temErros?t("comum.nada_importar"):`✅ ${t("comum.pronto_importar")}`}
           </span>
-          <button onClick={fechar} disabled={ocupado} aria-label={t("comum.fechar")} style={{ background:"none", border:"none", color:"#A8C3B2", fontSize:20, cursor:ocupado?"not-allowed":"pointer", minWidth:44, minHeight:44 }}>✕</button>
+          <button onClick={fechar} aria-disabled={ocupado || undefined} aria-label={t("comum.fechar")} style={{ background:"none", border:"none", color:"#A8C3B2", fontSize:20, cursor:ocupado?"not-allowed":"pointer", minWidth:44, minHeight:44 }}>✕</button>
         </div>
         <div style={{ padding:20, overflowY:"auto", display:"flex", flexDirection:"column", gap:16 }}>
           {temErros ? (
@@ -1161,8 +1161,8 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando, rea
               </div>
               {resultado._parcial && validos > 0 && (
                 <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
-                  <button onClick={fechar} disabled={ocupado} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
-                  <button onClick={confirmarUmaVez} disabled={ocupado} aria-busy={ocupado || undefined} style={{ background:"#E8A020", border:"none", borderRadius:8, padding:"9px 18px", color:"#0B3D2E", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>
+                  <button onClick={fechar} aria-disabled={ocupado || undefined} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
+                  <button onClick={confirmarUmaVez} aria-disabled={ocupado || undefined} aria-busy={ocupado || undefined} style={{ background:"#E8A020", border:"none", borderRadius:8, padding:"9px 18px", color:"#0B3D2E", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>
                     {ocupado?t("comum.importando"):t("link.tentar_novo")}
                   </button>
                 </div>
@@ -1183,8 +1183,8 @@ export function ModalImportacao({ resultado, onClose, onConfirmar, salvando, rea
                 <div style={{ fontSize:13, color:"#A8C3B2" }}>{resumo ? t("comum.resumo_upd_new", resumo) : mensagem}</div>
               </div>
               <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
-                <button onClick={fechar} disabled={ocupado} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
-                <button onClick={confirmarUmaVez} disabled={ocupado} aria-busy={ocupado || undefined} style={{ background:"#E8A020", border:"none", borderRadius:8, padding:"9px 18px", color:"#0B3D2E", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>
+                <button onClick={fechar} aria-disabled={ocupado || undefined} style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"9px 18px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>{t("comum.cancelar")}</button>
+                <button onClick={confirmarUmaVez} aria-disabled={ocupado || undefined} aria-busy={ocupado || undefined} style={{ background:"#E8A020", border:"none", borderRadius:8, padding:"9px 18px", color:"#0B3D2E", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:ocupado?"not-allowed":"pointer", textTransform:"uppercase" }}>
                   {ocupado?t("comum.importando"):t("comum.confirmar")}
                 </button>
               </div>

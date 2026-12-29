@@ -1981,7 +1981,7 @@ export function ToggleCell({ pa, field, reload, show, readOnly = false, exclusiv
   // próprio estado local e não resincroniza sozinha com a prop.
   useEffect(() => { setVal(pa[field]); }, [pa[field]]);
   async function toggle() {
-    if (saving) return;
+    if (saving || readOnly) return; // v1.131 (telas M7)
     setSaving(true);
     const novo = val === "S" ? "N" : "S";
     try {
@@ -2010,7 +2010,7 @@ export function ToggleCell({ pa, field, reload, show, readOnly = false, exclusiv
     finally { setSaving(false); }
   }
   return (
-    <button className="ndc-toggle-denso" onClick={toggle} disabled={saving || readOnly} aria-pressed={val === "S"} aria-label={field === "titular" ? tr("jogos.col_titular") : tr("jogos.col_capitao")} style={{ background: val === "S" ? C.win + "33" : C.surf2, border: `1px solid ${val === "S" ? C.win : C.border}`, borderRadius: 6, padding: "3px 10px", color: val === "S" ? C.win : C.dim, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+    <button className="ndc-toggle-denso" onClick={toggle} aria-disabled={saving || readOnly || undefined} aria-busy={saving || undefined} aria-pressed={val === "S"} aria-label={field === "titular" ? tr("jogos.col_titular") : tr("jogos.col_capitao")} style={{ background: val === "S" ? C.win + "33" : C.surf2, border: `1px solid ${val === "S" ? C.win : C.border}`, borderRadius: 6, padding: "3px 10px", color: val === "S" ? C.win : C.dim, fontFamily: "inherit", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
       {val === "S" ? tr("comum.sim") : tr("comum.nao")}
     </button>
   );
@@ -2024,7 +2024,7 @@ export function NumCell({ pa, field, reload, show, readOnly = false }) {
   // estado local inicial (mesmo motivo do useEffect no ToggleCell).
   useEffect(() => { setVal(pa[field] || 0); }, [pa[field]]);
   async function change(novo) {
-    if (novo < 0) return;
+    if (novo < 0 || saving || readOnly) return; // v1.131 (telas M7)
     setSaving(true);
     try {
       const extra = field==="cartao_amarelo"&&novo>=2 ? {cartao_vermelho: Math.max(1,pa.cartao_vermelho||0)} : {};
@@ -2035,25 +2035,39 @@ export function NumCell({ pa, field, reload, show, readOnly = false }) {
   }
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-      <button onClick={() => change(val - 1)} disabled={val <= 0 || saving || readOnly} aria-label={tr("jogos.diminuir_aria")} style={{ background: C.surf2, border: `1px solid ${C.borderCampo}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>−</button>
+      <button onClick={() => change(val - 1)} aria-disabled={val <= 0 || saving || readOnly || undefined} aria-busy={saving || undefined} aria-label={tr("jogos.diminuir_aria")} style={{ background: C.surf2, border: `1px solid ${C.borderCampo}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>−</button>
       <span style={{ minWidth: 16, textAlign: "center", fontWeight: 700, color: val > 0 ? C.cream : C.dim }}>{val}</span>
-      <button onClick={() => change(val + 1)} disabled={saving || readOnly} aria-label={tr("jogos.aumentar_aria")} style={{ background: C.surf2, border: `1px solid ${C.borderCampo}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>+</button>
+      <button onClick={() => change(val + 1)} aria-disabled={saving || readOnly || undefined} aria-busy={saving || undefined} aria-label={tr("jogos.aumentar_aria")} style={{ background: C.surf2, border: `1px solid ${C.borderCampo}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>+</button>
     </div>
   );
 }
 
 // ── FORM ESCALAÇÃO ────────────────────────────────────────────
 // Célula editável de camisa (input inline)
+// v1.131 (auditoria v1.129 telas M3): padrao do CampoInline -- botao
+// real (nao span role=button), aria-label com jogador e valor atual
+// (20 linhas nao anunciam 20 botoes iguais), Escape cancela sem
+// salvar (blur seguinte nao confirma), foco VOLTA pro botao ao
+// fechar (antes caia no body e o teclado recomecava do topo) e alvo
+// com altura minima tambem no desktop.
 export function CamisaCell({ pa, reload, show, readOnly }) {
   const { t: tr } = useIdioma();
   const [val, setVal] = useState(pa.camisa || "");
   const [editando, setEditando] = useState(false);
+  const devolverFoco = useRef(false);
+  const ignorarBlur = useRef(false);
+  const salvandoRef = useRef(false);
   useEffect(() => { if (!editando) setVal(pa.camisa || ""); }, [pa.camisa, editando]);
+  const nome = pa.jogador?.apelido || pa.jogador?.nome || "";
+  function fechar() { devolverFoco.current = true; setEditando(false); }
   async function salvar() {
-    setEditando(false);
+    if (ignorarBlur.current) { ignorarBlur.current = false; return; }
+    if (salvandoRef.current) return;
+    salvandoRef.current = true;
+    fechar();
     const nova = camisaNormalizada(val);
-    if (nova === camisaNormalizada(pa.camisa)) { setVal(pa.camisa || ""); return; }
     try {
+      if (nova === camisaNormalizada(pa.camisa)) { setVal(pa.camisa || ""); return; }
       // REGRA 2 (edição inline): mesma trava do adicionar — camisa vazia não
       // bloqueia; repetida volta para o valor antigo com mensagem clara.
       const dono = await camisaEmUsoBanco(pa.id_partida, nova, pa.id_participacao);
@@ -2061,19 +2075,37 @@ export function CamisaCell({ pa, reload, show, readOnly }) {
       exigirLinhas(await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { camisa: nova }), tr("jogos.camisa_erro_trocar"));
       reload();
     } catch (e) { show(tr("jogos.camisa_erro_conferir", { msg: e.message }), "error"); setVal(pa.camisa || ""); reload && reload(); }
+    finally { salvandoRef.current = false; }
+  }
+  function cancelar() {
+    ignorarBlur.current = true;
+    setVal(pa.camisa || "");
+    fechar();
   }
   if (readOnly) return <span style={{ fontWeight:800, color:C.gold }}>{pa.camisa}</span>;
   return editando
-    ? <input autoFocus value={val} aria-label={tr("jogos.camisa_editar_aria")} onChange={e => setVal(e.target.value)} onBlur={salvar} onKeyDown={e => e.key==="Enter" && salvar()}
+    ? <input autoFocus value={val} aria-label={tr("jogos.camisa_editar_aria", { nome, valor: pa.camisa || "—" })} onChange={e => setVal(e.target.value)} onBlur={salvar}
+        onKeyDown={e => {
+          if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); }
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelar(); }
+        }}
         style={{ width:42, background:C.bg, border:`1px solid ${C.gold}`, borderRadius:4, color:C.cream, fontSize:13, padding:"4px 6px", fontFamily:"inherit", textAlign:"center" }} />
-    : <span onClick={() => setEditando(true)} role="button" tabIndex={0} aria-label={tr("jogos.camisa_editar_aria")} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditando(true); } }} style={{ fontWeight:800, color:C.gold, cursor:"pointer", borderBottom:`1px dotted ${C.gold}66` }}>{pa.camisa || "—"}</span>;
+    : <button type="button" ref={el => { if (el && devolverFoco.current) { devolverFoco.current = false; el.focus(); } }}
+        onClick={() => setEditando(true)}
+        aria-label={tr("jogos.camisa_editar_aria", { nome, valor: pa.camisa || "—" })}
+        style={{ fontWeight:800, color:C.gold, cursor:"pointer", background:"none", border:"none", borderBottom:`1px dotted ${C.gold}66`, fontFamily:"inherit", fontSize:"inherit", minHeight:32, minWidth:32, padding:"4px 6px" }}>{pa.camisa || "—"}</button>;
 }
 // REGRA 3: posição padrão do cadastro, editável inline (select)
+// v1.131 (telas M3): mesmo padrao da CamisaCell acima.
 export function PosicaoCell({ pa, posicoes, reload, show, readOnly }) {
   const { t: tr } = useIdioma();
   const [editando, setEditando] = useState(false);
+  const devolverFoco = useRef(false);
+  const nome = pa.jogador?.apelido || pa.jogador?.nome || "";
+  const atual = nomePosicaoExibicao(tr, pa.posicao?.nome) || "—";
+  function fechar() { devolverFoco.current = true; setEditando(false); }
   async function muda(novo) {
-    setEditando(false);
+    fechar();
     try { await api.patch(`participacao?id_participacao=eq.${pa.id_participacao}`, { id_posicao: novo ? Number(novo) : null }); reload(); }
     catch (e) { show(e.message, "error"); }
   }
@@ -2082,12 +2114,16 @@ export function PosicaoCell({ pa, posicoes, reload, show, readOnly }) {
   const idsComFilhas = new Set(selecionaveis.filter(p => p.id_posicao_pai).map(p => p.id_posicao_pai));
   const opcoes = selecionaveis.filter(p => p.id_posicao_pai || !idsComFilhas.has(p.id_posicao));
   return editando
-    ? <select autoFocus defaultValue={pa.id_posicao || ""} aria-label={tr("jogos.posicao_selecionar_aria")} onChange={e => muda(e.target.value)} onBlur={() => setEditando(false)}
+    ? <select autoFocus defaultValue={pa.id_posicao || ""} aria-label={tr("jogos.posicao_selecionar_aria", { nome })} onChange={e => muda(e.target.value)} onBlur={fechar}
+        onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fechar(); } }}
         style={{ background:C.bg, border:`1px solid ${C.gold}`, borderRadius:4, color:C.cream, fontSize:13, padding:"4px 6px", fontFamily:"inherit" }}>
         <option value="">—</option>
         {opcoes.map(p => <option key={p.id_posicao} value={p.id_posicao}>{nomePosicaoExibicao(tr, p.nome)}</option>)}
       </select>
-    : <span onClick={() => setEditando(true)} role="button" tabIndex={0} aria-label={tr("jogos.posicao_editar_aria")} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditando(true); } }} style={{ color:C.dim, fontSize:13, cursor:"pointer", borderBottom:`1px dotted ${C.dim}66` }}>{nomePosicaoExibicao(tr, pa.posicao?.nome) || "—"}</span>;
+    : <button type="button" ref={el => { if (el && devolverFoco.current) { devolverFoco.current = false; el.focus(); } }}
+        onClick={() => setEditando(true)}
+        aria-label={tr("jogos.posicao_editar_aria", { nome, valor: atual })}
+        style={{ color:C.dim, fontSize:13, cursor:"pointer", background:"none", border:"none", borderBottom:`1px dotted ${C.dim}66`, fontFamily:"inherit", minHeight:32, padding:"4px 6px", textAlign:"left" }}>{atual}</button>;
 }
 
 export function FormEscalacao({ partida, jogadores, posicoes, participacoes, meuTime, onSalvo, show, readOnly = false, idTime = null }) {

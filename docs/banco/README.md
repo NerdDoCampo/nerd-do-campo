@@ -575,3 +575,24 @@ Processo ao redor do banco (v1.100):
   rodam `conferir-banco-vivo.py --invariantes` antes de empurrar —
   conferência vira bloqueio de deploy. Telas Md1/Md3–Md6/Md8 no
   front. Edge `manual-super` redeployada só pelo manual novo.
+- **Barata (v1.130, auditoria geral v1.129)**: delta `v1130-barata`
+  só de carimbo `versao_banco = 1.130.0`, sem schema. Fora do
+  schema: telas M1/M2/M4/M5/M8 + XS, backup com assinatura legada só
+  com `--aceitar-legado` explícito e cruzamento manifesto×pacote
+  (rodada real formato 3 provada), bypass `NDC_REPO_ROOT` do push
+  fechado. Edge `manual-super` redeployada só pelo manual novo.
+- **Telas+banco (v1.131, auditoria geral v1.129)**: delta
+  `v1131-telas-banco` — banco M2 cota residual: `solicitacao_admin`
+  500, `time_interno` 200, `tipo_movimento` 500 e `encontro_jogo`
+  20.000 ganham `zz_trg_cota_time` (ramo novo via encontro);
+  tetos de linhas em ordem do uso real (partida/encontro 2.000,
+  participacao/encontro_participacao 60.000, gol/mensalidade/
+  movimento_caixa/confirmacao_presenca 30.000, voto_craque/
+  evento_vendedor 20.000); storage por bucket jogadores
+  100 MB/500 objetos, escudos/uniformes 20 MB/200 (600→140 MB por
+  time); teto de 20 times como dono por conta
+  (`cota_times_dono`); carimbo `versao_banco = 1.131.0`. Banco M1
+  fora do schema: invariantes novas bloqueiam o push — policy
+  ampla sem literal `true`, grant amplo e objeto vivo fora da base
+  conhecida e da cadeia. Telas M3/M6/M7 no front. Edge
+  `manual-super` redeployada só pelo manual novo.

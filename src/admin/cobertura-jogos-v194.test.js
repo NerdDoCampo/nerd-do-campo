@@ -1966,7 +1966,7 @@ describe("FichaPartida completa e somente leitura (v1.94)", () => {
     const placar = campoPorRotulo(container, /Gols marcados/i);
     expect(placar.disabled).toBe(true);
     const toggles = [...container.querySelectorAll('button[aria-label="Titular"]')];
-    expect(toggles.every(b => b.disabled)).toBe(true);
+    expect(toggles.every(b => b.getAttribute("aria-disabled") === "true" && !b.disabled)).toBe(true); // v1.131 M7
     expect(container.querySelectorAll('button[aria-label*="emover"]')).toHaveLength(0);
     // clicar no salvar desabilitado não grava
     await clicar(botao(container, /Somente Leitura/i));
