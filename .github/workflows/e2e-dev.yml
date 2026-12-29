@@ -42,4 +42,8 @@ jobs:
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
           E2E_ID_TIME: ${{ secrets.E2E_ID_TIME }}
           E2E_ID_TIME_OUTRO: ${{ secrets.E2E_ID_TIME_OUTRO }}
+          # v1.125 (A2): semanal roda da main e o dev pode estar a
+          # frente (versao em teste): minima, nao igual. A trava do
+          # push (ci.yml) exige igual.
+          E2E_VERSAO_MODO: minima
         run: python3 scripts/e2e-rls-dev.py

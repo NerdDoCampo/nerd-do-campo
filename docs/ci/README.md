@@ -10,8 +10,10 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
 ## Job `testes-e-build`
 
 - `npm ci` (lockfile), versão ancorada (`scripts/validar-versao.mjs`,
-  v1.113 B2+B3: fallback hardcoded dos 3 arquivos do src, `CACHE_NAME`
-  do sw.js e `<title>` dos 4 manuais na versão do `package.json` —
+  v1.113 B2+B3 + v1.125 B7: fallback hardcoded dos 3 arquivos do src,
+  `CACHE_NAME` do sw.js, `<title>` dos 4 manuais, carimbo do ensaio
+  SQL, carimbo do último delta da cadeia e versão do
+  `package-lock.json` na versão do `package.json` —
   substituiu os greps substring), contrato
   tela×banco (`scripts/validar-contrato.mjs`: colunas de
   select/filtros/order/on_conflict, embeds com FK, chaves de
@@ -43,7 +45,14 @@ sobrevive a rodada mais nova. `permissions: contents: read`.
   das recusas (`supabase/functions/recusas.test.ts`).
 - Testes de lógica sem rede dos scripts de processo:
   `conferir-banco-vivo.test.py` (conferência por conteúdo completa,
-  v1.110), `backup_semanal.test.py` e `e2e-rls-dev.test.py`.
+  v1.110), `backup_semanal.test.py`, `e2e-rls-dev.test.py` e
+  `push-helpers.test.py` (v1.125 A1: recusas dos helpers de push —
+  branch local exata `dev`/`main`, árvore limpa, base coerente,
+  `--dry-run`; helper mora fora do repo, no CI o teste pula com
+  aviso e a prova roda na máquina do dono). Fluxo de push desde a
+  v1.125: trabalho na branch da versão, fast-forward para a branch
+  local `dev` (teste) ou `main` (produção, só com o sim do dono) e
+  push a partir dela — branch errada/árvore suja recusa antes da API.
 - `npm audit`: **critical bloqueia**; high é aviso no resumo (CRA
   encerrado, teto assumido do dono) + Dependabot.
 - Testes com **cobertura mínima travada** (threshold no `package.json`
@@ -156,7 +165,7 @@ chromium`). O que ele NÃO prova: RLS/isolamento real (segue no
 
 `.github/workflows/e2e-dev.yml` (agendado semanal + `workflow_dispatch`,
 não roda no push): E2E real de RLS contra o banco **dev** via REST/Auth
-(`scripts/e2e-rls-dev.py`, 23 cenários anon/authenticated/demo; o
+(`scripts/e2e-rls-dev.py`, 24 cenários anon/authenticated/demo; o
 resumo separa PASS/SKIP/FAIL e, desde a v1.113, SKIP de cenário
 obrigatório **falha** a rodada — demo fora do ar não sai verde).
 Exige secrets `E2E_*` só do dev no GitHub (lista no arquivo do
@@ -167,7 +176,12 @@ mudança de banco passa direto com aviso; com mudança em
 `docs/banco/`, `supabase/`, no próprio E2E ou no `ci.yml`
 (v1.122: diff contra o `before` do push/base do PR via
 `scripts/mudanca-banco.mjs`, não só o último commit), executa
-contra o dev antes do build de produção. O semanal segue como
+contra o dev antes do build de produção. Desde a v1.125 (A2) o
+primeiro cenário confere `versao_banco` do dev == versão do
+`package.json` do commit (`E2E_VERSAO_MODO=igual` na trava;
+`minima` no semanal, onde o dev pode estar à frente da `main`):
+delta esquecido no dev reprova, não sai verde sobre schema velho.
+O semanal segue como
 rede de fundo (pega mudança fora do repo, ex.: painel). A
 conferência banco vivo completa (grants de coluna, buckets, default
 ACL, Auth, Edge × repo) roda no cron semanal da máquina do dono
@@ -184,10 +198,13 @@ extraível, e a API pública do Supabase respondendo dado
 (`tipo_time` com a anon do bundle, ou secret de leitura por ambiente
 `SUPABASE_ANON_KEY_LEITURA_MAIN`/`_DEV` se o dono cadastrar).
 Desde a v1.122 (cruzamento M3) o vigia também exige o carimbo
-`config_sistema.versao_banco` ≥ versão do commit (só cobrado de
-commit ≥ 1.122.0, p/ não alarmar a produção v1.121 antes da
-promoção) e sonda a Edge `manual-super` sem token esperando
-401/403 (404 = Edge não deployada): delta/Edge esquecidos na
-janela de promoção não passam verdes.
+`config_sistema.versao_banco` (só cobrado de commit ≥ 1.122.0, p/
+não alarmar a produção v1.121 antes da promoção) e sonda Edge sem
+token esperando 401/403 (404 = Edge não deployada): delta/Edge
+esquecidos na janela de promoção não passam verdes. Desde a
+v1.125 (cruzamento B2) a sonda cobre as **5 Edge** e o carimbo tem
+que ser **igual** à versão servida no `sw.js` (antes `≥` mascarava
+promoção parcial); versão servida maior que a do commit passa como
+superada desde que front e banco estejam na mesma versão.
 Falhou = e-mail do GitHub. Lógica testada sem rede em
 `scripts/conferir-deploy.test.mjs` (CI de push).

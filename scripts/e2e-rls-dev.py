@@ -34,6 +34,14 @@ Demo: E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD; sem eles usa a conta publica
 de demonstracao divulgada no login do app (src/admin/compartilhado
 DEMO_EMAIL/DEMO_SENHA) -- e publica por desenho, nao e segredo.
 
+v1.125 (auditoria v1.124 cruzamento A2): o PRIMEIRO cenario confere
+config_sistema.versao_banco do dev == versao do package.json do
+commit (E2E_VERSAO_ESPERADA sobrescreve; E2E_VERSAO_MODO=minima so
+no semanal, onde o dev pode estar a frente da main). Dev sem o
+delta novo reprova na hora -- E2E verde sobre schema velho nao
+libera mais a promocao. Divergiu, para: o resto provaria o banco
+errado.
+
 CI (v1.121): roda no push/PR quando docs/banco, supabase/ ou este
 script mudam (job e2e-rls-dev do ci.yml, na trava de deploy) e no
 workflow .github/workflows/e2e-dev.yml agendado semanal + manual
@@ -49,6 +57,17 @@ workflow semanal ficava verde sem provar a demo), 2 se falta
 configuracao. Nunca imprime token/senha/chave.
 """
 import json, os, sys, urllib.request, urllib.error
+
+
+def _versao_do_commit():
+    """Versao do package.json ao lado deste script (checkout do CI)."""
+    try:
+        caminho = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "..", "package.json")
+        with open(caminho) as f:
+            return json.load(f)["version"]
+    except Exception:
+        return ""
 
 REF_PRODUCAO = "nxztffulmvohduvudbhg"
 
@@ -133,6 +152,30 @@ def rodar(cliente, cfg):
         resultados.append((nome, ok, detalhe))
 
     id_time, id_outro = cfg["id_time"], cfg["id_time_outro"]
+
+    # --- A2: dev na versao do commit, antes de provar qualquer coisa --
+    esperada = cfg.get("versao_esperada") or _versao_do_commit()
+    modo = cfg.get("versao_modo") or "igual"
+    st, dados = cliente.chamar(
+        "GET", "/rest/v1/config_sistema"
+               "?chave=eq.versao_banco&select=valor&limit=1")
+    carimbo = dados[0].get("valor") if st == 200 \
+        and isinstance(dados, list) and dados else None
+    def _partes(v):
+        try:
+            return tuple(int(x) for x in str(v).split("."))
+        except ValueError:
+            return ()
+    if modo == "minima":
+        carimbo_ok = bool(_partes(carimbo)) and \
+            _partes(carimbo) >= _partes(esperada)
+    else:
+        carimbo_ok = carimbo == esperada
+    registrar("dev_versao_banco_igual_ao_commit",
+              bool(esperada) and carimbo_ok,
+              f"dev={carimbo} commit={esperada} modo={modo}")
+    if not (esperada and carimbo_ok):
+        return resultados
 
     # --- anon: leitura publica -------------------------------------
     st, dados = cliente.chamar("GET", "/rest/v1/tipo_time?select=*&limit=2")
@@ -393,7 +436,16 @@ def config_do_ambiente(env):
         "demo_email": env.get("E2E_DEMO_EMAIL",
                               "vemtestar@nerddocampo.com.br"),
         "demo_password": env.get("E2E_DEMO_PASSWORD", "teste2026"),
+        # A2: versao esperada do dev (padrao: package.json do commit)
+        # e modo igual (trava) x minima (semanal, dev pode ir a frente).
+        "versao_esperada": env.get("E2E_VERSAO_ESPERADA", "")
+                           or _versao_do_commit(),
+        "versao_modo": env.get("E2E_VERSAO_MODO", "igual"),
     }
+    if cfg["versao_modo"] not in ("igual", "minima"):
+        return None, "E2E_VERSAO_MODO deve ser igual ou minima"
+    if not cfg["versao_esperada"]:
+        return None, "versao esperada ilegivel (package.json/E2E_VERSAO_ESPERADA)"
     faltando = [k for k in ("url", "anon", "email", "password",
                             "id_time", "id_time_outro") if not cfg[k]]
     if faltando:

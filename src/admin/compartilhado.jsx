@@ -8,7 +8,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.124.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.125.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -694,7 +694,10 @@ export function ImageUpload({ label, value, onUpload, bucket, nomeArquivo, readO
           <div style={{ width:64, height:64, borderRadius:8, background:"#14422E", border:"2px dashed #1F5C3E", display:"flex", alignItems:"center", justifyContent:"center", fontSize:24 }}>📷</div>
         )}
         {!readOnly && <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-          <button onClick={() => inputRef.current?.click()} disabled={uploading}
+          {/* v1.125 (telas M5): trocar imagem entra na guarda de descarte
+              igual ao remover -- fechar o modal apos trocar nao descarta
+              a troca em silencio (upload orfao no bucket). */}
+          <button data-guarda="imagem" onClick={() => inputRef.current?.click()} disabled={uploading}
             style={{ background:"#14422E", border:"1px solid #1F5C3E", borderRadius:8, padding:"7px 14px", color:"#F0E8D0", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:uploading?"not-allowed":"pointer", textTransform:"uppercase" }}>
             {uploading ? t("comum.enviando") : value ? t("comum.trocar_imagem") : t("comum.escolher_imagem")}
           </button>

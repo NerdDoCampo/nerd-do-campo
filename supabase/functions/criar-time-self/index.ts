@@ -117,22 +117,20 @@ export async function handler(req: Request): Promise<Response> {
   // 20 pendentes/dia no total. Acima do teto não grava nem dispara e-mail do
   // trigger, mas a resposta é a mesma (genérica, sem confirmar nada).
   const cairNoFallback = async (motivo: string)=>{
-    const umDiaAtrasFb = new Date(Date.now() - 86400_000).toISOString();
-    const { count: pendEmail } = await admin.from("solicitacao_time")
-      .select("id", { count: "exact", head: true })
-      .eq("email_responsavel", email).eq("status", "pendente")
-      .gte("criado_em", umDiaAtrasFb);
-    const { count: pendIp } = await admin.from("solicitacao_time")
-      .select("id", { count: "exact", head: true })
-      .eq("ip", ip).eq("status", "pendente").gte("criado_em", umDiaAtrasFb);
-    const { count: pendDia } = await admin.from("solicitacao_time")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "pendente").gte("criado_em", umDiaAtrasFb);
-    if ((pendEmail ?? 0) < 1 && (pendIp ?? 0) < 3 && (pendDia ?? 0) < 20) {
-      await admin.from("solicitacao_time").insert({
-        ...solicitacaoBase,
-        status: "pendente"
-      });
+    // v1.125 (banco B7): tetos + insert atomicos na RPC
+    // registrar_solicitacao_fallback (advisory lock no banco).
+    // Antes contava 3x e inseria sem lock: chamadas paralelas
+    // furavam os tetos 1/3/20. Resposta continua generica: acima
+    // do teto nao grava nem dispara e-mail, sem confirmar nada.
+    // Ordem de deploy: delta v1125 ANTES desta Edge.
+    const { error: errFallback } = await admin
+      .rpc("registrar_solicitacao_fallback", { p_dados: solicitacaoBase });
+    if (errFallback) {
+      console.error("criar-time-self fallback:", errFallback.message);
+      return json(req, {
+        success: false,
+        error: "não foi possível concluir agora — tente novamente em alguns minutos"
+      }, 503);
     }
     return json(req, {
       success: true,
@@ -269,11 +267,14 @@ export async function handler(req: Request): Promise<Response> {
       })));
     if (errPerm) return await desfazer("permissões", String(errPerm.message));
     // ── Registro histórico (status aprovado, origem self) ───────────────────
-    await admin.from("solicitacao_time").insert({
+    // v1.125 (B7): erro aqui nao desfaz o cadastro (time ja existe),
+    // mas nao some em silencio: log interno p/ o dono enxergar.
+    const { error: errHistorico } = await admin.from("solicitacao_time").insert({
       ...solicitacaoBase,
       status: "aprovado",
       id_time_criado: id_time
     });
+    if (errHistorico) console.error("criar-time-self historico:", errHistorico.message);
     // v1.85 posse do e-mail: confirmação prévia quebraria a ativação
     // (mailer_autoconfirm desligado: sem confirmar, nem o login automático
     // entra). Conta nova recebe aviso imediato — se não foi a dona do
@@ -284,6 +285,7 @@ export async function handler(req: Request): Promise<Response> {
         try {
           await fetch("https://api.resend.com/emails", {
             method: "POST",
+            signal: AbortSignal.timeout(15000),
             headers: {
               Authorization: `Bearer ${resendKey}`,
               "Content-Type": "application/json"

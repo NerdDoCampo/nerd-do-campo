@@ -7,8 +7,9 @@
 // ============================================================================
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 // v1.88: chave so do secret RESEND_API_KEY, sem fallback embutido
-// (a antiga circulou no bundle e foi rotacionada/apagada).
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
+// (a antiga circulou no bundle e foi rotacionada/apagada). v1.125
+// (banco B7): lida NA CHAMADA, nao na carga do modulo -- rotacao do
+// secret pega sem esperar o isolate reciclar (igual contato-email).
 const DESTINO = "nerddocampo10@gmail.com";
 const REMETENTE = "Nerd do Campo <naoresponda@nerddocampo.com.br>";
 export function segredoConfere(recebido: string, segredo: string): boolean {
@@ -28,6 +29,21 @@ export function segredoConfere(recebido: string, segredo: string): boolean {
 // avisos diferentes p/ a mesma solicitacao.
 export function chaveIdempotenciaAviso(idSol: unknown, ehSelf: boolean): string {
   return `notificar-solicitacao-${String(idSol)}-${ehSelf ? "self" : "pendente"}`;
+}
+// v1.125 (B7): nome do time vai p/ o assunto do e-mail: sem quebra
+// de linha (header) nem excesso, igual ao nomeSeguro da contato-email.
+export const nomeSeguro = (v: unknown) =>
+  String(v ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 80);
+// v1.125 (B7): fetch com timeout de 15s (igual contato-email) --
+// Resend/banco pendurado nao segura a Edge ate o teto da plataforma.
+async function fetchComTimeout(url: string, init: RequestInit = {}): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 const esc = (v: unknown)=>String(v ?? "—").replace(/[<>&]/g, (c: string)=>({
       "<": "&lt;",
@@ -49,7 +65,7 @@ export async function handler(req: Request): Promise<Response> {
     });
     // Conteudo vem do banco, nunca do payload: mesmo com o segredo,
     // ninguem forja nome/e-mail no aviso.
-    const busca = await fetch(
+    const busca = await fetchComTimeout(
       `${Deno.env.get("SUPABASE_URL")}/rest/v1/solicitacao_time?id=eq.${encodeURIComponent(idSol)}&select=*&limit=1`,
       { headers: {
           apikey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
@@ -79,7 +95,7 @@ export async function handler(req: Request): Promise<Response> {
     let assunto, html;
     if (ehSelf) {
       // ── AUTOCADASTRO: time entrou sozinho, acesso já criado ────────────────
-      assunto = `🎉 Novo time no ar: ${sol.nome_time}`;
+      assunto = `🎉 Novo time no ar: ${nomeSeguro(sol.nome_time)}`;
       html = `
         <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#0B3D2E;padding:32px;border-radius:12px;">
           <h1 style="color:#E8A020;font-size:22px;margin-bottom:4px;">🎉 Novo time criado por autocadastro!</h1>
@@ -94,7 +110,7 @@ export async function handler(req: Request): Promise<Response> {
         </div>`;
     } else {
       // ── PENDENTE: caiu na fila (fluxo manual, limite ou autocadastro desligado)
-      assunto = `📋 Aprovação pendente: ${sol.nome_time}`;
+      assunto = `📋 Aprovação pendente: ${nomeSeguro(sol.nome_time)}`;
       html = `
         <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#0B3D2E;padding:32px;border-radius:12px;">
           <h1 style="color:#E8A020;font-size:22px;margin-bottom:4px;">📋 Solicitação aguardando a sua aprovação</h1>
@@ -104,15 +120,16 @@ export async function handler(req: Request): Promise<Response> {
           <p style="color:#7A9ABF;font-size:11px;margin-top:24px;">Nerd do Campo · aviso automático de solicitação</p>
         </div>`;
     }
-    if (!RESEND_API_KEY) {
+    const resendApiKey = Deno.env.get("RESEND_API_KEY") || "";
+    if (!resendApiKey) {
       // v1.116 (B4): detalhe so no log interno, resposta generica.
       console.error("notificar-solicitacao: RESEND_API_KEY ausente");
       return new Response(JSON.stringify({ ok: false, erro: "envio_indisponivel" }), { status: 500, headers: { "Content-Type": "application/json" } });
     }
-    const res = await fetch("https://api.resend.com/emails", {
+    const res = await fetchComTimeout("https://api.resend.com/emails", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${RESEND_API_KEY}`,
+        Authorization: `Bearer ${resendApiKey}`,
         "Content-Type": "application/json",
         "Idempotency-Key": chaveIdempotenciaAviso(idSol, ehSelf)
       },

@@ -207,7 +207,7 @@ describe("autocadastro e abuso com freio (v1.85)", () => {
     expect(e).toContain('rpc("registrar_tentativa_autocadastro"');
     expect(e.indexOf("registrar_tentativa_autocadastro")).toBeLessThan(e.indexOf("createUser"));
     expect(e).not.toContain("Este e-mail já tem cadastro");
-    expect(e).toContain("pendEmail");
+    expect(e).toContain("registrar_solicitacao_fallback"); // v1.125 B7: tetos atomicos na RPC
   });
   test("delta v1.85 tem tetos de log, avaliacao e convidado", () => {
     const sql = ler("docs/banco/v185-autocadastro-freio.sql.txt");

@@ -68,14 +68,14 @@ do $$
 declare n int;
 begin
   select count(*) into n from pg_tables where schemaname='public';
-  if n < 45 then raise exception 'tabelas_public=% (esperado >=45; real 47)', n; end if;
+  if n < 47 then raise exception 'tabelas_public=% (esperado >=47)', n; end if;
   select count(*) into n from pg_tables where schemaname='public' and rowsecurity=false;
   if n <> 0 then raise exception 'tabelas sem RLS: %', n; end if;
   select count(*) into n from pg_policies where schemaname='public';
-  if n < 152 then raise exception 'policies_public=% (esperado >=152; real 154)', n; end if;
+  if n < 154 then raise exception 'policies_public=% (esperado >=154)', n; end if;
   select count(*) into n from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace
    where ns.nspname='public';
-  if n < 100 then raise exception 'funcoes=% (esperado >=100; real 102)', n; end if;
+  if n < 104 then raise exception 'funcoes=% (esperado >=104)', n; end if;
   select count(*) into n from information_schema.columns
    where table_schema='public' and table_name='time' and column_name='interno';
   if n <> 1 then raise exception 'coluna_interno=% (esperado 1)', n; end if;
@@ -204,22 +204,22 @@ begin
     raise exception 'definir_contato_admin sem lock do destino (v1.108)';
   end if;
 
-  -- v1.113 (M6 parcial): views/triggers/buckets/seed/sequences com
-  -- piso = real-2 (contagens medidas executando a cadeia inteira em
-  -- Postgres local: 47 tabelas, 27 views, 102 funcoes, 154+17
-  -- policies, 77 triggers, 4 buckets; antes pisos eram 46/120/50 e
-  -- views/triggers/buckets/seed nao tinham assert nenhum).
+  -- v1.113 (M6 parcial) + v1.125 (cruzamento B1): piso = real
+  -- (antes real-2: apagar 2 objetos passava). Contagens da cadeia
+  -- v1.125: 47 tabelas, 27 views, 104 funcoes (102 + log_redigir
+  -- 2 args + registrar_solicitacao_fallback), 154+17 policies,
+  -- 77 triggers, 4 buckets. Delta que muda contagem atualiza o piso.
   select count(*) into n from pg_views where schemaname='public';
-  if n < 25 then raise exception 'views=% (esperado >=25; real 27)', n; end if;
+  if n < 27 then raise exception 'views=% (esperado >=27)', n; end if;
   select count(*) into n from pg_trigger t
    join pg_class c on c.oid=t.tgrelid
    join pg_namespace ns on ns.oid=c.relnamespace
    where ns.nspname='public' and not t.tgisinternal;
-  if n < 75 then raise exception 'triggers=% (esperado >=75; real 77)', n; end if;
+  if n < 77 then raise exception 'triggers=% (esperado >=77)', n; end if;
   select count(*) into n from storage.buckets;
   if n <> 4 then raise exception 'buckets=% (esperado 4)', n; end if;
   select count(*) into n from pg_policies where schemaname='storage';
-  if n < 15 then raise exception 'policies_storage=% (esperado >=15; real 17)', n; end if;
+  if n < 17 then raise exception 'policies_storage=% (esperado >=17)', n; end if;
   -- seed: catalogos presentes e sem duplicar na reaplicacao
   select count(*) into n from public.tipo_time;
   if n < 6 then raise exception 'seed tipo_time=% (esperado >=6)', n; end if;
@@ -381,8 +381,8 @@ begin
            where split_part(a::text,'=',1)=''));
   if n <> 0 then raise exception 'funcoes com EXECUTE via PUBLIC: % (v1.122 M1)', n; end if;
   if (select valor from public.config_sistema where chave='versao_banco')
-       is distinct from '1.124.0' then
-    raise exception 'versao_banco ausente/divergente (v1.124 carimbo)';
+       is distinct from '1.125.0' then
+    raise exception 'versao_banco ausente/divergente (v1.125 carimbo)';
   end if;
   if not exists (select 1 from pg_policies where schemaname='public'
                   and tablename='config_sistema'
@@ -411,6 +411,43 @@ begin
      or pg_get_functiondef('public.limpar_logs_antigos()'::regprocedure)
        not ilike '%contato_admin_log%' then
     raise exception 'limpar_logs_antigos sem retencao completa (v1.122 B7)';
+  end if;
+  -- v1.125 barata: freio com relogio do servidor + lock, redacao
+  -- ampliada, unicidade do link, fallback atomico so service_role
+  -- e mensagens sem oraculo/sqlerrm.
+  if pg_get_functiondef('public.freio_log_erro()'::regprocedure)
+       not ilike '%new.criado_em := now()%'
+     or pg_get_functiondef('public.freio_log_erro()'::regprocedure)
+       not ilike '%pg_advisory_xact_lock%log_erro_freio%'
+     or pg_get_functiondef('public.freio_avaliacao()'::regprocedure)
+       not ilike '%new.criado_em := now()%' then
+    raise exception 'freio log_erro/avaliacao sem criado_em do servidor (v1.125 M1/B5)';
+  end if;
+  if pg_get_functiondef('public.log_redigir(jsonb,text)'::regprocedure)
+       not ilike '%token_hash%'
+     or pg_get_functiondef('public.log_redigir(jsonb,text)'::regprocedure)
+       not ilike '%aceita_contato%' then
+    raise exception 'log_redigir sem token_hash/contato (v1.125 B1)';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public'
+                  and indexname='link_craque_tipo_id_ref_key'
+                  and indexdef ilike 'CREATE UNIQUE INDEX%') then
+    raise exception 'link_craque sem unique (tipo,id_ref) (v1.125 B3)';
+  end if;
+  if to_regprocedure('public.registrar_solicitacao_fallback(jsonb)') is null
+     or has_function_privilege('anon',
+          'public.registrar_solicitacao_fallback(jsonb)', 'execute')
+     or has_function_privilege('authenticated',
+          'public.registrar_solicitacao_fallback(jsonb)', 'execute') then
+    raise exception 'registrar_solicitacao_fallback fora do service_role (v1.125 B7)';
+  end if;
+  if pg_get_functiondef('public.validar_tenant()'::regprocedure)
+       ilike '%aponta para time%'
+     or pg_get_functiondef('public.importar_jogadores(integer,jsonb)'::regprocedure)
+       ilike '%sqlerrm%'
+     or pg_get_functiondef('public.salvar_partida_gols(text,jsonb)'::regprocedure)
+       not ilike '%invalid_text_representation%' then
+    raise exception 'mensagem crua de tenant/importacao/cast (v1.125 B8)';
   end if;
   raise notice 'asserts ensaio ok';
 end $$;

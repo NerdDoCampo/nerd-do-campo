@@ -16,14 +16,20 @@
 // v1.122 (auditoria v1.121 cruzamento M3): alem do front, o vigia
 // prova que SQL e Edge pousaram na mesma janela -- le o carimbo
 // config_sistema.versao_banco com a anon do bundle e exige
-// versao_banco >= versao do commit, e sonda a Edge manual-super
-// sem token esperando 401/403 (404 = Edge nao deployada; a sonda
-// prova existencia, o conteudo/hash segue na conferencia banco
-// vivo). O carimbo so e cobrado de commit >= 1.122.0: producao
-// ainda na v1.121 (sem a chave) nao alarma falso antes da
-// promocao; a partir da v1.122 todo delta atualiza o carimbo.
-// Versao servida MAIOR que a esperada passa (release seguinte pousou;
-// nao alarma versao superada). Janela ~25min (25 tentativas x 60s):
+// versao_banco e sonda a Edge manual-super sem token esperando
+// 401/403 (404 = Edge nao deployada; a sonda prova existencia, o
+// conteudo/hash segue na conferencia banco vivo). O carimbo so e
+// cobrado de commit >= 1.122.0: producao ainda na v1.121 (sem a
+// chave) nao alarma falso antes da promocao; a partir da v1.122
+// todo delta atualiza o carimbo.
+// v1.125 (auditoria v1.124 cruzamento B2): sonda as 5 Edge (antes
+// so manual-super; as outras podiam estar ausentes/velhas sem
+// alarme) e o carimbo tem que ser IGUAL a versao servida no sw.js
+// (antes >= mascarava promocao parcial: front novo + banco velho,
+// ou SQL novo + front velho, passavam). Versao servida MAIOR que a
+// esperada continua passando (release seguinte pousou; nao alarma
+// versao superada) desde que o banco esteja na MESMA versao servida.
+// Janela ~25min (25 tentativas x 60s):
 // cota/fila da Vercel pode gerar e-mail falso -- conferir o dominio e
 // re-rodar o workflow antes de redeploy manual.
 import { readFileSync } from "node:fs";
@@ -36,6 +42,9 @@ export const AMBIENTES = {
 export const TIMEOUT_MS = 20 * 1000;
 // Primeira versao com carimbo versao_banco no banco (delta v1122).
 export const VERSAO_BANCO_DESDE = "1.122.0";
+// As 5 Edge Functions do repo (supabase/functions/); sonda do vigia.
+export const EDGES = ["criar-time-self", "criar-usuario-time",
+  "notificar-solicitacao", "manual-super", "contato-email"];
 
 // "1.113.0" >= "1.112.0"? Comparacao numerica por parte.
 export function versaoMaiorOuIgual(servida, esperada) {
@@ -133,8 +142,9 @@ export async function conferirUmaVez({ dominio, ref, versaoEsperada, anonLeitura
     if (api.status !== 200 || !Array.isArray(linhas) || !linhas.length)
       return falha(`API publica do Supabase nao respondeu dado (status ${api.status})`);
 
-    // v1.122 M3: carimbo do banco >= versao do commit. Delta
-    // esquecido/atrasado na promocao reprova aqui, nao na tela.
+    // v1.122 M3 + v1.125 B2: carimbo do banco == versao servida.
+    // Delta esquecido/atrasado (ou front atrasado do SQL) reprova
+    // aqui, nao na tela.
     let carimbo = "";
     if (exigeVersaoBanco(versaoEsperada)) {
       const cfg = await buscar(fetchImpl,
@@ -145,22 +155,25 @@ export async function conferirUmaVez({ dominio, ref, versaoEsperada, anonLeitura
       const versaoBanco = Array.isArray(rows) ? rows[0]?.valor : null;
       if (cfg.status !== 200 || !versaoBanco
           || !/^\d+\.\d+\.\d+$/.test(String(versaoBanco))
-          || !versaoMaiorOuIgual(versaoBanco, versaoEsperada))
-        return falha(`versao_banco '${versaoBanco ?? "ausente"}' menor que v${versaoEsperada} (delta SQL nao pousou?)`);
+          || String(versaoBanco) !== servida)
+        return falha(`versao_banco '${versaoBanco ?? "ausente"}' != versao servida v${servida} (promocao parcial: delta SQL ou front nao pousou?)`);
       carimbo = ` + versao_banco v${versaoBanco}`;
     }
 
-    // v1.122 M3: sonda da Edge manual-super sem token. Deployada
-    // com verify_jwt responde 401 (handler tambem); 404 e Edge
-    // ausente, 200 sem token seria manual vazando -- os dois
-    // reprovam. Nenhum segredo envolvido.
-    const edge = await buscar(fetchImpl,
-      `https://${ref}.supabase.co/functions/v1/manual-super`);
-    if (edge.status !== 401 && edge.status !== 403)
-      return falha(`Edge manual-super respondeu ${edge.status} sem token (esperado 401/403; 404 = nao deployada)`);
+    // v1.122 M3 + v1.125 B2: sonda das 5 Edge sem token. As 4 com
+    // verify_jwt respondem 401 no gateway; notificar-solicitacao
+    // (verify_jwt=false) responde 401 do handler sem o segredo.
+    // 404 = nao deployada, 200/405 = config fora do esperado -- os
+    // dois reprovam. Nenhum segredo envolvido, GET sem corpo.
+    for (const nome of EDGES) {
+      const edge = await buscar(fetchImpl,
+        `https://${ref}.supabase.co/functions/v1/${nome}`);
+      if (edge.status !== 401 && edge.status !== 403)
+        return falha(`Edge ${nome} respondeu ${edge.status} sem token (esperado 401/403; 404 = nao deployada)`);
+    }
 
     return { ok: true, servida,
-             motivo: `${arquivos.length} chunks + API publica${carimbo} + Edge manual-super ok` };
+             motivo: `${arquivos.length} chunks + API publica${carimbo} + 5 Edges ok` };
   } catch (e) {
     return falha(`erro conferindo app (${e.message})`);
   }

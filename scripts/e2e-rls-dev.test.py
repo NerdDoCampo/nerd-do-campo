@@ -10,17 +10,23 @@ spec = importlib.util.spec_from_file_location(
 e2e = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(e2e)
 
+VERSAO = json.load(open(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "package.json"))
+)["version"]
 CFG = {"url": "https://devref.supabase.co", "anon": "anon",
        "email": "teste@example.com", "password": "x",
        "id_time": 59, "id_time_outro": 60,
        "demo_email": "vemtestar@nerddocampo.com.br",
-       "demo_password": "teste2026"}
+       "demo_password": "teste2026",
+       "versao_esperada": VERSAO, "versao_modo": "igual"}
 
 
 def transporte_saudavel(metodo, url, cabecalhos, corpo):
     """Banco dev saudavel simulado: RLS barrando o que deve barrar."""
     token = cabecalhos["Authorization"]
     dados = json.loads(corpo) if corpo else {}
+    if "config_sistema" in url:
+        return 200, json.dumps([{"valor": VERSAO}])
     if "/auth/v1/token" in url:
         uid = "uid-demo" if "vemtestar" in dados["email"] else "uid-1"
         return 200, json.dumps({"access_token": "tok-" + uid,
@@ -91,7 +97,9 @@ class E2ETest(unittest.TestCase):
         resultados = e2e.rodar(cliente, CFG)
         falhas = [n for n, ok, _ in resultados if ok is not True]
         self.assertEqual(falhas, [])
-        self.assertGreaterEqual(len(resultados), 23)
+        self.assertGreaterEqual(len(resultados), 24)
+        self.assertEqual(resultados[0][0],
+                         "dev_versao_banco_igual_ao_commit")
 
     def test_rls_aberta_falha(self):
         # Se anon conseguir inserir, o cenario tem que FAIL (nao PASS).
@@ -133,6 +141,25 @@ class E2ETest(unittest.TestCase):
         cfg, erro = e2e.config_do_ambiente(env)
         self.assertIsNone(erro)
         self.assertEqual(cfg["id_time"], 59)
+
+
+    def test_dev_atrasado_reprova_e_para(self):
+        # A2: dev sem o delta novo (carimbo velho) = FAIL imediato,
+        # sem rodar o resto sobre o schema errado.
+        def atrasado(metodo, url, cabecalhos, corpo):
+            if "config_sistema" in url:
+                return 200, json.dumps([{"valor": "0.0.1"}])
+            return transporte_saudavel(metodo, url, cabecalhos, corpo)
+        cliente = e2e.Cliente(CFG["url"], CFG["anon"], atrasado)
+        resultados = e2e.rodar(cliente, CFG)
+        self.assertEqual(len(resultados), 1)
+        self.assertFalse(resultados[0][1])
+        self.assertEqual(e2e.codigo_saida(resultados), 1)
+        # modo minima (semanal): dev a frente passa, atras nao
+        cfg = {**CFG, "versao_modo": "minima"}
+        resultados = e2e.rodar(
+            e2e.Cliente(CFG["url"], CFG["anon"], transporte_saudavel), cfg)
+        self.assertTrue(resultados[0][1])
 
 
 class BarradoEResumoTest(unittest.TestCase):
