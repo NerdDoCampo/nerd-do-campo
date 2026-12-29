@@ -136,7 +136,7 @@ describe("Craque trocar identidade + aria separado (M-T4)", () => {
     expect(container.textContent).toContain("João Um");
     expect(container.textContent).toContain(PT["craque.nao_sou_eu"]);
     const eu = botaoPorTexto(container, "João Um");
-    expect(eu.disabled).toBe(true);
+    expect(eu.getAttribute("aria-disabled")).toBe("true");
     expect(eu.getAttribute("aria-pressed")).toBe("false"); // sou eu != voto
     expect(eu.getAttribute("aria-label")).toContain(PT["craque.voce"].trim());
     await act(async () => { botaoPorTexto(container, "Caio").click(); });
@@ -147,11 +147,11 @@ describe("Craque trocar identidade + aria separado (M-T4)", () => {
     // Trocar: identidade e voto zeram, da pra se identificar de novo.
     await act(async () => { botaoPorTexto(container, PT["craque.nao_sou_eu"]).click(); });
     expect(container.textContent).not.toContain(PT["craque.nao_sou_eu"]);
-    expect(botaoPorTexto(container, "João Um").disabled).toBe(false);
-    expect(botaoPorTexto(container, "Caio").getAttribute("aria-pressed")).toBe("false");
+    expect(botaoPorTexto(container, "João Um").getAttribute("aria-disabled")).toBeNull();
+    expect(botaoPorTexto(container, "Caio").getAttribute("aria-pressed")).toBeNull(); // v1.129 Md4: etapa sou-eu sem toggle
     await act(async () => { botaoPorTexto(container, "João Dois").click(); });
-    expect(botaoPorTexto(container, "João Dois").disabled).toBe(true);
-    expect(botaoPorTexto(container, "João Um").disabled).toBe(false);
+    expect(botaoPorTexto(container, "João Dois").getAttribute("aria-disabled")).toBe("true");
+    expect(botaoPorTexto(container, "João Um").getAttribute("aria-disabled")).toBeNull();
     await act(async () => { root.unmount(); });
   });
 });

@@ -47,6 +47,8 @@ function CraqueInner() {
   const [enviando, setEnviando] = useState(false);
   const [okMsg, setOkMsg] = useState("");
   const tituloSucessoRef = useRef(null);
+  const tituloJaVotouRef = useRef(null); // v1.129 Md8
+  const [avisoJaVotou, setAvisoJaVotou] = useState("");
   // v1.116 (B-T4): sucesso substitui o formulario; foco vai ao titulo
   // novo em vez de cair no body.
   useEffect(() => { if (okMsg) tituloSucessoRef.current?.focus(); }, [okMsg]);
@@ -87,22 +89,31 @@ function CraqueInner() {
   }
   useEffect(() => { carregar(); /* eslint-disable-next-line */ }, []);
 
+  const enviandoRef = useRef(false); // v1.129 Md5
   async function votar() {
+    if (enviandoRef.current) return;
     if (!euId) { setErro(t("craque.toque_nome")); return; }
     if (!votado) { setErro(t("craque.escolha")); return; }
+    enviandoRef.current = true;
     setEnviando(true); setErro(""); setOkMsg("");
     try {
       const r = await rpc("craque_votar", { p_token: token, p_id_votante: euId, p_nome_convidado: null, p_id_votado: votado });
       if (r?.erro) {
         const msgs = { votacao_fechada: t("craque.fechada"), voto_proprio: t("craque.voto_proprio"), ja_votou: t("craque.ja_votou"), votado_invalido: t("craque.votado_invalido"), votante_invalido: t("craque.votado_invalido"), nome_convidado_obrigatorio: t("confirmar.nome_convidado_obrig"), link_expirado: t("craque.votacao_expirou"), limite_convidados: t("confirmar.limite_convidados"), muitas_respostas: t("confirmar.muitas_respostas") };
         setErro(msgs[r.erro] || t("craque.erro_registrar"));
-        if (r.erro === "ja_votou") marcarVotou();
+        if (r.erro === "ja_votou") {
+          // Md8: a tela "ja votou" substitui o formulario -- a
+          // mensagem vai junto e o foco pousa nela (nao no body).
+          marcarVotou();
+          setAvisoJaVotou(msgs.ja_votou);
+          setTimeout(() => tituloJaVotouRef.current?.focus(), 0);
+        }
       } else {
         marcarVotou();
         setOkMsg(t("craque.registrado"));
       }
     } catch { setErro(t("craque.erro_registrar")); }
-    finally { setEnviando(false); }
+    finally { enviandoRef.current = false; setEnviando(false); }
   }
 
   const wrap = { minHeight: "100dvh", background: C.bg, color: C.cream, fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 16px" };
@@ -162,7 +173,7 @@ function CraqueInner() {
         {jaVotouLocal() ? (
           <div style={{ textAlign: "center", padding: "20px 0" }}>
             <div style={{ fontSize: 40, marginBottom: 10 }}>✅</div>
-            <div style={{ fontSize: 16, fontWeight: 700 }}>{t("craque.ja_votou")}</div>
+            <div ref={tituloJaVotouRef} tabIndex={-1} role="status" style={{ fontSize: 16, fontWeight: 700 }}>{avisoJaVotou || t("craque.ja_votou")}</div>
             <div style={{ fontSize: 13, color: C.dim, marginTop: 6 }}>{t("craque.valeu")}</div>
             <p style={{ fontSize: 13, color: C.dim, lineHeight: 1.6, marginTop: 14 }}>{t("craque.trocar_pessoa_aviso")}</p>
             <button type="button"
@@ -188,8 +199,8 @@ function CraqueInner() {
                   <span role="status" style={{ flex: 1, minWidth: 180, fontSize: 13, color: C.cream, lineHeight: 1.5 }}>
                     {t("craque.identificado_como", { nome: eu?.apelido || eu?.nome || "" })}
                   </span>
-                  <button type="button" disabled={enviando}
-                    onClick={() => { setEuId(null); setVotado(null); setErro(""); }}
+                  <button type="button" aria-disabled={enviando || undefined}
+                    onClick={() => { if (!enviando) { setEuId(null); setVotado(null); setErro(""); } }}
                     style={{ background: "none", border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 8, padding: "10px 14px", minHeight: 44, fontWeight: 800, fontFamily: "inherit", fontSize: 13, cursor: enviando ? "default" : "pointer" }}>
                     {t("craque.nao_sou_eu")}
                   </button>
@@ -207,7 +218,7 @@ function CraqueInner() {
                 return (
                   // v1.113 (M-T4): aria-pressed e SO o voto; "sou eu"
                   // vai no rotulo, sem misturar os dois estados.
-                  <button key={j.id_jogador} disabled={bloqueado} aria-pressed={escolhido}
+                  <button key={j.id_jogador} type="button" aria-disabled={bloqueado || undefined} aria-pressed={euId ? escolhido : undefined}
                     aria-label={`${j.apelido || j.nome}${souEu ? t("craque.voce") : ""}${escolhido ? ` — ${t("craque.seu_voto")}` : ""}`}
                     onClick={() => { if (!euId) { setEuId(j.id_jogador); setErro(""); } else if (!souEu) { setVotado(j.id_jogador); setErro(""); } }}
                     style={{
@@ -228,7 +239,7 @@ function CraqueInner() {
 
             {erro && <div role="alert" style={{ color: C.loss, fontSize: 13, marginTop: 12, textAlign: "center" }}>{erro}</div>}
 
-            <button onClick={votar} disabled={enviando || !euId || !votado}
+            <button type="button" onClick={votar} aria-disabled={enviando || !euId || !votado || undefined} aria-busy={enviando || undefined}
               style={{
                 position: "sticky", bottom: 12, zIndex: 10, minHeight: 52,
                 boxShadow: "0 6px 24px #00000088",

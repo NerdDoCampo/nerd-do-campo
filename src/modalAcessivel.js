@@ -8,9 +8,14 @@ import { useEffect, useRef } from "react";
 // Pilha compartilhada: com modal dentro de modal, só o de cima
 // responde ao teclado.
 
+// v1.129 (Md5): summary/contenteditable/midia/iframe tambem sao
+// focaveis -- fora do seletor, Tab escapava da armadilha.
 const SELETOR_FOCAVEL =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), ' +
-  'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'select:not([disabled]), textarea:not([disabled]), summary, ' +
+  '[contenteditable]:not([contenteditable="false"]), ' +
+  'audio[controls], video[controls], iframe, ' +
+  '[tabindex]:not([tabindex="-1"])';
 
 export function elementosFocaveis(container) {
   if (!container || typeof container.querySelectorAll !== "function") return [];
@@ -43,6 +48,20 @@ export function useModalAcessivel(ref, onClose, ativo = true) {
     _pilha.push(meuId);
     const anterior = typeof document !== "undefined" ? document.activeElement : null;
     const overflowOriginal = document.body.style.overflow;
+    // v1.129 (Md5): fundo inerte -- cursor virtual do leitor de tela
+    // nao sai do dialogo. Marca os irmaos do ancestral de topo do
+    // modal e restaura o estado anterior ao fechar.
+    let topo = ref.current;
+    while (topo && topo.parentElement && topo.parentElement !== document.body)
+      topo = topo.parentElement;
+    const inertes = [];
+    if (topo && topo.parentElement === document.body) {
+      [...document.body.children].forEach((el) => {
+        if (el === topo || el.tagName === "SCRIPT" || el.tagName === "STYLE") return;
+        inertes.push([el, el.inert]);
+        try { el.inert = true; } catch (e) { /* navegador antigo */ }
+      });
+    }
     document.body.style.overflow = "hidden"; // trava o scroll do fundo (iOS)
     try { ref.current?.focus({ preventScroll: true }); }
     catch (e) { ref.current?.focus?.(); }
@@ -72,6 +91,9 @@ export function useModalAcessivel(ref, onClose, ativo = true) {
       if (i >= 0) _pilha.splice(i, 1);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflowOriginal;
+      inertes.forEach(([el, antes]) => {
+        try { el.inert = !!antes; } catch (e) { /* idem */ }
+      });
       // Devolve o foco a quem abriu (se ele ainda existir na página).
       if (anterior && anterior !== document.body && document.contains(anterior)) {
         try { anterior.focus({ preventScroll: true }); }

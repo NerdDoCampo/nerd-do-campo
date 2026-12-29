@@ -208,7 +208,8 @@ const C = {
 function Card({ children, style: s = {}, className, ...p }) {
   return <div className={className} {...p} style={{ background:C.surface, borderRadius:12, border:`1px solid ${C.border}`, ...s }}>{children}</div>;
 }
-function Btn({ children, variant="primary", onClick, disabled, style:s={}, type="button" }) {
+function Btn({ children, variant="primary", onClick, disabled, motivoTravado, style:s={}, type="button" }) {
+  const motivoId = useId();
   // v1.77: trava de reentrada desde o primeiro clique (ação assíncrona
   // trava o próprio botão até terminar). v1.126 (telas M2): trava por
   // aria-disabled + guarda lógica, nunca disabled (foco não cai no body).
@@ -225,7 +226,12 @@ function Btn({ children, variant="primary", onClick, disabled, style:s={}, type=
       try { await r; } finally { setOcupado(false); }
     }
   };
-  return <button type={type} data-variant={variant} onClick={clicar} aria-disabled={travado || undefined} aria-busy={ocupado || undefined} style={{ background:bg, color, border:"none", borderRadius:8, padding:"9px 18px", minHeight:44, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:travado?"not-allowed":"pointer", textTransform:"uppercase", letterSpacing:"0.06em", ...s }}>{children}</button>;
+  return (<>
+    <button type={type} data-variant={variant} onClick={clicar} aria-disabled={travado || undefined} aria-busy={ocupado || undefined}
+      aria-describedby={travado && motivoTravado ? motivoId : undefined}
+      style={{ background:bg, color, border:"none", borderRadius:8, padding:"9px 18px", minHeight:44, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:travado?"not-allowed":"pointer", textTransform:"uppercase", letterSpacing:"0.06em", ...s }}>{children}</button>
+    {travado && motivoTravado && <span id={motivoId} style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>{motivoTravado}</span>}
+  </>);
 }
 function Input({ label, error, style:s={}, maxLength, ...p }) {
   const id = useId();
@@ -843,7 +849,7 @@ function DashboardSuper() {
                 ✕ Limpar filtros
               </button>
             )}
-            <button onClick={exportarCSV} disabled={exportandoCsv}
+            <button type="button" onClick={exportarCSV} aria-disabled={exportandoCsv || undefined} aria-busy={exportandoCsv || undefined}
               style={{ marginLeft:"auto", background:C.gold, border:"none", borderRadius:8, color:"#0B1A2E", cursor:"pointer", fontSize:13, padding:"10px 16px", fontFamily:"inherit", fontWeight:800 }}>
               {exportandoCsv ? "Exportando..." : "⬇ Exportar CSV"}
             </button>
@@ -3809,7 +3815,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.128.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.129.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   const emailSessaoRef = useRef(null);

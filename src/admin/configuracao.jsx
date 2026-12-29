@@ -23,6 +23,15 @@ export const MODULOS_ADMIN = [
 
 // Admin logado solicita um novo administrador para o time (com permissões por módulo).
 // Vira uma solicitação pendente que o Super aprova no painel dele.
+// v1.129 (telas Md1): switch de modulo (nao remonta/perde foco).
+export function SwPermissao({ on, onClick, rotulo }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={rotulo} onClick={onClick}
+      style={{ width:38, height:22, borderRadius:11, border:"none", cursor:"pointer", position:"relative", background: on ? C.win : C.surf2, transition:"background .15s" }}>
+      <span style={{ position:"absolute", top:2, left: on ? 18 : 2, width:18, height:18, borderRadius:"50%", background:"#fff", transition:"left .15s" }}/>
+    </button>
+  );
+}
 export function ModalSolicitarAdmin({ idTime, onClose, show }) {
   const { t } = useIdioma();
   const [email, setEmail] = useState("");
@@ -61,12 +70,6 @@ export function ModalSolicitarAdmin({ idTime, onClose, show }) {
     } catch (e) { show(t("soladmin.erro_enviar"), "error"); }
     finally { setSaving(false); }
   }
-  const Sw = ({ on, onClick, rotulo }) => (
-    <button type="button" role="switch" aria-checked={on} aria-label={rotulo} onClick={onClick}
-      style={{ width:38, height:22, borderRadius:11, border:"none", cursor:"pointer", position:"relative", background: on ? C.win : C.surf2, transition:"background .15s" }}>
-      <span style={{ position:"absolute", top:2, left: on ? 18 : 2, width:18, height:18, borderRadius:"50%", background:"#fff", transition:"left .15s" }}/>
-    </button>
-  );
   return (
     <Modal title={t("soladmin.titulo")} onClose={onClose} bloqueado={saving}>
       <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
@@ -86,8 +89,8 @@ export function ModalSolicitarAdmin({ idTime, onClose, show }) {
           {MODULOS_ADMIN.map((m,i) => (
             <div key={m.id} style={{ display:"flex", alignItems:"center", padding:"9px 12px", background: i%2===0?C.surface:C.bg, borderTop:`1px solid ${C.border}` }}>
               <span style={{ flex:1, fontSize:13, color:C.cream, fontWeight:600 }}>{m.ic} {t(m.chave)}</span>
-              <span style={{ width:60, display:"flex", justifyContent:"center" }}><Sw on={perms[m.id].pode_ver} rotulo={t("soladmin.permissao_aria", { modulo: t(m.chave), campo: t("soladmin.ver") })} onClick={()=>toggle(m.id,"pode_ver")}/></span>
-              <span style={{ width:60, display:"flex", justifyContent:"center" }}><Sw on={perms[m.id].pode_editar} rotulo={t("soladmin.permissao_aria", { modulo: t(m.chave), campo: t("comum.editar") })} onClick={()=>toggle(m.id,"pode_editar")}/></span>
+              <span style={{ width:60, display:"flex", justifyContent:"center" }}><SwPermissao on={perms[m.id].pode_ver} rotulo={t("soladmin.permissao_aria", { modulo: t(m.chave), campo: t("soladmin.ver") })} onClick={()=>toggle(m.id,"pode_ver")}/></span>
+              <span style={{ width:60, display:"flex", justifyContent:"center" }}><SwPermissao on={perms[m.id].pode_editar} rotulo={t("soladmin.permissao_aria", { modulo: t(m.chave), campo: t("comum.editar") })} onClick={()=>toggle(m.id,"pode_editar")}/></span>
             </div>
           ))}
         </div>

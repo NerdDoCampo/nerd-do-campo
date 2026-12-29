@@ -383,8 +383,8 @@ begin
            where split_part(a::text,'=',1)=''));
   if n <> 0 then raise exception 'funcoes com EXECUTE via PUBLIC: % (v1.122 M1)', n; end if;
   if (select valor from public.config_sistema where chave='versao_banco')
-       is distinct from '1.128.0' then
-    raise exception 'versao_banco ausente/divergente (v1.128 carimbo)';
+       is distinct from '1.129.0' then
+    raise exception 'versao_banco ausente/divergente (v1.129 carimbo)';
   end if;
   -- v1.128 baixos de banco: guarda anon de turma com interno=false,
   -- RPC de token VOLATILE (fora de GET), indices de voto_craque e
@@ -406,6 +406,14 @@ begin
      and conname like 'ck_v1128%' and convalidated;
   if n <> 6 then raise exception 'tetos ck_v1128 validados: %/6 (v1.128 B8)', n;
   end if;
+  -- v1.129 banco M2: nenhuma view wrapper chama pode_modulo por
+  -- linha; todas usam o conjunto times_com_modulo.
+  select count(*) into n from pg_views where schemaname='public'
+    and definition ilike '%pode_modulo%';
+  if n <> 0 then raise exception 'views com pode_modulo por linha: % (v1.129 M2)', n; end if;
+  select count(*) into n from pg_views where schemaname='public'
+    and definition ilike '%times_com_modulo%';
+  if n <> 11 then raise exception 'views com times_com_modulo: %/11 (v1.129 M2)', n; end if;
   if not exists (select 1 from pg_policies where schemaname='public'
                   and tablename='config_sistema'
                   and policyname='sel_config_sistema'
@@ -509,7 +517,8 @@ begin
     raise exception 'bases estatisticas v1.126 M2c=% (esperado 3 sem invoker e sem grant)', n;
   end if;
   -- v1.127: vw_gols_partida_base sem invoker/sem grant direto e
-  -- wrapper com ramo anon separado (sem pode_modulo p/ anon).
+  -- wrapper com ramo anon separado; v1.129: ramo logado por
+  -- conjunto times_com_modulo (sem pode_modulo por linha).
   if coalesce((select reloptions::text from pg_class
                 where oid = 'public.vw_gols_partida_base'::regclass), '')
        like '%security_invoker=true%'
@@ -518,7 +527,7 @@ begin
      or pg_get_viewdef('public.vw_gols_partida'::regclass, true)
           not ilike '%auth.role() = ''anon''%'
      or pg_get_viewdef('public.vw_gols_partida'::regclass, true)
-          not ilike '%pode_modulo%' then
+          not ilike '%times_com_modulo%' then
     raise exception 'vw_gols_partida v1.127 sem otimizacao/guarda';
   end if;
   raise notice 'asserts ensaio ok';

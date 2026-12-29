@@ -51,8 +51,8 @@ describe("A2 ordenação por teclado (Super + eventos)", () => {
     expect(sup).toContain('aria-sort={campo && ordemCampo===campo');
     expect(sup).toContain("aria-label={`Ordenar por ${h}`}");
     const ev = ler("src/admin/eventos.jsx");
-    expect(ev).toContain('aria-sort={k && ordem===k');
-    expect(ev).toContain('aria-label={tr("publico.ordenar_por", { coluna: children })}');
+    expect(ev).toContain('aria-sort={ativo ?'); // v1.129 ThOrdenavel
+    expect(ev).toContain('rotuloOrdenar={tr("publico.ordenar_por"'); // v1.129 ThOrdenavel
   });
 });
 

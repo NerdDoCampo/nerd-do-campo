@@ -50,7 +50,7 @@ describe("v1.123 M-T1 modal nao fecha salvando", () => {
     const dialogo = container.querySelector('[role="dialog"]');
     expect(dialogo.getAttribute("aria-busy")).toBe("true");
     const fechar = container.querySelector('button[aria-label="Fechar"]');
-    expect(fechar.disabled).toBe(true);
+    expect(fechar.getAttribute("aria-disabled")).toBe("true"); // v1.129 Md5
     act(() => { botaoPorTexto(container, "Cancelar").click(); });
     act(() => { fechar.click(); });
     expect(onClose).not.toHaveBeenCalled();
@@ -216,7 +216,7 @@ describe("v1.123 M-T5 cadastro publico (fonte)", () => {
     const delta = ler("docs/banco/v1123-telas.sql.txt");
     expect(delta).toContain("'versao_banco', '1.123.0'");
     expect(ler("docs/banco/cadeia.json")).toContain('"v1123-telas.sql.txt"');
-    expect(ler("scripts/ensaiar-sql.sh")).toContain("is distinct from '1.128.0'"); // v1.124: carimbo avancou
+    expect(ler("scripts/ensaiar-sql.sh")).toContain("is distinct from '1.129.0'"); // v1.124: carimbo avancou
   });
 });
 

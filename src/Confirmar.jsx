@@ -53,20 +53,25 @@ function ConfirmarInner() {
   const [enviando, setEnviando] = useState(false);
   const [okMsg, setOkMsg] = useState("");
   const tituloPasso1Ref = useRef(null);
+  const okRef = useRef(null); // v1.129 Md8: foco na confirmacao
   const tituloPasso2Ref = useRef(null);
   const focoPendenteRef = useRef(false);
   // v1.116 (B-T4): troca de passo move o foco ao titulo do passo novo
   // (escolher nome, voltar, sucesso que volta ao passo 1 apos recarregar).
   useEffect(() => {
     if (!focoPendenteRef.current || loading) return;
-    const alvo = escolhido ? tituloPasso2Ref.current : tituloPasso1Ref.current;
+    const alvo = okMsg && !escolhido ? okRef.current
+      : escolhido ? tituloPasso2Ref.current : tituloPasso1Ref.current;
     if (alvo) { alvo.focus(); focoPendenteRef.current = false; }
   }, [escolhido, okMsg, loading]);
 
   const token = new URLSearchParams(window.location.search).get("t") || "";
 
-  async function carregar() {
-    setLoading(true); setErro(""); setErroRede(false);
+  async function carregar(silencioso = false) {
+    // Md8: reload pos-sucesso nao troca a tela por "carregando"
+    // (escondia a mensagem de sucesso) nem apaga o okMsg.
+    if (!silencioso) setLoading(true);
+    setErro(""); setErroRede(false);
     try {
       if (!token) { setErro(t("confirmar.link_invalido")); setLoading(false); return; }
       const r = await rpc("confirmacao_dados", { p_token: token });
@@ -80,8 +85,11 @@ function ConfirmarInner() {
   const confirmacoesPorJogador = {};
   (dados?.confirmacoes || []).forEach(c => { if (c.id_jogador) confirmacoesPorJogador[c.id_jogador] = c; });
 
+  const enviandoRef = useRef(false); // v1.129 Md5: reentrada
   async function enviar() {
+    if (enviandoRef.current) return;
     if (!status) { setErro(t("confirmar.escolha_status")); return; }
+    enviandoRef.current = true;
     setEnviando(true); setErro(""); setOkMsg("");
     try {
       const body = {
@@ -99,10 +107,10 @@ function ConfirmarInner() {
         focoPendenteRef.current = true;
         setOkMsg(t("confirmar.registrada"));
         setEscolhido(null); setNomeConvidado(""); setStatus(""); setObs("");
-        carregar();
+        carregar(true);
       }
     } catch (e) { setErro(t("confirmar.falha_enviar")); }
-    finally { setEnviando(false); }
+    finally { enviandoRef.current = false; setEnviando(false); }
   }
 
   const wrap = { minHeight:"100dvh", background:C.bg, color:C.cream, fontFamily:"-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif", padding:"24px 16px" };
@@ -170,7 +178,7 @@ function ConfirmarInner() {
         </div>
 
         {expirado && <div role="status" style={{ background:C.gold+"22", border:`1px solid ${C.gold}`, color:C.gold, borderRadius:8, padding:"10px 12px", fontSize:13, marginBottom:14, textAlign:"center" }}>{t("confirmar.expirado")}</div>}
-        {okMsg && <div role="status" aria-live="polite" style={{ background:C.win+"22", border:`1px solid ${C.win}`, color:C.win, borderRadius:8, padding:"10px 12px", fontSize:13, marginBottom:14, textAlign:"center" }}>{okMsg}</div>}
+        {okMsg && <div ref={okRef} tabIndex={-1} role="status" aria-live="polite" style={{ background:C.win+"22", border:`1px solid ${C.win}`, color:C.win, borderRadius:8, padding:"10px 12px", fontSize:13, marginBottom:14, textAlign:"center" }}>{okMsg}</div>}
         {erro && dados && <div role="alert" style={{ background:C.loss+"18", border:`1px solid ${C.loss}`, color:"#ff8a87", borderRadius:8, padding:"10px 12px", fontSize:13, marginBottom:14 }}>{erro}</div>}
 
         {/* Passo 1: escolher quem é */}
@@ -219,7 +227,7 @@ function ConfirmarInner() {
               style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontSize:14, padding:"11px 13px", fontFamily:"inherit" }} />
             <div style={{ display:"flex", gap:8 }}>
               <button onClick={() => { focoPendenteRef.current = true; setEscolhido(null); setErro(""); }} style={{ flex:1, background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px", fontFamily:"inherit", fontWeight:700, cursor:"pointer" }}>{t("confirmar.voltar")}</button>
-              <button onClick={enviar} disabled={enviando} style={{ flex:2, background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px", fontFamily:"inherit", fontWeight:800, cursor:"pointer" }}>{enviando ? t("confirmar.enviando") : t("confirmar.confirmar")}</button>
+              <button type="button" onClick={enviar} aria-disabled={enviando || undefined} aria-busy={enviando || undefined} style={{ flex:2, background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px", fontFamily:"inherit", fontWeight:800, cursor:"pointer" }}>{enviando ? t("confirmar.enviando") : t("confirmar.confirmar")}</button>
             </div>
           </div>
         )}

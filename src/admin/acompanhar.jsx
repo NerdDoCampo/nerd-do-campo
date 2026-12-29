@@ -51,6 +51,23 @@ export function TourBoasVindas({ ehTurmaFechada, onFechar, onIr }) {
 // ── Escolha do modo de registro de gols (simples × detalhado) ──
 // Aparece quando o time ainda não definiu o modo (modo_gol nulo).
 // Neutro entre as opções; avisa que pode ser alterado depois.
+// v1.129 (telas Md1/Md5): opcao de modulo, trava logica sem
+// disabled nativo (foco nao cai no body ao salvar).
+export function OpcaoModoGol({ titulo, desc, arte, salvando, onDefinir }) {
+  return (
+    <button type="button" aria-disabled={salvando || undefined} aria-busy={salvando || undefined}
+      onClick={() => { if (!salvando) onDefinir(); }}
+      style={{ flex:1, minWidth:230, textAlign:"left", padding:"16px 18px", borderRadius:12,
+        border:`1px solid ${C.border}`, background:C.surf2, color:C.cream, cursor: salvando?"wait":"pointer",
+        fontFamily:"inherit", transition:"all 0.15s" }}
+      onMouseEnter={e=>{ if(!salvando){ e.currentTarget.style.borderColor=C.gold; e.currentTarget.style.background=C.gold+"15"; }}}
+      onMouseLeave={e=>{ e.currentTarget.style.borderColor=C.border; e.currentTarget.style.background=C.surf2; }}>
+      <div style={{ fontSize:15, fontWeight:800, color:C.gold, marginBottom:6 }}>{titulo}</div>
+      <div style={{ fontSize:13, color:C.dim, lineHeight:1.5, marginBottom:12 }}>{desc}</div>
+      {arte}
+    </button>
+  );
+}
 export function EscolherModoGol({ idTime, time, show, onDefinido, compacto, readOnly }) {
   const { t: tr } = useIdioma();
   const [salvando, setSalvando] = useState(false);
@@ -70,18 +87,6 @@ export function EscolherModoGol({ idTime, time, show, onDefinido, compacto, read
     } finally { setSalvando(false); }
   }
 
-  const Opcao = ({ modo, titulo, desc, arte }) => (
-    <button onClick={() => definir(modo)} disabled={salvando}
-      style={{ flex:1, minWidth:230, textAlign:"left", padding:"16px 18px", borderRadius:12,
-        border:`1px solid ${C.border}`, background:C.surf2, color:C.cream, cursor: salvando?"wait":"pointer",
-        fontFamily:"inherit", transition:"all 0.15s" }}
-      onMouseEnter={e=>{ if(!salvando){ e.currentTarget.style.borderColor=C.gold; e.currentTarget.style.background=C.gold+"15"; }}}
-      onMouseLeave={e=>{ e.currentTarget.style.borderColor=C.border; e.currentTarget.style.background=C.surf2; }}>
-      <div style={{ fontSize:15, fontWeight:800, color:C.gold, marginBottom:6 }}>{titulo}</div>
-      <div style={{ fontSize:13, color:C.dim, lineHeight:1.5, marginBottom:12 }}>{desc}</div>
-      {arte}
-    </button>
-  );
 
   // Ilustração do modo SIMPLES: uma mini tabela de totais por jogador
   const linhasSimples = [["Dudu","2","1"],["Pedrinho","1","—"],["Sidnei","1","2"]];
@@ -149,9 +154,9 @@ export function EscolherModoGol({ idTime, time, show, onDefinido, compacto, read
         {tr("jogos.modo_desc")}
       </div>
       <div style={{ display:"flex", gap:12, flexWrap:"wrap" }}>
-        <Opcao modo="simples" titulo={tr("jogos.modo_simples")} arte={arteSimples}
+        <OpcaoModoGol salvando={salvando} onDefinir={() => definir("simples")} titulo={tr("jogos.modo_simples")} arte={arteSimples}
           desc={tr("jogos.modo_simples_desc")} />
-        <Opcao modo="detalhado" titulo={tr("jogos.modo_detalhado")} arte={arteDetalhado}
+        <OpcaoModoGol salvando={salvando} onDefinir={() => definir("detalhado")} titulo={tr("jogos.modo_detalhado")} arte={arteDetalhado}
           desc={tr("jogos.modo_detalhado_desc")} />
       </div>
     </Card>
@@ -1065,7 +1070,8 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
         const aberto = abertos[cat.id];
         return (
           <Card key={cat.id} style={{ padding:0, overflow:"hidden" }}>
-            <button onClick={() => setAbertos(a => ({ ...a, [cat.id]: !a[cat.id] }))}
+            <button type="button" aria-expanded={!!aberto} aria-controls={`premio-cat-${cat.id}`}
+              onClick={() => setAbertos(a => ({ ...a, [cat.id]: !a[cat.id] }))}
               style={{ width:"100%", display:"flex", alignItems:"center", gap:8, padding:"11px 14px", background:C.surf2, border:"none", cursor:"pointer", fontFamily:"inherit" }}>
               <span style={{ fontSize:17 }}>{cat.ic}</span>
               <span style={{ flex:1, textAlign:"left", fontSize:13.5, fontWeight:700, color:C.cream }}>{t(`premio.${cat.id}.nome`)}</span>
@@ -1073,7 +1079,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
               <span style={{ color:C.dim, fontSize:13 }}>{aberto?"▲":"▼"}</span>
             </button>
             {aberto && (
-              <div style={{ padding:"4px 14px 8px" }}>
+              <div id={`premio-cat-${cat.id}`} style={{ padding:"4px 14px 8px" }}>
                 {rank.length === 0 ? <div style={{ fontSize:13, color:C.dim, padding:"8px 0" }}>{temPontuacaoSemMinimo(cat) ? t("premio.ninguem_minimo",{n:cfg.minimo_jogos}) : t("premio.ninguem")}</div> :
                   rank.map((j, i) => (
                     <div key={j.id_jogador} style={{ display:"flex", alignItems:"center", gap:9, padding:"7px 0", borderBottom: i===rank.length-1?"none":`1px solid ${C.border}`, fontSize:13 }}>

@@ -942,7 +942,7 @@ describe("PresencaEncontro planilha, confirmados e conferência (v1.95)", () => 
     expect(botao(container, /Presença/)).toBeUndefined();
     expect(botao(container, /Salvar conferência/)).toBeUndefined();
     expect(container.querySelector('input[type="file"]')).toBeNull();
-    expect([...container.querySelectorAll("input[type=number]")].every(i => i.disabled)).toBe(true);
+    expect([...container.querySelectorAll("input[type=number]")].every(i => i.readOnly)).toBe(true); // v1.129 CampoInline travado=readOnly
     await clicar(botao(container, /Exportar/));
     expect(await esperarArquivoExportado("estatisticas_encontro.xlsx")).toBeGreaterThan(0);
     desmontar();

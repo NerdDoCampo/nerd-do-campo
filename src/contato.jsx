@@ -159,7 +159,7 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
           {t("contato.email_mensagem")}
         </label>
         {confirmarDescarte && (
-          <div ref={descarteRef} role="alertdialog" aria-describedby={descarteTituloId} style={{ background: "#E5393522", border: "1px solid #E5393555", borderRadius: 8, padding: "12px 16px", marginBottom: 14 }}>
+          <div ref={descarteRef} role="alertdialog" aria-labelledby={descarteTituloId} style={{ background: "#E5393522", border: "1px solid #E5393555", borderRadius: 8, padding: "12px 16px", marginBottom: 14 }}>
             <div id={descarteTituloId} style={{ color: "#FF9E94", fontWeight: 700, marginBottom: 10 }}>⚠️ {t("contato.descartar_mensagem")}</div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
               <button type="button" onClick={cancelarDescarte}
@@ -173,7 +173,7 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
             </div>
           </div>
         )}
-        <textarea id={campoId} value={mensagem} maxLength={1000} rows={5} disabled={enviando}
+        <textarea id={campoId} value={mensagem} maxLength={1000} rows={5} readOnly={enviando} aria-busy={enviando || undefined}
           onChange={(e) => { setMensagem(e.target.value); if (e.target.value === mensagemInicial) setConfirmarDescarte(false); }}
           style={{ width: "100%", boxSizing: "border-box", background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 12px", color: C.cream, fontFamily: "inherit", fontSize: 14, lineHeight: 1.5, resize: "vertical" }} />
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 6, minHeight: 18 }}>
@@ -181,11 +181,11 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
           <span style={{ fontSize: 13, color: C.dim, flexShrink: 0 }}>{mensagem.trim().length}/1000</span>
         </div>
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap", marginTop: 12 }}>
-          <button type="button" onClick={tentarFechar} disabled={enviando}
+          <button type="button" onClick={() => { if (!enviando) tentarFechar(); }} aria-disabled={enviando || undefined}
             style={{ ...botao, background: C.surf2, color: C.cream }}>
             {t("comum.cancelar")}
           </button>
-          <button type="button" onClick={enviar} disabled={enviando}
+          <button type="button" onClick={() => { if (!enviando) enviar(); }} aria-disabled={enviando || undefined} aria-busy={enviando || undefined}
             style={{ ...botao, background: enviando ? C.surf2 : C.gold, color: enviando ? C.dim : "#0B3D2E" }}>
             {enviando ? t("login.enviando") : t("contato.email_enviar")}
           </button>

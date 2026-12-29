@@ -1,0 +1,176 @@
+-- v1.129.0 telas+banco (auditoria rigorosa v1.127, plano 2 de 3):
+-- as telas nao mudam schema; o delta fecha o banco M2 (views de
+-- estatistica como logado avaliavam pode_modulo por linha: ate
+-- 931 ms sem filtro, repetivel por conta gratuita) e acompanha o
+-- M1 (objeto futuro: invariantes novas na conferencia + trava nos
+-- helpers de push, fora do schema).
+-- Idempotente. Ordem: depois de v1128-barata. Front velho nao
+-- quebra: mesmas views/colunas/grants, so o ramo logado muda de
+-- funcao-por-linha para conjunto de times do usuario (IN subquery,
+-- avaliada uma vez). Semantica identica a pode_modulo(...,'ver'):
+-- superadmin ve todos; dono ve; demais precisam pode_ver do
+-- modulo; senha provisoria pendente nao ve nada; anon nao ve o
+-- ramo logado (uid nulo = conjunto vazio; ramo anon publico segue
+-- como estava, com interno=false).
+--
+-- Ordem de promocao: (1) aplicar no DEV 2x + negativos (logado sem
+-- vinculo 0 linhas e rapido, anon publico igual, dono igual);
+-- (2) push dev; (3) com o sim do dono: SQL em PRODUCAO -> Edge
+-- manual-super (manual novo) -> push unico main -> smoke + base do
+-- banco vivo.
+begin;
+
+-- ============ M2: conjunto de times com permissao ================
+create or replace function public.times_com_modulo(p_modulo text, p_acao text)
+returns setof integer
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+  select t.id_time from public."time" t
+   where p_acao in ('ver', 'editar') and public.is_superadmin()
+  union
+  select ut.id_time
+    from public.usuario_time ut
+    left join public.usuario_permissao up
+      on up.user_id = ut.user_id and up.id_time = ut.id_time
+     and up.modulo = p_modulo
+   where p_acao in ('ver', 'editar')
+     and ut.user_id = (select auth.uid())
+     and not public.senha_provisoria_pendente()
+     and not (p_acao = 'editar' and public.eh_conta_demo())
+     and case
+           when ut.eh_dono is true
+             then (p_acao = 'ver' or ut.role is distinct from 'viewer')
+           when p_acao = 'ver' then up.pode_ver is true
+           else ut.role is distinct from 'viewer'
+                and up.pode_editar is true
+         end
+$function$;
+revoke all on function public.times_com_modulo(text, text) from public;
+-- anon executa e recebe conjunto vazio (uid nulo): as views chamam
+-- a funcao tambem no ramo anon e nao podem quebrar por privilegio.
+grant execute on function public.times_com_modulo(text, text)
+  to anon, authenticated, service_role;
+
+-- ============ M2: wrappers sem funcao por linha ==================
+create or replace view public.vw_gols_partida as
+  select b.* from public.vw_gols_partida_base b
+  where (auth.role() = 'anon' and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false))
+     or (auth.role() <> 'anon'
+         and b.id_time in (select public.times_com_modulo('partidas', 'ver')));
+create or replace view public.vw_stats_temporada as
+  select b.* from public.vw_stats_temporada_base b
+  where b.id_time in (select public.times_com_modulo('partidas', 'ver'))
+     or (auth.role() = 'anon' and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false));
+create or replace view public.vw_estatisticas_jogadores as
+  select b.* from public.vw_estatisticas_jogadores_base b
+   where b.id_time in (select public.times_com_modulo('partidas', 'ver'))
+  union all
+  select b.* from public.vw_estatisticas_jogadores_publica_base b
+   where auth.role() = 'anon';
+create or replace view public.vw_craque_ano as
+  select b.* from public.vw_craque_ano_base b
+  where b.id_time in (select public.times_com_modulo('partidas', 'ver'))
+     or (auth.role() = 'anon' and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false));
+create or replace view public.vw_turma_aproveitamento as
+  select b.* from public.vw_turma_aproveitamento_base b
+  where b.id_time in (select public.times_com_modulo('partidas', 'ver'))
+     or (auth.role() = 'anon' and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false));
+create or replace view public.vw_turma_jogador as
+  select b.* from public.vw_turma_jogador_base b
+  where b.id_time in (select public.times_com_modulo('partidas', 'ver'))
+     or (auth.role() = 'anon' and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false));
+create or replace view public.vw_turma_lavagens as
+  select b.* from public.vw_turma_lavagens_base b
+  where b.id_time in (select public.times_com_modulo('partidas', 'ver'))
+     or (auth.role() = 'anon' and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false));
+create or replace view public.vw_turma_goleadas as
+  select b.* from public.vw_turma_goleadas_base b
+  where exists (select 1 from temporada te
+                 where te.id_temporada = b.id_temporada
+                   and te.id_time in (select public.times_com_modulo('partidas', 'ver')))
+     or (auth.role() = 'anon' and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false));
+create or replace view public.vw_premiacao_base as
+  select b.* from public.vw_premiacao_base_base b
+  where exists (select 1 from temporada te
+                 where te.id_temporada = b.id_temporada
+                   and te.id_time in (select public.times_com_modulo('premiacao', 'ver')));
+create or replace view public.vw_premiacao_lavagem as
+  select b.* from public.vw_premiacao_lavagem_base b
+  where exists (select 1 from temporada te
+                 where te.id_temporada = b.id_temporada
+                   and te.id_time in (select public.times_com_modulo('premiacao', 'ver')));
+create or replace view public.vw_premiacao_rodizio as
+  select b.* from public.vw_premiacao_rodizio_base b
+  where exists (select 1 from temporada te
+                 where te.id_temporada = b.id_temporada
+                   and te.id_time in (select public.times_com_modulo('premiacao', 'ver')));
+
+alter view public.vw_gols_partida set (security_barrier = true);
+alter view public.vw_stats_temporada set (security_barrier = true);
+alter view public.vw_estatisticas_jogadores set (security_barrier = true);
+alter view public.vw_craque_ano set (security_barrier = true);
+alter view public.vw_turma_aproveitamento set (security_barrier = true);
+alter view public.vw_turma_jogador set (security_barrier = true);
+alter view public.vw_turma_lavagens set (security_barrier = true);
+alter view public.vw_turma_goleadas set (security_barrier = true);
+alter view public.vw_premiacao_base set (security_barrier = true);
+alter view public.vw_premiacao_lavagem set (security_barrier = true);
+alter view public.vw_premiacao_rodizio set (security_barrier = true);
+
+revoke all on table public.vw_gols_partida from public;
+revoke all on table public.vw_stats_temporada from public;
+revoke all on table public.vw_estatisticas_jogadores from public;
+revoke all on table public.vw_craque_ano from public;
+revoke all on table public.vw_turma_aproveitamento from public;
+revoke all on table public.vw_turma_jogador from public;
+revoke all on table public.vw_turma_lavagens from public;
+revoke all on table public.vw_turma_goleadas from public;
+revoke all on table public.vw_premiacao_base from public;
+revoke all on table public.vw_premiacao_lavagem from public;
+revoke all on table public.vw_premiacao_rodizio from public;
+grant select on table public.vw_gols_partida to anon, authenticated;
+grant select on table public.vw_stats_temporada to anon, authenticated;
+grant select on table public.vw_estatisticas_jogadores to anon, authenticated, service_role;
+grant select on table public.vw_craque_ano to anon, authenticated;
+grant select on table public.vw_turma_aproveitamento to anon, authenticated;
+grant select on table public.vw_turma_jogador to anon, authenticated;
+grant select on table public.vw_turma_lavagens to anon, authenticated;
+grant select on table public.vw_turma_goleadas to anon, authenticated;
+grant select on table public.vw_premiacao_base to authenticated; -- anon sem select (como estava)
+grant select on table public.vw_premiacao_lavagem to authenticated; -- anon sem select (como estava)
+grant select on table public.vw_premiacao_rodizio to authenticated; -- anon sem select (como estava)
+
+insert into public.config_sistema (chave, valor, descricao, atualizado_em)
+values ('versao_banco', '1.129.0',
+        'Versao do banco (carimbo do ultimo delta aplicado; vigia de deploy confere)',
+        now())
+on conflict (chave) do update
+  set valor = excluded.valor,
+      descricao = excluded.descricao,
+      atualizado_em = excluded.atualizado_em;
+
+commit;

@@ -141,7 +141,7 @@ describe("tela não mente (v1.77)", () => {
       <Modal title="Salvando" onClose={onClose} bloqueado><div>...</div></Modal>
     );
     const fechar = container.querySelector('button[aria-label="Fechar"]');
-    expect(fechar.disabled).toBe(true);
+    expect(fechar.getAttribute("aria-disabled")).toBe("true"); // v1.129 Md5
     act(() => { fechar.click(); });
     expect(onClose).not.toHaveBeenCalled();
     desmontar();

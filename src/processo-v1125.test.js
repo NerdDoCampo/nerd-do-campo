@@ -36,7 +36,7 @@ describe("v1.125 A1/A2 processo", () => {
     expect(ensaio).toContain("n < 105"); // v1.126: +cota_storage_bytes
     expect(ensaio).toContain("n < 27");
     expect(ensaio).toContain("n < 77");
-    expect(ensaio).toContain("is distinct from '1.128.0'");
+    expect(ensaio).toContain("is distinct from '1.129.0'");
     const validar = ler("scripts/validar-versao.mjs");
     expect(validar).toContain("scripts/ensaiar-sql.sh");
     expect(validar).toContain("__ultimo_delta__");

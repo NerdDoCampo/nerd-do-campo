@@ -324,6 +324,17 @@ function AvisoErroLeitura() {
   );
 }
 
+// v1.129 (telas Md8): erro de consulta secundaria com retry local --
+// a tela nao afirma vazio/zero so com o banner global generico.
+export function AvisoSecundario({ onRetry }) { // export p/ teste v1.129
+  const { t } = useIdioma();
+  return (
+    <div role="alert" style={{ background:"#3D1414", border:"1px solid #E53935", borderRadius:12, padding:"14px 16px", display:"flex", gap:12, alignItems:"center", justifyContent:"space-between", flexWrap:"wrap" }}>
+      <span style={{ color:"#FFCDD2", fontSize:13, fontWeight:700 }}>⚠️ {t("comum.erro_leitura")}</span>
+      <button type="button" onClick={onRetry} style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:8, padding:"9px 16px", fontFamily:"inherit", fontWeight:800, cursor:"pointer", fontSize:13 }}>{t("shell.tentar_de_novo")}</button>
+    </div>
+  );
+}
 function resultado(p) {
   if (p.cancelada === "S") return { label:traduzirSalvo("jogos.res_cancelado"), cor:C.dim };
   if (p.gols_marcados === null) return { label:traduzirSalvo("jogos.res_pendente"), cor:C.dim };
@@ -332,7 +343,7 @@ function resultado(p) {
   return { label:traduzirSalvo("jogos.res_empate"), cor:C.draw };
 }
 function hojeLocalYMD(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
-function temporadaPadrao(lista){const l=(lista||[]).filter(Boolean);if(!l.length)return null;const hoje=hojeLocalYMD();const ini=t=>String(t.data_inicio||"").slice(0,10),fim=t=>String(t.data_fim||"").slice(0,10);const atual=l.find(t=>t.atual===true||t.atual==="S"||t.eh_atual===true);if(atual)return atual;const contem=l.filter(t=>ini(t)&&ini(t)<=hoje&&(!fim(t)||fim(t)>=hoje)).sort((a,b)=>ini(b).localeCompare(ini(a)));if(contem.length)return contem[0];const futuras=l.filter(t=>ini(t)>hoje).sort((a,b)=>ini(a).localeCompare(ini(b)));if(futuras.length)return futuras[0];return [...l].sort((a,b)=>ini(b).localeCompare(ini(a)))[0];}
+export function temporadaPadrao(lista){const l=(lista||[]).filter(Boolean);if(!l.length)return null;const hoje=hojeLocalYMD();const ini=t=>String(t.data_inicio||"").slice(0,10),fim=t=>String(t.data_fim||"").slice(0,10);const atual=l.find(t=>t.atual===true||t.atual==="S"||t.eh_atual===true);if(atual)return atual;const contem=l.filter(t=>ini(t)&&ini(t)<=hoje&&(!fim(t)||fim(t)>=hoje)).sort((a,b)=>ini(b).localeCompare(ini(a)));if(contem.length)return contem[0];const futuras=l.filter(t=>ini(t)>hoje).sort((a,b)=>ini(a).localeCompare(ini(b)));if(futuras.length)return futuras[0];return [...l].sort((a,b)=>ini(b).localeCompare(ini(a)))[0];}
 // Hora da parede: componentes literais da string, ignorando sufixo de fuso.
 // O banco pode devolver sem fuso ("2026-12-20T14:00:00"); new Date() nisso
 // interpreta como hora local e formatar em UTC somava +3h (P0-4).
@@ -495,13 +506,13 @@ function SeletorTimes({ onSelect }) {
 
   return (
     <div style={{ minHeight:"100dvh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream }}>
-      <header style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 24px", display:"flex", alignItems:"center", gap:16, height:68, boxShadow:"0 4px 20px #00000066" }}>
+      <header className="ndc-header-home" style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 24px", display:"flex", alignItems:"center", gap:16, minHeight:68, flexWrap:"wrap", boxShadow:"0 4px 20px #00000066" }}>
         <Logo size={42}/>
         <div>
           <div style={{ fontSize:20, fontWeight:800, letterSpacing:"0.06em", textTransform:"uppercase", color:C.cream, lineHeight:1 }}>Nerd do Campo</div>
           <div style={{ fontSize:12, color:C.gold, letterSpacing:"0.1em", textTransform:"uppercase" }}>{t("home.subtitulo")}</div>
         </div>
-        <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:10 }}>
+        <div className="ndc-header-home-acoes" style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
           <SeletorIdioma C={C}/>
           <a href="/admin" style={{ background:"none", border:`1px solid ${C.gold}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontWeight:700, fontSize:13, padding:"9px 18px", cursor:"pointer", textDecoration:"none", whiteSpace:"nowrap" }}>{t("nav.area_gestor")}</a>
         </div>
@@ -681,7 +692,7 @@ function SeletorTimes({ onSelect }) {
                 </button>
               )}
             </div>
-            <div style={{ padding:"12px 16px", display:"grid", gridTemplateColumns:"1fr 1.5fr 1fr", gap:10 }}>
+            <div className="ndc-raio-grid" style={{ padding:"12px 16px", display:"grid", gridTemplateColumns:"1fr 1.5fr 1fr", gap:10 }}>
               <select value={ufRef} aria-label={t("home.filtro.raio.estado")} onChange={e => { setUfRef(e.target.value); setCidadeRef(""); }}
                 style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px", cursor:"pointer" }}>
                 <option value="">{t("home.filtro.raio.estado")}</option>
@@ -805,15 +816,16 @@ function SeletorTimes({ onSelect }) {
 // ── VISÃO GERAL ───────────────────────────────────────────────
 // Visão pública de uma TURMA FECHADA (aproveitamento dos times internos,
 // artilharia, assistências, presença, eficiência, goleadas).
-function VisaoGeralTurma({ temporada }) {
+export function VisaoGeralTurma({ temporada }) {
   const { t } = useIdioma();
   const tid = temporada.id_temporada;
-  const { data: aprov, loading: l1 } = useQuery(() => sb(`vw_turma_aproveitamento?id_temporada=eq.${tid}&select=id_temporada,id_time_interno,id_time,nome,cor,jogos,vitorias,empates,derrotas,gols_pro,gols_contra,aproveitamento&order=aproveitamento.desc,gols_pro.desc`), [tid]);
-  const { data: jogs, loading: l2 }  = useQuery(() => sb(`vw_turma_jogador?id_temporada=eq.${tid}&select=id_temporada,id_time,id_jogador,nome,apelido,camisa,presencas,gols,assistencias,gols_contra,amarelos,vermelhos,media_gols`), [tid]);
-  const { data: goleadas }           = useQuery(() => sb(`vw_turma_goleadas?id_temporada=eq.${tid}&select=id_temporada,id_encontro_jogo,data,id_time_interno_a,nome_a,cor_a,id_time_interno_b,nome_b,cor_b,placar_a,placar_b,diferenca,total_gols&order=diferenca.desc,total_gols.desc&limit=5`), [tid]);
-  const { data: encontros }          = useQuery(() => sb(`encontro?id_temporada=eq.${tid}&select=id_encontro,data,campo:id_campo(nome)&order=data.asc`), [tid]);
+  const { data: aprov, loading: l1, error: e1, reload: r1 } = useQuery(() => sb(`vw_turma_aproveitamento?id_temporada=eq.${tid}&select=id_temporada,id_time_interno,id_time,nome,cor,jogos,vitorias,empates,derrotas,gols_pro,gols_contra,aproveitamento&order=aproveitamento.desc,gols_pro.desc`), [tid]);
+  const { data: jogs, loading: l2, error: e2, reload: r2 } = useQuery(() => sb(`vw_turma_jogador?id_temporada=eq.${tid}&select=id_temporada,id_time,id_jogador,nome,apelido,camisa,presencas,gols,assistencias,gols_contra,amarelos,vermelhos,media_gols`), [tid]);
+  const { data: goleadas, loading: l3, error: e3, reload: r3 } = useQuery(() => sb(`vw_turma_goleadas?id_temporada=eq.${tid}&select=id_temporada,id_encontro_jogo,data,id_time_interno_a,nome_a,cor_a,id_time_interno_b,nome_b,cor_b,placar_a,placar_b,diferenca,total_gols&order=diferenca.desc,total_gols.desc&limit=5`), [tid]);
+  const { data: encontros, loading: l4, error: e4, reload: r4 } = useQuery(() => sb(`encontro?id_temporada=eq.${tid}&select=id_encontro,data,campo:id_campo(nome)&order=data.asc`), [tid]);
 
-  if (l1 || l2) return <Spinner />;
+  if (l1 || l2 || l3 || l4) return <Spinner />;
+  if (e1 || e2 || e3 || e4) return <AvisoSecundario onRetry={() => { r1(); r2(); r3(); r4(); }} />;
 
   const lista = (jogs || []);
   const artilheiros = [...lista].filter(j => (j.gols||0) > 0).sort((a,b) => b.gols - a.gols).slice(0, 10);
@@ -961,7 +973,7 @@ function VisaoGeralTurma({ temporada }) {
   );
 }
 
-function VisaoGeral({ temporada }) {
+export function VisaoGeral({ temporada }) { // export p/ teste v1.129
   const { t } = useIdioma();
   // Detecta se o time desta temporada é turma fechada → delega para a visão própria.
   const { data: _tdt } = useQuery(
@@ -979,11 +991,12 @@ function VisaoGeral({ temporada }) {
     () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,id_temporada,id_adversario,data,em_casa,cancelada,id_campo,gols_marcados,gols_sofridos,link_local,votacao_craque,id_craque,adversario(nome),campo:id_campo(nome)&order=data.asc`),
     [temporada.id_temporada]
   );
-  const { data: topGols }   = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_jogador,camisa,jogador,nome_completo,posicao,id_time,foto_url,total_partidas,partidas_titular,partidas_reserva,partidas_capitao,cartoes_amarelos,cartoes_vermelhos,gols_marcados,gols_penalti,gols_contra,gols_1tempo,gols_2tempo,assistencias,minuto_medio_gol&gols_marcados=gt.0&order=gols_marcados.desc&limit=5`), [temporada.id_temporada]);
-  const { data: topAssist } = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_jogador,camisa,jogador,nome_completo,posicao,id_time,foto_url,total_partidas,partidas_titular,partidas_reserva,partidas_capitao,cartoes_amarelos,cartoes_vermelhos,gols_marcados,gols_penalti,gols_contra,gols_1tempo,gols_2tempo,assistencias,minuto_medio_gol&assistencias=gt.0&order=assistencias.desc&limit=5`), [temporada.id_temporada]);
+  const { data: topGols, loading: lTopG, error: eTopG, reload: rTopG } = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_jogador,camisa,jogador,nome_completo,posicao,id_time,foto_url,total_partidas,partidas_titular,partidas_reserva,partidas_capitao,cartoes_amarelos,cartoes_vermelhos,gols_marcados,gols_penalti,gols_contra,gols_1tempo,gols_2tempo,assistencias,minuto_medio_gol&gols_marcados=gt.0&order=gols_marcados.desc&limit=5`), [temporada.id_temporada]);
+  const { data: topAssist, loading: lTopA, error: eTopA, reload: rTopA } = useQuery(() => sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_jogador,camisa,jogador,nome_completo,posicao,id_time,foto_url,total_partidas,partidas_titular,partidas_reserva,partidas_capitao,cartoes_amarelos,cartoes_vermelhos,gols_marcados,gols_penalti,gols_contra,gols_1tempo,gols_2tempo,assistencias,minuto_medio_gol&assistencias=gt.0&order=assistencias.desc&limit=5`), [temporada.id_temporada]);
 
   if (ehTurma) return <VisaoGeralTurma temporada={temporada} />;
-  if (loading) return <Spinner />;
+  if (loading || lTopG || lTopA) return <Spinner />;
+  if (eTopG || eTopA) return <AvisoSecundario onRetry={() => { rTopG(); rTopA(); }} />;
 
   const jogadas = (partidas||[]).filter(p => p.cancelada !== "S" && p.gols_marcados !== null);
   const v  = jogadas.filter(p => p.gols_marcados > p.gols_sofridos).length;
@@ -1404,7 +1417,7 @@ function Elenco({ time, temporada }) {
 }
 
 // ── ESTATÍSTICAS ──────────────────────────────────────────────
-function Estatisticas({ time, temporada }) {
+export function Estatisticas({ time, temporada }) {
   const { t } = useIdioma();
   const [sortKey, setSortKey] = useState("gols_marcados");
   const [asc, setAsc] = useState(false);
@@ -1412,15 +1425,16 @@ function Estatisticas({ time, temporada }) {
     () => temporada?.id_temporada ? sb(`vw_stats_temporada?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_jogador,camisa,jogador,nome_completo,posicao,id_time,foto_url,total_partidas,partidas_titular,partidas_reserva,partidas_capitao,cartoes_amarelos,cartoes_vermelhos,gols_marcados,gols_penalti,gols_contra,gols_1tempo,gols_2tempo,assistencias,minuto_medio_gol`) : sb(`vw_estatisticas_jogadores?id_time=eq.${time.id_time}&select=id_jogador,camisa,jogador,nome_completo,posicao,id_time,total_partidas,partidas_titular,partidas_reserva,partidas_capitao,cartoes_amarelos,cartoes_vermelhos,gols_marcados,gols_penalti,gols_contra,gols_1tempo,gols_2tempo,assistencias,minuto_medio_gol`),
     [temporada?.id_temporada, time.id_time]
   );
-  const { data: turmaJogs } = useQuery(
+  const { data: turmaJogs, loading: lTurma, error: eTurma, reload: rTurma } = useQuery(
     () => temporada?.id_temporada ? sb(`vw_turma_jogador?id_temporada=eq.${temporada.id_temporada}&select=id_temporada,id_time,id_jogador,nome,apelido,camisa,presencas,gols,assistencias,gols_contra,amarelos,vermelhos,media_gols`) : Promise.resolve([]),
     [temporada?.id_temporada]
   );
-  const { data: encontrosStats } = useQuery(
+  const { data: encontrosStats, loading: lEnc, error: eEnc, reload: rEnc } = useQuery(
     () => temporada?.id_temporada ? sb(`encontro?id_temporada=eq.${temporada.id_temporada}&select=id_encontro&limit=1`) : Promise.resolve([]),
     [temporada?.id_temporada]
   );
-  if (loading) return <Spinner />;
+  if (loading || lTurma || lEnc) return <Spinner />;
+  if (eTurma || eEnc) return <AvisoSecundario onRetry={() => { rTurma(); rEnc(); }} />;
   // Campo x turma excludentes (mesma regra da Visão App).
   const sorted = agregarEstatisticas(stats, turmaJogs, (encontrosStats||[]).length>0).sort((a,b) => {
     const va=a[sortKey]??0; const vb=b[sortKey]??0;
@@ -1482,20 +1496,24 @@ function Estatisticas({ time, temporada }) {
 }
 
 // ── GOLS ──────────────────────────────────────────────────────
-function Gols({ temporada }) {
+export function Gols({ temporada }) {
   const { t } = useIdioma();
   const [filtroPartida, setFiltroPartida] = useState("todos");
-  const { data: gols, loading } = useQuery(() => sb(`vw_gols_partida?id_temporada=eq.${temporada.id_temporada}&select=id_gol,periodo,minuto,gol_contra,penalti,id_partida,data_partida,id_temporada,em_casa,adversario,jogador,camisa,id_time,assistente&order=data_partida.desc,periodo.asc,minuto.asc`), [temporada.id_temporada]);
-  const { data: partidas } = useQuery(
+  const { data: gols, loading, error: eGols, reload: rGols } = useQuery(() => sb(`vw_gols_partida?id_temporada=eq.${temporada.id_temporada}&select=id_gol,periodo,minuto,gol_contra,penalti,id_partida,data_partida,id_temporada,em_casa,adversario,jogador,camisa,id_time,assistente&order=data_partida.desc,periodo.asc,minuto.asc`), [temporada.id_temporada]);
+  const { data: partidas, loading: lPart, error: ePart, reload: rPart } = useQuery(
     () => sb(`partida?id_temporada=eq.${temporada.id_temporada}&select=id_partida,data,adversario(nome)&or=(cancelada.eq.N,cancelada.is.null)&gols_marcados=not.is.null&order=data.asc`),
     [temporada.id_temporada]
   );
   // Modo simples: gol em participacao.gols (tabela gol vazia) também entra.
-  const { data: partsSimples } = useQuery(
+  const { data: partsSimples, loading: lSimples, error: eSimples, reload: rSimples } = useQuery(
     () => sb(`participacao?select=id_partida,id_jogador,gols,assistencias,gols_contra,camisa,jogador(nome,apelido,camisa),partida!inner(id_temporada)&partida.id_temporada=eq.${temporada.id_temporada}&or=(gols.gt.0,gols_contra.gt.0)`),
     [temporada.id_temporada]
   );
-  if (loading) return <Spinner />;
+  // Md8: as 3 consultas mandam no total -- esperar todas e erro
+  // local com retry (antes: tabela vazia/"0 gols" em silencio).
+  if (loading || lPart || lSimples) return <Spinner />;
+  if (eGols || ePart || eSimples)
+    return <AvisoSecundario onRetry={() => { rGols(); rPart(); rSimples(); }} />;
   // vw_gols_partida inclui gol de partida CANCELADA: só partidas válidas
   // (não canceladas e já jogadas) — lista e contagem, simples incluído.
   const golsValidos = montarGolsPublico(gols, partsSimples, partidas);
@@ -1631,11 +1649,11 @@ function TimeApp({ time, onVoltar }) {
     <div style={{ minHeight:"100dvh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream, paddingBottom:70 }}>
 
       {/* Header compacto */}
-      <header style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 12px", display:"flex", alignItems:"center", gap:10, height:56, position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 24px #00000066" }}>
+      <header className="ndc-header-time" style={{ background:"#091F15", borderBottom:`3px solid ${C.gold}`, padding:"0 12px", display:"flex", alignItems:"center", gap:10, minHeight:56, flexWrap:"wrap", position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 24px #00000066" }}>
         <button onClick={onVoltar} aria-label={t("comum.voltar")} style={{ background:"none", border:"none", cursor:"pointer", padding:"4px 8px 4px 0", color:C.dim, fontSize:24, lineHeight:1, flexShrink:0, minWidth:44, minHeight:44 }}>‹</button>
         <img src="/logo.webp" alt="Nerd do Campo" style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover", flexShrink:0 }}/>
         {(temporadaSel?.escudo_url || time.escudo_url) && <img loading="lazy" decoding="async" src={temporadaSel?.escudo_url || time.escudo_url} alt={time.nome} style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>}
-        <div style={{ flex:1, minWidth:0 }}>
+        <div className="ndc-header-time-nome" style={{ flex:1, minWidth:0 }}>
           <h1 style={{ fontSize:13, fontWeight:800, textTransform:"uppercase", color:C.cream, lineHeight:1.1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", margin:0 }}>{time.nome}</h1>
         </div>
         <button onClick={async()=>{ const url=`${window.location.origin}/?time=${time.id_time}${tab>0?`&aba=${ABAS_PUBLICAS[tab]}`:""}`; try{ if(navigator.share){ await navigator.share({title:time.nome,text:t("publico.compartilhar_texto",{nome:time.nome}),url}); mostrarToast(t("publico.compartilhado")); } else { await navigator.clipboard.writeText(url); mostrarToast(t("publico.link_copiado")); } }catch(e){ if(e?.name!=="AbortError") mostrarToast(t("publico.compartilhar_erro")); } }}
@@ -1644,7 +1662,7 @@ function TimeApp({ time, onVoltar }) {
           <select aria-label={t("comum.selecionar_temporada")}
             value={temporadaSel?.id_temporada || ""}
             onChange={e => { const tp = (temporadas||[]).find(x => String(x.id_temporada) === e.target.value); if (tp) { setManual({ idTime: time.id_time, idTemporada: tp.id_temporada }); setTemporadaSel(tp); } }}
-            style={{ flexShrink:0, maxWidth:170, background:C.gold, color:"#0B3D2E", border:`1px solid ${C.gold}`,
+            className="ndc-header-time-temporada" style={{ flexShrink:1, minWidth:0, maxWidth:170, background:C.gold, color:"#0B3D2E", border:`1px solid ${C.gold}`,
               borderRadius:8, padding:"6px 10px", fontFamily:"inherit", fontWeight:800, fontSize:13,
               cursor:"pointer", textTransform:"uppercase" }}>
             {(temporadas||[]).map(tp => (
@@ -2320,6 +2338,21 @@ function AppConteudo() {
         }
         @media(max-width:560px){
           .form-grid-2, .form-grid-3, .form-grid-auto{grid-template-columns:1fr !important;}
+        }
+        /* v1.129 (telas Md3): cabecalhos publicos em 320px/zoom 200%
+           quebram em linhas em vez de estourar cortados pelo
+           overflow-x:clip; filtro de raio empilha. */
+        @media(max-width:720px){
+          .ndc-header-home{padding:8px 12px !important; gap:8px 10px !important;}
+          .ndc-header-home-acoes{margin-left:0 !important; width:100%; justify-content:space-between;}
+          .ndc-header-time{padding:6px 10px !important; gap:6px 8px !important;}
+          .ndc-header-time-nome{flex:1 1 180px !important;}
+          .ndc-header-time-temporada{flex:1 1 170px; max-width:none !important;}
+        }
+        @media(max-width:480px){
+          .ndc-raio-grid{grid-template-columns:1fr 1fr !important;}
+          .ndc-raio-grid > *{min-width:0; width:100%; box-sizing:border-box;}
+          .ndc-raio-grid > select:nth-child(2){grid-column:1 / -1; order:3;}
         }
       `}</style>
       {timeSel ? <TimeApp key={timeSel.id_time} time={timeSel} onVoltar={voltarDiretorio} /> : <SeletorTimes onSelect={selecionarTime} />}

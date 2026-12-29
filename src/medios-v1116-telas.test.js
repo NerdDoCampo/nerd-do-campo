@@ -222,7 +222,8 @@ describe("v1.116 telas renderizado", () => {
     await act(async () => { botaoPorTexto(container, PT["confirmar.vou"]).click(); });
     await act(async () => { botaoPorTexto(container, PT["confirmar.confirmar"]).click(); });
     await esperarAte(() => container.textContent.includes(PT["confirmar.registrada"]));
-    await esperarAte(() => document.activeElement?.textContent === PT["confirmar.quem_e_voce"]);
+    // v1.129 Md8: foco na confirmacao de sucesso, nao no passo 1
+    await esperarAte(() => document.activeElement?.textContent === PT["confirmar.registrada"]);
     desmontar();
   });
 });
