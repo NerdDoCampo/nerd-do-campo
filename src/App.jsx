@@ -143,6 +143,7 @@ export function BotaoContatoAdmin({ time, mostrarToast }) {
   }
   if (!canal) return null;
   async function chamar() {
+    if (chamando) return; // v1.131 (telas M7): guarda, nao disabled
     // v1.105 (M3): estados certos antes de gastar qualquer teto --
     // visitante ganha convite p/ entrar, demo e avisada cedo.
     if (!sessao?.token) { setAviso("login"); return; }
@@ -171,7 +172,7 @@ export function BotaoContatoAdmin({ time, mostrarToast }) {
   }
   return (
     <div style={{ textAlign:"center", marginBottom:14 }}>
-      <button onClick={chamar} disabled={chamando} aria-label={t(canal === "email" ? "contato.chamar_email" : "contato.chamar_zap") + " — " + time.nome}
+      <button onClick={chamar} aria-disabled={chamando || undefined} aria-busy={chamando || undefined} aria-label={t(canal === "email" ? "contato.chamar_email" : "contato.chamar_zap") + " — " + time.nome}
         style={{ background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, fontFamily:"inherit", fontWeight:800, fontSize:14, padding:"12px 22px", minHeight:44, cursor:"pointer", textTransform:"uppercase", letterSpacing:"0.04em" }}>
         {t(canal === "email" ? "contato.chamar_email" : "contato.chamar_zap")}
       </button>
@@ -1990,7 +1991,7 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
             <h2 id={tituloModalId} style={{ fontSize:18, fontWeight:800, color:C.cream, textTransform:"uppercase", letterSpacing:"0.06em", margin:0 }}>{t("cadastro.titulo")}</h2>
             <div style={{ fontSize:13, color:C.dim, marginTop:2 }}>{t("cadastro.passo", { n: step })}</div>
           </div>
-          <button onClick={tentarFechar} disabled={saving} aria-label={t("comum.fechar")}
+          <button onClick={tentarFechar} aria-disabled={saving || undefined} aria-busy={saving || undefined} aria-label={t("comum.fechar")}
             style={{ background:"none", border:"none", color:C.dim, cursor:"pointer", fontSize:22, lineHeight:1, minWidth:44, minHeight:44 }}>✕</button>
         </div>
 
@@ -2037,8 +2038,9 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
                     const ativo = modoJogo === op.id;
                     const desabilitado = op.id === "entre_si" && !tipoTurma;
                     return (
-                      <button key={op.id} type="button" disabled={desabilitado} aria-pressed={ativo}
+                      <button key={op.id} type="button" aria-disabled={desabilitado || undefined} aria-pressed={ativo}
                         onClick={() => {
+                          if (desabilitado) return; // v1.131 (telas M7)
                           setErro("");
                           setModoJogo(op.id);
                           if (op.id === "entre_si") { set("id_tipo_time", String(tipoTurma.id_tipo_time)); set("id_subtipo", ""); }
@@ -2210,7 +2212,7 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
                   fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>
                 {t("cadastro.voltar")}
               </button>
-              <button type="submit" disabled={saving}
+              <button type="submit" aria-disabled={saving || undefined} aria-busy={saving || undefined}
                 style={{ flex:2, background: saving ? C.surf2 : C.gold,
                   color: saving ? C.dim : "#0B3D2E", border:"none",
                   borderRadius:10, padding:"13px", fontFamily:"inherit",
@@ -2318,7 +2320,12 @@ function AppConteudo() {
           img{max-width:100%;}
           .tabela-cards{display:block; width:100%;}
           .tabela-cards caption{display:block;}
-          .tabela-cards thead{display:none;}
+          /* v1.131 (telas M6): thead visualmente oculto, NAO display:none --
+             display:none tirava o cabecalho do leitor de tela e a
+             associacao coluna/celula sumia no mobile. */
+          .tabela-cards thead{position:absolute; width:1px; height:1px;
+            overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%);
+            white-space:nowrap;}
           .tabela-cards tbody{display:block; padding:10px;}
           .tabela-cards tr{display:block; background:${C.surface} !important; border:1px solid ${C.border};
             border-radius:12px; padding:10px 14px; margin-bottom:10px;}

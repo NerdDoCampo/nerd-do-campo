@@ -3815,7 +3815,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.130.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.131.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   const emailSessaoRef = useRef(null);
@@ -3870,7 +3870,12 @@ export default function SuperApp() {
           img{max-width:100%;}
           .tabela-cards{display:block; width:100%;}
           .tabela-cards caption{display:block;}
-          .tabela-cards thead{display:none;}
+          /* v1.131 (telas M6): thead visualmente oculto, NAO display:none --
+             display:none tirava o cabecalho do leitor de tela e a
+             associacao coluna/celula sumia no mobile. */
+          .tabela-cards thead{position:absolute; width:1px; height:1px;
+            overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%);
+            white-space:nowrap;}
           .tabela-cards tbody{display:block; padding:10px;}
           .tabela-cards tr{display:block; background:${C.surface} !important; border:1px solid ${C.border};
             border-radius:12px; padding:10px 14px; margin-bottom:10px;}

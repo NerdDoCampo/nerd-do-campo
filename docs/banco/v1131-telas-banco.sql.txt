@@ -1,0 +1,236 @@
+-- v1.131.0 telas+banco (auditoria geral v1.129, plano 2 de 3): as
+-- telas (M3 celulas inline, M6 thead sr-only, M7 disabled residual)
+-- nao mudam schema; o delta fecha o banco M2 (cota residual) e
+-- acompanha o M1 (objeto futuro: invariantes novas na conferencia
+-- -- policy ampla, grant amplo, objeto fora da base/cadeia -- fora
+-- do schema, em scripts/conferir-banco-vivo.py).
+-- Idempotente (create or replace, trigger recriado). Ordem: depois
+-- de v1130-barata. Front velho nao quebra: tetos novos seguem
+-- ordens de grandeza acima do uso real (producao inteira ~19 mil
+-- linhas em 47 tabelas; maior time e fracao disso).
+--
+-- M2a tabelas gravaveis sem cota ganham zz_trg_cota_time:
+-- solicitacao_admin (jsonb de permissoes ate 10 KB/linha) 500/time,
+-- time_interno 200, tipo_movimento 500 (id_time nulo = catalogo
+-- global do super, sem cota), encontro_jogo 20.000 (via
+-- encontro->temporada; ramo novo em cota_time_excedida).
+-- M2b tetos de linhas em ordem do uso real (antes 100-200 mil com
+-- texto de 5.000 = GB por time): partida/encontro 5.000->2.000
+-- (50/ano x 20 anos = 1.000), participacao 200.000->60.000
+-- (2.000 partidas x 30), encontro_participacao 100.000->60.000,
+-- gol 100.000->30.000, mensalidade/movimento_caixa 100.000->30.000
+-- (100 jogadores x 12 x 20 anos = 24.000), confirmacao_presenca
+-- 100.000->30.000, voto_craque 100.000->20.000, evento_vendedor
+-- 50.000->20.000. Tetos ja enxutos (jogador/adversario/campo/
+-- evento/temporada/usuario_time/links) nao mudam.
+-- M2c storage por bucket: era 200 MB x 3 buckets = 600 MB por time.
+-- Agora jogadores 100 MB/500 objetos (foto tipica ~200 KB: 500
+-- fotos), escudos e uniformes 20 MB/200 objetos cada (escudo e
+-- uniforme sao poucos por time; 20 MB = 10 fotos no teto de 2 MB).
+-- Total por time: 600 -> 140 MB.
+-- M2d conta com varios times multiplicava tudo: teto de 20 times
+-- como dono por conta (trigger em usuario_time, so escrita de
+-- usuario logado nao-super; super/service/migracao nao sao
+-- barrados, mesmo padrao das outras cotas). Uso real: 1 time por
+-- dono; 20 cobre liga/organizador sem virar fazenda de times.
+-- Erros cota_time_excedida/cota_storage_excedida ja traduzidos
+-- pela tela (chaveErroBanco -> erro_banco.limite).
+--
+-- Ordem de promocao: (1) aplicar no DEV 2x + negativos (cota nova
+-- barra, teto novo barra, storage por bucket barra, dono 21o time
+-- barra; super/service nao barram); (2) push dev; (3) com o sim do
+-- dono: SQL em PRODUCAO -> Edge manual-super (manual novo) ->
+-- push unico main -> smoke + base do banco vivo regerada.
+begin;
+
+-- ============ M2a: ramo encontro_jogo em cota_time_excedida =====
+create or replace function public.cota_time_excedida()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+declare v_id_time integer; v_limite integer; v_atual bigint; v_filtro text;
+begin
+  if auth.uid() is null or public.is_superadmin() then return new; end if;
+  v_limite := (tg_argv[0])::integer;
+  if tg_table_name in ('partida','encontro') then
+    select id_time into v_id_time from public.temporada where id_temporada = new.id_temporada;
+    v_filtro := 'id_temporada in (select id_temporada from public.temporada where id_time = $1)';
+  elsif tg_table_name = 'participacao' then
+    select te.id_time into v_id_time from public.partida p
+      join public.temporada te on te.id_temporada = p.id_temporada
+     where p.id_partida = new.id_partida;
+    v_filtro := 'id_partida in (select p.id_partida from public.partida p '
+             || 'join public.temporada te on te.id_temporada = p.id_temporada '
+             || 'where te.id_time = $1)';
+  elsif tg_table_name = 'gol' then
+    select te.id_time into v_id_time from public.participacao pa
+      join public.partida p on p.id_partida = pa.id_partida
+      join public.temporada te on te.id_temporada = p.id_temporada
+     where pa.id_participacao = new.id_participacao;
+    v_filtro := 'id_participacao in (select pa.id_participacao from public.participacao pa '
+             || 'join public.partida p on p.id_partida = pa.id_partida '
+             || 'join public.temporada te on te.id_temporada = p.id_temporada '
+             || 'where te.id_time = $1)';
+  elsif tg_table_name = 'encontro_participacao' then
+    select te.id_time into v_id_time from public.encontro e
+      join public.temporada te on te.id_temporada = e.id_temporada
+     where e.id_encontro = new.id_encontro;
+    v_filtro := 'id_encontro in (select e.id_encontro from public.encontro e '
+             || 'join public.temporada te on te.id_temporada = e.id_temporada '
+             || 'where te.id_time = $1)';
+  elsif tg_table_name = 'encontro_jogo' then
+    -- v1.131 (banco M2): jogo da turma resolve o time via encontro.
+    select te.id_time into v_id_time from public.encontro e
+      join public.temporada te on te.id_temporada = e.id_temporada
+     where e.id_encontro = new.id_encontro;
+    v_filtro := 'id_encontro in (select e.id_encontro from public.encontro e '
+             || 'join public.temporada te on te.id_temporada = e.id_temporada '
+             || 'where te.id_time = $1)';
+  elsif tg_table_name = 'confirmacao_presenca' then
+    select id_time into v_id_time from public.link_confirmacao where id_link = new.id_link;
+    v_filtro := 'id_link in (select id_link from public.link_confirmacao where id_time = $1)';
+  elsif tg_table_name = 'jogador' then
+    v_id_time := new.id_time;
+    v_filtro := 'id_time = $1 and id_jogador > 0';
+  else
+    -- tabelas com id_time direto (incl. mensalidade, movimento_caixa,
+    -- evento_vendedor, voto_craque, solicitacao_admin, time_interno,
+    -- tipo_movimento e as da v1.98)
+    v_id_time := new.id_time;
+    v_filtro := 'id_time = $1';
+  end if;
+  if v_id_time is null then return new; end if;
+  perform pg_advisory_xact_lock(hashtext('cota:' || tg_table_name || ':' || v_id_time));
+  execute format('select count(*) from public.%I where %s', tg_table_name, v_filtro)
+    into v_atual using v_id_time;
+  if v_atual >= v_limite then
+    raise exception 'cota_time_excedida:%:%', tg_table_name, v_limite
+      using errcode = '54000';
+  end if;
+  return new;
+end $$;
+revoke all on function public.cota_time_excedida() from public, anon, authenticated;
+
+-- ============ M2a+M2b: tetos (novos e reduzidos) =================
+do $$
+declare r record;
+begin
+  for r in select * from (values
+    ('partida', 2000), ('encontro', 2000),
+    ('participacao', 60000), ('encontro_participacao', 60000),
+    ('gol', 30000), ('mensalidade', 30000),
+    ('movimento_caixa', 30000), ('confirmacao_presenca', 30000),
+    ('voto_craque', 20000), ('evento_vendedor', 20000),
+    ('encontro_jogo', 20000),
+    ('solicitacao_admin', 500), ('time_interno', 200),
+    ('tipo_movimento', 500)
+  ) as t(tabela, limite) loop
+    execute format('drop trigger if exists zz_trg_cota_time on public.%I', r.tabela);
+    execute format('create trigger zz_trg_cota_time before insert on public.%I '
+                   || 'for each row execute function public.cota_time_excedida(%L)',
+                   r.tabela, r.limite::text);
+  end loop;
+end $$;
+
+-- ============ M2c: storage com teto por bucket ===================
+create or replace function public.cota_storage_bytes()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_prefixo text;
+  v_tamanho bigint;
+  v_bytes bigint;
+  v_objetos bigint;
+  v_teto_bytes bigint;
+  v_teto_objetos bigint;
+begin
+  if new.bucket_id not in ('escudos', 'jogadores', 'uniformes') then
+    return new;
+  end if;
+  if auth.uid() is null or public.is_superadmin() then
+    return new;
+  end if;
+  -- v1.131 (banco M2): teto por bucket (era 200 MB/1000 nos tres).
+  if new.bucket_id = 'jogadores' then
+    v_teto_bytes := 104857600;  -- 100 MB
+    v_teto_objetos := 500;
+  else
+    v_teto_bytes := 20971520;   -- 20 MB (escudos/uniformes)
+    v_teto_objetos := 200;
+  end if;
+  v_prefixo := split_part(coalesce(new.name, ''), '/', 1);
+  v_tamanho := case
+    when coalesce(new.metadata ->> 'size', '') ~ '^[0-9]{1,12}$'
+      then (new.metadata ->> 'size')::bigint
+    else 0
+  end;
+  perform pg_advisory_xact_lock(
+    hashtext('cota_storage:' || new.bucket_id || ':' || v_prefixo));
+  select count(*),
+         coalesce(sum(case
+           when coalesce(o.metadata ->> 'size', '') ~ '^[0-9]{1,12}$'
+             then (o.metadata ->> 'size')::bigint
+           else 0
+         end), 0)
+    into v_objetos, v_bytes
+    from storage.objects o
+   where o.bucket_id = new.bucket_id
+     and split_part(coalesce(o.name, ''), '/', 1) = v_prefixo
+     and o.id is distinct from new.id;
+  if v_objetos + 1 > v_teto_objetos
+     or v_bytes + v_tamanho > v_teto_bytes then
+    raise exception 'cota_storage_excedida:%', new.bucket_id
+      using errcode = '54000';
+  end if;
+  return new;
+end
+$function$;
+revoke all on function public.cota_storage_bytes()
+  from public, anon, authenticated;
+drop trigger if exists zz_trg_cota_storage_bytes on storage.objects;
+create trigger zz_trg_cota_storage_bytes
+  before insert or update on storage.objects
+  for each row execute function public.cota_storage_bytes();
+
+-- ============ M2d: teto de times por dono ========================
+create or replace function public.cota_times_dono()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare v_atual bigint;
+begin
+  if new.eh_dono is not true then return new; end if;
+  if auth.uid() is null or public.is_superadmin() then return new; end if;
+  perform pg_advisory_xact_lock(
+    hashtext('cota_times_dono:' || new.user_id::text));
+  select count(*) into v_atual
+    from public.usuario_time
+   where user_id = new.user_id and eh_dono is true;
+  if v_atual >= 20 then
+    raise exception 'cota_time_excedida:usuario_time_dono:20'
+      using errcode = '54000';
+  end if;
+  return new;
+end
+$function$;
+revoke all on function public.cota_times_dono()
+  from public, anon, authenticated;
+drop trigger if exists zz_trg_cota_times_dono on public.usuario_time;
+create trigger zz_trg_cota_times_dono
+  before insert on public.usuario_time
+  for each row execute function public.cota_times_dono();
+
+-- ============ carimbo ===========================================
+insert into public.config_sistema (chave, valor, descricao, atualizado_em)
+values ('versao_banco', '1.131.0',
+        'Versao do banco (carimbo do ultimo delta aplicado; vigia de deploy confere)',
+        now())
+on conflict (chave) do update
+  set valor = excluded.valor,
+      descricao = excluded.descricao,
+      atualizado_em = excluded.atualizado_em;
+
+commit;

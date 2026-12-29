@@ -270,6 +270,51 @@ class InvariantesV1122Test(unittest.TestCase):
             self.assertIn(trecho, cbv.INVARIANTES_SQL)
 
 
+class InvariantesV1131Test(unittest.TestCase):
+    # v1.131 (auditoria v1.129 banco M1 residual): policy ampla sem
+    # literal true, grant amplo e objeto fora da base/cadeia
+    # reprovam na invariante (bloqueiam o push).
+    def test_policy_ampla_e_grant_amplo_alarmam(self):
+        div = cbv.avaliar_invariantes("dev", {
+            "tabelas_sem_rls": [],
+            "default_acl_postgres_public": {},
+            "policies_amplas": ["public.campo.tmp SELECT"],
+            "grants_amplos": ["campo TRUNCATE p/ authenticated"]})
+        self.assertEqual(len(div), 2)
+        self.assertTrue(any("policy ampla" in d for d in div))
+        self.assertTrue(any("grant amplo" in d for d in div))
+        for trecho in ("policies_amplas", "grants_amplos",
+                       "catalogo_nomes", "aclexplode"):
+            self.assertIn(trecho, cbv.INVARIANTES_SQL)
+
+    def test_objeto_fora_da_base_e_cadeia_alarma(self):
+        base = {"tabelas": {"campo": {"dev": "h", "producao": "h"}},
+                "views": {}, "funcoes": {"f(integer)": {"dev": "h"}},
+                "policies": {}, "triggers": {}, "buckets": {}}
+        cadeia = {"tabelas": {"campo"}, "views": set(),
+                  "funcoes": {"f", "nova_da_cadeia"}, "policies": set(),
+                  "triggers": {"campo.zz_trg_cota_time"},
+                  "buckets": set()}
+        bruto = {"tabelas_sem_rls": [],
+                 "default_acl_postgres_public": {},
+                 "catalogo_nomes": {
+                     "tabelas": ["campo", "tmp_painel"],
+                     "views": [], "funcoes": ["f", "nova_da_cadeia"],
+                     "policies": ["public.campo.tmp"],
+                     "triggers": ["campo.zz_trg_cota_time"],
+                     "buckets": ["bucket_novo"]}}
+        div = cbv.avaliar_invariantes("dev", bruto, base=base,
+                                      cadeia=cadeia)
+        self.assertEqual(len(div), 3)
+        self.assertTrue(any("tabelas:tmp_painel" in d for d in div))
+        self.assertTrue(any("policies:public.campo.tmp" in d
+                            for d in div))
+        self.assertTrue(any("buckets:bucket_novo" in d for d in div))
+        # Sem base/cadeia (chamada antiga) nao alarma nome.
+        self.assertEqual(cbv.avaliar_invariantes("dev", bruto), [])
+
+
+
 if __name__ == "__main__":
     unittest.main()
 

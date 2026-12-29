@@ -21,9 +21,11 @@ test("cadeia.json e a lista que o contrato exporta, sem duplicado", () => {
   assert.ok(CADEIA_BANCO.includes("v1112-baixos.sql.txt"));
   assert.ok(CADEIA_BANCO.indexOf("v1112-baixos.sql.txt") >
             CADEIA_BANCO.indexOf("v1108-medios-auditoria.sql.txt"));
-  // v1.130: delta barata (so carimbo) e o ultimo
+  // v1.131: delta telas+banco e o ultimo
   assert.equal(CADEIA_BANCO[CADEIA_BANCO.length - 1],
-               "v1130-barata.sql.txt");
+               "v1131-telas-banco.sql.txt");
+  assert.ok(CADEIA_BANCO.indexOf("v1131-telas-banco.sql.txt") >
+            CADEIA_BANCO.indexOf("v1130-barata.sql.txt"));
   assert.ok(CADEIA_BANCO.indexOf("v1130-barata.sql.txt") >
             CADEIA_BANCO.indexOf("v1129-telas-banco.sql.txt"));
   assert.ok(CADEIA_BANCO.indexOf("v1129-telas-banco.sql.txt") >

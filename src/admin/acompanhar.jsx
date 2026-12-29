@@ -966,6 +966,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
   const temPontuacaoSemMinimo = (cat) => jogadores.some(j => Number(j[cat.campo]||0) > 0 && Number(j.jogos||0) < Number(cfg.minimo_jogos||0));
 
   async function salvar() {
+    if (salvando) return; // v1.131 (telas M7): guarda, nao disabled
     setSalvando(true);
     const body = {
       id_time: idTime,
@@ -1017,7 +1018,7 @@ export function PaginaPremiacao({ idTime, temporada, ehTurmaFechada, show, readO
           <StepperPremiacao valor={cfg.minimo_jogos} readOnly={readOnly} onPasso={(d) => passo("minimo_jogos", d, 100)} rotuloDiminuir={t("premio.diminuir_minimo", { n:cfg.minimo_jogos })} rotuloAumentar={t("premio.aumentar_minimo", { n:cfg.minimo_jogos })} rotuloValor={t("premio.valor_minimo", { n:cfg.minimo_jogos })}/>
         </div>
         {!readOnly && (
-          <button onClick={salvar} disabled={salvando} style={{ marginTop:12, width:"100%", background:C.gold, color:"#0B3D2E", border:"none", borderRadius:8, padding:11, fontSize:13, fontWeight:800, cursor:salvando?"default":"pointer" }}>
+          <button onClick={salvar} aria-disabled={salvando || undefined} aria-busy={salvando || undefined} style={{ marginTop:12, width:"100%", background:C.gold, color:"#0B3D2E", border:"none", borderRadius:8, padding:11, fontSize:13, fontWeight:800, cursor:salvando?"default":"pointer" }}>
             {salvando ? t("comum.salvando") : t("premio.salvar_config")}
           </button>
         )}

@@ -181,7 +181,7 @@ select (select count(*) from pg_tables where schemaname='public'),
     if tab < 47: falhas.append(f"tabelas={tab} (<47)")
     if sem_rls: falhas.append(f"tabelas sem RLS={sem_rls}")
     if views < 27: falhas.append(f"views={views} (<27)")
-    if funcoes < 106: falhas.append(f"funcoes={funcoes} (<106)")
+    if funcoes < 107: falhas.append(f"funcoes={funcoes} (<107)")  # v1.131: +cota_times_dono
     if policies < 154: falhas.append(f"policies={policies} (<154)")
     if buckets != 4: falhas.append(f"buckets={buckets} (!=4)")
     esperado_auth = len(pacote.get("auth_usuarios_sem_senha") or [])

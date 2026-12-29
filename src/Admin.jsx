@@ -803,7 +803,12 @@ function AdminAppConteudo() {
           /* ── Tabelas → cards empilhados (opção A). Mesma tabela/handlers;
                 só a apresentação muda. Rótulo da coluna vem de data-label. ── */
           .tabela-cards{display:block; width:100%;}
-          .tabela-cards thead{display:none;}
+          /* v1.131 (telas M6): thead visualmente oculto, NAO display:none --
+             display:none tirava o cabecalho do leitor de tela e a
+             associacao coluna/celula sumia no mobile. */
+          .tabela-cards thead{position:absolute; width:1px; height:1px;
+            overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%);
+            white-space:nowrap;}
           .tabela-cards tbody{display:block; padding:10px;}
           .tabela-cards tr{display:block; background:${C.surface} !important; border:1px solid ${C.border};
             border-radius:12px; padding:10px 14px; margin-bottom:10px;}

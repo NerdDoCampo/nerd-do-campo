@@ -17,7 +17,7 @@ describe("v1.124 M5 ensaio cadeia inteira com dado sujo", () => {
     expect(delta).toContain("update public.partida p set id_craque = null");
     expect(delta).toContain("update public.encontro e set id_craque = null");
     expect(ler("docs/banco/cadeia.json")).toContain('"v1124-processo.sql.txt"');
-    expect(ler("scripts/ensaiar-sql.sh")).toContain("is distinct from '1.130.0'");
+    expect(ler("scripts/ensaiar-sql.sh")).toContain("is distinct from '1.131.0'");
   });
   test("ensaio semeia dado sujo e reaplica todos os deltas", () => {
     const ensaio = ler("scripts/ensaiar-sql.sh");
