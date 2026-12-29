@@ -157,9 +157,9 @@
     "repo": "c7c735ec00476a291c0c044333828093ea3ba8095c86293294fe72e62c3310a4"
    },
    "manual-super": {
-    "dev": "630f1ffa79c1e2613751cde6e0ebcb57e8403f055651d8d0119a7f4858abe2bd",
-    "producao": "630f1ffa79c1e2613751cde6e0ebcb57e8403f055651d8d0119a7f4858abe2bd",
-    "repo": "dbff0aecac0e72f115cf84821efebf157a056049d8c2c82023c75a8068f7223c"
+    "dev": "ed575f7a62ce11457e5aafc0224c851ff28196fe13f8e9d414be18aa180751fa",
+    "producao": "ed575f7a62ce11457e5aafc0224c851ff28196fe13f8e9d414be18aa180751fa",
+    "repo": "52e5a34b4b806ddf0d6dcd2d85256ca7d13f27c41bba7975e4af3d84dfa4ace5"
    },
    "notificar-solicitacao": {
     "dev": "5b08050cd225abec77b20c2723ff3c991e5691690cf2ca528d49ebf452540715",
@@ -270,12 +270,16 @@
     "producao": "2885a73abfe5983c69d9215957e6f031a696063c4cac4852ee650917b8388a5c"
    },
    "cota_storage_bytes()": {
-    "dev": "3acb6f1161b2a1d1e7d2fa92e075dcf3ebe6b51d2b5ac1f0116278125d192e7a",
-    "producao": "3acb6f1161b2a1d1e7d2fa92e075dcf3ebe6b51d2b5ac1f0116278125d192e7a"
+    "dev": "8b7f24036d569747107dbddccf74e6df089d0bd6f41ced1aec87670aa1d89af6",
+    "producao": "8b7f24036d569747107dbddccf74e6df089d0bd6f41ced1aec87670aa1d89af6"
    },
    "cota_time_excedida()": {
-    "dev": "75e18e5779c9ec05dd3fec36b949f0025a33a2286c41e32142ce32a11bf21f7c",
-    "producao": "75e18e5779c9ec05dd3fec36b949f0025a33a2286c41e32142ce32a11bf21f7c"
+    "dev": "e2bd2803c98a4edfc1288985ed5da3fa20355329442d97b9c9fb96d5ba94d5ee",
+    "producao": "e2bd2803c98a4edfc1288985ed5da3fa20355329442d97b9c9fb96d5ba94d5ee"
+   },
+   "cota_times_dono()": {
+    "dev": "6925ca1b72669f920ce099c71f2f19cedfefbc0b9fe5c1a69296a57d74240815",
+    "producao": "6925ca1b72669f920ce099c71f2f19cedfefbc0b9fe5c1a69296a57d74240815"
    },
    "craque_apurar(p_token text)": {
     "dev": "e886685ced02a8f20ccb60a997deef7e82a26173e43e3ba88b9354b4f5293638",
@@ -704,6 +708,10 @@
     "producao": "b4164372e5638a4c34de0a5b5911d4eb71a462f7a104e4ed86aa8a37ffc8d3b0"
    },
    "funcao:cota_time_excedida()": {
+    "dev": "b4164372e5638a4c34de0a5b5911d4eb71a462f7a104e4ed86aa8a37ffc8d3b0",
+    "producao": "b4164372e5638a4c34de0a5b5911d4eb71a462f7a104e4ed86aa8a37ffc8d3b0"
+   },
+   "funcao:cota_times_dono()": {
     "dev": "b4164372e5638a4c34de0a5b5911d4eb71a462f7a104e4ed86aa8a37ffc8d3b0",
     "producao": "b4164372e5638a4c34de0a5b5911d4eb71a462f7a104e4ed86aa8a37ffc8d3b0"
    },
@@ -3081,8 +3089,8 @@
     "producao": "0f962c2e28136784d1d58c53fbc0ff13cb4f3c86809a1288b8e2fef95ca1ce3e"
    },
    "confirmacao_presenca.zz_trg_cota_time": {
-    "dev": "020af7cffe014ae43f5df8d7e675e7542b3a990cf2e7abb655f9908e4f0894d9",
-    "producao": "020af7cffe014ae43f5df8d7e675e7542b3a990cf2e7abb655f9908e4f0894d9"
+    "dev": "328c576d8152c8dbf1eba5284985d6735ae22ec782da44dd6ddb444a58cb30ba",
+    "producao": "328c576d8152c8dbf1eba5284985d6735ae22ec782da44dd6ddb444a58cb30ba"
    },
    "encontro.trg_encontro_craque_tenant": {
     "dev": "70af24f37106271a7e4b4c4c151a9bb700a66caa28775f9d6ed7d3d113922619",
@@ -3097,20 +3105,24 @@
     "producao": "0fc96c02ba758b25523aa8b5938e234b8a2f1dff1d29ab0cf215e3fbed6cc3d7"
    },
    "encontro.zz_trg_cota_time": {
-    "dev": "0e48d3d22ec23f424219afc803defb0b1e31162a775778fc752ec9a0bb994fe4",
-    "producao": "0e48d3d22ec23f424219afc803defb0b1e31162a775778fc752ec9a0bb994fe4"
+    "dev": "7abaa6ef3656e6e06951ef20b01db0e346ef79612ac4db4ef4547d18967eb4c8",
+    "producao": "7abaa6ef3656e6e06951ef20b01db0e346ef79612ac4db4ef4547d18967eb4c8"
    },
    "encontro_jogo.trg_tenant_encontro_jogo": {
     "dev": "1a070f531db3b2495cd5d5c7e63fa53ed7e40d34205e858dc156b4068e2700cb",
     "producao": "1a070f531db3b2495cd5d5c7e63fa53ed7e40d34205e858dc156b4068e2700cb"
+   },
+   "encontro_jogo.zz_trg_cota_time": {
+    "dev": "ed73722198721f23edd2d147f823aba10c7912a185f7e84fb5147c6ce5cd3867",
+    "producao": "ed73722198721f23edd2d147f823aba10c7912a185f7e84fb5147c6ce5cd3867"
    },
    "encontro_participacao.trg_tenant_encontro_participacao": {
     "dev": "102c6d99e1f6c9a46cbb880c66de0119193f0c0790bb2aaef45b0c8991c0acc1",
     "producao": "102c6d99e1f6c9a46cbb880c66de0119193f0c0790bb2aaef45b0c8991c0acc1"
    },
    "encontro_participacao.zz_trg_cota_time": {
-    "dev": "b44c5aa947b137a028e23be1591e873c6a73ddc7caaad99bda90397a3cf604a3",
-    "producao": "b44c5aa947b137a028e23be1591e873c6a73ddc7caaad99bda90397a3cf604a3"
+    "dev": "91ae0171038d9021f9e91ed899e89908bfb5d8fb29479bb6ce5027ab68cb6c59",
+    "producao": "91ae0171038d9021f9e91ed899e89908bfb5d8fb29479bb6ce5027ab68cb6c59"
    },
    "evento.evento_encerrado_trava": {
     "dev": "82aaae3063a26ff596e28ebffc321ff70c58aa040222ad138cc03c0c2681a67b",
@@ -3141,8 +3153,8 @@
     "producao": "abe9334a001e28eaa1f78909351bf70e8db3adf9eda52547ddf19e8bfba40cb3"
    },
    "evento_vendedor.zz_trg_cota_time": {
-    "dev": "e46414f198f344cec05915d2c741d9ebfc1facc782f1538bc9e452d43b14bf65",
-    "producao": "e46414f198f344cec05915d2c741d9ebfc1facc782f1538bc9e452d43b14bf65"
+    "dev": "8ed949dc949301a67f4060fdb8e0cd0a576b3a36ff012826d0230cd9117e663f",
+    "producao": "8ed949dc949301a67f4060fdb8e0cd0a576b3a36ff012826d0230cd9117e663f"
    },
    "gol.trg_tenant_gol": {
     "dev": "115e20c99b281044a880ac0d0bd09680bd4a446270c49b3f1f66894f17852f2b",
@@ -3157,8 +3169,8 @@
     "producao": "ec1bca15667e60902cf9364f24ffc3bd0b5c8c2c8ccb12c36971b44930c5679e"
    },
    "gol.zz_trg_cota_time": {
-    "dev": "85502b9fdf3f3df8ac7b5c0155d0ed7c4126cad5353433e84f33ae6fd80c758f",
-    "producao": "85502b9fdf3f3df8ac7b5c0155d0ed7c4126cad5353433e84f33ae6fd80c758f"
+    "dev": "3e0b335dc89866a44c4128401cf46a343d6d0aabc823002e4b46c6ae642752cd",
+    "producao": "3e0b335dc89866a44c4128401cf46a343d6d0aabc823002e4b46c6ae642752cd"
    },
    "jogador.trg_log_acao": {
     "dev": "e9397d6902916eab38d7e29908d46f3666e90c913a23d265609da45f9d9b3728",
@@ -3213,8 +3225,8 @@
     "producao": "c02ff47d6f11d5110b70e671e693d941d896012cf19212a7aef5abaf6d3c7dc5"
    },
    "mensalidade.zz_trg_cota_time": {
-    "dev": "db6f232f183bd48c43ae0c23848eb108b2f68333a1818228f609dc1394b95249",
-    "producao": "db6f232f183bd48c43ae0c23848eb108b2f68333a1818228f609dc1394b95249"
+    "dev": "0cc18010c18d24485e676a544b647e7de65ece01ad371ecfeff37cd1b4c8b61a",
+    "producao": "0cc18010c18d24485e676a544b647e7de65ece01ad371ecfeff37cd1b4c8b61a"
    },
    "movimento_caixa.mov_evento_encerrado_trava": {
     "dev": "259dcbbdc09a1191aca9d321dd73342952416c275f4642a07629e264938f880e",
@@ -3229,8 +3241,8 @@
     "producao": "93315e70a7721cc8a0fb0385db20adcf11f699179afdb9c213d38d1220903b94"
    },
    "movimento_caixa.zz_trg_cota_time": {
-    "dev": "98d71e55dd9a0193eccf9e287ce8ae222021e1f8fa53cbb2c25f509ac88e1dbb",
-    "producao": "98d71e55dd9a0193eccf9e287ce8ae222021e1f8fa53cbb2c25f509ac88e1dbb"
+    "dev": "85ee5de0dc71b3a3a76c3602e972b57666caa3188d448c96f6748d0255d444dd",
+    "producao": "85ee5de0dc71b3a3a76c3602e972b57666caa3188d448c96f6748d0255d444dd"
    },
    "participacao.trg_tenant_participacao": {
     "dev": "c4adb033d79d47e2d314dbf9886c5a3dd5f45957703975b8b0cc876a53f8d311",
@@ -3245,8 +3257,8 @@
     "producao": "f9c9d8dec956f3f7a2a2205a248f02aec72105a9961359f93ba6f246db0a7800"
    },
    "participacao.zz_trg_cota_time": {
-    "dev": "7ba1b481f120be5f4cface41c49376811c1ca8954ce4601f7398e9b6255bb564",
-    "producao": "7ba1b481f120be5f4cface41c49376811c1ca8954ce4601f7398e9b6255bb564"
+    "dev": "4a997cf242d3daca74d32e47cc7b72723f3dbc7f85b397d767d1870276b600c4",
+    "producao": "4a997cf242d3daca74d32e47cc7b72723f3dbc7f85b397d767d1870276b600c4"
    },
    "partida.trg_partida_craque_tenant": {
     "dev": "99b679fde22ebf2c72febb5f7826aadf7b407c93f1cf9c9dfe5f2a9aa3614186",
@@ -3273,8 +3285,8 @@
     "producao": "cc7e48c72306f1ff1ffb9be2a0720687994cb0e91fd994440877dc7c1251845d"
    },
    "partida.zz_trg_cota_time": {
-    "dev": "5047cf0b88dae45d8a5442b69c37ec31bc2119a22b0857cea3eb73340f72ae62",
-    "producao": "5047cf0b88dae45d8a5442b69c37ec31bc2119a22b0857cea3eb73340f72ae62"
+    "dev": "af6aa5534a0678d999105331f74673c4826df72bde3d9cb877db29ad9ec5e3b1",
+    "producao": "af6aa5534a0678d999105331f74673c4826df72bde3d9cb877db29ad9ec5e3b1"
    },
    "solicitacao_admin.trg_log_acao": {
     "dev": "2f87bab44fa2ae7da614b4e87c0a597fda7ea4f711d87d8b125dd8c269342ce6",
@@ -3283,6 +3295,10 @@
    "solicitacao_admin.trg_proteger_solicitacao_admin": {
     "dev": "272ebdd6205b2d393bb22eb85cbeb0e7ea87116ab09cc61e9d8cb01b785bc40f",
     "producao": "272ebdd6205b2d393bb22eb85cbeb0e7ea87116ab09cc61e9d8cb01b785bc40f"
+   },
+   "solicitacao_admin.zz_trg_cota_time": {
+    "dev": "4600765db44b55bc7afab4a6dffdafe291ee8d0e7b9106b105090245e65fa3f5",
+    "producao": "4600765db44b55bc7afab4a6dffdafe291ee8d0e7b9106b105090245e65fa3f5"
    },
    "solicitacao_time.nova-solicitacao": {
     "dev": "9b6a88a50e34fe3f27d10394abda0ea18f8eacd5bae8b90690ee4911f1c8899b",
@@ -3324,9 +3340,17 @@
     "dev": "5c2834ec52b3880dc9669afcf05ca74ec876b728d2eb3d501a5fc0b67bc1fbeb",
     "producao": "5c2834ec52b3880dc9669afcf05ca74ec876b728d2eb3d501a5fc0b67bc1fbeb"
    },
+   "time_interno.zz_trg_cota_time": {
+    "dev": "11cf7ed2f49c9928fe514459f53f8377c145b8ef168c1efb23d9d1eb873400e6",
+    "producao": "11cf7ed2f49c9928fe514459f53f8377c145b8ef168c1efb23d9d1eb873400e6"
+   },
    "tipo_movimento.trg_log_acao": {
     "dev": "08c781f57012543d15883e28f1a63dc0b6adad111c277ccb85c92b5f6dbdd888",
     "producao": "08c781f57012543d15883e28f1a63dc0b6adad111c277ccb85c92b5f6dbdd888"
+   },
+   "tipo_movimento.zz_trg_cota_time": {
+    "dev": "4312e0132bbd56443a39b9bc5b18bf0f9f3769c7ad2d688fd4c632b67534abaa",
+    "producao": "4312e0132bbd56443a39b9bc5b18bf0f9f3769c7ad2d688fd4c632b67534abaa"
    },
    "usuario_permissao.trg_log_acao": {
     "dev": "cbb13b48eb73017d0ad9975a7202ae00fab06b37e9ddb129f2b80454a96c8ccd",
@@ -3344,6 +3368,10 @@
     "dev": "20335d14c83b512cdf01fee92c95d4114946f010c349c5e94d914ccb156ba526",
     "producao": "20335d14c83b512cdf01fee92c95d4114946f010c349c5e94d914ccb156ba526"
    },
+   "usuario_time.zz_trg_cota_times_dono": {
+    "dev": "67480a72bebd17480f20e743ec153012272250aaad5dd9d04804d320d0b4f24a",
+    "producao": "67480a72bebd17480f20e743ec153012272250aaad5dd9d04804d320d0b4f24a"
+   },
    "voto_craque.trg_tenant_voto_craque": {
     "dev": "b16f7f937d2fb5f470af41e38f8b40c438745612d8fc210cbc860a7d5a2f1161",
     "producao": "b16f7f937d2fb5f470af41e38f8b40c438745612d8fc210cbc860a7d5a2f1161"
@@ -3353,8 +3381,8 @@
     "producao": "02d526db206356f6cadccc96eb52d9829bdd7426f02bc46a01d74fb1d23a7d41"
    },
    "voto_craque.zz_trg_cota_time": {
-    "dev": "55d67d3ffa93a55e6272ec9f6c56e3be6a7f0e6a2324ac956f94ca25fd1619f7",
-    "producao": "55d67d3ffa93a55e6272ec9f6c56e3be6a7f0e6a2324ac956f94ca25fd1619f7"
+    "dev": "e813d293e4bcc286149b7c56bb6a22561fcf24ec9168c686fb12b7b26a33642d",
+    "producao": "e813d293e4bcc286149b7c56bb6a22561fcf24ec9168c686fb12b7b26a33642d"
    }
   },
   "views": {
