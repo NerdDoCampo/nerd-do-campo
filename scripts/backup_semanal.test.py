@@ -15,8 +15,8 @@ bs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bs)
 
 
-def pacote_gzip():
-    return gzip.compress(json.dumps({"tabelas": {}}).encode())
+def pacote_gzip(pacote=None):
+    return gzip.compress(json.dumps(pacote or {"tabelas": {}}).encode())
 
 
 class LerPacoteTest(unittest.TestCase):
@@ -30,7 +30,7 @@ class LerPacoteTest(unittest.TestCase):
             f.write(b"cifrado-fake")
         self._verificar = bs.verificar_assinatura
         self._descriptografar = bs.descriptografar
-        bs.verificar_assinatura = lambda dados, sig, formato=None: True
+        bs.verificar_assinatura = lambda dados, sig, formato=None, aceitar_legado=False: True
         bs.descriptografar = lambda dados: pacote_gzip()
         self.addCleanup(setattr, bs, "verificar_assinatura", self._verificar)
         self.addCleanup(setattr, bs, "descriptografar", self._descriptografar)
@@ -59,13 +59,27 @@ class LerPacoteTest(unittest.TestCase):
 
     def test_assinatura_ruim_recusa(self):
         self.manifesto()
-        bs.verificar_assinatura = lambda dados, sig, formato=None: False
+        bs.verificar_assinatura = lambda dados, sig, formato=None, aceitar_legado=False: False
         with self.assertRaises(SystemExit):
             bs.ler_pacote(self.caminho)
 
     def test_com_manifesto_ok(self):
         self.manifesto()
         self.assertEqual(bs.ler_pacote(self.caminho), {"tabelas": {}})
+
+    def test_formato_pacote_divergente_do_manifesto_recusa(self):
+        # v1.130 (M1): manifesto rebaixado (formato 2) com pacote
+        # formato 3 nao casa -- recusa mesmo com assinatura "ok".
+        man = {"arquivo": self.nome, "versao_formato": 2,
+               "sha256_arquivo": hashlib.sha256(b"cifrado-fake").hexdigest()}
+        with open(self.caminho + ".manifest.json", "w") as f:
+            json.dump(man, f)
+        with open(self.caminho + ".manifest.sig", "wb") as f:
+            f.write(b"assinatura")
+        bs.descriptografar = lambda dados: pacote_gzip(
+            {"versao_formato": 3, "tabelas": {}})
+        with self.assertRaises(SystemExit):
+            bs.ler_pacote(self.caminho)
 
     def test_claro_recusado_sem_flag(self):
         claro = os.path.join(self.dir, "backup-2026-01-01.json.gz")
@@ -177,8 +191,15 @@ class ExternoTest(unittest.TestCase):
             try:
                 self.assertTrue(bs.verificar_assinatura(dados, sig_nova, 3))
                 self.assertFalse(bs.verificar_assinatura(dados, sig_legada, 3))
-                self.assertTrue(bs.verificar_assinatura(dados, sig_legada, 2))
-                self.assertTrue(bs.verificar_assinatura(dados, sig_legada, None))
+                # v1.130 (cruzamento M1): formato declarado no
+                # manifesto NAO rebaixa mais -- legado so com flag
+                # explicita do operador.
+                self.assertFalse(bs.verificar_assinatura(dados, sig_legada, 2))
+                self.assertFalse(bs.verificar_assinatura(dados, sig_legada, None))
+                self.assertTrue(bs.verificar_assinatura(
+                    dados, sig_legada, 2, aceitar_legado=True))
+                self.assertFalse(bs.verificar_assinatura(
+                    dados, sig_legada, 3, aceitar_legado=True))
             finally:
                 bs.CHAVE_ASSINATURA_PUBLICA, bs.CERT_PUBLICO = orig
 

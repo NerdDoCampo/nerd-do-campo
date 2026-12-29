@@ -8,7 +8,7 @@ import { confirmacaoVencida } from "./regras";
 
 const C = {
   bg: "#0B3D2E", surface: "#103D2A", surf2: "#14422E",
-  border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0",
+  border: "#1F5C3E", borderCampo: "#4A9A6B", gold: "#E8A020", cream: "#F0E8D0",
   dim: "#A8C3B2", win: "#81C784", loss: "#FF9E94",
 };
 
@@ -166,7 +166,7 @@ function ConfirmarInner() {
         </div>
 
         {/* Informações do que se está confirmando */}
-        <div style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:10, padding:"14px 16px", marginBottom:18 }}>
+        <div style={{ background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:10, padding:"14px 16px", marginBottom:18 }}>
           <div style={{ display:"inline-block", fontSize:12, fontWeight:800, color:"#0B3D2E", background:C.gold, borderRadius:6, padding:"2px 10px", textTransform:"uppercase", letterSpacing:"0.04em", marginBottom:8 }}>{tipoLabel}</div>
           {tituloFmt && <div style={{ fontSize:17, fontWeight:800, color:C.cream, marginBottom:2 }}>{tituloFmt}</div>}
           {info.nome_time && <div style={{ fontSize:13, color:C.dim, marginBottom:8 }}>{info.nome_time}</div>}
@@ -192,7 +192,7 @@ function ConfirmarInner() {
               const conf = confirmacoesPorJogador[j.id_jogador];
               return (
                 <button key={j.id_jogador} onClick={() => { focoPendenteRef.current = true; setEscolhido({ id_jogador:j.id_jogador }); setStatus(conf?.status||""); setObs(conf?.observacao||""); }}
-                  style={{ display:"flex", alignItems:"center", gap:10, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px 14px", color:C.cream, fontSize:15, fontFamily:"inherit", cursor:"pointer", textAlign:"left" }}>
+                  style={{ display:"flex", alignItems:"center", gap:10, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:10, padding:"12px 14px", color:C.cream, fontSize:15, fontFamily:"inherit", cursor:"pointer", textAlign:"left" }}>
                   <span style={{ fontWeight:700, flex:1 }}>{j.apelido || j.nome}</span>
                   {conf && <span style={{ fontSize:13, color:STATUS_CFG[conf.status]?.cor }}>{STATUS_CFG[conf.status]?.emoji} {STATUS_CFG[conf.status] ? t(STATUS_CFG[conf.status].chave) : ""}</span>}
                 </button>
@@ -213,7 +213,7 @@ function ConfirmarInner() {
             </div>
             {escolhido.convidado && (
               <input value={nomeConvidado} onChange={e => setNomeConvidado(e.target.value)} placeholder={t("confirmar.seu_nome")} aria-label={t("confirmar.seu_nome")} autoComplete="name"
-                style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontSize:15, padding:"11px 13px", fontFamily:"inherit" }} />
+                style={{ background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontSize:15, padding:"11px 13px", fontFamily:"inherit" }} />
             )}
             <div style={{ display:"flex", gap:8 }}>
               {Object.entries(STATUS_CFG).map(([k,cfg]) => (
@@ -224,7 +224,7 @@ function ConfirmarInner() {
               ))}
             </div>
             <input value={obs} onChange={e => setObs(e.target.value)} placeholder={t("confirmar.obs_ph")} aria-label={t("confirmar.obs_ph")}
-              style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontSize:14, padding:"11px 13px", fontFamily:"inherit" }} />
+              style={{ background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontSize:14, padding:"11px 13px", fontFamily:"inherit" }} />
             <div style={{ display:"flex", gap:8 }}>
               <button onClick={() => { focoPendenteRef.current = true; setEscolhido(null); setErro(""); }} style={{ flex:1, background:C.surf2, color:C.cream, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px", fontFamily:"inherit", fontWeight:700, cursor:"pointer" }}>{t("confirmar.voltar")}</button>
               <button type="button" onClick={enviar} aria-disabled={enviando || undefined} aria-busy={enviando || undefined} style={{ flex:2, background:C.gold, color:"#0B3D2E", border:"none", borderRadius:10, padding:"12px", fontFamily:"inherit", fontWeight:800, cursor:"pointer" }}>{enviando ? t("confirmar.enviando") : t("confirmar.confirmar")}</button>

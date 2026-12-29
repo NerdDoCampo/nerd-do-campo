@@ -8,7 +8,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.129.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.130.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -20,6 +20,10 @@ export const DEMO_SENHA = "teste2026";
 export const C = {
   bg:      "#0B3D2E", surface: "#103D2A", surf2: "#14422E",
   border:  "#1F5C3E", gold: "#E8A020",    cream: "#F0E8D0",
+  // v1.130 (auditoria v1.129 telas M4): borda de CAMPO >=3:1 (WCAG
+  // 1.4.11) -- border sobre surf2 era 1,44:1 e o campo sumia p/
+  // baixa visao. borderCampo: 3,31:1 sobre surf2, 3,56:1 surface.
+  borderCampo: "#4A9A6B",
   // v1.69 contraste AA (≥4,5:1) também sobre surf2, o fundo mais claro:
   // dim 5,2:1 · win 4,9:1 · loss 4,9:1 · gold 5,5:1 (bg/surface).
   dim:     "#A8C3B2",
@@ -1298,17 +1302,20 @@ export function Btn({ children, variant = "primary", onClick, disabled, motivoTr
     )}
   </>);
 }
-export function Input({ label, error, style: s = {}, maxLength, ...p }) {
+export function Input({ label, error, style: s = {}, maxLength, obrigatorio, ...p }) {
+  // v1.130 (telas M5): "*" no rotulo ganha semantica (aria-required);
+  // prop obrigatorio forca sem depender do texto.
+  const ehObrigatorio = obrigatorio ?? (typeof label === "string" && label.trimEnd().endsWith("*"));
   const { t: trInput, idioma: idiomaInput } = useIdioma();
   const id = React.useId();
   const errId = `${id}-err`;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0, ...s }}>
       {label && <label htmlFor={id} style={{ fontSize: 12, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{label}</label>}
-      <input id={id} maxLength={maxLength ?? ((p.type === undefined || p.type === "text" || p.type === "search") ? 500 : undefined)} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined}
+      <input id={id} maxLength={maxLength ?? ((p.type === undefined || p.type === "text" || p.type === "search") ? 500 : undefined)} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined} aria-required={ehObrigatorio || undefined}
         {...(p.type === "date" ? { lang: localeAtual(idiomaInput), title: p.title || trInput("comum.mostrar_seletor_datas"), "aria-label": p["aria-label"] || (label ? `${label} (${trInput("comum.data_dia_mes_ano")})` : trInput("comum.data_dia_mes_ano")) }
           : p.type === "time" ? { lang: localeAtual(idiomaInput), title: p.title || trInput("comum.mostrar_seletor_horas"), "aria-label": p["aria-label"] || (label ? `${label} (${trInput("comum.hora_minuto")})` : trInput("comum.hora_minuto")) } : {})}
-        {...p} style={{ background: C.surf2, border: `1px solid ${error ? C.loss : C.border}`, borderRadius: 8, padding: "9px 12px", minHeight: 44, color: C.cream, fontFamily: "inherit", fontSize: 14, width: "100%", minWidth: 0, boxSizing: "border-box" }} />
+        {...p} style={{ background: C.surf2, border: `1px solid ${error ? C.loss : C.borderCampo}`, borderRadius: 8, padding: "9px 12px", minHeight: 44, color: C.cream, fontFamily: "inherit", fontSize: 14, width: "100%", minWidth: 0, boxSizing: "border-box" }} />
       {error && <span id={errId} role="alert" style={{ color: C.loss, fontSize: 13 }}>{error}</span>}
     </div>
   );
@@ -1367,7 +1374,7 @@ export function CampoInline({ valor, onSalvar, rotulo, disabled, readOnly,
       setEstado("erro");
     }
   }
-  const cor = estado === "erro" ? C.loss : estado === "salvo" ? C.win : C.border;
+  const cor = estado === "erro" ? C.loss : estado === "salvo" ? C.win : C.borderCampo;
   return (
     <span style={{ display: "inline-flex", flexDirection: "column", gap: 2 }}>
       <input type={inteiro ? "number" : "text"} inputMode={inteiro ? "numeric" : "decimal"}
@@ -1407,14 +1414,15 @@ export function CampoInline({ valor, onSalvar, rotulo, disabled, readOnly,
   );
 }
 
-export function Select({ label, children, error, style: s = {}, ...p }) {
+export function Select({ label, children, error, style: s = {}, obrigatorio, ...p }) {
+  const ehObrigatorio = obrigatorio ?? (typeof label === "string" && label.trimEnd().endsWith("*"));
   const id = React.useId();
   const errId = `${id}-err`;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0, ...s }}>
       {label && <label htmlFor={id} style={{ fontSize: 12, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700 }}>{label}</label>}
-      <select id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined}
-        {...p} style={{ background: C.surf2, border: `1px solid ${error ? C.loss : C.border}`, borderRadius: 8, padding: "9px 12px", minHeight: 44, color: C.cream, fontFamily: "inherit", fontSize: 14, width: "100%", minWidth: 0, boxSizing: "border-box" }}>
+      <select id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined} aria-required={ehObrigatorio || undefined}
+        {...p} style={{ background: C.surf2, border: `1px solid ${error ? C.loss : C.borderCampo}`, borderRadius: 8, padding: "9px 12px", minHeight: 44, color: C.cream, fontFamily: "inherit", fontSize: 14, width: "100%", minWidth: 0, boxSizing: "border-box" }}>
         {children}
       </select>
       {error && <span id={errId} role="alert" style={{ color: C.loss, fontSize: 13 }}>{error}</span>}
@@ -1475,6 +1483,7 @@ export function MenuAcoes({ acoes }) {
   const [aberto, setAberto] = useState(false);
   const ref = React.useRef(null);
   const botaoRef = React.useRef(null);
+  const menuId = React.useId();
   // v1.115 (auditoria v1.112 telas B-T9): padrao de teclado de menu --
   // foco inicial no 1o item, setas/Home/End navegam, Esc fecha e
   // devolve o foco ao botao que abriu.
@@ -1487,6 +1496,9 @@ export function MenuAcoes({ acoes }) {
       const lista = itensMenu();
       const i = lista.indexOf(document.activeElement);
       if (e.key === "Escape") { setAberto(false); botaoRef.current?.focus(); }
+      // v1.130 (telas B1): Tab sai do menu FECHANDO (antes ficava
+      // aberto com aria-expanded=true e o foco ja fora).
+      else if (e.key === "Tab") { setAberto(false); }
       else if (e.key === "ArrowDown") { e.preventDefault(); lista[(i + 1) % lista.length]?.focus(); }
       else if (e.key === "ArrowUp") { e.preventDefault(); lista[(i - 1 + lista.length) % lista.length]?.focus(); }
       else if (e.key === "Home") { e.preventDefault(); lista[0]?.focus(); }
@@ -1500,17 +1512,17 @@ export function MenuAcoes({ acoes }) {
   if (!itens.length) return null;
   return (
     <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
-      <button ref={botaoRef} onClick={() => setAberto(v => !v)} aria-label={t("comum.mais_acoes")} aria-expanded={aberto} aria-haspopup="menu"
+      <button ref={botaoRef} onClick={() => setAberto(v => !v)} aria-label={t("comum.mais_acoes")} aria-expanded={aberto} aria-haspopup="menu" aria-controls={aberto ? menuId : undefined}
         style={{ background: aberto ? C.surf2 : "none", border: `1px solid ${C.border}`, borderRadius: 8, color: C.cream,
           fontFamily: "inherit", fontSize: 16, fontWeight: 800, padding: "5px 12px", cursor: "pointer", lineHeight: 1 }}>
         ⋯
       </button>
       {aberto && (
-        <div role="menu" style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", background: C.surf2,
+        <div role="menu" id={menuId} style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", background: C.surf2,
           border: `1px solid ${C.border}`, borderRadius: 10, boxShadow: "0 8px 24px #00000088", zIndex: 200,
           minWidth: 190, overflow: "hidden", display: "flex", flexDirection: "column" }}>
           {itens.map((a, i) => (
-            <button key={i} role="menuitem" onClick={() => { setAberto(false); a.onClick(); }}
+            <button key={i} role="menuitem" tabIndex={i === 0 ? 0 : -1} onClick={() => { setAberto(false); a.onClick(); }}
               style={{ background: "none", border: "none", borderTop: i > 0 ? `1px solid ${C.border}55` : "none",
                 color: a.perigoso ? C.loss : C.cream, fontFamily: "inherit", fontSize: 13, fontWeight: 700,
                 padding: "11px 16px", cursor: "pointer", textAlign: "left", whiteSpace: "nowrap" }}>

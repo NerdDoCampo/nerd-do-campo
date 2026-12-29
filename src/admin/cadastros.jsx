@@ -360,7 +360,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
           </div>
         )}
       </div>
-      <Input placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
+      <Input aria-label={t("comum.buscar_nome")} placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
         aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
       <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       {(ativos.length > 0 || inativos.length > 0) && (
@@ -396,7 +396,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
             <div style={{ fontSize:13, color:C.dim, lineHeight:1.5 }}>{t("cadjogadores.colar_texto")}</div>
             <textarea value={textoColar} onChange={e => setTextoColar(e.target.value)} rows={8}
               placeholder={t("cadjogadores.colar_ph")} aria-label={t("cadjogadores.colar_titulo")}
-              style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream,
+              style={{ width:"100%", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream,
                 fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", outline:"none", resize:"vertical" }}/>
             {nomesColados.length > 0 && (
               <>
@@ -407,7 +407,7 @@ export function CrudJogadores({ idTime, show, readOnly }) {
                   {nomesColados.map((item, i) => (
                     <div key={i} style={{ display:"flex", alignItems:"center", gap:8, fontSize:13,
                       color: item.duplicado ? C.dim : C.cream, textDecoration: item.duplicado ? "line-through" : "none",
-                      background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 10px" }}>
+                      background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, padding:"6px 10px" }}>
                       <span aria-hidden="true">{item.duplicado ? "⚠️" : "✅"}</span>
                       <span style={{ flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{item.nome}</span>
                       {item.duplicado && <span style={{ fontSize:12, color:C.gold, flexShrink:0 }}>{t("cadjogadores.colar_duplicado")}</span>}
@@ -633,7 +633,7 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
         />
         {!readOnly && <Btn onClick={abrirNovo}>{t("cadadversarios.novo_btn")}</Btn>}
       </div>
-      <Input placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
+      <Input aria-label={t("comum.buscar_nome")} placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
         aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
       <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       <Card {...propsAtualizando(refreshing, { padding:0, overflow:"hidden" })}>
@@ -647,7 +647,7 @@ export function CrudAdversarios({ idTime, show, readOnly }) {
             const inativo = !!a.data_fim;
             return (
               <Card key={a.id_adversario} style={{ padding:12, display:"flex", alignItems:"center", gap:13, opacity: inativo ? 0.6 : 1 }}>
-                <div style={{ width:48, height:48, borderRadius:12, background:C.surf2, border:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:22, flexShrink:0 }}>🆚</div>
+                <div style={{ width:48, height:48, borderRadius:12, background:C.surf2, border:`1px solid ${C.borderCampo}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:22, flexShrink:0 }}>🆚</div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{a.nome}</span>
@@ -804,7 +804,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
         />
         {!readOnly && <Btn onClick={abrirNovo}>{t("cadcampos.novo_btn")}</Btn>}
       </div>
-      <Input placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
+      <Input aria-label={t("comum.buscar_nome")} placeholder={`🔍 ${t("comum.buscar_nome")}`} value={busca} onChange={e => setBusca(e.target.value)}
         aria-label={t("comum.buscar_lista")} style={{ maxWidth:320 }} />
       <ModalImportacao readOnly={readOnly} resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving}/>
       <Card {...propsAtualizando(refreshing, { padding:0, overflow:"hidden" })}>
@@ -818,7 +818,7 @@ export function CrudCampos({ idTime, show, readOnly }) {
             const inativo = !!c.data_fim;
             return (
               <Card key={c.id_campo} style={{ padding:12, display:"flex", alignItems:"center", gap:13, opacity: inativo ? 0.6 : 1 }}>
-                <div style={{ width:48, height:48, borderRadius:12, background:C.surf2, border:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:22, flexShrink:0 }}>📍</div>
+                <div style={{ width:48, height:48, borderRadius:12, background:C.surf2, border:`1px solid ${C.borderCampo}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:22, flexShrink:0 }}>📍</div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                     <span style={{ fontWeight:800, fontSize:16, color:C.cream }}>{c.nome}</span>
@@ -1086,7 +1086,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
       {dialogo}
-      <div style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 14px", fontSize:13, color:C.dim }}>
+      <div style={{ background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, padding:"10px 14px", fontSize:13, color:C.dim }}>
         ℹ️ {t("cadposicoes.info_antes")}{_tipoNomeP ? <> (<b style={{color:C.cream}}>{_tipoNomeP}</b>)</> : ""} {t("cadposicoes.info_depois")}
       </div>
       {qtdOcultas > 0 && (
@@ -1107,7 +1107,7 @@ export function CrudPosicoes({ idTime, show, readOnly }) {
                   const inativo = !!p.data_fim;
                   return (
                     <div key={p.id_posicao} style={{ display:"flex", alignItems:"center", gap:12, background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 12px", opacity: inativo ? 0.55 : 1 }}>
-                      <div style={{ width:28, height:28, borderRadius:7, background:C.surf2, border:`1px solid ${C.border}`, color:C.gold, fontWeight:800, fontSize:14, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>{p.ordem ?? "—"}</div>
+                      <div style={{ width:28, height:28, borderRadius:7, background:C.surf2, border:`1px solid ${C.borderCampo}`, color:C.gold, fontWeight:800, fontSize:14, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>{p.ordem ?? "—"}</div>
                       <div style={{ flex:1, minWidth:0 }}>
                         <div style={{ display:"flex", alignItems:"center", gap:7, flexWrap:"wrap" }}>
                           <span style={{ fontWeight:700, fontSize:15, color:C.cream }}>{nomePosicaoExibicao(t, p.nome)}</span>
@@ -1401,7 +1401,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                 <div style={{ fontSize:12, color:C.dim, fontWeight:700 }}>👕 {tr("temporada.uniforme_n", { n: 1 })}</div>
                 {form.uniforme_1_url && (
                   <img loading="lazy" decoding="async" src={form.uniforme_1_url} alt={tr("temporada.uniforme_n", { n: 1 })}
-                    style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
+                    style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.borderCampo}` }}/>
                 )}
                 <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_1_url} onUpload={url => set("uniforme_1_url", url)} nomeArquivo={`uniforme_1_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_1_url && (
@@ -1413,7 +1413,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                 <div style={{ fontSize:12, color:C.dim, fontWeight:700 }}>👕 {tr("temporada.uniforme_n", { n: 2 })}</div>
                 {form.uniforme_2_url && (
                   <img loading="lazy" decoding="async" src={form.uniforme_2_url} alt={tr("temporada.uniforme_n", { n: 2 })}
-                    style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
+                    style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.borderCampo}` }}/>
                 )}
                 <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_2_url} onUpload={url => set("uniforme_2_url", url)} nomeArquivo={`uniforme_2_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_2_url && (
@@ -1425,7 +1425,7 @@ export function CrudTemporadas({ idTime, show, readOnly, ehTurmaFechada, onMudou
                 <div style={{ fontSize:12, color:C.dim, fontWeight:700 }}>🧤 {tr("temporada.uniforme_n", { n: 3 })}</div>
                 {form.uniforme_3_url && (
                   <img loading="lazy" decoding="async" src={form.uniforme_3_url} alt={tr("temporada.uniforme_n", { n: 3 })}
-                    style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}` }}/>
+                    style={{ width:"100%", height:80, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.borderCampo}` }}/>
                 )}
                 <ImageUpload readOnly={readOnly} bucket="uniformes" value={form.uniforme_3_url} onUpload={url => set("uniforme_3_url", url)} nomeArquivo={`uniforme_3_${form.id_temporada||'novo'}`}/>
                 {form.uniforme_3_url && (

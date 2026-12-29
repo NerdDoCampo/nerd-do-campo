@@ -197,7 +197,7 @@ async function salvarObservacaoSuper(idTime, valor) {
 // ── Paleta ────────────────────────────────────────────────────
 const C = {
   bg:"#0B1A2E", surface:"#0F2340", surf2:"#163060",
-  border:"#1E3A5F", gold:"#E8A020", cream:"#F0E8D0",
+  border:"#1E3A5F", borderCampo: "#5B84C4" /* v1.130 M4: >=3:1 sobre surf2 azul */, gold:"#E8A020", cream:"#F0E8D0",
   // v1.69 contraste AA sobre surf2 (fundo mais claro): dim 6,3:1,
   // win 6,4:1, loss 6,5:1. winBg/lossBg = fundo de botão c/ texto branco.
   dim:"#9DB8D9",
@@ -250,7 +250,7 @@ function Select({ label, children, style:s={}, ...p }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:5, minWidth:0, ...s }}>
       {label && <label htmlFor={id} style={{ fontSize:12, color:C.dim, textTransform:"uppercase", letterSpacing:"0.08em", fontWeight:700 }}>{label}</label>}
-      <select id={id} {...p} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"9px 12px", minHeight:44, color:C.cream, fontFamily:"inherit", fontSize:14, width:"100%", boxSizing:"border-box" }}>{children}</select>
+      <select id={id} {...p} style={{ background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, padding:"9px 12px", minHeight:44, color:C.cream, fontFamily:"inherit", fontSize:14, width:"100%", boxSizing:"border-box" }}>{children}</select>
     </div>
   );
 }
@@ -451,7 +451,7 @@ function LoginSuper({ onLogin, aviso }) {
 function SkeletonNumero({ largura = 72, altura = 34 }) {
   return <div data-skeleton="true" aria-hidden="true"
     style={{ width:largura, height:altura, borderRadius:8,
-      background:C.surf2, border:`1px solid ${C.border}` }} />;
+      background:C.surf2, border:`1px solid ${C.borderCampo}` }} />;
 }
 // ── Aba Visão Geral: painel-resumo do Super ──
 function VisaoGeralSuper({ totalTimes, totalUsuarios, solPendentes, novosSelf, faixaAtivo=30, faixaRisco=90, onVerRisco }) {
@@ -825,7 +825,7 @@ function DashboardSuper() {
               value={filtroTime}
               onChange={e => setFiltroTime(e.target.value)}
               placeholder="🔍 Filtrar por nome do time"
-              style={{ flex:"1 1 240px", minWidth:200, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 14px" }}
+              style={{ flex:"1 1 240px", minWidth:200, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 14px" }}
             />
             <select value={filtroUf} aria-label="Filtrar por estado" onChange={e=>{setFiltroUf(e.target.value); setLimiteTimes(LOTE_TIMES);}}
               style={{ background:C.surf2, border:`1px solid ${filtroUf?C.gold:C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", cursor:"pointer" }}>
@@ -1065,7 +1065,7 @@ function UsuariosTable({ times, reload, show, onPermissoes }) {
           value={filtroEmail}
           onChange={e => setFiltroEmail(e.target.value)}
           placeholder="🔍 Filtrar por e-mail (para descobrir de qual time é o usuário)"
-          style={{ width:"100%", maxWidth:420, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 14px" }}
+          style={{ width:"100%", maxWidth:420, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 14px" }}
         />
         {filtroEmail && (
           <span style={{ marginLeft:12, fontSize:13, color:C.dim }}>
@@ -1531,7 +1531,7 @@ function GestaoAvaliacoes({ show, onMudou }) {
           ? `${av.nome_exibicao || "—"} · ${av.nome_time || av.time?.nome || "—"}`
           : "Anônimo (Gestor de time amador)";
         return (
-          <div key={av.id} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:12, padding:16, marginBottom:12 }}>
+          <div key={av.id} style={{ background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:12, padding:16, marginBottom:12 }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8, flexWrap:"wrap", gap:8 }}>
               <span role="img" aria-label={`Nota ${av.nota} de 5`} style={{ fontSize:20, color:C.gold, letterSpacing:2 }}>{estrelas(av.nota)}</span>
               <span style={{ fontSize:12, fontWeight:800, color:cfg.cor, border:`1px solid ${cfg.cor}`, borderRadius:6, padding:"3px 10px" }}>{cfg.label}</span>
@@ -1871,7 +1871,7 @@ Abraço do Nerd!`,
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
             <div style={{ fontSize:13, color:C.dim }}>Copie e envie por e-mail/WhatsApp para o novo admin:</div>
             <div style={{ fontSize:13, color:C.gold, fontWeight:700 }}>{emailPronto.assunto}</div>
-            <textarea readOnly aria-label="Mensagem para o novo admin" value={emailPronto.corpo} style={{ width:"100%", minHeight:220, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:12, boxSizing:"border-box" }}/>
+            <textarea readOnly aria-label="Mensagem para o novo admin" value={emailPronto.corpo} style={{ width:"100%", minHeight:220, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:12, boxSizing:"border-box" }}/>
             <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
               <Btn onClick={async () => { (await copiarTexto(emailPronto.corpo)) ? show("Copiado!") : show("Selecione e copie manualmente.", "error"); }}>📋 Copiar mensagem</Btn>
               <Btn variant="secondary" onClick={() => setEmailPronto(null)}>Fechar</Btn>
@@ -2240,7 +2240,7 @@ nerddocampo.com.br/admin`;
               <div style={{ display:"flex", gap:8 }}>
                 <input aria-label="Senha provisória forte do acesso" value={senhaInicial} onChange={e => setSenhaInicial(e.target.value)}
                   placeholder="Senha inicial"
-                  style={{ flex:1, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
+                  style={{ flex:1, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8,
                     color:C.cream, fontFamily:"inherit", fontSize:13, padding:"10px 12px",
                     boxSizing:"border-box" }}/>
                 <Btn variant="secondary" onClick={() => setSenhaInicial(gerarSenhaProvisoria())} style={{ fontSize:12, whiteSpace:"nowrap" }}>🎲 Gerar</Btn>
@@ -2253,7 +2253,7 @@ nerddocampo.com.br/admin`;
               <div style={{ fontSize:12, color:C.dim, marginBottom:4 }}>Observações (obrigatório para recusar)</div>
               <textarea aria-label="Observações para o solicitante" value={obs} onChange={e => setObs(e.target.value)} rows={3}
                 placeholder="Mensagem para o solicitante..."
-                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
+                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8,
                   color:C.cream, fontFamily:"inherit", fontSize:13, padding:"10px 12px",
                   resize:"vertical", boxSizing:"border-box" }}/>
             </div>
@@ -2498,7 +2498,7 @@ function ConfigSistema({ show, onPendenteSemSalvar }) {
             <div style={{ fontSize:13, color:C.win, marginBottom:5 }}>● Ativo: até</div>
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
               <input aria-label="Ativo até quantos dias" type="number" min="1" value={faixas.ativo} onChange={e=>setFaixas(f=>({...f, ativo:e.target.value}))}
-                style={{ width:80, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"8px 12px" }}/>
+                style={{ width:80, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"8px 12px" }}/>
               <span style={{ fontSize:13, color:C.dim }}>dias</span>
             </div>
           </div>
@@ -2506,7 +2506,7 @@ function ConfigSistema({ show, onPendenteSemSalvar }) {
             <div style={{ fontSize:13, color:C.loss, marginBottom:5 }}>● Em risco: acima de</div>
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
               <input aria-label="Em risco acima de quantos dias" type="number" min="2" value={faixas.risco} onChange={e=>setFaixas(f=>({...f, risco:e.target.value}))}
-                style={{ width:80, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"8px 12px" }}/>
+                style={{ width:80, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"8px 12px" }}/>
               <span style={{ fontSize:13, color:C.dim }}>dias</span>
             </div>
           </div>
@@ -2538,7 +2538,7 @@ function ConfigSistema({ show, onPendenteSemSalvar }) {
                   <input aria-label={`Valor mensal do nível ${nivel} em reais`} type="number" min="0" step="0.01"
                     value={niveis[cfg.chave] ?? ""}
                     onChange={e => setNiveis(prev => ({ ...prev, [cfg.chave]: e.target.value }))}
-                    style={{ width:120, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
+                    style={{ width:120, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8,
                       color:C.cream, fontFamily:"inherit", fontSize:14, padding:"8px 12px" }}/>
                 </div>
                 <Btn variant="secondary" style={{ fontSize:12, padding:"6px 14px" }}
@@ -2551,7 +2551,7 @@ function ConfigSistema({ show, onPendenteSemSalvar }) {
                 <input aria-label={`Quando aplicar o nível ${nivel}`} type="text" placeholder="Quando aplicar este nível? (ex: times até 20 jogadores)"
                   value={niveis[chaveDesc] ?? ""}
                   onChange={e => setNiveis(prev => ({ ...prev, [chaveDesc]: e.target.value }))}
-                  style={{ flex:1, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
+                  style={{ flex:1, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8,
                     color:C.dim, fontFamily:"inherit", fontSize:13, padding:"6px 10px" }}/>
                 <Btn variant="secondary" style={{ fontSize:12, padding:"5px 12px" }}
                   disabled={saving === chaveDesc}
@@ -2579,7 +2579,7 @@ function ConfigSistema({ show, onPendenteSemSalvar }) {
             <input aria-label="Raio de busca padrão em quilômetros" type="number" min="1" step="1"
               value={raioPadrao}
               onChange={e => setRaioPadrao(e.target.value)}
-              style={{ width:120, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
+              style={{ width:120, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8,
                 color:C.cream, fontFamily:"inherit", fontSize:14, padding:"8px 12px" }}/>
             <span style={{ fontSize:13, color:C.dim }}>km</span>
           </div>
@@ -2692,7 +2692,7 @@ function ModalNivelMensalidade({ time, onClose, onSalvo, show }) {
           <div style={{ fontSize:12, color:C.dim }}>Anotações sobre este time. Nunca visível para os admins do time.</div>
           <textarea aria-label="Observação interna do time" value={obsSuper} onChange={e => setObsSuper(e.target.value)} rows={3}
             placeholder="Ex: contato pelo WhatsApp, combinou desconto nos 3 primeiros meses..."
-            style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"9px 12px", resize:"vertical" }}/>
+            style={{ background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:13, padding:"9px 12px", resize:"vertical" }}/>
         </div>
         <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>
           <Btn variant="secondary" disabled={saving} onClick={onClose}>Cancelar</Btn>
@@ -3080,7 +3080,7 @@ function CrudMensalidadeTimes({ show }) {
               value={filtroNomeMens}
               onChange={e => setFiltroNomeMens(e.target.value)}
               placeholder="🔍 Filtrar por nome do time"
-              style={{ flex:"1 1 280px", minWidth:200, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 14px" }}
+              style={{ flex:"1 1 280px", minWidth:200, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 14px" }}
             />
             <select value={filtroAdmin} aria-label="Filtrar por admin" onChange={e => { setFiltroAdmin(e.target.value); setSelecionados(new Set()); }}
               style={{ background:C.surf2, border:`1px solid ${filtroAdmin?C.gold:C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", cursor:"pointer", maxWidth:280 }}>
@@ -3788,7 +3788,7 @@ function CrudTipoTime({ show }) {
                 </select>
               </div>
             </div>
-            <label style={{ display:"flex", alignItems:"center", gap:10, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 14px", cursor:"pointer", fontSize:13 }}>
+            <label style={{ display:"flex", alignItems:"center", gap:10, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, padding:"10px 14px", cursor:"pointer", fontSize:13 }}>
               <input type="checkbox" checked={!!form.eh_turma_fechada} onChange={e => set("eh_turma_fechada", e.target.checked)} style={{ width:18, height:18, accentColor:C.gold }} />
               <span><strong style={{ color:C.cream }}>É turma fechada</strong> <span style={{ color:C.dim }}>— grupo que joga entre si (racha/pelada). Times do tipo turma fechada escolhem um subtipo e usam encontros em vez de partidas.</span></span>
             </label>
@@ -3815,7 +3815,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.129.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.130.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   const emailSessaoRef = useRef(null);

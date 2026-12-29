@@ -152,7 +152,7 @@ describe("smoke v1.91 modulos do painel", () => {
     await act(async () => { jogados.click(); });
     expect(container.textContent).not.toContain("Procurando adversário");
     expect(container.textContent).toContain("Adversário não informado");
-    const linha = container.querySelector('[role="button"][aria-label]');
+    const linha = container.querySelector('button[aria-label]');
     expect(linha.getAttribute("aria-label")).toContain("Adversário não informado");
     desmontar();
   });

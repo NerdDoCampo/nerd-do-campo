@@ -56,12 +56,21 @@ if f"'versao_banco', '{versao}'" not in delta:
     recusar(f"ultimo delta da cadeia ({cadeia[-1]}) sem carimbo versao_banco={versao}")
 # v1.129 (banco M1): invariantes do banco vivo BLOQUEIAM o push
 # (objeto futuro aberto/policy permissiva/dono estranho). Antes a
-# conferencia era semanal e so alarmava. No repo real sempre roda;
-# teste com NDC_REPO_ROOT temporario nao tem banco p/ conferir.
-if not os.environ.get("NDC_REPO_ROOT"):
-    conf = subprocess.run(
-        [sys.executable, os.path.join(ROOT, "scripts/conferir-banco-vivo.py"),
-         "--invariantes"], capture_output=True, text=True, timeout=180)
+# conferencia era semanal e so alarmava.
+# v1.130 (auditoria v1.129 cruzamento M6): NDC_REPO_ROOT apontando
+# p/ o repo REAL nao pula mais a conferencia (era bypass por
+# ambiente); so repo temporario de teste (caminho != repo real)
+# pula. Timeout vira recusa nomeada, nao traceback. Dry-run tambem
+# confere (declarado: e a prova antes do push de verdade).
+REPO_REAL = os.path.realpath(os.path.expanduser("~/workspace/nerd-do-campo-repo"))
+if os.path.realpath(ROOT) == REPO_REAL:
+    try:
+        conf = subprocess.run(
+            [sys.executable, os.path.join(ROOT, "scripts/conferir-banco-vivo.py"),
+             "--invariantes"], capture_output=True, text=True, timeout=180)
+    except subprocess.TimeoutExpired:
+        recusar("invariantes do banco vivo: conferencia estourou 180s "
+                "(rede/banco fora do ar?) -- nada foi empurrado")
     if conf.returncode != 0:
         recusar("invariantes do banco vivo quebradas (conferencia "
                 "v1.129 M1):\n" + (conf.stdout + conf.stderr)[-1500:])

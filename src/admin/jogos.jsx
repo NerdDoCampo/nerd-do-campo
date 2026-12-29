@@ -267,7 +267,7 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
           <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
             {divergenciasGols.map(d => (
               <button key={d.partida.id_partida} onClick={() => onSelect(d.partida)}
-                style={{ textAlign:"left", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
+                style={{ textAlign:"left", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8,
                   padding:"9px 12px", color:C.cream, fontFamily:"inherit", fontSize:13, cursor:"pointer" }}>
                 {tr("jogos.divergencia_linha", { data: fmtData(d.partida.data),
                   adversario: d.partida.adversario?.nome || tr("comum.a_definir"),
@@ -289,10 +289,10 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
           const procurando = procurandoAdversario(p, hojeLocalYMD());
           const nomeAdvLista = p.adversario?.nome || (procurando ? tr("jogos.procurando_adversario") : tr("publico.adversario_nao_informado"));
           return (
+            // v1.130 (telas M2): card sem role=button (aria-label
+            // escondia placar/badge/esquema); botao real no nome.
             <div key={p.id_partida}
               onClick={() => { onSelect(p); }}
-              role="button" tabIndex={0} aria-label={tr("jogos.abrir_partida_aria", { nome: nomeAdvLista, data: fmtData(p.data) })}
-              onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(p); } }}
               style={{ padding: "16px 20px", display: "flex", alignItems: "center", gap: 16, cursor: "pointer", transition: "background 0.15s", background: procurando ? "rgba(232,160,32,0.10)" : C.surface, borderRadius: 12, border: procurando ? `1px solid ${C.gold}` : `1px solid ${C.border}` }}
               onMouseEnter={e => e.currentTarget.style.background = procurando ? "rgba(232,160,32,0.16)" : C.surf2}
               onMouseLeave={e => e.currentTarget.style.background = procurando ? "rgba(232,160,32,0.10)" : C.surface}>
@@ -301,7 +301,9 @@ export function ListaPartidas({ temporada, onSelect, onNova, adversarios, campos
                 <div style={{ fontSize: 13, color: C.dim }}>{fmtHora(p.data)}</div>
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 15, color: procurando ? C.gold : C.cream }}>{nomeAdvLista}</div>
+                <button type="button" aria-label={tr("jogos.abrir_partida_aria", { nome: nomeAdvLista, data: fmtData(p.data) })}
+                  onClick={e => { e.stopPropagation(); onSelect(p); }}
+                  style={{ background:"none", border:"none", padding:0, font:"inherit", fontWeight: 700, fontSize: 15, color: procurando ? C.gold : C.cream, cursor:"pointer", textAlign:"left" }}>{nomeAdvLista}</button>
                 <div style={{ fontSize: 13, color: C.dim }}>{p.em_casa === "S" ? tr("jogos.casa_curto") : tr("jogos.fora")}{p.campo?.nome ? ` · ${p.campo.nome}` : ""}</div>
               </div>
               <div style={{ textAlign: "right", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
@@ -1546,7 +1548,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
             if (!_leituraOk) {
               return (
                 <div role="status" style={{ marginTop:14, fontSize:13, lineHeight:1.5, color: C.dim,
-                  background: C.surf2, border: `1px solid ${C.border}`, borderRadius:8, padding:"9px 12px" }}>
+                  background: C.surf2, border: `1px solid ${C.borderCampo}`, borderRadius:8, padding:"9px 12px" }}>
                   {tr((_erroPart || _erroGols || _erroZero) ? "jogos.conferencia_erro" : "jogos.conferencia_carregando")}
                 </div>
               );
@@ -1726,7 +1728,7 @@ export function FichaPartida({ partida: p0, onVoltar, readOnly, idTime, temporad
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 13, color: C.dim }}>{tr("jogos.raio_busca")}</span>
                 <input type="number" min="1" step="5" value={raioAtual} aria-label={tr("jogos.raio_aria")} onChange={e => setRaioKm(Number(e.target.value) || 1)}
-                  style={{ width: 80, background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 8, color: C.cream, fontFamily: "inherit", fontSize: 13, padding: "6px 10px" }} />
+                  style={{ width: 80, background: C.surf2, border: `1px solid ${C.borderCampo}`, borderRadius: 8, color: C.cream, fontFamily: "inherit", fontSize: 13, padding: "6px 10px" }} />
                 <span style={{ fontSize: 13, color: C.dim }}>{tr("jogos.km_a_partir_de", { cidade: minhaCidade.nome })}</span>
               </div>
             )}
@@ -2033,9 +2035,9 @@ export function NumCell({ pa, field, reload, show, readOnly = false }) {
   }
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-      <button onClick={() => change(val - 1)} disabled={val <= 0 || saving || readOnly} aria-label={tr("jogos.diminuir_aria")} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>−</button>
+      <button onClick={() => change(val - 1)} disabled={val <= 0 || saving || readOnly} aria-label={tr("jogos.diminuir_aria")} style={{ background: C.surf2, border: `1px solid ${C.borderCampo}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>−</button>
       <span style={{ minWidth: 16, textAlign: "center", fontWeight: 700, color: val > 0 ? C.cream : C.dim }}>{val}</span>
-      <button onClick={() => change(val + 1)} disabled={saving || readOnly} aria-label={tr("jogos.aumentar_aria")} style={{ background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>+</button>
+      <button onClick={() => change(val + 1)} disabled={saving || readOnly} aria-label={tr("jogos.aumentar_aria")} style={{ background: C.surf2, border: `1px solid ${C.borderCampo}`, borderRadius: 4, width: 22, height: 22, color: C.dim, cursor: "pointer", fontFamily: "inherit", fontWeight: 700 }}>+</button>
     </div>
   );
 }

@@ -218,6 +218,7 @@ function BlocoDemo({ titulo, texto, rodape }) {
 const C = {
   bg: "#0B3D2E", surface: "#103D2A", surf2: "#14422E",
   border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0",
+  borderCampo: "#4A9A6B", // v1.130 M4: borda de campo >=3:1
   dim: "#A8C3B2", win: "#81C784", loss: "#FF9E94", draw: "#E8A020",
 };
 
@@ -659,7 +660,7 @@ function SeletorTimes({ onSelect }) {
             {/* Input de data */}
             <div style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:12 }}>
               <input type="date" value={dataRef} aria-label={t("home.filtro.data.titulo")} onChange={e => setDataRef(e.target.value)}
-                style={{ flex:1, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:16, fontWeight:700, padding:"10px 14px", cursor:"pointer", WebkitAppearance:"none" }}/>
+                style={{ flex:1, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:16, fontWeight:700, padding:"10px 14px", cursor:"pointer", WebkitAppearance:"none" }}/>
               {!dataRef && (
                 <span style={{ fontSize:12, color:C.dim, fontStyle:"italic", flexShrink:0 }}>{t("home.filtro.data.deixe_branco")}</span>
               )}
@@ -694,17 +695,17 @@ function SeletorTimes({ onSelect }) {
             </div>
             <div className="ndc-raio-grid" style={{ padding:"12px 16px", display:"grid", gridTemplateColumns:"1fr 1.5fr 1fr", gap:10 }}>
               <select value={ufRef} aria-label={t("home.filtro.raio.estado")} onChange={e => { setUfRef(e.target.value); setCidadeRef(""); }}
-                style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px", cursor:"pointer" }}>
+                style={{ background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px", cursor:"pointer" }}>
                 <option value="">{t("home.filtro.raio.estado")}</option>
                 {UFS_BR.map(uf => <option key={uf} value={uf}>{uf}</option>)}
               </select>
               <select value={cidadeRef} aria-label={t("home.filtro.raio.cidade")} onChange={e => setCidadeRef(e.target.value)} disabled={!ufRef}
-                style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px", cursor: ufRef ? "pointer" : "not-allowed", opacity: ufRef ? 1 : 0.5 }}>
+                style={{ background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px", cursor: ufRef ? "pointer" : "not-allowed", opacity: ufRef ? 1 : 0.5 }}>
                 <option value="">{!ufRef ? t("home.filtro.raio.escolha_estado") : (_cidadesUf == null ? t("geral.carregando") : t("home.filtro.raio.cidade"))}</option>
                 {(_cidadesUf||[]).map(c => <option key={c.id_cidade} value={c.id_cidade}>{c.nome}</option>)}
               </select>
               <input type="number" min="1" step="1" value={raioRef} aria-label={t("home.filtro.raio.raio_km")} onChange={e => setRaioRef(e.target.value)} placeholder={t("home.filtro.raio.raio_km")}
-                style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:14, fontWeight:700, padding:"10px", WebkitAppearance:"none" }}/>
+                style={{ background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.gold, fontFamily:"inherit", fontSize:14, fontWeight:700, padding:"10px", WebkitAppearance:"none" }}/>
             </div>
             {cidadeRef && raioRef && (() => {
               const c = (_cidadesUf||[]).find(x => String(x.id_cidade) === String(cidadeRef));
@@ -1060,7 +1061,7 @@ export function VisaoGeral({ temporada }) { // export p/ teste v1.129
                 {uniformes.map(u => (
                   <div key={u.label} style={{ textAlign:"center" }}>
                     <img loading="lazy" decoding="async" src={u.url} alt={u.label}
-                      style={{ width:110, height:110, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}`, display:"block", marginBottom:6 }}/>
+                      style={{ width:110, height:110, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.borderCampo}`, display:"block", marginBottom:6 }}/>
                     <div style={{ fontSize:12, color:C.dim }}>{u.label}</div>
                   </div>
                 ))}
@@ -1372,7 +1373,7 @@ function Elenco({ time, temporada }) {
             {uniformes.map(u => (
               <div key={u.label} style={{ textAlign:"center" }}>
                 <img loading="lazy" decoding="async" src={u.url} alt={u.label}
-                  style={{ width:100, height:100, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}`, display:"block", marginBottom:6 }}/>
+                  style={{ width:100, height:100, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.borderCampo}`, display:"block", marginBottom:6 }}/>
                 <div style={{ fontSize:12, color:C.dim }}>{u.label}</div>
               </div>
             ))}
@@ -2005,7 +2006,7 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
           <div role="alert" style={{ background:"#E5393522", border:"1px solid #E5393555", borderRadius:8, padding:"12px 16px", marginBottom:16 }}>
             <div style={{ color:"#FF9E94", fontWeight:700, marginBottom:10 }}>⚠️ {t("comum.descartar_alteracoes")}</div>
             <div style={{ display:"flex", gap:10, justifyContent:"flex-end", flexWrap:"wrap" }}>
-              <button onClick={() => setConfirmarDescarte(false)} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"9px 18px", color:C.cream, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{t("comum.continuar_editando")}</button>
+              <button onClick={() => setConfirmarDescarte(false)} style={{ background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, padding:"9px 18px", color:C.cream, fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{t("comum.continuar_editando")}</button>
               <button onClick={() => { setConfirmarDescarte(false); onClose(); }} style={{ background:C.lossBg || "#C62828", border:"none", borderRadius:8, padding:"9px 18px", color:"#fff", fontFamily:"inherit", fontWeight:700, fontSize:13, cursor:"pointer", textTransform:"uppercase" }}>{t("comum.descartar")}</button>
             </div>
           </div>
@@ -2017,9 +2018,9 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
 
             <div>
               <label htmlFor="cad-nome-time" style={{ display:"block", fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.nome_time")}</label>
-              <input id="cad-nome-time" aria-invalid={campoErro === "cad-nome-time" || undefined} aria-describedby={campoErro === "cad-nome-time" ? "cad-erro" : undefined} value={form.nome_time} onChange={e => set("nome_time", e.target.value)}
+              <input id="cad-nome-time" aria-required="true" aria-invalid={campoErro === "cad-nome-time" || undefined} aria-describedby={campoErro === "cad-nome-time" ? "cad-erro" : undefined} value={form.nome_time} onChange={e => set("nome_time", e.target.value)}
                 placeholder={t("cadastro.nome_time_ph")}
-                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
+                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
             </div>
 
             {/* Passo 1: como o time joga — traduz tipo vs turma fechada numa pergunta simples */}
@@ -2064,7 +2065,7 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
               <div>
                 <div style={{ fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.modalidade")}</div>
                 <select id="cad-modalidade" aria-invalid={campoErro === "cad-modalidade" || undefined} aria-describedby={campoErro === "cad-modalidade" ? "cad-erro" : undefined} value={form.id_tipo_time} aria-label={t("cadastro.modalidade")} onChange={e => { set("id_tipo_time", e.target.value); set("id_subtipo", ""); }}
-                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}>
+                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}>
                   <option value="">{t("cadastro.selecione")}</option>
                   {tiposUnicos.filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
                 </select>
@@ -2076,7 +2077,7 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
               <div>
                 <div style={{ fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.modalidade_turma")}</div>
                 <select id="cad-subtipo" aria-invalid={campoErro === "cad-subtipo" || undefined} aria-describedby={campoErro === "cad-subtipo" ? "cad-erro" : undefined} value={form.id_subtipo||""} aria-label={t("cadastro.modalidade_turma")} onChange={e => set("id_subtipo", e.target.value)}
-                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}>
+                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px" }}>
                   <option value="">{t("cadastro.selecione_modalidade")}</option>
                   {tiposUnicos.filter(tp => !tp.eh_turma_fechada).map(tp => <option key={tp.id_tipo_time} value={tp.id_tipo_time}>{tp.descricao}</option>)}
                 </select>
@@ -2089,7 +2090,7 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
                 <div style={{ fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.estado")}</div>
                 <select value={uf} onChange={e => { setErro(""); setUf(e.target.value); set("id_cidade", ""); setBuscaCidade(""); }}
                   aria-label={t("cadastro.estado")}
-                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}>
+                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}>
                   <option value="">{t("cadastro.selecione_estado")}</option>
                   {UFS_BR.map(u => <option key={u} value={u}>{u}</option>)}
                 </select>
@@ -2100,7 +2101,7 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
                   onChange={e => { setBuscaCidade(e.target.value); set("id_cidade", ""); }}
                   placeholder={!uf ? t("cadastro.cidade_escolha_estado") : cidadesUf === null ? t("cadastro.carregando") : t("cadastro.cidade_buscar_ph")}
                   aria-label={t("cadastro.cidade")}
-                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", opacity: uf ? 1 : 0.55 }}/>
+                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box", opacity: uf ? 1 : 0.55 }}/>
                 {uf && buscaCidade.trim() && !form.id_cidade && (
                   <div style={{ display:"flex", flexDirection:"column", gap:4, marginTop:6, maxHeight:180, overflowY:"auto" }}>
                     {(cidadesUf || [])
@@ -2110,7 +2111,7 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
                       .map(c => (
                         <button key={c.id_cidade} type="button"
                           onClick={() => { set("id_cidade", String(c.id_cidade)); setBuscaCidade(c.nome); }}
-                          style={{ textAlign:"left", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8,
+                          style={{ textAlign:"left", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8,
                             color:C.cream, fontFamily:"inherit", fontSize:13, padding:"9px 12px", cursor:"pointer" }}>
                           📍 {c.nome} - {c.estado}
                         </button>
@@ -2142,16 +2143,16 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
 
             <div>
               <label htmlFor="cad-nome-resp" style={{ display:"block", fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.nome_resp")}</label>
-              <input id="cad-nome-resp" aria-invalid={campoErro === "cad-nome-resp" || undefined} aria-describedby={campoErro === "cad-nome-resp" ? "cad-erro" : undefined} value={form.nome_responsavel} onChange={e => set("nome_responsavel", e.target.value)}
+              <input id="cad-nome-resp" aria-required="true" aria-invalid={campoErro === "cad-nome-resp" || undefined} aria-describedby={campoErro === "cad-nome-resp" ? "cad-erro" : undefined} value={form.nome_responsavel} onChange={e => set("nome_responsavel", e.target.value)}
                 placeholder={t("cadastro.nome_resp_ph")} autoComplete="name"
-                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
+                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
             </div>
 
             <div>
               <label htmlFor="cad-email" style={{ display:"block", fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.email")}</label>
-              <input id="cad-email" aria-invalid={campoErro === "cad-email" || undefined} aria-describedby={campoErro === "cad-email" ? "cad-erro" : undefined} type="email" value={form.email_responsavel} onChange={e => set("email_responsavel", e.target.value)}
+              <input id="cad-email" aria-required="true" aria-invalid={campoErro === "cad-email" || undefined} aria-describedby={campoErro === "cad-email" ? "cad-erro" : undefined} type="email" value={form.email_responsavel} onChange={e => set("email_responsavel", e.target.value)}
                 placeholder={t("comum.email_ph")} autoComplete="email" inputMode="email"
-                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
+                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
               <div style={{ fontSize:12, color:C.dim, marginTop:4 }}>{t("cadastro.email_acesso")}</div>
             </div>
 
@@ -2160,16 +2161,16 @@ export function ModalSolicitacao({ onClose }) { // export p/ teste renderizado v
               <input id="cad-telefone" aria-invalid={campoErro === "cad-telefone" || undefined} aria-describedby={campoErro === "cad-telefone" ? "cad-erro" : undefined} value={form.telefone} onChange={e => set("telefone", e.target.value.replace(/\D/g, ""))}
                 inputMode="numeric" maxLength={13}
                 placeholder={t("cadastro.telefone_ph")} autoComplete="tel"
-                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
+                style={{ width:"100%", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 12px", boxSizing:"border-box" }}/>
               <div style={{ fontSize:12, color:C.dim, marginTop:4 }}>{t("cadastro.telefone_justificativa")}</div>
             </div>
 
             <div>
               <label htmlFor="cad-senha" style={{ display:"block", fontSize:12, color:C.dim, marginBottom:4 }}>{t("cadastro.senha_titulo")} <span style={{ color:C.gold }}>{t("cadastro.senha_aviso")}</span></label>
               <div style={{ position:"relative" }}>
-                <input id="cad-senha" aria-invalid={campoErro === "cad-senha" || undefined} aria-describedby={campoErro === "cad-senha" ? "cad-erro" : undefined} type={mostrarSenha ? "text" : "password"} value={form.senha} onChange={e => set("senha", e.target.value)}
+                <input id="cad-senha" aria-required="true" aria-invalid={campoErro === "cad-senha" || undefined} aria-describedby={campoErro === "cad-senha" ? "cad-erro" : undefined} type={mostrarSenha ? "text" : "password"} value={form.senha} onChange={e => set("senha", e.target.value)}
                   placeholder={t("cadastro.senha_ph")} autoComplete="new-password"
-                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 40px 10px 12px", boxSizing:"border-box" }}/>
+                  style={{ width:"100%", background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"10px 40px 10px 12px", boxSizing:"border-box" }}/>
                 <button type="button" onClick={() => setMostrarSenha(v => !v)}
                   aria-label={mostrarSenha ? t("login.ocultar_senha") : t("login.mostrar_senha")} title={mostrarSenha ? t("login.ocultar_senha") : t("login.mostrar_senha")}
                   style={{ position:"absolute", right:8, top:"50%", transform:"translateY(-50%)", background:"none", border:"none", cursor:"pointer", fontSize:17, padding:4, lineHeight:1 }}>
