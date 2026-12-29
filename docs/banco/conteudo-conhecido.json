@@ -157,9 +157,9 @@
     "repo": "c7c735ec00476a291c0c044333828093ea3ba8095c86293294fe72e62c3310a4"
    },
    "manual-super": {
-    "dev": "e30f7ed9a27a3018c3fdd64121ac6bb902bda182b28cb162dee67cf58fd50b91",
-    "producao": "e30f7ed9a27a3018c3fdd64121ac6bb902bda182b28cb162dee67cf58fd50b91",
-    "repo": "7ba2f9ec9a47dfc51738623b9ad8477094edbc0df1c8dc3ee2a1c532911efe96"
+    "dev": "7fea350be3946ff3ace6a851d9c1f05b5d9fe387be3e80f806c8dae903773af3",
+    "producao": "7fea350be3946ff3ace6a851d9c1f05b5d9fe387be3e80f806c8dae903773af3",
+    "repo": "fd0aa377e43b15bada6a6dc044053f7a119c26019841143ead84929769e8827b"
    },
    "notificar-solicitacao": {
     "dev": "5b08050cd225abec77b20c2723ff3c991e5691690cf2ca528d49ebf452540715",
@@ -3383,12 +3383,12 @@
     "producao": "3e5ac84c7dfb086d8e11103f126cbc1718e8d42003c7054399cbb66aeef6421e"
    },
    "vw_gols_partida": {
-    "dev": "8b3530f647d1ad2016858aa0068275f7cbc334b601aeaf94ddce03f17b12081c",
-    "producao": "8b3530f647d1ad2016858aa0068275f7cbc334b601aeaf94ddce03f17b12081c"
+    "dev": "aa9d2c319eda5578190c97e5c787540c310ed71fea07421f987f4e839f054ff9",
+    "producao": "aa9d2c319eda5578190c97e5c787540c310ed71fea07421f987f4e839f054ff9"
    },
    "vw_gols_partida_base": {
-    "dev": "f9106214b354646823eab2c4e2eca1ce47369ec0afe1e24e6d7d427ecee036e7",
-    "producao": "f9106214b354646823eab2c4e2eca1ce47369ec0afe1e24e6d7d427ecee036e7"
+    "dev": "2702b13d8124eaaf45cd16be7651266c9537f2d7205756abea4fda23ed5e4e09",
+    "producao": "2702b13d8124eaaf45cd16be7651266c9537f2d7205756abea4fda23ed5e4e09"
    },
    "vw_premiacao_base": {
     "dev": "a9efc07e90ea11096d177069d7510abf3aafec02412c39e4f67059844cfc1a1c",
