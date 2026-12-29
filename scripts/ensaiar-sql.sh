@@ -251,19 +251,21 @@ begin
        < (select max(id_jogador) from public.jogador) then
     raise exception 'sequence jogador atras do seed (setval nao rodou?)';
   end if;
-  -- v1.112 (asserts novos na v1.113, A1): as 10 views *_base com
+  -- v1.112 (asserts novos na v1.113, A1): views *_base com
   -- security_invoker e as constraints validadas do delta v1112.
+  -- v1.126 M2c tirou o invoker das 3 bases de estatisticas
+  -- (timeout anon na pagina publica; assert proprio abaixo):
+  -- restam 7 com invoker.
   select count(*) into n from pg_class c
    join pg_namespace ns on ns.oid=c.relnamespace
    where ns.nspname='public' and c.relkind='v'
-     and c.relname in ('vw_craque_ano_base','vw_estatisticas_jogadores_base',
-       'vw_estatisticas_jogadores_publica_base','vw_gols_partida_base',
+     and c.relname in ('vw_craque_ano_base','vw_gols_partida_base',
        'vw_premiacao_lavagem_base','vw_premiacao_rodizio_base',
-       'vw_stats_temporada_base','vw_turma_aproveitamento_base',
-       'vw_turma_goleadas_base','vw_turma_jogador_base')
+       'vw_turma_aproveitamento_base','vw_turma_goleadas_base',
+       'vw_turma_jogador_base')
      and coalesce(c.reloptions::text,'') ilike '%security_invoker=true%';
-  if n <> 10 then
-    raise exception 'views _base security_invoker=% (esperado 10; delta v1.112 nao aplicado?)', n;
+  if n <> 7 then
+    raise exception 'views _base security_invoker=% (esperado 7 pos v1.126 M2c)', n;
   end if;
   select count(*) into n from pg_constraint
    where conname in ('ck_avaliacao_textos','ck_encontro_observacao',
