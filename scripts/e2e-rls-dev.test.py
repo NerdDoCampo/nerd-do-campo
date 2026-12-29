@@ -62,8 +62,6 @@ def transporte_saudavel(metodo, url, cabecalhos, corpo):
         return 200, "[]"
     if "rpc/salvar_mensalidade_caixa" in url:
         return 403, json.dumps({"code": "42501"})
-    if "/rest/v1/mensalidade" in url:
-        return 200, "[]"
     if metodo == "GET" and "/rest/v1/time?" in url:
         return 200, json.dumps([{"id_time": 59, "nome": "[DEMO] X"}])
     if "rpc/definir_contato_admin" in url:
@@ -85,7 +83,9 @@ def transporte_saudavel(metodo, url, cabecalhos, corpo):
         # v1.116 (B1): nem anon nem logado leem
         return 403, json.dumps({"code": "42501"})
     if any(t in url for t in ("jogador_contato", "jogador_dados_privados",
-                              "mensalidade_time", "movimento_caixa")):
+                              "mensalidade_time", "movimento_caixa",
+                              "/rest/v1/mensalidade?")) or \
+            url.endswith("/rest/v1/mensalidade"):
         # v1.132 sentinela: dono semeia/le a propria; anon/demo fora
         if token.endswith("uid-1"):
             if metodo == "POST":

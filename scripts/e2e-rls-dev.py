@@ -448,10 +448,13 @@ def rodar(cliente, cfg):
                 "DELETE", f"/rest/v1/jogador?id_time=eq.{id_time}"
                           "&nome=eq.E2E%20SENTINELA%20APAGAR",
                 token=token, prefer="return=representation")
-            cliente.chamar(
-                "DELETE", f"/rest/v1/mensalidade_time?id_time=eq.{id_time}"
-                          "&ano=eq.2099&mes=eq.1",
-                token=token, prefer="return=representation")
+            for tabela, filtro in (
+                    ("movimento_caixa", "observacao=eq.sentinela%20e2e"),
+                    ("mensalidade", "observacoes=eq.sentinela%20e2e")):
+                cliente.chamar(
+                    "DELETE", f"/rest/v1/{tabela}?id_time=eq.{id_time}"
+                              f"&{filtro}",
+                    token=token, prefer="return=representation")
             st, dados = cliente.chamar(
                 "POST", "/rest/v1/jogador",
                 {"nome": "E2E SENTINELA APAGAR", "id_time": id_time},
@@ -470,9 +473,16 @@ def rodar(cliente, cfg):
                          {"id_jogador": id_sentinela, "id_time": id_time,
                           "telefone": "00000000000",
                           "email": "sentinela@example.com"}),
-                        ("mensalidade_time",
-                         {"id_time": id_time, "mes": 1, "ano": 2099,
-                          "status": "nao_pago", "valor_esperado": 1})):
+                        ("mensalidade",
+                         {"id_jogador": id_sentinela, "id_time": id_time,
+                          "mes": 1, "ano": 2099, "status": "nao_pago",
+                          "valor_esperado": 1,
+                          "observacoes": "sentinela e2e"}),
+                        ("movimento_caixa",
+                         {"id_time": id_time, "natureza": "receita",
+                          "valor": 1, "data_movimento": "2099-01-01",
+                          "origem": "manual",
+                          "observacao": "sentinela e2e"})):
                     st_ins, _ = cliente.chamar(
                         "POST", f"/rest/v1/{tabela}", corpo, token=token,
                         prefer="return=representation")
@@ -490,7 +500,7 @@ def rodar(cliente, cfg):
             # ...e invisivel p/ anon nas 4 tabelas privadas
             anon_fora = True
             for tabela in ("jogador_contato", "jogador_dados_privados",
-                           "mensalidade_time", "movimento_caixa"):
+                           "mensalidade", "movimento_caixa"):
                 st, dados = cliente.chamar(
                     "GET", f"/rest/v1/{tabela}?select=*"
                            f"&id_time=eq.{id_time}&limit=5")
@@ -621,10 +631,13 @@ def rodar(cliente, cfg):
             cliente.chamar(
                 "DELETE", f"/rest/v1/{tabela}?id_jogador=eq.{id_sentinela}",
                 token=token, prefer="return=representation")
-        cliente.chamar(
-            "DELETE", f"/rest/v1/mensalidade_time?id_time=eq.{id_time}"
-                      "&ano=eq.2099&mes=eq.1",
-            token=token, prefer="return=representation")
+        for tabela, filtro in (
+                ("movimento_caixa", "observacao=eq.sentinela%20e2e"),
+                ("mensalidade", "observacoes=eq.sentinela%20e2e")):
+            cliente.chamar(
+                "DELETE", f"/rest/v1/{tabela}?id_time=eq.{id_time}"
+                          f"&{filtro}",
+                token=token, prefer="return=representation")
         cliente.chamar(
             "DELETE", f"/rest/v1/jogador?id_jogador=eq.{id_sentinela}",
             token=token, prefer="return=representation")

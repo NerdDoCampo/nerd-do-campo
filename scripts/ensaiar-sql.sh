@@ -553,10 +553,12 @@ begin
      or has_table_privilege('anon', 'public.vw_gols_partida_base', 'select')
      or has_table_privilege('authenticated', 'public.vw_gols_partida_base', 'select')
      or pg_get_viewdef('public.vw_gols_partida'::regclass, true)
-          not ilike '%auth.role() = ''anon''%'
+          not ilike '%auth.role() = any (array[''anon''::text, ''authenticated''::text])%'
+     or pg_get_viewdef('public.vw_gols_partida'::regclass, true)
+          not ilike '%interno = false%'
      or pg_get_viewdef('public.vw_gols_partida'::regclass, true)
           not ilike '%times_com_modulo%' then
-    raise exception 'vw_gols_partida v1.127 sem otimizacao/guarda';
+    raise exception 'vw_gols_partida v1.132 sem ramo publico/guarda';
   end if;
   raise notice 'asserts ensaio ok';
 end $$;
