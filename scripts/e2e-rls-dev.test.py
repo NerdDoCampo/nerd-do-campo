@@ -24,7 +24,10 @@ CFG = {"url": "https://devref.supabase.co", "anon": "anon",
 def transporte_saudavel(metodo, url, cabecalhos, corpo):
     """Banco dev saudavel simulado: RLS barrando o que deve barrar."""
     token = cabecalhos["Authorization"]
-    dados = json.loads(corpo) if corpo else {}
+    try:
+        dados = json.loads(corpo) if corpo else {}
+    except (ValueError, UnicodeDecodeError):
+        dados = {}  # upload binario (storage)
     if "config_sistema" in url:
         return 200, json.dumps([{"valor": VERSAO}])
     if "/auth/v1/token" in url:
@@ -83,16 +86,18 @@ def transporte_saudavel(metodo, url, cabecalhos, corpo):
         return 403, json.dumps({"code": "42501"})
     if any(t in url for t in ("jogador_contato", "jogador_dados_privados",
                               "mensalidade_time", "movimento_caixa")):
+        # v1.132 sentinela: dono semeia/le a propria; anon/demo fora
+        if token.endswith("uid-1"):
+            if metodo == "POST":
+                return 201, json.dumps([{"id_jogador": 999}])
+            if metodo == "DELETE":
+                return 200, "[]"
+            if "id_jogador=eq.999" in url:
+                return 200, json.dumps([{"id_jogador": 999}])
+            return 200, "[]"
         return 403, json.dumps({"code": "42501"})
-    if "/storage/v1/object/" in url:
-        return 403, json.dumps({"code": "42501"})
-    if "/rest/v1/temporada" in url:
-        return 200, json.dumps([{"id_temporada": 777}])
-    if metodo == "POST" and url.endswith("/rest/v1/partida"):
-        return 403, json.dumps({"code": "42501"})
-    if any(t in url for t in ("jogador_contato", "jogador_dados_privados",
-                              "mensalidade_time", "movimento_caixa")):
-        return 403, json.dumps({"code": "42501"})
+    if "/storage/v1/object/escudos/59/" in url:
+        return (200, "{}") if metodo in ("POST", "DELETE") else (403, "{}")
     if "/storage/v1/object/" in url:
         return 403, json.dumps({"code": "42501"})
     if "/rest/v1/temporada" in url:
@@ -115,7 +120,7 @@ class E2ETest(unittest.TestCase):
         resultados = e2e.rodar(cliente, CFG)
         falhas = [n for n, ok, _ in resultados if ok is not True]
         self.assertEqual(falhas, [])
-        self.assertGreaterEqual(len(resultados), 29)
+        self.assertGreaterEqual(len(resultados), 32)
         self.assertEqual(resultados[0][0],
                          "dev_versao_banco_igual_ao_commit")
 
@@ -207,7 +212,7 @@ class BarradoEResumoTest(unittest.TestCase):
             return transporte_saudavel(metodo, url, cabecalhos, corpo)
         cliente = e2e.Cliente(CFG["url"], CFG["anon"], sem_demo)
         resultados = e2e.rodar(cliente, CFG)
-        self.assertEqual(sum(1 for _, ok, _ in resultados if ok is None), 5)
+        self.assertEqual(sum(1 for _, ok, _ in resultados if ok is None), 6)
         self.assertEqual(e2e.codigo_saida(resultados), 1)
 
     def test_resumo_separa_skip(self):

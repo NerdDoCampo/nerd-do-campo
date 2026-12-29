@@ -109,6 +109,7 @@ export default {
     "login.troca_titulo": "Change your password",
     "login.troca_texto": "You signed in with a temporary password. To protect your team's access, create your own password now — the dashboard unlocks right after.",
     "login.troca_nova": "New password",
+    "login.troca_atual": "Current (temporary) password *",
     "login.troca_confirmar": "Confirm new password",
     "login.troca_minimo": "At least 10 characters, with a letter and a number",
     "login.troca_repita": "Repeat the new password",

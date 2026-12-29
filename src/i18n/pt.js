@@ -115,6 +115,7 @@ export default {
     "login.troca_titulo": "Troque sua senha",
     "login.troca_texto": "Você entrou com uma senha provisória. Para proteger o acesso do time, crie agora uma senha só sua — o painel libera logo depois.",
     "login.troca_nova": "Nova senha",
+    "login.troca_atual": "Senha atual (provisória) *",
     "login.troca_confirmar": "Confirmar nova senha",
     "login.troca_minimo": "Mínimo 10 caracteres, com letra e número",
     "login.troca_repita": "Repita a nova senha",

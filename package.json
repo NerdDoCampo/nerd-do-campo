@@ -1,6 +1,6 @@
 {
   "name": "nerd-do-campo",
-  "version": "1.131.0",
+  "version": "1.132.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -237,6 +237,7 @@
     "websocket-driver": "0.8.3"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1"
+    "@playwright/test": "^1.66.1",
+    "axe-core": "^4.14.1"
   }
 }

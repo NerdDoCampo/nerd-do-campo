@@ -596,3 +596,18 @@ Processo ao redor do banco (v1.100):
   ampla sem literal `true`, grant amplo e objeto vivo fora da base
   conhecida e da cadeia. Telas M3/M6/M7 no front. Edge
   `manual-super` redeployada só pelo manual novo.
+- **Profundidade (v1.132, auditoria geral v1.129)**: delta
+  `v1132-profundidade` — baixos de banco: B6 checks declarativos
+  guardados (encontro/tipo_time status, origem das vigências/caixa/
+  solicitação, idempotência do contato, hash_marcado), B9 ramo
+  público das views também p/ logado sem vínculo (interno=false
+  mantido, sem duplicar dono), B1 retenção de dado pessoal
+  (solicitação decidida >365d apaga; nome de convidado antigo
+  anonimiza), B7 freio do log_erro com lock por hash + try-lock
+  global, B8 `log_redigir` por allowlist de colunas por tabela
+  auditada, B4 anti-lockout do super documentado no comentário da
+  função; carimbo `versao_banco = 1.132.0`. Fora do schema:
+  contrato semântico completo, E2E ampliado com sentinela, axe no
+  CI, dependências high com prazo, bordas de Edge e reautenticação
+  na troca de senha. Edges redeployadas: `manual-super`,
+  `criar-time-self`, `notificar-solicitacao`.

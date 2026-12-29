@@ -63,7 +63,7 @@ Deno.test("criar-usuario-time sem token recusa antes de qualquer banco (401)", a
 });
 
 Deno.test("autocadastro: senha 7 recusa, 8 aceita, demo e honeypot recusam", () => {
-  const base = { nome_time: "Time\nTeste\r\nBcc: x@y.z", email: "a@b.com", senha: "abcd1234", telefone: "51999998888", hp: "", t0: 0 };
+  const base = { nome_time: "Time\nTeste\r\nBcc: x@y.z", email: "a@b.com", senha: "abcd1234", telefone: "51999998888", hp: "", t0: Date.now() - 10000 };
   assert(validarEntradasAutocadastro(base) === null, "valido passa");
   assert(validarEntradasAutocadastro({ ...base, senha: "abcd123" })?.status === 400, "senha 7 recusa");
   assert(validarEntradasAutocadastro({ ...base, senha: "12345678" })?.status === 400, "senha so numeros recusa (v1.90)");
@@ -71,6 +71,8 @@ Deno.test("autocadastro: senha 7 recusa, 8 aceita, demo e honeypot recusam", () 
   assert(validarEntradasAutocadastro({ ...base, email: "vemtestar@nerddocampo.com.br" })?.status === 403, "demo recusa");
   assert(validarEntradasAutocadastro({ ...base, hp: "bot" })?.status === 400, "honeypot recusa");
   assert(validarEntradasAutocadastro({ ...base, t0: 1000 }, 2000)?.status === 400, "rapido demais recusa");
+  assert(validarEntradasAutocadastro({ ...base, t0: 0 })?.status === 400, "t0 zero nao pula o freio (v1.132)");
+  assert(validarEntradasAutocadastro({ ...base, t0: Date.now() + 60000 })?.status === 400, "t0 futuro recusa (v1.132)");
 });
 
 Deno.test("CORS: origem oficial/dev ecoa, origem estranha nao recebe ACAO", () => {

@@ -95,21 +95,14 @@ jobs:
           deno lint supabase/functions
           deno check --config supabase/functions/deno.json supabase/functions/criar-time-self/index.ts supabase/functions/criar-usuario-time/index.ts supabase/functions/manual-super/index.ts supabase/functions/notificar-solicitacao/index.ts supabase/functions/contato-email/index.ts
           deno test --config supabase/functions/deno.json --allow-env supabase/functions/recusas.test.ts
-      - name: Auditoria de dependencias (critical bloqueia, high avisa)
-        # v1.90: critical novo trava o CI. High segue aviso (CRA
-        # encerrado: transitiva e teto assumido do dono, sistema
-        # gratis); Dependabot avisa.
-        run: npm audit --audit-level=critical
-      - name: Auditoria de dependencias high (aviso, nao bloqueia)
-        continue-on-error: true
+      - name: Auditoria de dependencias (critical bloqueia; high com prazo)
+        # v1.132 (cruzamento M5): high nao e mais aviso eterno --
+        # so passa na allowlist com motivo e validade <=90 dias
+        # (scripts/audit-allowlist.json + validar-audit.py).
         run: |
-          npm audit --audit-level=high | tee /tmp/audit.txt || true
-          {
-            echo '## npm audit (aviso, nao bloqueia)'
-            echo '```'
-            tail -20 /tmp/audit.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          npm audit --json > /tmp/audit.json || true
+          python3 scripts/validar-audit.py /tmp/audit.json
+          python3 scripts/validar-audit.test.py
       - name: Testes automatizados com cobertura minima
         # v1.90 trava de cobertura (threshold no package.json, abaixo
         # do medido): regressao de cobertura quebra o CI.
@@ -204,6 +197,10 @@ jobs:
           retention-days: 14
 
   e2e-rls-dev:
+    # v1.132 (B7): serializa com o semanal contra o mesmo dev.
+    concurrency:
+      group: e2e-rls-dev-banco
+      cancel-in-progress: false
     # v1.121 (auditoria v1.118 cruzamento M3): RLS real e banco vivo
     # NA trava de promocao. Antes o E2E contra o dev era so semanal
     # (regressao de isolamento levava ate 7 dias p/ aparecer). O job

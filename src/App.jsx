@@ -225,7 +225,7 @@ const C = {
 
 function Logo({ size = 44 }) {
   return (
-    <img src="/logo.webp" alt="Nerd do Campo"
+    <img src="/logo.webp" alt="Nerd do Campo" width={size} height={size}
       style={{ width:size, height:size, borderRadius:"50%", objectFit:"cover", flexShrink:0 }}/>
   );
 }
@@ -527,7 +527,7 @@ function SeletorTimes({ onSelect }) {
             <div style={{ position:"absolute", inset:-12, borderRadius:"50%",
               background:`radial-gradient(circle, ${C.gold}33 0%, transparent 70%)`,
               filter:"blur(8px)" }}/>
-            <img src="/logo.webp" alt="Nerd do Campo"
+            <img src="/logo.webp" alt="Nerd do Campo" width="120" height="120" fetchPriority="high"
               style={{ width:120, height:120, borderRadius:"50%", objectFit:"cover",
                 border:`3px solid ${C.gold}`, position:"relative",
                 boxShadow:`0 8px 32px ${C.gold}44` }}/>
@@ -786,7 +786,7 @@ function SeletorTimes({ onSelect }) {
         <div style={{ marginBottom:10 }}>
           <a href="/admin" style={{ color:C.gold, textDecoration:"none", fontWeight:700, fontSize:13, border:`1px solid ${C.gold}`, borderRadius:8, padding:"8px 18px", display:"inline-block" }}>{t("home.footer.area_gestor")}</a>
         </div>
-        <div style={{ fontSize:12, color:C.gold, letterSpacing:"0.08em", opacity:0.85 }}>
+        <div style={{ fontSize:12, color:C.gold, letterSpacing:"0.08em" }}>
           ⚽ Designed by Caxpa Augsten
         </div>
       </footer>
@@ -840,7 +840,7 @@ export function VisaoGeralTurma({ temporada }) {
   const medalha = (arr, j, campo) => { const p = posicao(arr, j, campo); return p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : `${p}`; };
 
   const SecTitle = ({ children }) => (
-    <div style={{ fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", margin:"22px 0 12px" }}>{children}</div>
+    <h3 style={{ fontSize:13, fontWeight:800, color:C.gold, textTransform:"uppercase", letterSpacing:"0.08em", margin:"22px 0 12px" }}>{children}</h3>
   );
   const RankTable = ({ cols, rows }) => (
     <Card style={{ padding:0, overflow:"hidden" }}>
@@ -1680,7 +1680,7 @@ function TimeApp({ time, onVoltar }) {
         {screens[tab]}
         {/* Assinatura */}
         <div style={{ textAlign:"center", padding:"24px 12px 8px", marginTop:16, borderTop:`1px solid ${C.border}` }}>
-          <div style={{ fontSize:12, color:C.gold, letterSpacing:"0.08em", opacity:0.85 }}>
+          <div style={{ fontSize:12, color:C.gold, letterSpacing:"0.08em" }}>
             ⚽ Designed by Caxpa Augsten
           </div>
         </div>

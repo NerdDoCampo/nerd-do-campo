@@ -1,8 +1,9 @@
 {
-  "_comentario": "v1.127 (auditoria v1.124 cruzamento M4): contrato minimo de resposta das Edge Functions consumidas pela tela. validar-resposta.py --edge confere que cada chave/codigo segue na fonte; renomear retorno quebra o CI. manual-super devolve HTML (sem chave JSON): contrato e o marcador do manual gerado.",
-  "contato-email": {"chaves_retorno": ["ok", "erro"], "erros": ["metodo_invalido", "sem_permissao", "pedido_invalido", "mensagem_invalida", "envio_indisponivel", "envio_falhou"]},
-  "criar-time-self": {"chaves_retorno": ["success", "error"]},
-  "criar-usuario-time": {"chaves_retorno": ["success", "error"]},
-  "manual-super": {"chaves_retorno": ["MANUAL_SUPER_HTML"]},
-  "notificar-solicitacao": {"chaves_retorno": ["ok", "erro"]}
+  "_comentario": "v1.127 (auditoria v1.124 cruzamento M4): contrato minimo de resposta das Edge Functions consumidas pela tela. v1.132 (cruzamento M2): inventario automatico (slug chamado em src/ fora do contrato reprova; notificar-solicitacao e webhook do banco, declarado), codigos de erro completos nos dois sentidos (erro novo na fonte sem declarar reprova) e status HTTP declarados por funcao.",
+  "_webhook_sem_tela": ["notificar-solicitacao"],
+  "contato-email": {"chaves_retorno": ["ok", "erro"], "erros": ["metodo_invalido", "sem_permissao", "pedido_invalido", "mensagem_invalida", "envio_indisponivel", "envio_falhou", "erro_generico"], "status": [200, 400, 401, 403, 405, 500, 502]},
+  "criar-time-self": {"chaves_retorno": ["success", "error"], "erros": [], "status": [200, 400, 403, 405, 409, 429, 500, 503]},
+  "criar-usuario-time": {"chaves_retorno": ["success", "error"], "erros": [], "status": [200, 400, 401, 403, 500]},
+  "manual-super": {"chaves_retorno": ["MANUAL_SUPER_HTML"], "erros": [], "status": [200, 401, 403, 405]},
+  "notificar-solicitacao": {"chaves_retorno": ["ok", "erro"], "erros": ["envio_indisponivel"], "status": [200, 400, 401, 404, 500]}
 }

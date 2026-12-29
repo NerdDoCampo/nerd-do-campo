@@ -49,7 +49,11 @@ export const TIMEOUT_FETCH_MS = 15 * 1000;
 // acao: "build" | "pular" | "esperar"
 export function decidir(checkRuns, obrigatorios = OBRIGATORIOS) {
   for (const nome of obrigatorios) {
-    const runs = checkRuns.filter((r) => r.name === nome);
+    // v1.132 (cruzamento B3): casa nome E app -- check homonimo de
+    // outro app/workflow nao mascara nem bloqueia a trava. (O job
+    // semanal foi renomeado p/ e2e-rls-dev-semanal pelo mesmo motivo.)
+    const runs = checkRuns.filter((r) => r.name === nome
+      && (!r.app || r.app.slug === "github-actions"));
     if (!runs.length) return { acao: "esperar", motivo: `${nome} ainda nao apareceu` };
     const ultimo = runs.reduce((a, b) => (b.id > a.id ? b : a));
     if (ultimo.status !== "completed")

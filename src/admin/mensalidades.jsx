@@ -337,7 +337,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
           {[["todos",tr("comum.todos"),C.cream], ...Object.entries(STATUS_CFG).map(([k,v])=>[k,tr(v.chave),v.cor])].map(([k,l,c]) => (
             <button key={k} type="button" aria-pressed={filtroStatus===k} onClick={() => setFiltroStatus(k)}
               style={{ background: filtroStatus===k ? c+"33" : C.surface, color: filtroStatus===k ? c : C.dim,
-                border:`1px solid ${filtroStatus===k ? c : C.border}`, borderRadius:8, padding:"5px 14px",
+                border:`1px solid ${filtroStatus===k ? c : C.border}`, borderRadius:8, padding:"5px 14px", minHeight:24,
                 fontFamily:"inherit", fontWeight:700, fontSize:12, cursor:"pointer", textTransform:"uppercase" }}>
               {l} {k !== "todos" && `(${jogadoresComStatus.filter(j=>j.status===k).length})`}
             </button>
@@ -470,10 +470,10 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
           <div style={{ fontSize:15, fontWeight:700, color:C.cream, marginBottom:16 }}>{tr("mensal.relatorio_mes_ano", { ano: anoSel })}</div>
           <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:16 }}>
             <button onClick={() => setAnoSel(a=>a-1)} aria-label={tr("mensal.ano_anterior")}
-              style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:6, color:C.dim, cursor:"pointer", padding:"4px 12px", fontFamily:"inherit", fontSize:16 }}>‹</button>
+              style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:6, color:C.dim, cursor:"pointer", padding:"4px 12px", minHeight:24, minWidth:24, fontFamily:"inherit", fontSize:16 }}>‹</button>
             <div style={{ fontSize:16, fontWeight:800, color:C.cream, minWidth:80, textAlign:"center" }}>{anoSel}</div>
             <button onClick={() => setAnoSel(a=>a+1)} aria-label={tr("mensal.proximo_ano")}
-              style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:6, color:C.dim, cursor:"pointer", padding:"4px 12px", fontFamily:"inherit", fontSize:16 }}>›</button>
+              style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:6, color:C.dim, cursor:"pointer", padding:"4px 12px", minHeight:24, minWidth:24, fontFamily:"inherit", fontSize:16 }}>›</button>
           </div>
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}><table className="tabela-cards" style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
             <thead><tr style={{ background:C.surf2 }}>

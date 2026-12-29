@@ -109,6 +109,7 @@ export default {
     "login.troca_titulo": "Cambiá tu contraseña",
     "login.troca_texto": "Entraste con una contraseña provisoria. Para proteger el acceso del equipo, creá ahora una contraseña solo tuya: el panel se libera enseguida.",
     "login.troca_nova": "Nueva contraseña",
+    "login.troca_atual": "Contraseña actual (provisoria) *",
     "login.troca_confirmar": "Confirmar nueva contraseña",
     "login.troca_minimo": "Mínimo 10 caracteres, con letra y número",
     "login.troca_repita": "Repetí la nueva contraseña",

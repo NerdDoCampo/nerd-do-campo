@@ -1,0 +1,1 @@
+{"_comentario":"v1.132 (auditoria v1.129 cruzamento M5): high do npm audit nao e mais aviso eterno. Cada high conhecido entra aqui com motivo e validade (max 90 dias); high fora da lista ou validade vencida reprova o CI. critical segue bloqueando direto. Renovar = reler o advisory e justificar de novo, nao so empurrar a data.","permitidos":[]}
