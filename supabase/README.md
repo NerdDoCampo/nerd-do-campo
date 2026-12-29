@@ -106,3 +106,14 @@ antiga circulou no bundle, foi rotacionada e apagada — não reintroduzir
 valor no código, teste de integridade barra). Sem secret, a função
 responde 500 e não envia. A chave `Supabase SMTP` do Resend (e-mails
 de login/recuperação do Auth) é outra e não deve ser apagada.
+
+## v1.125 (banco B7)
+
+`notificar-solicitacao`: assunto com `nomeSeguro` (sem quebra de
+linha), `RESEND_API_KEY` lida na chamada (rotação pega sem reciclar
+o isolate) e fetch com timeout de 15s. `criar-time-self`: o
+fallback (kill-switch/limite) grava pela RPC
+`registrar_solicitacao_fallback` (tetos 1/3/20 + insert atômicos
+com advisory lock, só `service_role`) — **deploy desta Edge depois
+do delta `v1125-barata`**; erro do registro histórico agora vai pro
+log interno e o aviso de conta criada tem timeout.

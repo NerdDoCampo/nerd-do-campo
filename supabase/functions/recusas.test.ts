@@ -1,7 +1,7 @@
 // v1.89 recusas das Edge Functions (comportamento, sem rede/banco):
 // sem secret -> 401, nao-super -> 403, demo -> 403, senha curta -> 400,
 // CORS so para origem oficial/dev.
-import { handler as notificar, segredoConfere, chaveIdempotenciaAviso } from "./notificar-solicitacao/index.ts";
+import { handler as notificar, segredoConfere, chaveIdempotenciaAviso, nomeSeguro } from "./notificar-solicitacao/index.ts";
 import { handler as manualSuper, corsHeaders } from "./manual-super/index.ts";
 import { validarEntradasAutocadastro, ipCliente } from "./criar-time-self/index.ts";
 import { handler as criarUsuario } from "./criar-usuario-time/index.ts";
@@ -63,7 +63,7 @@ Deno.test("criar-usuario-time sem token recusa antes de qualquer banco (401)", a
 });
 
 Deno.test("autocadastro: senha 7 recusa, 8 aceita, demo e honeypot recusam", () => {
-  const base = { nome_time: "Time Teste", email: "a@b.com", senha: "abcd1234", telefone: "51999998888", hp: "", t0: 0 };
+  const base = { nome_time: "Time\nTeste\r\nBcc: x@y.z", email: "a@b.com", senha: "abcd1234", telefone: "51999998888", hp: "", t0: 0 };
   assert(validarEntradasAutocadastro(base) === null, "valido passa");
   assert(validarEntradasAutocadastro({ ...base, senha: "abcd123" })?.status === 400, "senha 7 recusa");
   assert(validarEntradasAutocadastro({ ...base, senha: "12345678" })?.status === 400, "senha so numeros recusa (v1.90)");
@@ -191,15 +191,22 @@ Deno.test("contato-email: sucesso envia com reply-to do chamador e nao expoe des
 Deno.test("notificar: id nao numerico 400 e erro de envio generico sem detalhe (v1.116 B4)", async () => {
   Deno.env.set("NOTIFICACAO_SECRET", "segredo-certo");
   Deno.env.set("SUPABASE_URL", "http://banco-teste");
+  // v1.125 (B7): chave lida na chamada -- setar depois da carga do
+  // modulo tem que bastar p/ o envio ser tentado.
+  Deno.env.set("RESEND_API_KEY", "chave-teste");
   const fetchOriginal = globalThis.fetch;
   const cabecalhosResend: Array<Record<string, string>> = [];
+  const corposResend: Array<Record<string, unknown>> = [];
+  const sinaisResend: unknown[] = [];
   globalThis.fetch = ((url: string, init?: RequestInit) => {
     if (String(url).includes("api.resend.com")) {
       cabecalhosResend.push((init?.headers ?? {}) as Record<string, string>);
+      corposResend.push(JSON.parse(String(init?.body ?? "{}")));
+      sinaisResend.push(init?.signal);
       return Promise.resolve(new Response("detalhe-interno-resend", { status: 500 }));
     }
     return Promise.resolve(new Response(JSON.stringify([{
-      id: 42, origem: "manual", status: "pendente", nome_time: "Time Teste",
+      id: 42, origem: "manual", status: "pendente", nome_time: "Time\nTeste\r\nBcc: x@y.z",
       cidade: "Cidade", nome_responsavel: "Resp", email_responsavel: "r@exemplo.com",
       telefone: "51999998888", criado_em: "2026-12-23T12:00:00Z",
     }]), { status: 200, headers: { "Content-Type": "application/json" } }));
@@ -217,16 +224,20 @@ Deno.test("notificar: id nao numerico 400 e erro de envio generico sem detalhe (
     const texto = await r.text();
     assert(!texto.includes("detalhe-interno-resend"), "corpo do Resend nao vaza");
     assert(!texto.includes("RESEND_API_KEY"), "nome do secret nao vaza");
-    // se a chave estava configurada na carga do modulo, o envio sai
-    // com a Idempotency-Key de dedupe do aviso
-    if (cabecalhosResend.length) {
-      assert(cabecalhosResend[0]["Idempotency-Key"] === "notificar-solicitacao-42-pendente",
-        "dedupe via Idempotency-Key do Resend");
-    }
+    assert(cabecalhosResend.length === 1, "envio tentado com chave lida na chamada");
+    assert(cabecalhosResend[0]["Idempotency-Key"] === "notificar-solicitacao-42-pendente",
+      "dedupe via Idempotency-Key do Resend");
+    // B7: assunto sem quebra de linha e fetch com timeout (signal)
+    assert(!/[\r\n]/.test(String(corposResend[0].subject)), "assunto sem quebra de linha");
+    assert(String(corposResend[0].subject).includes("Time Teste Bcc: x@y.z"),
+      "nomeSeguro achata a quebra em espaco");
+    assert(sinaisResend[0] instanceof AbortSignal, "fetch do Resend com timeout");
+    assert(nomeSeguro("  a\nb  ") === "a b", "nomeSeguro direto");
   } finally {
     globalThis.fetch = fetchOriginal;
     Deno.env.delete("NOTIFICACAO_SECRET");
     Deno.env.delete("SUPABASE_URL");
+    Deno.env.delete("RESEND_API_KEY");
   }
 });
 

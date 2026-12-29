@@ -162,7 +162,8 @@ describe("v1.122 delta/CI/Super amarrados", () => {
     const vigia = ler("scripts/conferir-deploy.mjs");
     expect(vigia).toContain('VERSAO_BANCO_DESDE = "1.122.0"');
     expect(vigia).toContain("config_sistema?chave=eq.versao_banco");
-    expect(vigia).toContain("functions/v1/manual-super");
+    expect(vigia).toContain("functions/v1/${nome}"); // v1.125 B2: 5 Edge
+    expect(vigia).toContain('"manual-super"');
     const conferencia = ler("scripts/conferir-banco-vivo.py");
     expect(conferencia).toContain("default_acl_global_funcoes");
     expect(conferencia).toContain("funcoes_public_execute");

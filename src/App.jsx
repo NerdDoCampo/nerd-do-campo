@@ -726,8 +726,10 @@ function SeletorTimes({ onSelect }) {
           </div>
         ) : times.length===0 ? (
           <div style={{textAlign:"center",padding:"32px 16px",color:C.dim}}>
+            {/* v1.125 (telas M8): limpar filtros limpa TAMBEM UF/cidade/raio;
+                sem isso, vazio causado pelo raio era beco sem saida. */}
             <div style={{fontSize:15,fontWeight:700,color:C.cream,marginBottom:8}}>{t("publico.nenhum_time_filtros")}</div>
-            <button onClick={()=>{setTipoFiltro("todos"); setBuscaNome(""); setMostrarDemo(false); setDataRef("");}} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>{t("publico.limpar_filtros")}</button>
+            <button onClick={()=>{setTipoFiltro("todos"); setBuscaNome(""); setMostrarDemo(false); setDataRef(""); setUfRef(""); setCidadeRef(""); setRaioRef("");}} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>{t("publico.limpar_filtros")}</button>
           </div>
         ) : (
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(260px,1fr))", gap:16 }}>

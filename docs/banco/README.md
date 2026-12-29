@@ -474,8 +474,10 @@ Processo ao redor do banco (v1.100):
 - **Carimbo `versao_banco` (v1.122)**: todo delta a partir do
   `v1122-barata` grava `config_sistema.versao_banco` com a versão
   dele (chave pública de leitura na policy `sel_config_sistema`);
-  o vigia de deploy exige carimbo ≥ versão do commit e sonda a
-  Edge `manual-super`. Delta novo atualiza o carimbo junto.
+  desde a v1.125 o vigia de deploy exige carimbo **igual** à versão
+  servida e sonda as 5 Edge, e o E2E RLS da trava exige carimbo do
+  dev igual ao `package.json` do commit. Delta novo atualiza o
+  carimbo junto.
   Invariantes da conferência (v1.118 + v1.122): tabela public sem
   RLS, `default_acl` de postgres/public permissivo, default
   **global** de EXECUTE ausente/permissivo (função nova nasce
@@ -506,3 +508,18 @@ Processo ao redor do banco (v1.100):
   craque de outro time não anulado — o delta `v1124-processo`
   anula (partida e encontro) + carimbo `versao_banco = 1.124.0`.
   Limite: dado sujo sintético não prova o dado real de produção.
+
+- **Barata processo+abuso (v1.125, auditoria rigorosa v1.124)**:
+  delta `v1125-barata` — freio do `log_erro` com `criado_em` do
+  servidor + lock global + policy de 5 minutos (retroagir não fura
+  mais os tetos 10/h e 1000/dia) e avaliação idem com lock por
+  usuário; `log_redigir` com `token_hash`/contato/comprovante e
+  `valor` só de `config_sistema`; `link_craque` único por
+  `(tipo, id_ref)` garantido na cadeia (o índice já existia no
+  banco vivo), lock explícito do teto de convidados e votado
+  >0/ativo; `registrar_solicitacao_fallback` atômico só
+  `service_role` (tetos 1/3/20 do fallback do autocadastro, Edge
+  `criar-time-self` deploya **depois** do delta); mensagens de
+  tenant/importação genéricas e cast inválido como
+  `dados_invalidos`; carimbo `versao_banco = 1.125.0`. Pisos do
+  ensaio SQL = contagem real (47/154/104/27/77).

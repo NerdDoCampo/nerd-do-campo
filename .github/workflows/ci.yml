@@ -46,6 +46,11 @@ jobs:
         run: python3 scripts/conferir-banco-vivo.test.py
       - name: Testes de logica do E2E RLS (sem rede; E2E real no job e2e-rls-dev + semanal)
         run: python3 scripts/e2e-rls-dev.test.py
+      - name: Testes dos helpers de push (recusas; helpers fora do repo pulam no CI)
+        # v1.125 (A1): branch errada/arvore suja/base incoerente recusam
+        # antes da API. Helper vive fora do checkout: aqui pula com aviso,
+        # a prova roda na maquina do dono (mesmo comando).
+        run: python3 scripts/push-helpers.test.py
       - name: Testes do contrato de resposta (fixture do ensaio + mocks E2E + inventario RPC)
         run: |
           python3 scripts/validar-resposta.test.py
@@ -201,7 +206,8 @@ jobs:
     # supabase/ ou no proprio E2E, passa direto com aviso; com
     # mudanca, executa scripts/e2e-rls-dev.py contra o DEV (secrets
     # E2E_* ja existentes do semanal, nenhum de producao). Fluxo:
-    # SQL aplicado no dev ANTES do push dev (convencao vigente), e
+    # SQL aplicado no dev ANTES do push dev (v1.125 A2: trava, o E2E
+    # confere versao_banco do dev == package.json do commit), e
     # na promocao o push main difere do main anterior pelo delta,
     # entao roda de novo antes do build de producao (trava-deploy).
     # PR de fork nao tem secrets: avisa e passa (promocao e so por
@@ -234,6 +240,9 @@ jobs:
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
           E2E_ID_TIME: ${{ secrets.E2E_ID_TIME }}
           E2E_ID_TIME_OUTRO: ${{ secrets.E2E_ID_TIME_OUTRO }}
+          # v1.125 (A2): dev tem que estar na versao do commit (igual);
+          # delta esquecido no dev reprova aqui, nao libera verde.
+          E2E_VERSAO_MODO: igual
         run: python3 scripts/e2e-rls-dev.py
       - name: Aviso PR de fork sem secrets
         if: steps.mudanca.outputs.mudou == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository

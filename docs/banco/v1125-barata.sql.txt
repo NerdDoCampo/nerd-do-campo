@@ -1,0 +1,1280 @@
+-- v1.125.0 barata da auditoria rigorosa v1.124 (processo + abuso):
+-- banco M1 + baixos B1/B3/B5/B7/B8. Idempotente (create or replace,
+-- index if not exists, policy recriada). Ordem: depois de
+-- v1124-processo. Front velho nao quebra: mensagens de erro de
+-- tenant/importacao ficam genericas (codigo, sem id_time/sqlerrm),
+-- criado_em de log_erro/avaliacao passa a ser sempre do servidor
+-- (front nunca mandou), link de craque ganha a unicidade que o
+-- indice ja garantia no banco vivo (a auditoria leu constraints e
+-- nao viu o indice unico; aqui ele fica garantido na cadeia).
+--
+-- M1 freio do log_erro nao furavel: trigger forca criado_em=now()
+-- (retroagir 23h nao escapa mais dos tetos 10/h por hash e
+-- 1000/dia global), advisory lock global serializa a contagem
+-- (insert paralelo nao fura; variar o hash cai no teto global) e a
+-- policy aperta a janela p/ 5 minutos (defesa em profundidade).
+-- B5 avaliacao idem: criado_em forcado + lock por usuario antes
+-- dos tetos 2 pendentes / 3 em 30 dias.
+-- B1 log_redigir ampliado: token_hash, campos de contato
+-- (aceita_contato/canal_contato/whatsapp/redes/endereco),
+-- comprovante_url e valor SO de config_sistema (valor financeiro
+-- das outras tabelas logadas continua na trilha) -- versao de 2
+-- args com a tabela; a de 1 arg segue existindo.
+-- B3 link_craque unico por (tipo, id_ref) garantido (dedupe
+-- mantendo o mais recente, igual v1.73, so age se houver dup),
+-- lock explicito na linha do link antes do teto de 100 convidados
+-- nas duas RPCs e votado >0/ativo no craque_votar.
+-- B7 registrar_solicitacao_fallback: tetos 1/3/20 do fallback do
+-- autocadastro + insert atomicos com advisory lock (a Edge
+-- criar-time-self chama esta RPC; deploy da Edge DEPOIS deste
+-- delta). So service_role executa.
+-- B8 validar_tenant/validar_link_tenant sem id_time na mensagem;
+-- importar_* com categoria amigavel por linha (sem sqlerrm);
+-- salvar_partida_gols/salvar_encontro_transacional/salvar_evento
+-- com cast invalido virando dados_invalidos (sem 22P02 cru).
+--
+-- Ordem de promocao: (1) aplicar no DEV 2x + negativos; (2) Edge
+-- notificar-solicitacao e criar-time-self no DEV; (3) push dev;
+-- (4) com o sim do dono: SQL em PRODUCAO -> Edge
+-- notificar-solicitacao (--no-verify-jwt) e criar-time-self ->
+-- Edge manual-super (manual novo) -> push unico main -> smoke +
+-- base do banco vivo regerada.
+begin;
+
+-- ============ M1: freio do log_erro nao furavel ==================
+create or replace function public.freio_log_erro()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare v_hash int; v_dia int;
+begin
+  -- v1.125 (M1): relogio e do servidor, nunca do cliente.
+  new.criado_em := now();
+  perform pg_advisory_xact_lock(hashtext('log_erro_freio'));
+  select count(*) into v_hash from log_erro
+   where hash is not distinct from new.hash
+     and criado_em >= now() - interval '1 hour';
+  if v_hash >= 10 then return null; end if;
+  select count(*) into v_dia from log_erro
+   where criado_em >= now() - interval '1 day';
+  if v_dia >= 1000 then return null; end if;
+  return new;
+end
+$function$;
+drop trigger if exists trg_freio_log_erro on public.log_erro;
+create trigger trg_freio_log_erro
+  before insert on public.log_erro
+  for each row execute function public.freio_log_erro();
+drop policy if exists log_erro_insert on public.log_erro;
+create policy log_erro_insert on public.log_erro for insert to public
+  with check (not eh_conta_demo() and resolvido=false
+    and app in ('publico','admin','super','conheca','confirmar','craque','recuperar')
+    and mensagem is not null and length(trim(mensagem))>0
+    and criado_em >= now() - interval '5 minutes'
+    and criado_em <= now() + interval '5 minutes');
+
+-- ============ B5: avaliacao com criado_em do servidor ============
+create or replace function public.freio_avaliacao()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare v_pendentes int; v_mes int; v_email text;
+begin
+  new.criado_em := now();
+  perform pg_advisory_xact_lock(hashtext('avaliacao:' || new.user_id::text));
+  select email into v_email from auth.users where id = new.user_id;
+  if lower(coalesce(v_email, '')) = 'vemtestar@nerddocampo.com.br' then
+    raise exception 'avaliacao_demo_nao_permitida';
+  end if;
+  select count(*) into v_pendentes from avaliacao
+   where user_id = new.user_id and status = 'pendente';
+  if v_pendentes >= 2 then
+    raise exception 'avaliacao_limite_pendentes';
+  end if;
+  select count(*) into v_mes from avaliacao
+   where user_id = new.user_id and criado_em >= now() - interval '30 days';
+  if v_mes >= 3 then
+    raise exception 'avaliacao_limite_mensal';
+  end if;
+  return new;
+end
+$function$;
+drop trigger if exists trg_freio_avaliacao on public.avaliacao;
+create trigger trg_freio_avaliacao
+  before insert on public.avaliacao
+  for each row execute function public.freio_avaliacao();
+
+-- ============ B1: log_redigir ampliado ===========================
+create or replace function public.log_redigir(p_dados jsonb, p_tabela text)
+returns jsonb language sql immutable set search_path to 'public', 'pg_temp' as $$
+  select case when p_dados is null then null else
+    (p_dados - 'telefone' - 'email' - 'data_nascimento' - 'token'
+            - 'token_hash' - 'senha' - 'hash_marcado' - 'ip'
+            - 'observacoes_admin' - 'contato' - 'observacoes'
+            - 'email_responsavel' - 'nome_responsavel' - 'observacao'
+            - 'aceita_contato' - 'canal_contato' - 'whatsapp'
+            - 'instagram' - 'facebook' - 'site' - 'redes_sociais'
+            - 'endereco' - 'comprovante_url')
+    - case when p_tabela = 'config_sistema' then 'valor' else '' end
+  end
+$$;
+revoke all on function public.log_redigir(jsonb, text)
+  from public, anon, authenticated;
+create or replace function public.log_redigir(p_dados jsonb)
+returns jsonb language sql immutable set search_path to 'public', 'pg_temp' as $$
+  select public.log_redigir(p_dados, null)
+$$;
+revoke all on function public.log_redigir(jsonb)
+  from public, anon, authenticated;
+-- trigger passa a tabela p/ a redacao saber o contexto
+create or replace function public.log_acao_trigger()
+returns trigger language plpgsql security definer set search_path to 'public' as $f$
+declare
+  v_antigo jsonb := case when tg_op in ('UPDATE','DELETE') then to_jsonb(old) end;
+  v_novo   jsonb := case when tg_op in ('INSERT','UPDATE') then to_jsonb(new) end;
+  v_ref    jsonb := coalesce(v_novo, v_antigo);
+  v_id     integer;
+begin
+  v_id := nullif(coalesce(
+    v_ref ->> 'id_movimento', v_ref ->> 'id_mensalidade', v_ref ->> 'id_evento',
+    v_ref ->> 'id_jogador', v_ref ->> 'id_temporada', v_ref ->> 'id_tipo_movimento',
+    v_ref ->> 'id', v_ref ->> 'id_time', ''), '')::integer;
+  if tg_table_name in ('usuario_time', 'usuario_permissao') then
+    v_id := nullif(v_ref ->> 'id', '')::integer;
+  end if;
+  insert into public.log_acao
+    (tabela, acao, registro_id, dados_anteriores, dados_novos, usuario, data_hora, id_time, ator_id)
+  values (tg_table_name, tg_op, v_id,
+          public.log_redigir(v_antigo, tg_table_name),
+          public.log_redigir(v_novo, tg_table_name),
+          coalesce(auth.jwt() ->> 'email', auth.role(), 'sistema'), now(),
+          nullif(v_ref ->> 'id_time', '')::integer, auth.uid());
+  return coalesce(new, old);
+end $f$;
+revoke all on function public.log_acao_trigger() from public, anon, authenticated;
+
+-- ============ B3: unicidade link_craque por referencia ===========
+delete from public.link_craque a
+ using public.link_craque b
+ where a.tipo = b.tipo and a.id_ref = b.id_ref
+   and (a.criado_em, a.id_link) < (b.criado_em, b.id_link);
+create unique index if not exists link_craque_tipo_id_ref_key
+  on public.link_craque (tipo, id_ref);
+
+-- ============ B3: lock do teto + votado ativo ===================
+CREATE OR REPLACE FUNCTION public.confirmacao_responder(p_token text, p_id_jogador integer, p_nome_convidado text, p_status text, p_observacao text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_link link_confirmacao%rowtype; v_convidados int; v_freio int;
+begin
+  if p_status not in ('vou','nao_vou','talvez') then return json_build_object('erro', 'status_invalido'); end if;
+  select * into v_link from link_confirmacao where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+  if not found then return json_build_object('erro', 'link_invalido'); end if;
+  if link_eh_demo(v_link.id_time) then return json_build_object('erro', 'demo_somente_leitura'); end if;
+  if v_link.expira_em is not null and v_link.expira_em < now() then return json_build_object('erro', 'link_expirado'); end if;
+  -- v1.121 freio de rajada: 60 respostas/min por link (update na
+  -- linha serializa concorrencia; janela fixa de 1 minuto).
+  update link_confirmacao set
+    freio_janela = case when freio_janela is null
+                          or freio_janela <= now() - interval '1 minute'
+                        then now() else freio_janela end,
+    freio_contador = case when freio_janela is null
+                            or freio_janela <= now() - interval '1 minute'
+                          then 1 else freio_contador + 1 end
+   where id_link = v_link.id_link
+   returning freio_contador into v_freio;
+  if v_freio > 60 then return json_build_object('erro', 'muitas_respostas'); end if;
+  if p_id_jogador is not null then
+    if not exists (select 1 from jogador j where j.id_jogador = p_id_jogador and j.id_time = v_link.id_time and j.data_fim is null) then
+      return json_build_object('erro', 'jogador_invalido');
+    end if;
+    insert into confirmacao_presenca (id_link, id_jogador, status, observacao, respondido_em)
+      values (v_link.id_link, p_id_jogador, p_status, nullif(trim(left(coalesce(p_observacao,''), 200)),''), now())
+    on conflict (id_link, id_jogador) where id_jogador is not null
+      do update set status = excluded.status, observacao = excluded.observacao, respondido_em = now();
+  else
+    if p_nome_convidado is null or length(trim(p_nome_convidado)) < 2
+       or length(trim(p_nome_convidado)) > 60 then
+      return json_build_object('erro', 'nome_convidado_obrigatorio');
+    end if;
+    -- v1.125 (B3): lock explicito na linha do link antes do teto de
+    -- convidados (o update do freio ja serializava; agora e explicito
+    -- e nao depende do freio continuar atualizando a linha).
+    perform 1 from link_confirmacao where id_link = v_link.id_link for update;
+    select count(*) into v_convidados from confirmacao_presenca
+     where id_link = v_link.id_link and id_jogador is null;
+    if v_convidados >= 100 then return json_build_object('erro', 'limite_convidados'); end if;
+    insert into confirmacao_presenca (id_link, nome_convidado, status, observacao, respondido_em)
+      values (v_link.id_link, trim(p_nome_convidado), p_status, nullif(trim(left(coalesce(p_observacao,''), 200)),''), now());
+  end if;
+  return json_build_object('ok', true);
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.craque_votar(p_token text, p_id_votante integer, p_nome_convidado text, p_id_votado integer)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_link link_craque%rowtype; v_estado text; v_elegivel boolean; v_convidados int; v_freio int;
+begin
+  select * into v_link from link_craque where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+  if not found then return json_build_object('erro','link_invalido'); end if;
+  if link_eh_demo(v_link.id_time) then return json_build_object('erro','demo_somente_leitura'); end if;
+  if v_link.expira_em < now() then return json_build_object('erro','link_expirado'); end if;
+  -- v1.121 freio de rajada: 60 votos/min por link (idem presenca).
+  update link_craque set
+    freio_janela = case when freio_janela is null
+                          or freio_janela <= now() - interval '1 minute'
+                        then now() else freio_janela end,
+    freio_contador = case when freio_janela is null
+                            or freio_janela <= now() - interval '1 minute'
+                          then 1 else freio_contador + 1 end
+   where id_link = v_link.id_link
+   returning freio_contador into v_freio;
+  if v_freio > 60 then return json_build_object('erro','muitas_respostas'); end if;
+  if v_link.tipo = 'partida' then
+    select votacao_craque into v_estado from partida where id_partida = v_link.id_ref;
+  else
+    select votacao_craque into v_estado from encontro where id_encontro = v_link.id_ref;
+  end if;
+  if coalesce(v_estado,'') <> 'aberta' then return json_build_object('erro','votacao_fechada'); end if;
+  if p_id_votante is not null and p_id_votante = p_id_votado then
+    return json_build_object('erro','voto_proprio');
+  end if;
+  if p_id_votante is not null then
+    if not exists (select 1 from jogador j where j.id_jogador = p_id_votante
+                     and j.id_time = v_link.id_time and j.data_fim is null) then
+      return json_build_object('erro','votante_invalido');
+    end if;
+  elsif p_nome_convidado is null or length(trim(p_nome_convidado)) < 2
+        or length(trim(p_nome_convidado)) > 60 then
+    return json_build_object('erro','nome_convidado_obrigatorio');
+  else
+    perform 1 from link_craque where id_link = v_link.id_link for update;
+    select count(*) into v_convidados from voto_craque
+     where tipo = v_link.tipo and id_ref = v_link.id_ref and id_jogador_votante is null;
+    if v_convidados >= 100 then return json_build_object('erro','limite_convidados'); end if;
+  end if;
+  -- v1.125 (B3): votado tem que ser jogador de verdade (>0, nao o
+  -- placeholder adversario) e ativo, igual ao votante.
+  if coalesce(p_id_votado, 0) <= 0 then
+    return json_build_object('erro','votado_invalido');
+  end if;
+  if v_link.tipo = 'partida' then
+    select exists(select 1 from participacao pa
+                    join jogador j on j.id_jogador = pa.id_jogador
+                   where pa.id_partida = v_link.id_ref
+                     and pa.id_jogador = p_id_votado
+                     and j.id_time = v_link.id_time
+                     and j.data_fim is null) into v_elegivel;
+  else
+    select exists(select 1 from encontro_participacao ep
+                    join jogador j on j.id_jogador = ep.id_jogador
+                   where ep.id_encontro = v_link.id_ref
+                     and ep.id_jogador = p_id_votado
+                     and j.id_time = v_link.id_time
+                     and j.data_fim is null) into v_elegivel;
+  end if;
+  if not v_elegivel then return json_build_object('erro','votado_invalido'); end if;
+  begin
+    insert into voto_craque(tipo, id_ref, id_time, id_jogador_votante, nome_convidado, id_jogador_votado)
+    values (v_link.tipo, v_link.id_ref, v_link.id_time, p_id_votante,
+            case when p_id_votante is null then trim(p_nome_convidado) end, p_id_votado);
+  exception when unique_violation then
+    return json_build_object('erro','ja_votou');
+  end;
+  return json_build_object('ok', true);
+end $function$
+;
+
+-- ============ B7: fallback do autocadastro atomico ================
+create or replace function public.registrar_solicitacao_fallback(p_dados jsonb)
+returns boolean
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_email text := lower(trim(coalesce(p_dados ->> 'email_responsavel', '')));
+  v_ip text := coalesce(p_dados ->> 'ip', 'desconhecido');
+  v_um_dia timestamptz := now() - interval '1 day';
+  v_int text;
+begin
+  if v_email = '' or coalesce(p_dados ->> 'nome_time', '') = ''
+     or coalesce(p_dados ->> 'telefone', '') = '' then
+    raise exception 'dados_invalidos' using errcode = '22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('solicitacao_fallback'));
+  if (select count(*) from public.solicitacao_time
+       where email_responsavel = v_email and status = 'pendente'
+         and criado_em >= v_um_dia) >= 1
+     or (select count(*) from public.solicitacao_time
+          where ip = v_ip and status = 'pendente'
+            and criado_em >= v_um_dia) >= 3
+     or (select count(*) from public.solicitacao_time
+          where status = 'pendente' and criado_em >= v_um_dia) >= 20 then
+    return false;
+  end if;
+  insert into public.solicitacao_time
+    (nome_time, id_tipo_time, id_subtipo, data_fundacao, cidade,
+     id_cidade, nome_responsavel, email_responsavel, telefone,
+     origem, ip, status)
+  values (
+    left(p_dados ->> 'nome_time', 120),
+    case when (p_dados ->> 'id_tipo_time') ~ '^\d{1,9}$'
+         then (p_dados ->> 'id_tipo_time')::integer end,
+    case when (p_dados ->> 'id_subtipo') ~ '^\d{1,9}$'
+         then (p_dados ->> 'id_subtipo')::integer end,
+    case when (p_dados ->> 'data_fundacao') ~ '^\d{4}-\d{2}-\d{2}$'
+         then (p_dados ->> 'data_fundacao')::date end,
+    left(p_dados ->> 'cidade', 120),
+    case when (p_dados ->> 'id_cidade') ~ '^\d{1,9}$'
+         then (p_dados ->> 'id_cidade')::integer end,
+    left(coalesce(p_dados ->> 'nome_responsavel', ''), 120),
+    v_email,
+    left(p_dados ->> 'telefone', 20),
+    'self', v_ip, 'pendente');
+  return true;
+end
+$function$;
+revoke all on function public.registrar_solicitacao_fallback(jsonb)
+  from public, anon, authenticated;
+grant execute on function public.registrar_solicitacao_fallback(jsonb)
+  to service_role;
+
+-- ============ B8: tenant sem oraculo de id_time ==================
+create or replace function public.validar_link_tenant()
+returns trigger language plpgsql security definer set search_path to 'public' as $function$
+declare v_ref integer;
+begin
+  v_ref := public.tenant_de(case NEW.tipo when 'partida' then 'partida'
+    when 'encontro' then 'encontro' else 'evento' end, NEW.id_ref);
+  if v_ref is null then
+    raise exception 'link_referencia_invalida' using errcode = '23514';
+  end if;
+  if NEW.id_time is null then NEW.id_time := v_ref; end if;
+  if NEW.id_time <> v_ref then
+    raise exception 'link_de_outro_time' using errcode = '23514';
+  end if;
+  if NEW.expira_em is null then NEW.expira_em := now() + interval '30 days'; end if;
+  return NEW;
+end $function$;
+create or replace function public.validar_tenant()
+returns trigger language plpgsql security definer set search_path to 'public' as $function$
+declare
+  v_new jsonb := to_jsonb(NEW);
+  v_time integer;
+  v_ref integer;
+  v_fk integer;
+  i integer;
+begin
+  v_time := public.tenant_de(TG_ARGV[0], nullif(v_new ->> TG_ARGV[1], '')::integer);
+  if v_time is null then return NEW; end if;
+  i := 2;
+  while i < array_length(TG_ARGV, 1) loop
+    v_fk := nullif(v_new ->> TG_ARGV[i], '')::integer;
+    if v_fk is not null and v_fk <> 0 then
+      v_ref := public.tenant_de(TG_ARGV[i + 1], v_fk);
+      if v_ref is not null and v_ref <> v_time then
+        raise exception 'registro_de_outro_time' using errcode = '23514';
+      end if;
+    end if;
+    i := i + 2;
+  end loop;
+  return NEW;
+end $function$;
+
+-- ============ B8: importar_* sem sqlerrm cru =====================
+create or replace function public.importar_jogadores(p_id_time integer, p_linhas jsonb)
+returns json language plpgsql security definer set search_path to 'public' as $f$
+declare v_linha jsonb; v_id integer; v_n integer := 0;
+begin
+  perform public.tx_exigir_modulo(p_id_time, 'jogadores');
+  perform public.tx_linhas(p_linhas);
+  for v_linha in select * from jsonb_array_elements(p_linhas) loop
+    begin
+      if nullif(v_linha ->> 'id_jogador','') is not null then
+        update public.jogador set nome = v_linha ->> 'nome',
+          apelido = nullif(v_linha ->> 'apelido',''), camisa = nullif(v_linha ->> 'camisa',''),
+          id_posicao = nullif(v_linha ->> 'id_posicao','')::integer,
+          data_inicio = nullif(v_linha ->> 'data_inicio','')::date,
+          data_fim = nullif(v_linha ->> 'data_fim','')::date
+         where id_jogador = (v_linha ->> 'id_jogador')::integer and id_time = p_id_time
+         returning id_jogador into v_id;
+        if v_id is null then raise exception 'jogador de outro time'; end if;
+      else
+        insert into public.jogador (nome, apelido, camisa, id_posicao, data_inicio, data_fim, id_time)
+        values (v_linha ->> 'nome', nullif(v_linha ->> 'apelido',''), nullif(v_linha ->> 'camisa',''),
+          nullif(v_linha ->> 'id_posicao','')::integer,
+          nullif(v_linha ->> 'data_inicio','')::date, nullif(v_linha ->> 'data_fim','')::date, p_id_time)
+        returning id_jogador into v_id;
+      end if;
+      insert into public.jogador_contato (id_jogador, id_time, telefone, email, atualizado_em)
+      values (v_id, p_id_time, nullif(v_linha ->> 'telefone',''), nullif(v_linha ->> 'email',''), now())
+      on conflict (id_jogador) do update set telefone = excluded.telefone,
+        email = excluded.email, id_time = excluded.id_time, atualizado_em = now();
+      insert into public.jogador_dados_privados (id_jogador, id_time, data_nascimento, observacoes, atualizado_em)
+      values (v_id, p_id_time, nullif(v_linha ->> 'data_nascimento','')::date,
+        nullif(v_linha ->> 'observacoes',''), now())
+      on conflict (id_jogador) do update set data_nascimento = excluded.data_nascimento,
+        observacoes = excluded.observacoes, id_time = excluded.id_time, atualizado_em = now();
+      if (v_linha ->> 'gravar_excecao')::boolean is true then
+        insert into public.jogador_mensalidade_vigencia
+          (id_time, id_jogador, ano_inicio, mes_inicio, valor, origem)
+        values (p_id_time, v_id, (v_linha ->> 'ano_inicio')::integer,
+          (v_linha ->> 'mes_inicio')::integer, (v_linha ->> 'valor_excecao')::numeric, 'cadastro')
+        on conflict (id_jogador, ano_inicio, mes_inicio) do update
+          set valor = excluded.valor, id_time = excluded.id_time, origem = 'cadastro';
+      end if;
+      v_n := v_n + 1;
+    exception when others then
+      -- v1.125 (B8): categoria amigavel, sem sqlerrm cru (estrutura/
+      -- detalhe de outro time nao vaza); a linha continua nomeada.
+      raise exception 'linha %: %', coalesce(v_linha ->> '_linha','?'),
+        case sqlstate
+          when '22P02' then 'valor invalido'
+          when '22007' then 'data invalida'
+          when '22008' then 'data invalida'
+          when '23505' then 'registro duplicado'
+          when '23503' then 'referencia invalida'
+          when '23514' then 'valor nao permitido'
+          when '23502' then 'campo obrigatorio vazio'
+          else 'dados invalidos' end
+        using errcode = sqlstate;
+    end;
+  end loop;
+  return json_build_object('ok', true, 'importados', v_n);
+end $f$;
+
+create or replace function public.importar_adversarios(p_id_time integer, p_linhas jsonb)
+returns json language plpgsql security definer set search_path to 'public' as $f$
+declare v_linha jsonb; v_id integer; v_n integer := 0;
+begin
+  perform public.tx_exigir_modulo(p_id_time, 'adversarios');
+  perform public.tx_linhas(p_linhas);
+  for v_linha in select * from jsonb_array_elements(p_linhas) loop
+    begin
+      if nullif(v_linha ->> 'id_campo','') is not null and not exists (
+        select 1 from public.campo c where c.id_campo = (v_linha ->> 'id_campo')::integer
+          and public.tx_tenant_ok(c.id_time, p_id_time)) then
+        raise exception 'campo de outro time'; end if;
+      if nullif(v_linha ->> 'id_adversario','') is not null then
+        update public.adversario set nome = v_linha ->> 'nome',
+          id_campo = nullif(v_linha ->> 'id_campo','')::integer,
+          contato = nullif(v_linha ->> 'contato',''), observacoes = nullif(v_linha ->> 'observacoes','')
+         where id_adversario = (v_linha ->> 'id_adversario')::integer and id_time = p_id_time
+         returning id_adversario into v_id;
+        if v_id is null then raise exception 'adversario de outro time'; end if;
+      else
+        insert into public.adversario (nome, id_campo, contato, observacoes, id_time)
+        values (v_linha ->> 'nome', nullif(v_linha ->> 'id_campo','')::integer,
+          nullif(v_linha ->> 'contato',''), nullif(v_linha ->> 'observacoes',''), p_id_time)
+        returning id_adversario into v_id;
+      end if;
+      v_n := v_n + 1;
+    exception when others then
+      -- v1.125 (B8): categoria amigavel, sem sqlerrm cru (estrutura/
+      -- detalhe de outro time nao vaza); a linha continua nomeada.
+      raise exception 'linha %: %', coalesce(v_linha ->> '_linha','?'),
+        case sqlstate
+          when '22P02' then 'valor invalido'
+          when '22007' then 'data invalida'
+          when '22008' then 'data invalida'
+          when '23505' then 'registro duplicado'
+          when '23503' then 'referencia invalida'
+          when '23514' then 'valor nao permitido'
+          when '23502' then 'campo obrigatorio vazio'
+          else 'dados invalidos' end
+        using errcode = sqlstate;
+    end;
+  end loop;
+  return json_build_object('ok', true, 'importados', v_n);
+end $f$;
+
+create or replace function public.importar_campos(p_id_time integer, p_linhas jsonb)
+returns json language plpgsql security definer set search_path to 'public' as $f$
+declare v_linha jsonb; v_id integer; v_n integer := 0;
+begin
+  perform public.tx_exigir_modulo(p_id_time, 'campos');
+  perform public.tx_linhas(p_linhas);
+  for v_linha in select * from jsonb_array_elements(p_linhas) loop
+    begin
+      if nullif(v_linha ->> 'id_campo','') is not null then
+        update public.campo set nome = v_linha ->> 'nome',
+          endereco = nullif(v_linha ->> 'endereco',''),
+          id_cidade = nullif(v_linha ->> 'id_cidade','')::integer
+         where id_campo = (v_linha ->> 'id_campo')::integer and id_time = p_id_time
+         returning id_campo into v_id;
+        if v_id is null then raise exception 'campo de outro time'; end if;
+      else
+        insert into public.campo (nome, endereco, id_cidade, id_time)
+        values (v_linha ->> 'nome', nullif(v_linha ->> 'endereco',''),
+          nullif(v_linha ->> 'id_cidade','')::integer, p_id_time)
+        returning id_campo into v_id;
+      end if;
+      v_n := v_n + 1;
+    exception when others then
+      -- v1.125 (B8): categoria amigavel, sem sqlerrm cru (estrutura/
+      -- detalhe de outro time nao vaza); a linha continua nomeada.
+      raise exception 'linha %: %', coalesce(v_linha ->> '_linha','?'),
+        case sqlstate
+          when '22P02' then 'valor invalido'
+          when '22007' then 'data invalida'
+          when '22008' then 'data invalida'
+          when '23505' then 'registro duplicado'
+          when '23503' then 'referencia invalida'
+          when '23514' then 'valor nao permitido'
+          when '23502' then 'campo obrigatorio vazio'
+          else 'dados invalidos' end
+        using errcode = sqlstate;
+    end;
+  end loop;
+  return json_build_object('ok', true, 'importados', v_n);
+end $f$;
+
+create or replace function public.importar_times_internos(p_id_time integer, p_linhas jsonb)
+returns json language plpgsql security definer set search_path to 'public' as $f$
+declare v_linha jsonb; v_id integer; v_n integer := 0;
+begin
+  perform public.tx_exigir_modulo(p_id_time, 'times_internos');
+  perform public.tx_linhas(p_linhas);
+  for v_linha in select * from jsonb_array_elements(p_linhas) loop
+    begin
+      if nullif(v_linha ->> 'id_time_interno','') is not null then
+        update public.time_interno set nome = v_linha ->> 'nome',
+          cor = nullif(v_linha ->> 'cor',''),
+          data_inicio = nullif(v_linha ->> 'data_inicio','')::date,
+          data_fim = nullif(v_linha ->> 'data_fim','')::date,
+          observacao = nullif(v_linha ->> 'observacao','')
+         where id_time_interno = (v_linha ->> 'id_time_interno')::integer and id_time = p_id_time
+         returning id_time_interno into v_id;
+        if v_id is null then raise exception 'time interno de outro time'; end if;
+      else
+        insert into public.time_interno (nome, cor, data_inicio, data_fim, observacao, id_time)
+        values (v_linha ->> 'nome', nullif(v_linha ->> 'cor',''),
+          nullif(v_linha ->> 'data_inicio','')::date, nullif(v_linha ->> 'data_fim','')::date,
+          nullif(v_linha ->> 'observacao',''), p_id_time)
+        returning id_time_interno into v_id;
+      end if;
+      v_n := v_n + 1;
+    exception when others then
+      -- v1.125 (B8): categoria amigavel, sem sqlerrm cru (estrutura/
+      -- detalhe de outro time nao vaza); a linha continua nomeada.
+      raise exception 'linha %: %', coalesce(v_linha ->> '_linha','?'),
+        case sqlstate
+          when '22P02' then 'valor invalido'
+          when '22007' then 'data invalida'
+          when '22008' then 'data invalida'
+          when '23505' then 'registro duplicado'
+          when '23503' then 'referencia invalida'
+          when '23514' then 'valor nao permitido'
+          when '23502' then 'campo obrigatorio vazio'
+          else 'dados invalidos' end
+        using errcode = sqlstate;
+    end;
+  end loop;
+  return json_build_object('ok', true, 'importados', v_n);
+end $f$;
+
+create or replace function public.importar_temporadas(p_id_time integer, p_linhas jsonb)
+returns json language plpgsql security definer set search_path to 'public' as $f$
+declare v_linha jsonb; v_id integer; v_n integer := 0;
+begin
+  perform public.tx_exigir_modulo(p_id_time, 'temporadas');
+  perform public.tx_linhas(p_linhas);
+  for v_linha in select * from jsonb_array_elements(p_linhas) loop
+    begin
+      if nullif(v_linha ->> 'id_temporada','') is not null then
+        update public.temporada set nome = v_linha ->> 'nome',
+          data_inicio = nullif(v_linha ->> 'data_inicio','')::date,
+          data_fim = nullif(v_linha ->> 'data_fim','')::date,
+          publico = coalesce((v_linha ->> 'publico')::boolean,false),
+          tecnico = nullif(v_linha ->> 'tecnico',''), presidente = nullif(v_linha ->> 'presidente',''),
+          vice_presidente = nullif(v_linha ->> 'vice_presidente',''),
+          financeiro = nullif(v_linha ->> 'financeiro',''),
+          vice_financeiro = nullif(v_linha ->> 'vice_financeiro',''),
+          marca_jogos = nullif(v_linha ->> 'marca_jogos',''),
+          resp_redes_sociais = nullif(v_linha ->> 'resp_redes_sociais',''),
+          resp_eventos = nullif(v_linha ->> 'resp_eventos','')
+         where id_temporada = (v_linha ->> 'id_temporada')::integer and id_time = p_id_time
+         returning id_temporada into v_id;
+        if v_id is null then raise exception 'temporada de outro time'; end if;
+      else
+        insert into public.temporada (nome, data_inicio, data_fim, publico, tecnico, presidente,
+          vice_presidente, financeiro, vice_financeiro, marca_jogos, resp_redes_sociais,
+          resp_eventos, escudo_url, id_time)
+        values (v_linha ->> 'nome', nullif(v_linha ->> 'data_inicio','')::date,
+          nullif(v_linha ->> 'data_fim','')::date, coalesce((v_linha ->> 'publico')::boolean,false),
+          nullif(v_linha ->> 'tecnico',''), nullif(v_linha ->> 'presidente',''),
+          nullif(v_linha ->> 'vice_presidente',''), nullif(v_linha ->> 'financeiro',''),
+          nullif(v_linha ->> 'vice_financeiro',''), nullif(v_linha ->> 'marca_jogos',''),
+          nullif(v_linha ->> 'resp_redes_sociais',''), nullif(v_linha ->> 'resp_eventos',''),
+          nullif(v_linha ->> 'escudo_url',''), p_id_time)
+        returning id_temporada into v_id;
+      end if;
+      v_n := v_n + 1;
+    exception when others then
+      -- v1.125 (B8): categoria amigavel, sem sqlerrm cru (estrutura/
+      -- detalhe de outro time nao vaza); a linha continua nomeada.
+      raise exception 'linha %: %', coalesce(v_linha ->> '_linha','?'),
+        case sqlstate
+          when '22P02' then 'valor invalido'
+          when '22007' then 'data invalida'
+          when '22008' then 'data invalida'
+          when '23505' then 'registro duplicado'
+          when '23503' then 'referencia invalida'
+          when '23514' then 'valor nao permitido'
+          when '23502' then 'campo obrigatorio vazio'
+          else 'dados invalidos' end
+        using errcode = sqlstate;
+    end;
+  end loop;
+  return json_build_object('ok', true, 'importados', v_n);
+end $f$;
+
+create or replace function public.importar_partidas(p_id_temporada integer, p_linhas jsonb)
+returns json language plpgsql security definer set search_path to 'public' as $f$
+declare v_linha jsonb; v_id integer; v_n integer := 0; v_id_time integer;
+begin
+  select id_time into v_id_time from public.temporada where id_temporada = p_id_temporada;
+  if v_id_time is null then raise exception 'dados_invalidos' using errcode='22023'; end if;
+  perform public.tx_exigir_modulo(v_id_time, 'partidas');
+  perform public.tx_linhas(p_linhas);
+  for v_linha in select * from jsonb_array_elements(p_linhas) loop
+    begin
+      if nullif(v_linha ->> 'id_adversario','') is not null and not exists (
+        select 1 from public.adversario a where a.id_adversario = (v_linha ->> 'id_adversario')::integer
+          and public.tx_tenant_ok(a.id_time, v_id_time)) then
+        raise exception 'adversario de outro time'; end if;
+      if nullif(v_linha ->> 'id_campo','') is not null and not exists (
+        select 1 from public.campo c where c.id_campo = (v_linha ->> 'id_campo')::integer
+          and public.tx_tenant_ok(c.id_time, v_id_time)) then
+        raise exception 'campo de outro time'; end if;
+      if nullif(v_linha ->> 'id_partida','') is not null then
+        -- update so na temporada aberta: nao move partida de outra temporada
+        update public.partida set
+          id_adversario = nullif(v_linha ->> 'id_adversario','')::integer,
+          data = replace(v_linha ->> 'data','Z','')::timestamp,
+          em_casa = coalesce(nullif(v_linha ->> 'em_casa',''),'N'),
+          cancelada = coalesce(nullif(v_linha ->> 'cancelada',''),'N'),
+          id_campo = nullif(v_linha ->> 'id_campo','')::integer,
+          gols_marcados = nullif(v_linha ->> 'gols_marcados','')::integer,
+          gols_sofridos = nullif(v_linha ->> 'gols_sofridos','')::integer,
+          observacoes = nullif(v_linha ->> 'observacoes','')
+         where id_partida = (v_linha ->> 'id_partida')::integer and id_temporada = p_id_temporada
+         returning id_partida into v_id;
+        if v_id is null then raise exception 'partida de outra temporada'; end if;
+      else
+        insert into public.partida (id_temporada, id_adversario, data, em_casa, cancelada,
+          id_campo, gols_marcados, gols_sofridos, observacoes)
+        values (p_id_temporada, nullif(v_linha ->> 'id_adversario','')::integer,
+          replace(v_linha ->> 'data','Z','')::timestamp,
+          coalesce(nullif(v_linha ->> 'em_casa',''),'N'),
+          coalesce(nullif(v_linha ->> 'cancelada',''),'N'),
+          nullif(v_linha ->> 'id_campo','')::integer,
+          nullif(v_linha ->> 'gols_marcados','')::integer,
+          nullif(v_linha ->> 'gols_sofridos','')::integer,
+          nullif(v_linha ->> 'observacoes',''))
+        returning id_partida into v_id;
+      end if;
+      insert into public.participacao (id_partida, id_jogador, titular)
+      values (v_id, 0, 'N')
+      on conflict (id_partida, id_jogador) where id_jogador is not null do nothing;
+      v_n := v_n + 1;
+    exception when others then
+      -- v1.125 (B8): categoria amigavel, sem sqlerrm cru (estrutura/
+      -- detalhe de outro time nao vaza); a linha continua nomeada.
+      raise exception 'linha %: %', coalesce(v_linha ->> '_linha','?'),
+        case sqlstate
+          when '22P02' then 'valor invalido'
+          when '22007' then 'data invalida'
+          when '22008' then 'data invalida'
+          when '23505' then 'registro duplicado'
+          when '23503' then 'referencia invalida'
+          when '23514' then 'valor nao permitido'
+          when '23502' then 'campo obrigatorio vazio'
+          else 'dados invalidos' end
+        using errcode = sqlstate;
+    end;
+  end loop;
+  return json_build_object('ok', true, 'importados', v_n);
+end $f$;
+
+create or replace function public.importar_encontro_jogos(p_id_encontro integer, p_linhas jsonb)
+returns json language plpgsql security definer set search_path to 'public' as $f$
+declare v_linha jsonb; v_id integer; v_n integer := 0; v_id_time integer;
+begin
+  select te.id_time into v_id_time from public.encontro e
+    join public.temporada te on te.id_temporada = e.id_temporada
+   where e.id_encontro = p_id_encontro;
+  if v_id_time is null then raise exception 'dados_invalidos' using errcode='22023'; end if;
+  perform public.tx_exigir_modulo(v_id_time, 'partidas');
+  perform public.tx_linhas(p_linhas);
+  for v_linha in select * from jsonb_array_elements(p_linhas) loop
+    begin
+      if (v_linha ->> 'id_time_interno_a')::integer = (v_linha ->> 'id_time_interno_b')::integer
+         or (select count(*) from public.time_interno ti where ti.id_time = v_id_time
+              and ti.id_time_interno in ((v_linha ->> 'id_time_interno_a')::integer,
+                (v_linha ->> 'id_time_interno_b')::integer)) <> 2 then
+        raise exception 'times internos invalidos'; end if;
+      if nullif(v_linha ->> 'id_encontro_jogo','') is not null then
+        update public.encontro_jogo set
+          id_time_interno_a = (v_linha ->> 'id_time_interno_a')::integer,
+          id_time_interno_b = (v_linha ->> 'id_time_interno_b')::integer,
+          placar_a = coalesce((v_linha ->> 'placar_a')::integer,0),
+          placar_b = coalesce((v_linha ->> 'placar_b')::integer,0),
+          ordem = nullif(v_linha ->> 'ordem','')::integer,
+          observacao = nullif(v_linha ->> 'observacao','')
+         where id_encontro_jogo = (v_linha ->> 'id_encontro_jogo')::integer
+           and id_encontro = p_id_encontro
+         returning id_encontro_jogo into v_id;
+        if v_id is null then raise exception 'jogo de outro encontro'; end if;
+      else
+        insert into public.encontro_jogo (id_encontro, id_time_interno_a, id_time_interno_b,
+          placar_a, placar_b, ordem, observacao)
+        values (p_id_encontro, (v_linha ->> 'id_time_interno_a')::integer,
+          (v_linha ->> 'id_time_interno_b')::integer,
+          coalesce((v_linha ->> 'placar_a')::integer,0),
+          coalesce((v_linha ->> 'placar_b')::integer,0),
+          nullif(v_linha ->> 'ordem','')::integer, nullif(v_linha ->> 'observacao',''))
+        returning id_encontro_jogo into v_id;
+      end if;
+      v_n := v_n + 1;
+    exception when others then
+      -- v1.125 (B8): categoria amigavel, sem sqlerrm cru (estrutura/
+      -- detalhe de outro time nao vaza); a linha continua nomeada.
+      raise exception 'linha %: %', coalesce(v_linha ->> '_linha','?'),
+        case sqlstate
+          when '22P02' then 'valor invalido'
+          when '22007' then 'data invalida'
+          when '22008' then 'data invalida'
+          when '23505' then 'registro duplicado'
+          when '23503' then 'referencia invalida'
+          when '23514' then 'valor nao permitido'
+          when '23502' then 'campo obrigatorio vazio'
+          else 'dados invalidos' end
+        using errcode = sqlstate;
+    end;
+  end loop;
+  return json_build_object('ok', true, 'importados', v_n);
+end $f$;
+
+create or replace function public.importar_encontro_stats(p_id_encontro integer, p_linhas jsonb)
+returns json language plpgsql security definer set search_path to 'public' as $f$
+declare v_linha jsonb; v_n integer := 0; v_id_time integer;
+begin
+  select te.id_time into v_id_time from public.encontro e
+    join public.temporada te on te.id_temporada = e.id_temporada
+   where e.id_encontro = p_id_encontro;
+  if v_id_time is null then raise exception 'dados_invalidos' using errcode='22023'; end if;
+  perform public.tx_exigir_modulo(v_id_time, 'partidas');
+  perform public.tx_linhas(p_linhas);
+  for v_linha in select * from jsonb_array_elements(p_linhas) loop
+    begin
+      if not exists (select 1 from public.jogador j
+          where j.id_jogador = (v_linha ->> 'id_jogador')::integer and j.id_time = v_id_time) then
+        raise exception 'jogador de outro time'; end if;
+      if nullif(v_linha ->> 'id_time_interno','') is not null and not exists (
+        select 1 from public.time_interno ti
+         where ti.id_time_interno = (v_linha ->> 'id_time_interno')::integer and ti.id_time = v_id_time) then
+        raise exception 'time interno de outro time'; end if;
+      insert into public.encontro_participacao (id_encontro, id_jogador, id_time_interno,
+        gols, assistencias, gols_contra, cartao_amarelo, cartao_vermelho, observacao)
+      values (p_id_encontro, (v_linha ->> 'id_jogador')::integer,
+        nullif(v_linha ->> 'id_time_interno','')::integer,
+        coalesce((v_linha ->> 'gols')::integer,0),
+        coalesce((v_linha ->> 'assistencias')::integer,0),
+        coalesce((v_linha ->> 'gols_contra')::integer,0),
+        coalesce((v_linha ->> 'cartao_amarelo')::integer,0),
+        coalesce((v_linha ->> 'cartao_vermelho')::integer,0),
+        nullif(v_linha ->> 'observacao',''))
+      on conflict (id_encontro, id_jogador) do update set
+        id_time_interno = coalesce(excluded.id_time_interno, encontro_participacao.id_time_interno),
+        gols = excluded.gols, assistencias = excluded.assistencias,
+        gols_contra = excluded.gols_contra, cartao_amarelo = excluded.cartao_amarelo,
+        cartao_vermelho = excluded.cartao_vermelho, observacao = excluded.observacao;
+      v_n := v_n + 1;
+    exception when others then
+      -- v1.125 (B8): categoria amigavel, sem sqlerrm cru (estrutura/
+      -- detalhe de outro time nao vaza); a linha continua nomeada.
+      raise exception 'linha %: %', coalesce(v_linha ->> '_linha','?'),
+        case sqlstate
+          when '22P02' then 'valor invalido'
+          when '22007' then 'data invalida'
+          when '22008' then 'data invalida'
+          when '23505' then 'registro duplicado'
+          when '23503' then 'referencia invalida'
+          when '23514' then 'valor nao permitido'
+          when '23502' then 'campo obrigatorio vazio'
+          else 'dados invalidos' end
+        using errcode = sqlstate;
+    end;
+  end loop;
+  return json_build_object('ok', true, 'importados', v_n);
+end $f$;
+
+-- ============ B8: cast invalido amigavel nas transacionais ======
+create or replace function public.salvar_partida_gols(p_acao text, p_dados jsonb)
+returns json language plpgsql security definer set search_path to 'public' as $f$
+declare
+  v_partida public.partida; v_id_time integer; v_id_partida integer;
+  v_data timestamp; v_id integer; v_qtd integer; v_part public.participacao;
+  v_time_cfg public.time; v_linha jsonb; v_add integer := 0;
+begin
+  begin -- v1.125 (B8): cast invalido vira erro amigavel
+  if p_acao = 'criar_partida' then
+    select id_time into v_id_time from public.temporada
+     where id_temporada = (p_dados ->> 'id_temporada')::integer;
+    if v_id_time is null then raise exception 'dados_invalidos' using errcode='22023'; end if;
+    perform public.tx_exigir_modulo(v_id_time, 'partidas');
+    v_data := replace(p_dados ->> 'data', 'Z', '')::timestamp;
+    perform pg_advisory_xact_lock(hashtext('partida:' || v_id_time || ':' || v_data::date));
+    if (p_dados ->> 'id_adversario') is not null and not exists (
+      select 1 from public.adversario a where a.id_adversario = (p_dados ->> 'id_adversario')::integer
+        and public.tx_tenant_ok(a.id_time, v_id_time)) then
+      raise exception 'adversario_de_outro_time' using errcode='42501'; end if;
+    if (p_dados ->> 'id_campo') is not null and not exists (
+      select 1 from public.campo c where c.id_campo = (p_dados ->> 'id_campo')::integer
+        and public.tx_tenant_ok(c.id_time, v_id_time)) then
+      raise exception 'campo_de_outro_time' using errcode='42501'; end if;
+    insert into public.partida (id_temporada, id_adversario, data, em_casa, id_campo, observacoes, link_local, cancelada)
+    values ((p_dados ->> 'id_temporada')::integer,
+      nullif(p_dados ->> 'id_adversario','')::integer, v_data,
+      coalesce(nullif(p_dados ->> 'em_casa',''), 'S'),
+      nullif(p_dados ->> 'id_campo','')::integer,
+      nullif(p_dados ->> 'observacoes',''), nullif(p_dados ->> 'link_local',''), 'N')
+    returning id_partida into v_id_partida;
+    insert into public.participacao (id_partida, id_jogador, titular)
+    values (v_id_partida, 0, 'N')
+    on conflict (id_partida, id_jogador) where id_jogador is not null do nothing;
+    return json_build_object('ok', true, 'id_partida', v_id_partida);
+  end if;
+
+  v_id_partida := (p_dados ->> 'id_partida')::integer;
+  select p.* into v_partida from public.partida p where p.id_partida = v_id_partida for update;
+  if not found then raise exception 'dados_invalidos' using errcode='22023'; end if;
+  select id_time into v_id_time from public.temporada where id_temporada = v_partida.id_temporada;
+  perform public.tx_exigir_modulo(v_id_time, 'partidas');
+
+  if p_acao = 'editar_dados' then
+    v_data := replace(p_dados ->> 'data', 'Z', '')::timestamp;
+    perform pg_advisory_xact_lock(hashtext('partida:' || v_id_time || ':' || v_data::date));
+    if (p_dados ->> 'id_campo') is not null and not exists (
+      select 1 from public.campo c where c.id_campo = (p_dados ->> 'id_campo')::integer
+        and public.tx_tenant_ok(c.id_time, v_id_time)) then
+      raise exception 'campo_de_outro_time' using errcode='42501'; end if;
+    update public.partida set data = v_data,
+      id_campo = nullif(p_dados ->> 'id_campo','')::integer,
+      link_local = nullif(p_dados ->> 'link_local','')
+     where id_partida = v_id_partida;
+  elsif p_acao = 'salvar_placar' then
+    if coalesce((p_dados ->> 'gols_marcados')::integer, -1) < 0
+       or coalesce((p_dados ->> 'gols_sofridos')::integer, -1) < 0 then
+      raise exception 'dados_invalidos' using errcode='22023'; end if;
+    update public.partida set gols_marcados = (p_dados ->> 'gols_marcados')::integer,
+      gols_sofridos = (p_dados ->> 'gols_sofridos')::integer where id_partida = v_id_partida;
+  elsif p_acao = 'definir_adversario' then
+    if not exists (select 1 from public.adversario a
+      where a.id_adversario = (p_dados ->> 'id_adversario')::integer
+        and public.tx_tenant_ok(a.id_time, v_id_time)) then
+      raise exception 'adversario_de_outro_time' using errcode='42501'; end if;
+    update public.partida set id_adversario = (p_dados ->> 'id_adversario')::integer
+     where id_partida = v_id_partida;
+  elsif p_acao = 'remover_adversario' then
+    delete from public.gol where id_participacao in
+      (select id_participacao from public.participacao where id_partida = v_id_partida);
+    delete from public.participacao where id_partida = v_id_partida;
+    update public.partida set id_adversario = null, id_campo = null,
+      gols_marcados = null, gols_sofridos = null, link_local = null
+     where id_partida = v_id_partida;
+  elsif p_acao = 'cancelar_partida' then
+    if coalesce(p_dados ->> 'cancelada','') not in ('S','N') then
+      raise exception 'dados_invalidos' using errcode='22023'; end if;
+    update public.partida set cancelada = p_dados ->> 'cancelada' where id_partida = v_id_partida;
+  elsif p_acao = 'registrar_status' then
+    if length(coalesce(p_dados ->> 'observacoes','')) > 500 then
+      raise exception 'dados_invalidos: observacoes acima de 500' using errcode='22023'; end if;
+    update public.partida set observacoes = nullif(p_dados ->> 'observacoes',''),
+      gols_marcados = case when p_dados ? 'gols_marcados'
+        then (p_dados ->> 'gols_marcados')::integer else gols_marcados end,
+      gols_sofridos = case when p_dados ? 'gols_sofridos'
+        then (p_dados ->> 'gols_sofridos')::integer else gols_sofridos end
+     where id_partida = v_id_partida;
+  elsif p_acao = 'garantir_zero' then
+    insert into public.participacao (id_partida, id_jogador, titular)
+    values (v_id_partida, 0, 'N')
+    on conflict (id_partida, id_jogador) where id_jogador is not null do nothing
+    returning id_participacao into v_id;
+    if v_id is null then
+      select id_participacao into v_id from public.participacao
+       where id_partida = v_id_partida and id_jogador = 0 limit 1;
+    end if;
+    return json_build_object('ok', true, 'id_partida', v_id_partida, 'id_participacao_zero', v_id);
+  elsif p_acao = 'registrar_gol' then
+    if v_partida.cancelada = 'S' then raise exception 'partida_cancelada' using errcode='22023'; end if;
+    select * into v_time_cfg from public.time where id_time = v_id_time;
+    if coalesce((p_dados ->> 'periodo')::integer,0) < 1
+       or (p_dados ->> 'periodo')::integer > coalesce(v_time_cfg.quantidade_periodos, 2)
+       or coalesce((p_dados ->> 'minuto')::integer,0) < 1
+       or ((p_dados ->> 'minuto')::integer > coalesce(v_time_cfg.minutos_padrao_periodo,45)
+           and coalesce(v_time_cfg.permite_acrescimos,'N') <> 'S') then
+      raise exception 'dados_invalidos' using errcode='22023'; end if;
+    if coalesce((p_dados ->> 'adversario')::boolean, false) then
+      insert into public.participacao (id_partida, id_jogador, titular)
+      values (v_id_partida, 0, 'N')
+      on conflict (id_partida, id_jogador) where id_jogador is not null do nothing
+      returning id_participacao into v_id;
+      if v_id is null then
+        select id_participacao into v_id from public.participacao
+         where id_partida = v_id_partida and id_jogador = 0 limit 1;
+      end if;
+      insert into public.gol (id_participacao, periodo, minuto, penalti, gol_contra, id_assistente)
+      values (v_id, (p_dados ->> 'periodo')::integer, (p_dados ->> 'minuto')::integer, 'N', 'S', null)
+      returning id_gol into v_id;
+    else
+      select * into v_part from public.participacao
+       where id_participacao = (p_dados ->> 'id_participacao')::integer
+         and id_partida = v_id_partida;
+      if not found then raise exception 'participacao_fora_da_partida' using errcode='42501'; end if;
+      if nullif(p_dados ->> 'id_assistente','') is not null and not exists (
+        select 1 from public.participacao pa where pa.id_partida = v_id_partida
+          and pa.id_jogador = (p_dados ->> 'id_assistente')::integer
+          and pa.id_jogador <> v_part.id_jogador) then
+        raise exception 'assistente_fora_da_partida' using errcode='42501'; end if;
+      insert into public.gol (id_participacao, periodo, minuto, penalti, gol_contra, id_assistente)
+      values (v_part.id_participacao, (p_dados ->> 'periodo')::integer,
+        (p_dados ->> 'minuto')::integer,
+        case when coalesce(p_dados ->> 'gol_contra','N') = 'S' then 'N'
+             else coalesce(nullif(p_dados ->> 'penalti',''),'N') end,
+        coalesce(nullif(p_dados ->> 'gol_contra',''),'N'),
+        case when coalesce(p_dados ->> 'gol_contra','N') = 'S' then null
+             else nullif(p_dados ->> 'id_assistente','')::integer end)
+      returning id_gol into v_id;
+    end if;
+    return json_build_object('ok', true, 'id_partida', v_id_partida, 'id_gol', v_id);
+  elsif p_acao = 'remover_gol' then
+    delete from public.gol g using public.participacao pa
+     where g.id_gol = (p_dados ->> 'id_gol')::integer
+       and pa.id_participacao = g.id_participacao and pa.id_partida = v_id_partida;
+    get diagnostics v_qtd = row_count;
+    if v_qtd = 0 then raise exception 'dados_invalidos' using errcode='22023'; end if;
+  elsif p_acao = 'salvar_gol_simples' then
+    if coalesce(p_dados ->> 'campo','') not in ('gols','assistencias','gols_contra')
+       or coalesce((p_dados ->> 'valor')::integer,-1) < 0 then
+      raise exception 'dados_invalidos' using errcode='22023'; end if;
+    update public.participacao set
+      gols = case when p_dados ->> 'campo' = 'gols' then (p_dados ->> 'valor')::integer else gols end,
+      assistencias = case when p_dados ->> 'campo' = 'assistencias' then (p_dados ->> 'valor')::integer else assistencias end,
+      gols_contra = case when p_dados ->> 'campo' = 'gols_contra' then (p_dados ->> 'valor')::integer else gols_contra end
+     where id_participacao = (p_dados ->> 'id_participacao')::integer and id_partida = v_id_partida;
+    get diagnostics v_qtd = row_count;
+    if v_qtd = 0 then raise exception 'participacao_fora_da_partida' using errcode='42501'; end if;
+  elsif p_acao = 'capitao_exclusivo' then
+    if coalesce(p_dados ->> 'novo','') not in ('S','N') then
+      raise exception 'dados_invalidos' using errcode='22023'; end if;
+    if p_dados ->> 'novo' = 'S' then
+      update public.participacao set capitao = 'N'
+       where id_partida = v_id_partida
+         and id_participacao <> (p_dados ->> 'id_participacao')::integer;
+    end if;
+    update public.participacao set capitao = p_dados ->> 'novo'
+     where id_participacao = (p_dados ->> 'id_participacao')::integer and id_partida = v_id_partida;
+    get diagnostics v_qtd = row_count;
+    if v_qtd = 0 then raise exception 'participacao_fora_da_partida' using errcode='42501'; end if;
+  elsif p_acao = 'remover_participacao' then
+    delete from public.gol where id_participacao = (p_dados ->> 'id_participacao')::integer
+      and exists (select 1 from public.participacao pa
+        where pa.id_participacao = gol.id_participacao and pa.id_partida = v_id_partida);
+    delete from public.participacao
+     where id_participacao = (p_dados ->> 'id_participacao')::integer and id_partida = v_id_partida;
+    get diagnostics v_qtd = row_count;
+    if v_qtd = 0 then raise exception 'participacao_fora_da_partida' using errcode='42501'; end if;
+  elsif p_acao = 'trazer_confirmados' then
+    perform public.tx_linhas(p_dados -> 'atribuicoes');
+    for v_linha in select * from jsonb_array_elements(p_dados -> 'atribuicoes') loop
+      if not exists (select 1 from public.jogador j
+        where j.id_jogador = (v_linha ->> 'id_jogador')::integer and j.id_time = v_id_time) then
+        raise exception 'jogador_de_outro_time' using errcode='42501'; end if;
+      insert into public.participacao
+        (id_partida, id_jogador, camisa, id_posicao, titular, capitao, cartao_amarelo, cartao_vermelho, gols_contra)
+      values (v_id_partida, (v_linha ->> 'id_jogador')::integer,
+        nullif(v_linha ->> 'camisa',''), nullif(v_linha ->> 'id_posicao','')::integer,
+        'N', 'N', 0, 0, 0)
+      on conflict (id_partida, id_jogador) where id_jogador is not null do nothing;
+      get diagnostics v_qtd = row_count; v_add := v_add + v_qtd;
+    end loop;
+    return json_build_object('ok', true, 'id_partida', v_id_partida, 'adicionados', v_add);
+  else
+    raise exception 'dados_invalidos: acao desconhecida' using errcode='22023';
+  end if;
+  return json_build_object('ok', true, 'id_partida', v_id_partida);
+  exception
+    when invalid_text_representation or datetime_field_overflow
+         or numeric_value_out_of_range then
+      raise exception 'dados_invalidos' using errcode = '22023';
+  end;
+end $f$;
+
+create or replace function public.salvar_encontro_transacional(p_acao text, p_dados jsonb)
+returns json language plpgsql security definer set search_path to 'public' as $f$
+declare
+  v_enc public.encontro; v_id_time integer; v_id_encontro integer; v_id integer;
+  v_linha jsonb; v_qtd integer; v_add integer := 0; v_criadas integer := 0; v_atualizadas integer := 0;
+  v_placares integer; v_gols integer; v_assist integer; v_gc integer; v_status text;
+  v_tipo public.tipo_movimento; v_convidados integer := 0;
+begin
+  begin -- v1.125 (B8): cast invalido vira erro amigavel
+  if p_acao = 'cabecalho' and nullif(p_dados ->> 'id_encontro','') is null then
+    select id_time into v_id_time from public.temporada
+     where id_temporada = (p_dados ->> 'id_temporada')::integer;
+    if v_id_time is null then raise exception 'dados_invalidos' using errcode='22023'; end if;
+    perform public.tx_exigir_modulo(v_id_time, 'partidas');
+    insert into public.encontro (id_temporada, data, id_campo, observacao, id_responsavel_lavagem, link_local)
+    values ((p_dados ->> 'id_temporada')::integer,
+      replace(p_dados ->> 'data','Z','')::timestamptz,
+      nullif(p_dados ->> 'id_campo','')::integer, nullif(p_dados ->> 'observacao',''),
+      nullif(p_dados ->> 'id_responsavel_lavagem','')::integer, nullif(p_dados ->> 'link_local',''))
+    returning id_encontro into v_id_encontro;
+    return json_build_object('ok', true, 'id_encontro', v_id_encontro);
+  end if;
+
+  v_id_encontro := (p_dados ->> 'id_encontro')::integer;
+  select e.* into v_enc from public.encontro e where e.id_encontro = v_id_encontro for update;
+  if not found then raise exception 'dados_invalidos' using errcode='22023'; end if;
+  select id_time into v_id_time from public.temporada where id_temporada = v_enc.id_temporada;
+
+  if p_acao = 'movimento_lancar' then
+    if not (public.pode_modulo(v_id_time,'caixa','editar')
+            or public.pode_modulo(v_id_time,'partidas','editar')) then
+      raise exception 'sem_permissao' using errcode='42501'; end if;
+    select * into v_tipo from public.tipo_movimento
+     where id_tipo_movimento = (p_dados ->> 'id_tipo_movimento')::integer
+       and id_time = v_id_time and status = 'Ativo';
+    if not found or coalesce((p_dados ->> 'valor')::numeric,0) <= 0 then
+      raise exception 'dados_invalidos' using errcode='22023'; end if;
+    insert into public.movimento_caixa
+      (id_time, id_tipo_movimento, natureza, valor, data_movimento, observacao, origem, id_encontro, registrado_por)
+    values (v_id_time, v_tipo.id_tipo_movimento, v_tipo.natureza,
+      (p_dados ->> 'valor')::numeric, (p_dados ->> 'data_movimento')::date,
+      nullif(p_dados ->> 'observacao',''), 'encontro', v_id_encontro,
+      coalesce(auth.jwt() ->> 'email','sistema'))
+    returning id_movimento into v_id;
+    return json_build_object('ok', true, 'id_encontro', v_id_encontro, 'id_movimento', v_id);
+  end if;
+
+  perform public.tx_exigir_modulo(v_id_time, 'partidas');
+
+  if p_acao = 'cabecalho' then
+    if (p_dados ->> 'id_campo') is not null and not exists (
+      select 1 from public.campo c where c.id_campo = (p_dados ->> 'id_campo')::integer
+        and public.tx_tenant_ok(c.id_time, v_id_time)) then
+      raise exception 'campo_de_outro_time' using errcode='42501'; end if;
+    if (p_dados ->> 'id_responsavel_lavagem') is not null and not exists (
+      select 1 from public.jogador j where j.id_jogador = (p_dados ->> 'id_responsavel_lavagem')::integer
+        and j.id_time = v_id_time) then
+      raise exception 'jogador_de_outro_time' using errcode='42501'; end if;
+    -- id_temporada nao muda no update (nao move o encontro de temporada)
+    update public.encontro set data = replace(p_dados ->> 'data','Z','')::timestamptz,
+      id_campo = nullif(p_dados ->> 'id_campo','')::integer,
+      observacao = nullif(p_dados ->> 'observacao',''),
+      id_responsavel_lavagem = nullif(p_dados ->> 'id_responsavel_lavagem','')::integer,
+      link_local = nullif(p_dados ->> 'link_local','')
+     where id_encontro = v_id_encontro;
+  elsif p_acao = 'sorteio' then
+    perform public.tx_linhas(p_dados -> 'atribuicoes');
+    if (select count(distinct (x ->> 'id_time_interno')) from jsonb_array_elements(p_dados -> 'atribuicoes') x) < 2
+       or (select count(*) from jsonb_array_elements(p_dados -> 'atribuicoes') x)
+          <> (select count(distinct (x ->> 'id_jogador')) from jsonb_array_elements(p_dados -> 'atribuicoes') x) then
+      raise exception 'dados_invalidos' using errcode='22023'; end if;
+    for v_linha in select * from jsonb_array_elements(p_dados -> 'atribuicoes') loop
+      if not exists (select 1 from public.jogador j
+          where j.id_jogador = (v_linha ->> 'id_jogador')::integer and j.id_time = v_id_time)
+         or not exists (select 1 from public.time_interno ti
+          where ti.id_time_interno = (v_linha ->> 'id_time_interno')::integer and ti.id_time = v_id_time) then
+        raise exception 'registro_de_outro_time' using errcode='42501'; end if;
+      insert into public.encontro_participacao
+        (id_encontro, id_jogador, id_time_interno, gols, assistencias, gols_contra,
+         cartao_amarelo, cartao_vermelho, forca_dia, id_posicao_dia)
+      values (v_id_encontro, (v_linha ->> 'id_jogador')::integer,
+        (v_linha ->> 'id_time_interno')::integer, 0,0,0,0,0,
+        nullif(v_linha ->> 'forca_dia','')::integer,
+        nullif(v_linha ->> 'id_posicao_dia','')::integer)
+      on conflict (id_encontro, id_jogador) do update
+        set id_time_interno = excluded.id_time_interno,
+            forca_dia = coalesce(excluded.forca_dia, encontro_participacao.forca_dia),
+            id_posicao_dia = coalesce(excluded.id_posicao_dia, encontro_participacao.id_posicao_dia)
+      returning (xmax = 0) into v_status;
+      if v_status = 'true' then v_criadas := v_criadas + 1; else v_atualizadas := v_atualizadas + 1; end if;
+    end loop;
+    -- quem ficou fora do novo sorteio perde o time interno velho
+    update public.encontro_participacao ep set id_time_interno = null
+     where ep.id_encontro = v_id_encontro and ep.id_time_interno is not null
+       and ep.id_jogador not in (select (x ->> 'id_jogador')::integer
+         from jsonb_array_elements(p_dados -> 'atribuicoes') x);
+    update public.encontro set times_ajustados_manual = coalesce((p_dados ->> 'ajustado_manual')::boolean,false)
+     where id_encontro = v_id_encontro;
+    return json_build_object('ok', true, 'id_encontro', v_id_encontro,
+      'criadas', v_criadas, 'atualizadas', v_atualizadas);
+  elsif p_acao = 'trazer_confirmados' then
+    select count(*) into v_convidados from public.confirmacao_presenca cp
+      join public.link_confirmacao lc on lc.id_link = cp.id_link
+     where lc.tipo = 'encontro' and lc.id_ref = v_id_encontro
+       and cp.status = 'vou' and cp.id_jogador is null;
+    insert into public.encontro_participacao
+      (id_encontro, id_jogador, id_time_interno, gols, assistencias, gols_contra, cartao_amarelo, cartao_vermelho)
+    select v_id_encontro, cp.id_jogador, null, 0,0,0,0,0
+      from public.confirmacao_presenca cp
+      join public.link_confirmacao lc on lc.id_link = cp.id_link
+      join public.jogador j on j.id_jogador = cp.id_jogador and j.id_time = v_id_time
+     where lc.tipo = 'encontro' and lc.id_ref = v_id_encontro
+       and cp.status = 'vou' and cp.id_jogador is not null
+    on conflict (id_encontro, id_jogador) do nothing;
+    get diagnostics v_add = row_count;
+    return json_build_object('ok', true, 'id_encontro', v_id_encontro,
+      'adicionados', v_add, 'convidados_ignorados', v_convidados);
+  elsif p_acao = 'jogo_adicionar' then
+    if (p_dados ->> 'id_time_interno_a')::integer = (p_dados ->> 'id_time_interno_b')::integer
+       or coalesce((p_dados ->> 'placar_a')::integer,-1) < 0
+       or coalesce((p_dados ->> 'placar_b')::integer,-1) < 0
+       or (select count(*) from public.time_interno ti
+            where ti.id_time = v_id_time and ti.id_time_interno in
+              ((p_dados ->> 'id_time_interno_a')::integer, (p_dados ->> 'id_time_interno_b')::integer)) <> 2 then
+      raise exception 'dados_invalidos' using errcode='22023'; end if;
+    insert into public.encontro_jogo (id_encontro, id_time_interno_a, id_time_interno_b, placar_a, placar_b, ordem)
+    values (v_id_encontro, (p_dados ->> 'id_time_interno_a')::integer,
+      (p_dados ->> 'id_time_interno_b')::integer,
+      (p_dados ->> 'placar_a')::integer, (p_dados ->> 'placar_b')::integer,
+      (select coalesce(max(ordem),0) + 1 from public.encontro_jogo where id_encontro = v_id_encontro))
+    returning id_encontro_jogo into v_id;
+    return json_build_object('ok', true, 'id_encontro', v_id_encontro, 'id_encontro_jogo', v_id);
+  elsif p_acao = 'conferencia' then
+    select coalesce(sum(placar_a + placar_b),0) into v_placares
+      from public.encontro_jogo where id_encontro = v_id_encontro;
+    select coalesce(sum(gols),0), coalesce(sum(assistencias),0), coalesce(sum(gols_contra),0)
+      into v_gols, v_assist, v_gc
+      from public.encontro_participacao where id_encontro = v_id_encontro;
+    if v_assist > v_gols then
+      raise exception 'assistencias_excedem_gols' using errcode='22023'; end if;
+    v_status := case when v_placares = v_gols + v_gc then 'ok' else 'pendente_conferencia' end;
+    update public.encontro set status = v_status where id_encontro = v_id_encontro;
+    return json_build_object('ok', true, 'id_encontro', v_id_encontro, 'status', v_status,
+      'total_placares', v_placares, 'total_gols', v_gols,
+      'total_assist', v_assist, 'total_gols_contra', v_gc);
+  else
+    raise exception 'dados_invalidos: acao desconhecida' using errcode='22023';
+  end if;
+  return json_build_object('ok', true, 'id_encontro', v_id_encontro);
+  exception
+    when invalid_text_representation or datetime_field_overflow
+         or numeric_value_out_of_range then
+      raise exception 'dados_invalidos' using errcode = '22023';
+  end;
+end $f$;
+
+create or replace function public.salvar_evento(p_id_time integer, p_id_evento integer,
+  p_dados jsonb, p_observacoes jsonb default '{}'::jsonb)
+returns json language plpgsql security definer set search_path to 'public' as $f$
+declare v_ev public.evento; v_id integer; v_vend public.evento_vendedor; v_ressync integer := 0;
+begin
+  begin -- v1.125 (B8): cast invalido vira erro amigavel
+  perform public.tx_exigir_modulo(p_id_time, 'eventos');
+  if nullif(p_dados ->> 'id_temporada','') is not null and not exists (
+    select 1 from public.temporada te where te.id_temporada = (p_dados ->> 'id_temporada')::integer
+      and te.id_time = p_id_time) then
+    raise exception 'temporada_de_outro_time' using errcode='42501'; end if;
+  if p_id_evento is null then
+    insert into public.evento (id_time, id_temporada, nome, data_evento, meta, modo,
+      resultado_direto, observacoes, link_local, eh_financeiro, controla_venda, valor_unitario, meta_padrao)
+    values (p_id_time, nullif(p_dados ->> 'id_temporada','')::integer,
+      p_dados ->> 'nome', nullif(p_dados ->> 'data_evento','')::date,
+      coalesce((p_dados ->> 'meta')::numeric,0), coalesce(nullif(p_dados ->> 'modo',''),'detalhado'),
+      (p_dados ->> 'resultado_direto')::numeric, nullif(p_dados ->> 'observacoes',''),
+      nullif(p_dados ->> 'link_local',''), coalesce((p_dados ->> 'eh_financeiro')::boolean,true),
+      coalesce((p_dados ->> 'controla_venda')::boolean,false),
+      coalesce((p_dados ->> 'valor_unitario')::numeric,0),
+      coalesce((p_dados ->> 'meta_padrao')::integer,0))
+    returning id_evento into v_id;
+    return json_build_object('ok', true, 'id_evento', v_id, 'ressincronizados', 0);
+  end if;
+  select * into v_ev from public.evento where id_evento = p_id_evento and id_time = p_id_time for update;
+  if not found then raise exception 'dados_invalidos' using errcode='22023'; end if;
+  if v_ev.status = 'encerrado' then raise exception 'evento_encerrado' using errcode='22023'; end if;
+  -- desligar a venda com vendedor acertado orfanaria o caixa: barra com erro claro
+  if v_ev.controla_venda and not coalesce((p_dados ->> 'controla_venda')::boolean,false)
+     and exists (select 1 from public.evento_vendedor
+       where id_evento = p_id_evento and status = 'acertado') then
+    raise exception 'venda_com_acertados' using errcode='22023'; end if;
+  update public.evento set nome = p_dados ->> 'nome',
+    data_evento = nullif(p_dados ->> 'data_evento','')::date,
+    meta = coalesce((p_dados ->> 'meta')::numeric,0),
+    modo = coalesce(nullif(p_dados ->> 'modo',''),'detalhado'),
+    resultado_direto = (p_dados ->> 'resultado_direto')::numeric,
+    id_temporada = nullif(p_dados ->> 'id_temporada','')::integer,
+    observacoes = nullif(p_dados ->> 'observacoes',''),
+    link_local = nullif(p_dados ->> 'link_local',''),
+    eh_financeiro = coalesce((p_dados ->> 'eh_financeiro')::boolean,true),
+    controla_venda = coalesce((p_dados ->> 'controla_venda')::boolean,false),
+    valor_unitario = coalesce((p_dados ->> 'valor_unitario')::numeric,0),
+    meta_padrao = coalesce((p_dados ->> 'meta_padrao')::integer,0)
+   where id_evento = p_id_evento;
+  if coalesce((p_dados ->> 'controla_venda')::boolean,false) then
+    for v_vend in select * from public.evento_vendedor
+      where id_evento = p_id_evento and status = 'acertado' order by id_evento_vendedor for update loop
+      perform public.tx_acertar_vendedor(v_vend.id_evento_vendedor,
+        p_observacoes ->> v_vend.id_evento_vendedor::text);
+      v_ressync := v_ressync + 1;
+    end loop;
+  end if;
+  return json_build_object('ok', true, 'id_evento', p_id_evento, 'ressincronizados', v_ressync);
+  exception
+    when invalid_text_representation or datetime_field_overflow
+         or numeric_value_out_of_range then
+      raise exception 'dados_invalidos' using errcode = '22023';
+  end;
+end $f$;
+
+-- grants reafirmados (create or replace preserva, mas explicito)
+revoke execute on function public.salvar_partida_gols(text,jsonb) from public, anon;
+revoke execute on function public.salvar_encontro_transacional(text,jsonb) from public, anon;
+revoke execute on function public.salvar_evento(integer,integer,jsonb,jsonb) from public, anon;
+grant execute on function public.salvar_partida_gols(text,jsonb) to authenticated;
+grant execute on function public.salvar_encontro_transacional(text,jsonb) to authenticated;
+grant execute on function public.salvar_evento(integer,integer,jsonb,jsonb) to authenticated;
+revoke execute on function public.importar_jogadores(integer,jsonb) from public, anon;
+revoke execute on function public.importar_adversarios(integer,jsonb) from public, anon;
+revoke execute on function public.importar_campos(integer,jsonb) from public, anon;
+revoke execute on function public.importar_times_internos(integer,jsonb) from public, anon;
+revoke execute on function public.importar_temporadas(integer,jsonb) from public, anon;
+revoke execute on function public.importar_partidas(integer,jsonb) from public, anon;
+revoke execute on function public.importar_encontro_jogos(integer,jsonb) from public, anon;
+revoke execute on function public.importar_encontro_stats(integer,jsonb) from public, anon;
+grant execute on function public.importar_jogadores(integer,jsonb) to authenticated;
+grant execute on function public.importar_adversarios(integer,jsonb) to authenticated;
+grant execute on function public.importar_campos(integer,jsonb) to authenticated;
+grant execute on function public.importar_times_internos(integer,jsonb) to authenticated;
+grant execute on function public.importar_temporadas(integer,jsonb) to authenticated;
+grant execute on function public.importar_partidas(integer,jsonb) to authenticated;
+grant execute on function public.importar_encontro_jogos(integer,jsonb) to authenticated;
+grant execute on function public.importar_encontro_stats(integer,jsonb) to authenticated;
+
+-- ============ carimbo ============================================
+insert into public.config_sistema (chave, valor, descricao, atualizado_em)
+values ('versao_banco', '1.125.0',
+        'Versao do banco (carimbo do ultimo delta aplicado; vigia de deploy confere)',
+        now())
+on conflict (chave) do update
+  set valor = excluded.valor,
+      descricao = excluded.descricao,
+      atualizado_em = excluded.atualizado_em;
+
+commit;

@@ -34,7 +34,7 @@ function fetchSaudavel(quebrar = {}) {
     if (url.includes("/static/")) return responder(200, "chunk-ok");
     if (url.includes("/rest/v1/config_sistema"))
       return responder(200, '[{"valor":"1.122.0"}]');
-    if (url.includes("/functions/v1/manual-super"))
+    if (url.includes("/functions/v1/"))
       return responder(401, '{"message":"sem token"}');
     if (url.includes("/rest/v1/tipo_time")) {
       // API so responde dado com a anon certa nos dois cabecalhos
@@ -76,7 +76,7 @@ test("anon: extrai JWT e sb_publishable, ausente vira null", () => {
 test("app saudavel passa (chunks + API com anon do bundle)", async () => {
   const r = await conferir(fetchSaudavel());
   assert.equal(r.ok, true, r.motivo);
-  assert.match(r.motivo, /3 chunks \+ API publica \+ Edge manual-super ok/);
+  assert.match(r.motivo, /3 chunks \+ API publica \+ 5 Edges ok/);
 });
 
 test("chunk lazy 404 reprova", async () => {
@@ -154,12 +154,21 @@ test("versao_banco ausente/menor reprova commit v1.122 (delta esquecido)", async
     "/rest/v1/config_sistema": [200, '[{"valor":"1.121.0"}]'],
   }));
   assert.equal(menor.ok, false);
-  assert.match(menor.motivo, /delta SQL nao pousou/);
+  assert.match(menor.motivo, /promocao parcial/);
+  // B2 v1.125: carimbo MAIOR que o front servido tambem e parcial
+  // (SQL pousou, front nao) -- antes o >= deixava passar.
   const maior = await conferir122(fetchSaudavel({
     ...sw122,
     "/rest/v1/config_sistema": [200, '[{"valor":"1.123.0"}]'],
   }));
-  assert.equal(maior.ok, true, maior.motivo);
+  assert.equal(maior.ok, false);
+  assert.match(maior.motivo, /promocao parcial/);
+  // Release seguinte inteira (front+banco na v1.123) = superada, passa.
+  const superada = await conferir122(fetchSaudavel({
+    "/sw.js": [200, "nerd-do-campo-1.123.0"],
+    "/rest/v1/config_sistema": [200, '[{"valor":"1.123.0"}]'],
+  }));
+  assert.equal(superada.ok, true, superada.motivo);
 });
 
 test("Edge manual-super 404/200 sem token reprova, 401/403 passa", async () => {
@@ -176,4 +185,15 @@ test("Edge manual-super 404/200 sem token reprova, 401/403 passa", async () => {
     "/functions/v1/manual-super": [403, "acesso negado"],
   }));
   assert.equal(proibido.ok, true, proibido.motivo);
+});
+
+test("qualquer das 5 Edge ausente reprova (B2 v1.125)", async () => {
+  for (const nome of ["criar-time-self", "criar-usuario-time",
+                      "notificar-solicitacao", "contato-email"]) {
+    const r = await conferir(fetchSaudavel({
+      [`/functions/v1/${nome}`]: [404, "not found"],
+    }));
+    assert.equal(r.ok, false, nome);
+    assert.match(r.motivo, new RegExp(`Edge ${nome} respondeu 404`));
+  }
 });
