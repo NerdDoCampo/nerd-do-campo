@@ -85,7 +85,7 @@ export function VisaoGeral({ temporada }) {
                 {uniformes.map(u => (
                   <div key={u.label} style={{ textAlign:"center" }}>
                     <img loading="lazy" decoding="async" src={u.url} alt={u.label}
-                      style={{ width:72, height:72, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}`, display:"block", marginBottom:4 }}/>
+                      style={{ width:72, height:72, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.borderCampo}`, display:"block", marginBottom:4 }}/>
                     <div style={{ fontSize:12, color:C.dim }}>{u.label}</div>
                   </div>
                 ))}
@@ -408,7 +408,7 @@ export function Elenco({ time, temporada }) {
             {uniformes.map(u => (
               <div key={u.label} style={{ textAlign:"center" }}>
                 <img loading="lazy" decoding="async" src={u.url} alt={u.label}
-                  style={{ width:130, height:130, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.border}`, display:"block", marginBottom:6 }}/>
+                  style={{ width:130, height:130, objectFit:"contain", borderRadius:8, background:C.surf2, border:`1px solid ${C.borderCampo}`, display:"block", marginBottom:6 }}/>
                 <div style={{ fontSize:12, color:C.dim }}>{u.label}</div>
               </div>
             ))}

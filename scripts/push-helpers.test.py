@@ -125,6 +125,16 @@ class PushHelpersTest(unittest.TestCase):
             self.assertLess(fonte.index("arvores_conhecidas"),
                             fonte.index('"/git/blobs"'))
 
+    def test_invariantes_sem_bypass_por_ambiente(self):
+        # v1.130 (cruzamento M6): NDC_REPO_ROOT p/ o repo real nao
+        # pula a conferencia; so repo temporario de teste pula.
+        for alvo in ("dev", "main"):
+            fonte = open(os.path.join(HELPERS, f"push_{alvo}.py")).read()
+            self.assertIn("REPO_REAL", fonte)
+            self.assertIn("os.path.realpath(ROOT) == REPO_REAL", fonte)
+            self.assertNotIn('if not os.environ.get("NDC_REPO_ROOT"):', fonte)
+            self.assertIn("TimeoutExpired", fonte)
+
     def test_dry_run_limpo_passa_sem_empurrar(self):
         for alvo in ("dev", "main"):
             repo = repo_de_mentira(branch=alvo)

@@ -822,7 +822,7 @@ export function JogosEncontro({ idEncontro, jogos, timesInternos, mapaTI, reload
       </div>
       <ModalImportacao resultado={resultadoImport} onClose={() => setResultadoImport(null)} onConfirmar={confirmarImport} salvando={saving} readOnly={readOnly}/>
       {jogos.map(j => (
-        <div key={j.id_encontro_jogo} style={{ display:"flex", alignItems:"center", gap:8, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 12px", marginBottom:6 }}>
+        <div key={j.id_encontro_jogo} style={{ display:"flex", alignItems:"center", gap:8, background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:8, padding:"8px 12px", marginBottom:6 }}>
           <span style={{ display:"inline-block", width:12, height:12, borderRadius:"50%", background:mapaTI[j.id_time_interno_a]?.cor||C.dim }} />
           <span style={{ fontSize:13 }}>{mapaTI[j.id_time_interno_a]?.nome || "?"}</span>
           <span style={{ fontWeight:800, color:C.gold, fontSize:15 }}>{j.placar_a}</span>
@@ -997,7 +997,7 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
             <tr key={p.id_encontro_part} style={{ borderBottom:`1px solid ${C.border}` }}>
               <td className="td-titulo" style={{ padding:"6px 8px", fontWeight:700, whiteSpace:"nowrap" }}>{p.jogador?.apelido || p.jogador?.nome || "?"}</td>
               <td data-label={tr("encontro.col_time_interno")} style={{ padding:"6px 8px" }}>
-                <select disabled={readOnly} value={p.id_time_interno||""} aria-label={tr("encontro.time_interno_de_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} onChange={e => { atualizarCampo(p, "id_time_interno", e.target.value).catch(()=>{}); }} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:13 }}>
+                <select disabled={readOnly} value={p.id_time_interno||""} aria-label={tr("encontro.time_interno_de_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} onChange={e => { atualizarCampo(p, "id_time_interno", e.target.value).catch(()=>{}); }} style={{ background:C.surf2, border:`1px solid ${C.borderCampo}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:13 }}>
                   <option value="">—</option>{timesInternos.map(ti => <option key={ti.id_time_interno} value={ti.id_time_interno}>{ti.nome}</option>)}
                 </select>
               </td>

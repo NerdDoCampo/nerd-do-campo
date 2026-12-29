@@ -55,9 +55,15 @@
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body { background: #0B3D2E; margin: 0; overscroll-behavior: none; }
-      ::-webkit-scrollbar { width: 6px; height: 6px; }
+      /* v1.130 (telas B3+B4+M4): foco nao fica sob header sticky
+         (64px) nem barra inferior; controles nativos escuros;
+         placeholder com contraste garantido (dim 6,0:1 no surf2). */
+      html { scroll-padding-top: 76px; scroll-padding-bottom: 96px; color-scheme: dark; }
+      ::placeholder { color: #A8C3B2; opacity: 1; }
+      /* v1.130 (telas B13): scrollbar 10px, thumb visivel (era 6px/1,54:1) */
+      ::-webkit-scrollbar { width: 10px; height: 10px; }
       ::-webkit-scrollbar-track { background: #103D2A; }
-      ::-webkit-scrollbar-thumb { background: #1F5C3E; border-radius: 3px; }
+      ::-webkit-scrollbar-thumb { background: #4A9A6B; border-radius: 5px; }
       ::-webkit-scrollbar-thumb:hover { background: #E8A020; }
       /* iOS safe area */
       #root { padding-top: env(safe-area-inset-top); }

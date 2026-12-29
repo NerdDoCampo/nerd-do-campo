@@ -1,4 +1,8 @@
 name: Conferir deploy
+# v1.130 (cruzamento B2): nome do run diz a branch -- a lista do
+# GitHub rotula workflow_run com a branch padrao e gerou o falso
+# achado "vigia nao disparou pro dev".
+run-name: "Conferir deploy ${{ github.event.workflow_run.head_branch }} ${{ github.event.workflow_run.head_sha }}"
 
 # v1.100: a trava de deploy pode pular um deploy e producao ficar na
 # versao antiga. Este workflow roda DEPOIS do CI verde de main/dev e

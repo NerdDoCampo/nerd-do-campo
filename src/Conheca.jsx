@@ -40,7 +40,7 @@ function BlocoDemo({ titulo, texto, rodape }) {
 
 const C = {
   bg: "#0B3D2E", surface: "#103D2A", surf2: "#14422E",
-  border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0",
+  border: "#1F5C3E", borderCampo: "#4A9A6B", gold: "#E8A020", cream: "#F0E8D0",
   dim: "#A8C3B2", win: "#81C784", loss: "#FF9E94", draw: "#E8A020",
 };
 

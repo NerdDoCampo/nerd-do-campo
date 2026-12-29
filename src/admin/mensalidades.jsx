@@ -496,13 +496,20 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
                 const futuro   = _mesNum(anoSel,m) > _mesNum(hoje.getFullYear(),hoje.getMonth()+1);
                 const pend     = futuro ? null : mens.reduce((s,p)=>s+(p.saldoTotal?.deve||0), 0);
                 const ehAtual  = m===hoje.getMonth()+1 && anoSel===hoje.getFullYear();
+                // v1.130 (telas M2): linha SEM role=button -- o
+                // aria-label apagava os 7 valores p/ o leitor de
+                // tela. Botao real na 1a celula; linha clicavel
+                // so p/ mouse.
                 return (
-                  <tr key={m} tabIndex={0} role="button" aria-label={tr("mensal.abrir_mes", { mes, ano: anoSel })}
-                    onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMesSel(m); setAbaRel("mensal"); } }}
+                  <tr key={m}
                     style={{ background: ehAtual ? C.gold+"11" : idx%2===0?C.surface:C.bg,
                     cursor:"pointer" }} onClick={() => { setMesSel(m); setAbaRel("mensal"); }}>
                     <td className="td-titulo" style={{ padding:"11px 14px", fontWeight: ehAtual ? 800 : 400, color: ehAtual ? C.gold : C.cream }}>
-                      {mes} {ehAtual && tr("mensal.atual")}
+                      <button type="button" aria-label={tr("mensal.abrir_mes", { mes, ano: anoSel })}
+                        onClick={e => { e.stopPropagation(); setMesSel(m); setAbaRel("mensal"); }}
+                        style={{ background:"none", border:"none", padding:0, font:"inherit", fontWeight:"inherit", color:"inherit", cursor:"pointer", textAlign:"left" }}>
+                        {mes} {ehAtual && tr("mensal.atual")}
+                      </button>
                     </td>
                     <td data-label={tr("mensal.pagos")} style={{ padding:"11px 14px", color:C.win, fontWeight:700 }}>{pagos}</td>
                     <td data-label={tr("mensal.parciais")} style={{ padding:"11px 14px", color:C.gold }}>{parciais}</td>
@@ -551,7 +558,7 @@ export function CrudMensalidades({ idTime, show, readOnly }) {
               <div style={{ fontSize:12, color:C.dim, textTransform:"uppercase", marginBottom:8 }}>{tr("comum.status")}</div>
               <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
                 {Object.entries(STATUS_CFG).map(([k,v]) => (
-                  <button key={k} disabled={readOnly} onClick={() => {
+                  <button key={k} type="button" aria-pressed={formPag.status===k} disabled={readOnly} onClick={() => {
                     setFP("status", k);
                     if (k === "pago") { setFP("valor_pago", formPag.valor_esperado); if(!formPag.data_pagamento) setFP("data_pagamento", hojeLocalYMD()); }
                     if (k === "isento") { setFP("valor_pago", 0); }

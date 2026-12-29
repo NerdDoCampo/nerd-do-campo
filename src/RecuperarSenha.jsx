@@ -6,7 +6,7 @@ import { IdiomaProvider, useIdioma, SeletorIdioma } from "./i18n";
 
 // v1.99 (M5): paleta padrao do sistema (igual admin/compartilhado)
 const C = {
-  bg: "#0B3D2E", surface: "#103D2A", surf2: "#14422E", border: "#1F5C3E",
+  bg: "#0B3D2E", surface: "#103D2A", surf2: "#14422E", border: "#1F5C3E", borderCampo: "#4A9A6B",
   gold: "#E8A020", cream: "#F0E8D0", dim: "#A8C3B2", loss: "#FF9E94", win: "#81C784",
 };
 
@@ -85,7 +85,7 @@ function RecuperarSenhaConteudo() {
   }
 
   const inputStyle = {
-    background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 8,
+    background: C.surf2, border: `1px solid ${C.borderCampo}`, borderRadius: 8,
     padding: "11px 14px", color: C.cream, fontFamily: "inherit", fontSize: 15,
     width: "100%", boxSizing: "border-box",
   };

@@ -12,7 +12,7 @@ import { useModalAcessivel } from "./modalAcessivel";
 // Mesma paleta do App/admin (identidade do sistema).
 const C = {
   bg: "#0B3D2E", surface: "#103D2A", surf2: "#14422E",
-  border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0", dim: "#A8C3B2",
+  border: "#1F5C3E", borderCampo: "#4A9A6B", gold: "#E8A020", cream: "#F0E8D0", dim: "#A8C3B2",
 };
 
 // Canal que o time destino aceitou ('whatsapp'|'email'|null), sem dado
@@ -175,7 +175,7 @@ export function FormularioContatoEmail({ idTimeDestino, nomeTime, mensagemInicia
         )}
         <textarea id={campoId} value={mensagem} maxLength={1000} rows={5} readOnly={enviando} aria-busy={enviando || undefined}
           onChange={(e) => { setMensagem(e.target.value); if (e.target.value === mensagemInicial) setConfirmarDescarte(false); }}
-          style={{ width: "100%", boxSizing: "border-box", background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 12px", color: C.cream, fontFamily: "inherit", fontSize: 14, lineHeight: 1.5, resize: "vertical" }} />
+          style={{ width: "100%", boxSizing: "border-box", background: C.surf2, border: `1px solid ${C.borderCampo}`, borderRadius: 8, padding: "10px 12px", color: C.cream, fontFamily: "inherit", fontSize: 14, lineHeight: 1.5, resize: "vertical" }} />
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 6, minHeight: 18 }}>
           <span role={erroLocal ? "alert" : undefined} style={{ fontSize: 13, color: "#FF9E94" }}>{erroLocal}</span>
           <span style={{ fontSize: 13, color: C.dim, flexShrink: 0 }}>{mensagem.trim().length}/1000</span>

@@ -8,7 +8,7 @@ const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
 
 const C = {
   bg: "#0B3D2E", surface: "#103D2A", surf2: "#14422E",
-  border: "#1F5C3E", gold: "#E8A020", cream: "#F0E8D0",
+  border: "#1F5C3E", borderCampo: "#4A9A6B", gold: "#E8A020", cream: "#F0E8D0",
   dim: "#A8C3B2", win: "#81C784", loss: "#FF9E94",
 };
 
@@ -195,7 +195,7 @@ function CraqueInner() {
             {euId && (() => {
               const eu = elegiveis.find(j => j.id_jogador === euId);
               return (
-                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: C.surf2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", marginBottom: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: C.surf2, border: `1px solid ${C.borderCampo}`, borderRadius: 10, padding: "10px 12px", marginBottom: 12 }}>
                   <span role="status" style={{ flex: 1, minWidth: 180, fontSize: 13, color: C.cream, lineHeight: 1.5 }}>
                     {t("craque.identificado_como", { nome: eu?.apelido || eu?.nome || "" })}
                   </span>

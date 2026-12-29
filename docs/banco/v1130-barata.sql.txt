@@ -1,0 +1,24 @@
+-- v1.130.0 barata (auditoria geral v1.129, plano 1 de 3): modal
+-- (fundo inerte por nivel), XS de telas (role=button, contraste de
+-- borda de campo, aria-pressed/aria-required, scroll-padding,
+-- manifest), backup (assinatura legada so com flag explicita +
+-- cruzamento manifesto x pacote) e bypass NDC_REPO_ROOT do push.
+-- Nenhuma mudanca de schema: o delta so carimba versao_banco, p/ o
+-- vigia de deploy e o backup saberem ate onde a cadeia foi.
+-- Idempotente. Ordem: depois de v1129-telas-banco.
+--
+-- Ordem de promocao: (1) aplicar no DEV 2x + negativos; (2) push
+-- dev; (3) com o sim do dono: SQL em PRODUCAO -> Edge manual-super
+-- (manual novo) -> push unico main -> smoke + base do banco vivo.
+begin;
+
+insert into public.config_sistema (chave, valor, descricao, atualizado_em)
+values ('versao_banco', '1.130.0',
+        'Versao do banco (carimbo do ultimo delta aplicado; vigia de deploy confere)',
+        now())
+on conflict (chave) do update
+  set valor = excluded.valor,
+      descricao = excluded.descricao,
+      atualizado_em = excluded.atualizado_em;
+
+commit;

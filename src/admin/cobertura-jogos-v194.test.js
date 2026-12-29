@@ -359,13 +359,16 @@ describe("ListaPartidas filtros e seleção (v1.94)", () => {
     const { container, desmontar } = await montar(
       <ListaPartidas temporada={TEMPORADA} onSelect={onSelect} onNova={onNova} adversarios={ADVERSARIOS} campos={CAMPOS} show={jest.fn()} />);
     await clicar(botao(container, /Todos/));
-    const linhas = [...container.querySelectorAll('[role="button"][aria-label]')];
+    const linhas = [...container.querySelectorAll('button[aria-label]')];
     expect(linhas).toHaveLength(5);
     await clicar(linhas[1]);
     expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id_partida: 2 }));
-    act(() => { linhas[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+    // v1.130 (M2): botao REAL no titulo -- Enter/Espaco viram clique
+    // nativo do navegador (jsdom nao sintetiza; clica direto).
+    expect(linhas[0].tagName).toBe("BUTTON");
+    await clicar(linhas[0]);
     expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id_partida: 1 }));
-    act(() => { linhas[2].dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })); });
+    await clicar(linhas[2]);
     expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id_partida: 3 }));
     act(() => { linhas[2].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })); });
     expect(onSelect).toHaveBeenCalledTimes(3);
@@ -419,7 +422,7 @@ describe("ListaPartidas filtros e seleção (v1.94)", () => {
     expect(botao(container, /Importar/)).toBeFalsy();
     expect(botao(container, /Exportar/)).toBeTruthy();
     await clicar(botao(container, /Jogados/));
-    const linha = container.querySelector('[role="button"][aria-label]');
+    const linha = container.querySelector('button[aria-label]');
     await clicar(linha);
     expect(onSelect).toHaveBeenCalled();
     expect(escritas()).toHaveLength(0);

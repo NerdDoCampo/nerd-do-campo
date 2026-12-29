@@ -36,6 +36,36 @@ export function destinoTab(total, indiceAtual, shift) {
   return null;
 }
 
+
+// v1.130 (M1): inertiza todo irmao de cada ancestral do dialogo
+// (header/main/menu fora do modal saem da arvore de acessibilidade
+// e do Tab). Devolve [elemento, inertAnterior] p/ restaurar exato
+// -- modal dentro de modal: o de dentro registra antes=true e nao
+// reabre o fundo ao fechar.
+export function inertizarFundo(dialogo) {
+  const inertes = [];
+  const vistos = new Set();
+  let no = dialogo;
+  while (no && no.parentElement) {
+    [...no.parentElement.children].forEach((el) => {
+      if (el === no || vistos.has(el) ||
+          el.tagName === "SCRIPT" || el.tagName === "STYLE") return;
+      vistos.add(el);
+      inertes.push([el, el.inert]);
+      try { el.inert = true; } catch (e) { /* navegador antigo */ }
+    });
+    if (no.parentElement === document.body) break;
+    no = no.parentElement;
+  }
+  return inertes;
+}
+
+export function restaurarFundo(inertes) {
+  (inertes || []).forEach(([el, antes]) => {
+    try { el.inert = !!antes; } catch (e) { /* idem */ }
+  });
+}
+
 const _pilha = [];
 
 export function useModalAcessivel(ref, onClose, ativo = true) {
@@ -48,20 +78,12 @@ export function useModalAcessivel(ref, onClose, ativo = true) {
     _pilha.push(meuId);
     const anterior = typeof document !== "undefined" ? document.activeElement : null;
     const overflowOriginal = document.body.style.overflow;
-    // v1.129 (Md5): fundo inerte -- cursor virtual do leitor de tela
-    // nao sai do dialogo. Marca os irmaos do ancestral de topo do
-    // modal e restaura o estado anterior ao fechar.
-    let topo = ref.current;
-    while (topo && topo.parentElement && topo.parentElement !== document.body)
-      topo = topo.parentElement;
-    const inertes = [];
-    if (topo && topo.parentElement === document.body) {
-      [...document.body.children].forEach((el) => {
-        if (el === topo || el.tagName === "SCRIPT" || el.tagName === "STYLE") return;
-        inertes.push([el, el.inert]);
-        try { el.inert = true; } catch (e) { /* navegador antigo */ }
-      });
-    }
+    // v1.130 (auditoria v1.129 telas M1): fundo inerte de verdade.
+    // A v1.129 marcava so os irmaos do ancestral de topo -- sem
+    // portal, o topo e o #root e o fundo real seguia navegavel pelo
+    // cursor virtual do leitor de tela. Agora inertiza os irmaos em
+    // CADA nivel, do dialogo ate o body.
+    const inertes = inertizarFundo(ref.current);
     document.body.style.overflow = "hidden"; // trava o scroll do fundo (iOS)
     try { ref.current?.focus({ preventScroll: true }); }
     catch (e) { ref.current?.focus?.(); }
@@ -91,9 +113,7 @@ export function useModalAcessivel(ref, onClose, ativo = true) {
       if (i >= 0) _pilha.splice(i, 1);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflowOriginal;
-      inertes.forEach(([el, antes]) => {
-        try { el.inert = !!antes; } catch (e) { /* idem */ }
-      });
+      restaurarFundo(inertes);
       // Devolve o foco a quem abriu (se ele ainda existir na página).
       if (anterior && anterior !== document.body && document.contains(anterior)) {
         try { anterior.focus({ preventScroll: true }); }

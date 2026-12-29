@@ -92,9 +92,9 @@ class ErroFatal extends React.Component {
     }
     if (this.state.erro) {
       return (
-        <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#F0E8D0', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", padding: 24, textAlign: 'center' }}>
-          <div style={{ fontSize: 54, marginBottom: 14 }}>😵‍💫</div>
-          <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 10 }}>{_textoFatal().titulo}</div>
+        <main id="conteudo" role="alert" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#F0E8D0', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", padding: 24, textAlign: 'center' }}>
+          <div aria-hidden="true" style={{ fontSize: 54, marginBottom: 14 }}>😵‍💫</div>
+          <h1 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 10px' }}>{_textoFatal().titulo}</h1>
           <div style={{ fontSize: 14, color: '#A8C3B2', maxWidth: 430, lineHeight: 1.6, marginBottom: 24 }}>
             {_textoFatal().texto}
           </div>
@@ -102,7 +102,7 @@ class ErroFatal extends React.Component {
             style={{ background: '#E8A020', color: '#0B3D2E', border: 'none', borderRadius: 10, fontFamily: 'inherit', fontWeight: 800, fontSize: 15, padding: '13px 32px', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             {_textoFatal().recarregar}
           </button>
-        </div>
+        </main>
       );
     }
     return this.props.children;
@@ -141,7 +141,7 @@ const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
     <ErroFatal>
-      <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#A8C3B2', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontSize: 15, letterSpacing: '0.06em' }}><img src="/logo.webp" alt="" width="72" height="72" style={{ borderRadius: '50%', animation: 'pulse 1.2s ease-in-out infinite' }} />{_textoFatal().carregando}</div>}>
+      <React.Suspense fallback={<div role="status" aria-label={_textoFatal().carregando} style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', justifyContent: 'center', background: '#0B3D2E', color: '#A8C3B2', fontFamily: "'Oswald','Arial Narrow',Arial,sans-serif", fontSize: 15, letterSpacing: '0.06em' }}><img src="/logo.webp" alt="" width="72" height="72" style={{ borderRadius: '50%', animation: 'pulse 1.2s ease-in-out infinite' }} />{_textoFatal().carregando}</div>}>
         <SkipLink /><IdiomaProvider semAvisoFalha><AvisoOffline /></IdiomaProvider>{is404 ? <Pagina404 /> : _entrada.tela === 'craque' ? <Craque /> : _entrada.tela === 'confirmar' ? <Confirmar /> : _entrada.tela === 'recuperar' ? <RecuperarSenha /> : _entrada.tela === 'super' ? <SuperApp /> : _entrada.tela === 'admin' ? <AdminApp /> : _entrada.tela === 'conheca' ? <Conheca /> : <App />}
       </React.Suspense>
     </ErroFatal>

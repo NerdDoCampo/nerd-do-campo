@@ -16,9 +16,13 @@ Uso:
                                      # a mais nova) e ensaia dela
   python3 backup_semanal.py backup   # so exporta (NAO poda retencao)
   python3 backup_semanal.py ensaio [arquivo] [--permitir-claro]
+                                     [--aceitar-legado]
                                      # ensaia o mais novo (ou o dado);
                                      # backup antigo em claro (.json.gz)
-                                     # so com --permitir-claro explicito
+                                     # so com --permitir-claro explicito;
+                                     # assinatura legada (certificado de
+                                     # criptografia) so com
+                                     # --aceitar-legado explicito (v1.130)
   python3 backup_semanal.py gerar-chaves  # cria o par de chaves se faltar
   python3 backup_semanal.py conferir-copia  # repo x copia do cron
                                      # identicas? (v1.115 M8)
@@ -214,15 +218,21 @@ def assinar(dados):
                     CHAVE_ASSINATURA_PRIVADA], dados)
 
 
-def verificar_assinatura(dados, assinatura, versao_formato=None):
-    # v1.128 (M1): formato >= 3 verifica SO com a chave de
-    # assinatura. O legado (certificado de criptografia) vale apenas
-    # p/ manifesto antigo (sem versao_formato ou < 3): quem vaza so a
-    # chave que descriptografa nao forja manifesto novo.
+def verificar_assinatura(dados, assinatura, versao_formato=None,
+                         aceitar_legado=False):
+    # v1.130 (auditoria v1.129 cruzamento M1): o legado NAO vale mais
+    # pelo versao_formato que o proprio manifesto declara (quem vaza
+    # so a chave de descriptografia forjava manifesto formato 2 e
+    # assinava com o certificado legado). Legado so com flag
+    # explicita do operador (--aceitar-legado, arquivo antigo
+    # conferido a mao); o caminho normal verifica SO com a chave de
+    # assinatura, qualquer que seja o formato declarado.
     if os.path.exists(CHAVE_ASSINATURA_PUBLICA):
         pub = open(CHAVE_ASSINATURA_PUBLICA, "rb").read()
         if _verificar_com_pub(dados, assinatura, pub):
             return True
+    if not aceitar_legado:
+        return False
     if versao_formato is not None and versao_formato >= 3:
         return False
     pub = openssl(["x509", "-in", CERT_PUBLICO, "-pubkey", "-noout"], b"")
@@ -516,7 +526,7 @@ def podar_retencao():
         os.chmod(os.path.join(DIR, f), 0o600)
 
 
-def ler_pacote(caminho, permitir_claro=False):
+def ler_pacote(caminho, permitir_claro=False, aceitar_legado=False):
     bruto = open(caminho, "rb").read()
     if caminho.endswith(".cms"):
         # v1.108 fail-closed: manifesto + assinatura sao OBRIGATORIOS.
@@ -529,7 +539,8 @@ def ler_pacote(caminho, permitir_claro=False):
         man_bytes = open(man_path, "rb").read()
         externo = json.loads(man_bytes)
         if not verificar_assinatura(man_bytes, open(sig_path, "rb").read(),
-                                    externo.get("versao_formato")):
+                                    externo.get("versao_formato"),
+                                    aceitar_legado=aceitar_legado):
             raise SystemExit("ENSAIO FALHOU assinatura do manifesto nao confere")
         if externo.get("arquivo") != os.path.basename(caminho):
             raise SystemExit("ENSAIO FALHOU manifesto e de outro arquivo: "
@@ -538,6 +549,21 @@ def ler_pacote(caminho, permitir_claro=False):
             raise SystemExit("ENSAIO FALHOU sha256 do arquivo != manifesto externo")
         print("manifesto externo: assinatura e sha256 conferem")
         gzip_bytes = descriptografar(bruto)
+        # v1.130 (M1): formato/carimbo do pacote CRUZAM com o do
+        # manifesto -- manifesto rebaixado nao casa com pacote novo.
+        pacote_cruzado = json.loads(gzip.decompress(gzip_bytes))
+        if pacote_cruzado.get("versao_formato") != externo.get("versao_formato"):
+            raise SystemExit(
+                "ENSAIO FALHOU versao_formato pacote="
+                f"{pacote_cruzado.get('versao_formato')} != manifesto="
+                f"{externo.get('versao_formato')} (rebaixamento?)")
+        if (externo.get("versao_banco") and
+                pacote_cruzado.get("versao_banco") != externo.get("versao_banco")):
+            raise SystemExit(
+                "ENSAIO FALHOU versao_banco pacote="
+                f"{pacote_cruzado.get('versao_banco')} != manifesto="
+                f"{externo.get('versao_banco')}")
+        return pacote_cruzado
     else:
         if not permitir_claro:
             raise SystemExit("ENSAIO FALHOU backup em claro (.json.gz) recusado; "
@@ -578,14 +604,15 @@ def dump_tabela(ref, schema, tabela):
     return rows[0]["dados"]
 
 
-def ensaio(caminho=None, permitir_claro=False):
+def ensaio(caminho=None, permitir_claro=False, aceitar_legado=False):
     garantir_diretorios()
     if not caminho:
         arquivos = arquivos_backup()
         if not arquivos:
             raise SystemExit("sem backup para ensaiar")
         caminho = os.path.join(DIR, arquivos[-1])
-    pacote = ler_pacote(caminho, permitir_claro=permitir_claro)
+    pacote = ler_pacote(caminho, permitir_claro=permitir_claro,
+                        aceitar_legado=aceitar_legado)
     falhas = conferir_fk_orfa(pacote)
     if not pacote.get("fks"):
         print("AVISO pacote sem catalogo de FK (formato antigo): FK nao conferida")
@@ -846,9 +873,11 @@ if __name__ == "__main__":
     if modo == "backup":
         backup()
     elif modo == "ensaio":
-        args = [a for a in sys.argv[2:] if a != "--permitir-claro"]
+        args = [a for a in sys.argv[2:]
+                if a not in ("--permitir-claro", "--aceitar-legado")]
         ensaio(args[0] if args else None,
-               permitir_claro="--permitir-claro" in sys.argv)
+               permitir_claro="--permitir-claro" in sys.argv,
+               aceitar_legado="--aceitar-legado" in sys.argv)
     elif modo == "externo":
         enviar_externo(sys.argv[2] if len(sys.argv) > 2 else None)
     elif modo == "ensaio-externo":

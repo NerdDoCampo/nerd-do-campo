@@ -1230,7 +1230,9 @@ describe("CrudMensalidades controle mensal (v1.95)", () => {
     await clicar(botao(container, /^📊 Relatório$/));
     let t = texto(container);
     expect(t).toContain(`Relatório por Mês — ${M0.ano}`);
-    expect(container.querySelectorAll('tbody tr[role="button"]')).toHaveLength(12);
+    // v1.130 (M2): linha sem role=button; 12 botoes reais de abrir mes
+    expect(container.querySelectorAll('tbody tr[role="button"]')).toHaveLength(0);
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(12);
     expect(t).toContain("← atual");
     await clicar(porAria(container, /Ano anterior/));
     expect(texto(container)).toContain(`Relatório por Mês — ${M0.ano - 1}`);
@@ -1239,26 +1241,23 @@ describe("CrudMensalidades controle mensal (v1.95)", () => {
     expect(texto(container)).toContain(`Relatório por Mês — ${M0.ano + 1}`);
     await clicar(porAria(container, /Ano anterior/));
     // clique numa linha volta ao controle mensal daquele mês
-    const linhas = [...container.querySelectorAll('tbody tr[role="button"]')];
+    const linhas = [...container.querySelectorAll('tbody tr')];
     await clicar(linhas[M0.mes - 1]);
     expect(texto(container)).toContain("Pendentes (não pagos e parciais) (4)");
     // teclado: Enter e Espaço abrem; outra tecla não
     await clicar(botao(container, /^📊 Relatório$/));
-    const linhas2 = [...container.querySelectorAll('tbody tr[role="button"]')];
+    const linhas2 = [...container.querySelectorAll('tbody tr button[aria-label]')];
     await act(async () => {
       linhas2[0].dispatchEvent(new window.KeyboardEvent("keydown", { key: "x", bubbles: true }));
     });
     expect(texto(container)).toContain("Relatório por Mês");
-    await act(async () => {
-      linhas2[M0.mes - 1].dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    });
+    expect(linhas2[M0.mes - 1].tagName).toBe("BUTTON");
+    await clicar(linhas2[M0.mes - 1]);
     await act(async () => {});
     expect(texto(container)).toContain("Pendentes (não pagos e parciais) (4)");
     await clicar(botao(container, /^📊 Relatório$/));
-    const linhas3 = [...container.querySelectorAll('tbody tr[role="button"]')];
-    await act(async () => {
-      linhas3[M0.mes - 1].dispatchEvent(new window.KeyboardEvent("keydown", { key: " ", bubbles: true }));
-    });
+    const linhas3 = [...container.querySelectorAll('tbody tr button[aria-label]')];
+    await clicar(linhas3[M0.mes - 1]);
     await act(async () => {});
     expect(texto(container)).toContain("Pendentes (não pagos e parciais) (4)");
     desmontar();

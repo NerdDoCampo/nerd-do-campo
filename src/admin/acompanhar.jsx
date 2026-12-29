@@ -672,7 +672,7 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, rea
             aria-label={t("avaliar.estrela_aria", { n })}
             disabled={readOnly} onClick={() => setNota(n)} onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)}
             onFocus={() => setHover(n)} onBlur={() => setHover(0)}
-            style={{ background:"none", border:"none", padding:"0 3px", minWidth:44, minHeight:44, fontSize:44, lineHeight:1, cursor:"pointer", color: n <= estrelaAtiva ? C.gold : C.border, transition:"color .1s" }}>
+            style={{ background:"none", border:"none", padding:"0 3px", minWidth:44, minHeight:44, fontSize:44, lineHeight:1, cursor:"pointer", color: n <= estrelaAtiva ? C.gold : C.borderCampo, transition:"color .1s" }}>
             <span aria-hidden="true">★</span>
           </button>
         ))}
@@ -682,7 +682,7 @@ export function PaginaAvaliar({ idTime, meusTimes, session, show, onEnviado, rea
       <div style={{ fontSize:13, color:C.gold, fontWeight:700, marginBottom:10 }}>{t("avaliar.experiencia")}</div>
       <textarea aria-label={t("avaliar.experiencia")} disabled={readOnly} value={texto} onChange={e => setTexto(e.target.value.slice(0,500))} rows={4}
         placeholder={t("avaliar.placeholder")}
-        style={{ width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"14px 16px", resize:"vertical", boxSizing:"border-box", lineHeight:1.5 }}/>
+        style={{ width:"100%", background:C.bg, border:`1px solid ${C.borderCampo}`, borderRadius:10, color:C.cream, fontFamily:"inherit", fontSize:14, padding:"14px 16px", resize:"vertical", boxSizing:"border-box", lineHeight:1.5 }}/>
       <div style={{ fontSize:12, color:C.dim, textAlign:"right", marginTop:4, marginBottom:22 }}>{texto.length} / 500</div>
 
       <label style={{ display:"flex", alignItems:"flex-start", gap:12, background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, padding:16, marginBottom:14, cursor:"pointer" }}>
