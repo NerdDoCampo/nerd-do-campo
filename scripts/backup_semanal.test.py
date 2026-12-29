@@ -94,12 +94,33 @@ class ExternoTest(unittest.TestCase):
             self.mensagens(), "backup-inexistente.json.gz.cms"))
 
     def test_poda_seleciona_alem_da_retencao(self):
-        # v1.111 backup diario: retencao 14 (2 semanas)
+        # v1.127 (M2): geracoes -- 14 diarios + semanal/mensal.
         self.assertEqual(bs.RETENCAO, 14)
-        msgs = [{"id": str(i)} for i in range(17)]
-        self.assertEqual([m["id"] for m in bs.selecionar_poda_externa(msgs)],
-                         ["14", "15", "16"])
+        # 40 dias seguidos (mais novo primeiro): poda so quem nao e
+        # diario recente nem representante da semana/mes.
+        from datetime import date, timedelta
+        dias = [date(2026, 12, 29) - timedelta(days=i) for i in range(40)]
+        msgs = [{"id": str(i), "subject":
+                 f"[BACKUP-NERD] backup-{d.isoformat()}-090000.json.gz.cms"}
+                for i, d in enumerate(dias)]
+        poda = {m["id"] for m in bs.selecionar_poda_externa(msgs)}
+        self.assertFalse(poda & {str(i) for i in range(14)})
+        self.assertTrue(poda)  # dias do meio sem geracao podam
+        # representante mensal de novembro fica (ponto de retorno)
+        nov = [i for i, d in enumerate(dias) if d.month == 11]
+        self.assertNotIn(str(min(nov)), poda)
         self.assertEqual(bs.selecionar_poda_externa(msgs[:14]), [])
+
+    def test_sanidade_queda_brusca_alarma(self):
+        ant = {"tabelas": 47, "linhas": 19000}
+        self.assertEqual(bs.conferir_sanidade(
+            {"tabelas": 47, "linhas": 19100}, ant), [])
+        self.assertTrue(bs.conferir_sanidade(
+            {"tabelas": 47, "linhas": 9000}, ant))
+        self.assertTrue(bs.conferir_sanidade(
+            {"tabelas": 40, "linhas": 19100}, ant))
+        self.assertEqual(bs.conferir_sanidade(
+            {"tabelas": 1, "linhas": 1}, None), [])
 
     def _ensaio_externo_falso(self, conteudo, com_manifesto=True):
         """ensaio_externo com gmail/ensaio falsos; devolve capturas."""

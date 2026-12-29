@@ -52,7 +52,28 @@ function CraqueInner() {
   useEffect(() => { if (okMsg) tituloSucessoRef.current?.focus(); }, [okMsg]);
 
   const token = new URLSearchParams(window.location.search).get("t") || "";
-  const jaVotouLocal = () => { try { return localStorage.getItem("ndc_craque_" + token) === "1"; } catch { return false; } };
+  // v1.127 (auditoria v1.124 telas M9): marca de voto com prazo e
+  // saida p/ aparelho compartilhado. Antes era "1" para sempre:
+  // outra pessoa no mesmo aparelho via "ja votou" sem saida e o
+  // token ficava retido indefinidamente. Marca nova guarda o
+  // instante; expira em 30 dias (votacao encerrada limpa na hora).
+  const [trocouPessoa, setTrocouPessoa] = useState(false);
+  const jaVotouLocal = () => {
+    if (trocouPessoa) return false;
+    try {
+      const bruto = localStorage.getItem("ndc_craque_" + token);
+      if (!bruto) return false;
+      const quando = Number(bruto);
+      if (!quando || Date.now() - quando > 30 * 86400000) {
+        localStorage.removeItem("ndc_craque_" + token);
+        return false;
+      }
+      return true;
+    } catch { return false; }
+  };
+  const marcarVotou = () => {
+    try { localStorage.setItem("ndc_craque_" + token, String(Date.now())); } catch {}
+  };
 
   async function carregar() {
     setLoading(true); setErro(""); setErroRede(false);
@@ -75,9 +96,9 @@ function CraqueInner() {
       if (r?.erro) {
         const msgs = { votacao_fechada: t("craque.fechada"), voto_proprio: t("craque.voto_proprio"), ja_votou: t("craque.ja_votou"), votado_invalido: t("craque.votado_invalido"), votante_invalido: t("craque.votado_invalido"), nome_convidado_obrigatorio: t("confirmar.nome_convidado_obrig"), link_expirado: t("craque.votacao_expirou"), limite_convidados: t("confirmar.limite_convidados"), muitas_respostas: t("confirmar.muitas_respostas") };
         setErro(msgs[r.erro] || t("craque.erro_registrar"));
-        if (r.erro === "ja_votou") { try { localStorage.setItem("ndc_craque_" + token, "1"); } catch {} }
+        if (r.erro === "ja_votou") marcarVotou();
       } else {
-        try { localStorage.setItem("ndc_craque_" + token, "1"); } catch {}
+        marcarVotou();
         setOkMsg(t("craque.registrado"));
       }
     } catch { setErro(t("craque.erro_registrar")); }
@@ -98,6 +119,7 @@ function CraqueInner() {
 
   // votação encerrada: mostra o craque coroado
   if (encerrada) {
+    try { localStorage.removeItem("ndc_craque_" + token); } catch {}
     const craque = elegiveis.find(j => j.id_jogador === dados.id_craque);
     return (
       <main id="conteudo" style={wrap}>
@@ -142,6 +164,12 @@ function CraqueInner() {
             <div style={{ fontSize: 40, marginBottom: 10 }}>✅</div>
             <div style={{ fontSize: 16, fontWeight: 700 }}>{t("craque.ja_votou")}</div>
             <div style={{ fontSize: 13, color: C.dim, marginTop: 6 }}>{t("craque.valeu")}</div>
+            <p style={{ fontSize: 13, color: C.dim, lineHeight: 1.6, marginTop: 14 }}>{t("craque.trocar_pessoa_aviso")}</p>
+            <button type="button"
+              onClick={() => { try { localStorage.removeItem("ndc_craque_" + token); } catch {} setTrocouPessoa(true); setEuId(null); setVotado(null); setErro(""); }}
+              style={{ background: "none", border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 8, padding: "11px 18px", minHeight: 44, fontWeight: 800, fontFamily: "inherit", fontSize: 13, cursor: "pointer", marginTop: 6 }}>
+              {t("craque.nao_sou_eu_aparelho")}
+            </button>
           </div>
         ) : (
           <>

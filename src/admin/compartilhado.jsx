@@ -8,7 +8,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.126.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.127.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1305,6 +1305,82 @@ export function Input({ label, error, style: s = {}, maxLength, ...p }) {
     </div>
   );
 }
+
+// v1.127 (auditoria v1.124 telas M4): edicao inline com estado POR
+// CAMPO. Antes salvava no blur sem indicador e, se o servidor
+// recusava, o numero digitado continuava na tela como se estivesse
+// gravado (tela mentia dado esportivo/financeiro). Agora: valida
+// local (negativo/decimal/vazio nao vai ao servidor), mostra
+// salvando/salvo/erro no campo (aria-describedby + role status),
+// erro REVERTE pro valor gravado e Escape desfaz a edicao.
+export function CampoInline({ valor, onSalvar, rotulo, disabled, readOnly,
+  step = "1", inteiro = true, style: s = {} }) {
+  const { t: tr } = useIdioma();
+  const id = React.useId();
+  const statusId = `${id}-status`;
+  const [texto, setTexto] = useState(String(valor ?? 0));
+  const [estado, setEstado] = useState(""); // ""|salvando|salvo|erro
+  const focado = useRef(false);
+  const ignorarBlur = useRef(false); // Escape: blur seguinte nao confirma
+  useEffect(() => {
+    if (!focado.current) setTexto(String(valor ?? 0));
+  }, [valor]);
+  async function confirmar() {
+    focado.current = false;
+    if (ignorarBlur.current) { ignorarBlur.current = false; return; }
+    const bruto = String(texto).trim().replace(",", ".");
+    const n = Number(bruto);
+    const invalido = bruto === "" || !Number.isFinite(n) || n < 0
+      || (inteiro && !Number.isInteger(n));
+    if (invalido) {
+      setTexto(String(valor ?? 0));
+      setEstado("erro");
+      return;
+    }
+    if (n === Number(valor || 0)) { setTexto(String(valor ?? 0)); return; }
+    setEstado("salvando");
+    try {
+      await onSalvar(n);
+      setEstado("salvo");
+    } catch {
+      setTexto(String(valor ?? 0)); // reverte: tela nao mente
+      setEstado("erro");
+    }
+  }
+  const cor = estado === "erro" ? C.loss : estado === "salvo" ? C.win : C.border;
+  return (
+    <span style={{ display: "inline-flex", flexDirection: "column", gap: 2 }}>
+      <input type={inteiro ? "number" : "text"} inputMode={inteiro ? "numeric" : "decimal"}
+        min="0" step={step} disabled={disabled} readOnly={readOnly}
+        value={texto} aria-label={rotulo}
+        aria-invalid={estado === "erro" || undefined}
+        aria-describedby={estado ? statusId : undefined}
+        data-estado-campo={estado || undefined}
+        onFocus={() => { focado.current = true; setEstado(""); }}
+        onChange={e => setTexto(e.target.value)}
+        onBlur={confirmar}
+        onKeyDown={e => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            ignorarBlur.current = true;
+            setTexto(String(valor ?? 0)); setEstado(""); e.currentTarget.blur();
+          }
+        }}
+        style={{ background: disabled ? C.bg : C.surf2,
+          border: `1px solid ${cor}`, borderRadius: 6, color: C.cream,
+          fontFamily: "inherit", fontSize: 14, padding: "6px 4px", ...s }} />
+      {estado && (
+        <span id={statusId} role="status" style={{ fontSize: 11,
+          color: estado === "erro" ? C.loss : C.dim, lineHeight: 1.2 }}>
+          {estado === "salvando" ? tr("comum.salvando")
+            : estado === "salvo" ? tr("comum.salvo")
+            : tr("comum.nao_salvo_revertido")}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function Select({ label, children, error, style: s = {}, ...p }) {
   const id = React.useId();
   const errId = `${id}-err`;

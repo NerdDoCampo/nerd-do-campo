@@ -222,6 +222,22 @@ def rodar(cliente, cfg):
         "GET", "/rest/v1/avaliacao_resumo?select=*&limit=1")
     registrar("anon_avaliacao_resumo_recusada", st in (401, 403),
               f"status={st}")
+    # v1.127 (cruzamento M6): tabelas privadas e storage p/ anon
+    privados_ok = True
+    detalhes = []
+    for tabela in ("jogador_contato", "jogador_dados_privados",
+                   "mensalidade_time", "movimento_caixa"):
+        st, dados = cliente.chamar(
+            "GET", f"/rest/v1/{tabela}?select=*&limit=1")
+        ok = st in (401, 403) or dados == []
+        privados_ok = privados_ok and ok
+        detalhes.append(f"{tabela}={st}")
+    registrar("anon_nao_le_tabelas_privadas", privados_ok,
+              " ".join(detalhes))
+    st, dados = cliente.chamar(
+        "POST", "/storage/v1/object/escudos/e2e-anon-nao-deve.png",
+        {"e2e": True})
+    registrar("anon_nao_sobe_storage", st >= 400, f"status={st}")
 
     # --- token invalido: confirmar/craque nao vazam nem aceitam -----
     for nome, rpc in (("anon_token_confirmar_invalido_recusado",
@@ -251,6 +267,8 @@ def rodar(cliente, cfg):
                      "auth_rpc_time_admin_proprio_e_outro_negado",
                      "auth_edge_contato_recusada_sem_enviar",
                      "auth_avaliacao_resumo_recusada",
+                     "auth_nao_le_privado_outro_time",
+                     "auth_nao_insere_partida_outro_time",
                      "auth_canal_contato_responde"):
             registrar(nome, False, "sem login")
     else:
@@ -366,6 +384,45 @@ def rodar(cliente, cfg):
             token=token)
         registrar("auth_avaliacao_resumo_recusada", st in (401, 403),
                   f"status={st}")
+        # v1.127 (M6): privado/financeiro de outro time + escrita
+        # transacional de partida em temporada alheia
+        privados_ok = True
+        detalhes = []
+        for tabela in ("jogador_dados_privados", "mensalidade_time",
+                       "movimento_caixa"):
+            st, dados = cliente.chamar(
+                "GET", f"/rest/v1/{tabela}?select=*"
+                       f"&id_time=eq.{id_outro}&limit=1", token=token)
+            ok = st in (401, 403) or dados == []
+            privados_ok = privados_ok and ok
+            detalhes.append(f"{tabela}={st}")
+        registrar("auth_nao_le_privado_outro_time", privados_ok,
+                  " ".join(detalhes))
+        st_temp, temps = cliente.chamar(
+            "GET", f"/rest/v1/temporada?select=id_temporada"
+                   f"&id_time=eq.{id_outro}&limit=1", token=token)
+        id_temp_outro = temps[0].get("id_temporada") if st_temp == 200 \
+            and isinstance(temps, list) and temps else None
+        if id_temp_outro is None:
+            # temporada do outro time pode ser privada p/ logado:
+            # temporada publica de qualquer outro time serve igual
+            st_pub, pubs = cliente.chamar(
+                "GET", "/rest/v1/vw_stats_temporada"
+                       "?select=id_temporada,id_time"
+                       f"&id_time=neq.{id_time}&limit=1")
+            if st_pub == 200 and isinstance(pubs, list) and pubs:
+                id_temp_outro = pubs[0].get("id_temporada")
+        if id_temp_outro is None:
+            registrar("auth_nao_insere_partida_outro_time", False,
+                      "sem temporada do outro time p/ provar")
+        else:
+            st, dados = cliente.chamar(
+                "POST", "/rest/v1/partida",
+                {"id_temporada": id_temp_outro,
+                 "data": "2099-01-01T12:00:00Z"},
+                token=token, prefer="return=representation")
+            registrar("auth_nao_insere_partida_outro_time",
+                      _barrado(st, dados), f"status={st}")
         # Edge contato-email: destino sem opt-in recusa sem enviar.
         # No dev a Edge pode recusar antes (500 envio_indisponivel sem
         # RESEND_API_KEY, rodada real v1.114): o que se prova aqui e
@@ -389,7 +446,8 @@ def rodar(cliente, cfg):
     registrar("demo_login", token_demo is not None)
     if token_demo is None:
         for nome in ("demo_le_time_demo", "demo_nao_insere_jogador",
-                     "demo_nao_altera_time", "demo_rpc_contato_recusada"):
+                     "demo_nao_altera_time", "demo_rpc_contato_recusada",
+                     "demo_nao_le_privado_outro_time"):
             registrar(nome, None, "login demo indisponivel")
     else:
         st, vinculos = cliente.chamar(
@@ -421,6 +479,11 @@ def rodar(cliente, cfg):
             {"p_id_time": id_demo, "p_aceita": True, "p_canal": "email",
              "p_telefone": None}, token=token_demo)
         registrar("demo_rpc_contato_recusada", st >= 400, f"status={st}")
+        st, dados = cliente.chamar(
+            "GET", f"/rest/v1/jogador_dados_privados?select=*"
+                   f"&id_time=eq.{id_outro}&limit=1", token=token_demo)
+        registrar("demo_nao_le_privado_outro_time",
+                  st in (401, 403) or dados == [], f"status={st}")
     return resultados
 
 

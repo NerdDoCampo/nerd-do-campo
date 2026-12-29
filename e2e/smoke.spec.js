@@ -168,3 +168,63 @@ test("admin logado: painel abre, jogadores (lazy) e salvar jogador escreve", asy
   expect(escrita.corpo.id_time).toBe(1);
   semErros();
 });
+
+// v1.127 (auditoria v1.124 cruzamento M5): E2E ampliado -- home
+// publica com diretorio, recuperar senha, craque em aparelho
+// compartilhado (M9) e idioma salvo sem flash (M10).
+const MOCKS_TABELA = require("./mocks-tabela.json");
+
+test("home publica lista time do diretorio (hero nao espera a consulta)", async ({ page }) => {
+  const semErros = coletarErros(page);
+  await mockApi(page, {
+    time: { corpo: MOCKS_TABELA.time },
+    campo: { corpo: MOCKS_TABELA.campo },
+    tipo_time: { corpo: MOCKS_TABELA.tipo_time },
+    config_sistema: { corpo: MOCKS_TABELA.config_sistema },
+    cidade: { corpo: [] },
+    avaliacao_publica: { corpo: [] },
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Nerd do Campo");
+  await expect(page.getByText("Time Real FC").first()).toBeVisible();
+  semErros();
+});
+
+test("recuperar senha pelo link do e-mail abre redefinir", async ({ page }) => {
+  const semErros = coletarErros(page);
+  await mockApi(page, {});
+  await page.goto("/#type=recovery&access_token=token-e2e");
+  await expect(page.getByRole("heading", { name: "Redefinir Senha" })).toBeVisible();
+  semErros();
+});
+
+test("craque aparelho compartilhado: nao sou eu libera votar", async ({ page }) => {
+  const semErros = coletarErros(page);
+  await mockApi(page, {
+    "rpc/craque_dados": { corpo: MOCKS_RPC.craque_dados },
+    "rpc/craque_votar": { corpo: MOCKS_RPC.craque_votar },
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("ndc_craque_token-e2e", String(Date.now()));
+  });
+  await page.goto("/craque?t=token-e2e");
+  await expect(page.getByText(/Você já votou/)).toBeVisible();
+  await page.getByRole("button", { name: /Não sou eu/ }).click();
+  await expect(page.getByText("Primeiro, toque no seu nome.")).toBeVisible();
+  await page.getByRole("button", { name: /Ana Um/ }).click();
+  await page.getByRole("button", { name: /Bia Dois/ }).click();
+  await page.getByRole("button", { name: /Confirmar meu voto/ }).click();
+  await expect(page.getByText(/Voto registrado!/)).toBeVisible();
+  semErros();
+});
+
+test("idioma salvo EN abre em ingles sem flash de portugues", async ({ page }) => {
+  const semErros = coletarErros(page);
+  await mockApi(page, { avaliacao_publica: { corpo: [] }, config_sistema: { corpo: [] },
+    cidade: { corpo: [] }, posicao: { corpo: [] } });
+  await page.addInitScript(() => localStorage.setItem("nerd_idioma", "en"));
+  await page.goto("/conheca");
+  await expect(page.getByRole("heading", { level: 1 })).not.toContainText("no papel");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  semErros();
+});

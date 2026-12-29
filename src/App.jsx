@@ -490,11 +490,8 @@ function SeletorTimes({ onSelect }) {
   const timesDestaque = useMemo(() => (times||[]).filter(t => t.destaque === true), [times]);
   const timesNormais  = useMemo(() => (times||[]).filter(t => !t.destaque), [times]);
 
-  if (loading) return (
-    <div style={{ minHeight:"100dvh", background:C.bg, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif" }}>
-      <Spinner />
-    </div>
-  );
+  // v1.127 (M10): home nao segura hero/cabecalho atras da consulta
+  // do diretorio -- shell pinta ja, spinner so na lista de times.
 
   return (
     <div style={{ minHeight:"100dvh", background:C.bg, fontFamily:"'Oswald','Arial Narrow',Arial,sans-serif", color:C.cream }}>
@@ -724,7 +721,9 @@ function SeletorTimes({ onSelect }) {
           <div style={{ fontSize:13, fontWeight:800, color:C.dim, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:16 }}>{t("home.destaque.todos_times")}</div>
         )}
 
-        {erroTimes && !allTimes ? (
+        {loading ? (
+          <div style={{ display:"flex", justifyContent:"center", padding:"32px 16px" }}><Spinner /></div>
+        ) : erroTimes && !allTimes ? (
           <div style={{textAlign:"center",padding:"32px 16px",color:C.dim}}>
             <div role="alert" style={{fontSize:15,fontWeight:700,color:C.cream,marginBottom:8}}>{t("publico.erro_carregar_times")}</div>
             <button onClick={()=>reloadTimes && reloadTimes()} style={{background:C.gold,border:"none",borderRadius:8,color:"#0B3D2E",fontFamily:"inherit",fontWeight:800,fontSize:13,padding:"10px 20px",cursor:"pointer"}}>{t("shell.tentar_de_novo")}</button>

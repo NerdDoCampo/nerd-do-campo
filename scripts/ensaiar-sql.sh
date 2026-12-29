@@ -259,13 +259,13 @@ begin
   select count(*) into n from pg_class c
    join pg_namespace ns on ns.oid=c.relnamespace
    where ns.nspname='public' and c.relkind='v'
-     and c.relname in ('vw_craque_ano_base','vw_gols_partida_base',
+     and c.relname in ('vw_craque_ano_base',
        'vw_premiacao_lavagem_base','vw_premiacao_rodizio_base',
        'vw_turma_aproveitamento_base','vw_turma_goleadas_base',
        'vw_turma_jogador_base')
      and coalesce(c.reloptions::text,'') ilike '%security_invoker=true%';
-  if n <> 7 then
-    raise exception 'views _base security_invoker=% (esperado 7 pos v1.126 M2c)', n;
+  if n <> 6 then
+    raise exception 'views _base security_invoker=% (esperado 6 pos v1.127 vw_gols)', n;
   end if;
   select count(*) into n from pg_constraint
    where conname in ('ck_avaliacao_textos','ck_encontro_observacao',
@@ -383,8 +383,8 @@ begin
            where split_part(a::text,'=',1)=''));
   if n <> 0 then raise exception 'funcoes com EXECUTE via PUBLIC: % (v1.122 M1)', n; end if;
   if (select valor from public.config_sistema where chave='versao_banco')
-       is distinct from '1.126.0' then
-    raise exception 'versao_banco ausente/divergente (v1.126 carimbo)';
+       is distinct from '1.127.0' then
+    raise exception 'versao_banco ausente/divergente (v1.127 carimbo)';
   end if;
   if not exists (select 1 from pg_policies where schemaname='public'
                   and tablename='config_sistema'
@@ -487,6 +487,19 @@ begin
      and not has_table_privilege('authenticated', c.oid, 'select');
   if n <> 3 then
     raise exception 'bases estatisticas v1.126 M2c=% (esperado 3 sem invoker e sem grant)', n;
+  end if;
+  -- v1.127: vw_gols_partida_base sem invoker/sem grant direto e
+  -- wrapper com ramo anon separado (sem pode_modulo p/ anon).
+  if coalesce((select reloptions::text from pg_class
+                where oid = 'public.vw_gols_partida_base'::regclass), '')
+       like '%security_invoker=true%'
+     or has_table_privilege('anon', 'public.vw_gols_partida_base', 'select')
+     or has_table_privilege('authenticated', 'public.vw_gols_partida_base', 'select')
+     or pg_get_viewdef('public.vw_gols_partida'::regclass, true)
+          not ilike '%auth.role() = ''anon''%'
+     or pg_get_viewdef('public.vw_gols_partida'::regclass, true)
+          not ilike '%pode_modulo%' then
+    raise exception 'vw_gols_partida v1.127 sem otimizacao/guarda';
   end if;
   raise notice 'asserts ensaio ok';
 end $$;

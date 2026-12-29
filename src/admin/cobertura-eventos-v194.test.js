@@ -259,7 +259,7 @@ describe("GestaoVendedores: campos, acertar, reabrir, remover (v1.94)", () => {
     mockFetch(roteador());
     const { container, desmontar } = await montar(
       <GestaoVendedores evento={EV()} idTime={1} show={jest.fn()} readOnly={false} onClose={jest.fn()} />);
-    const numeros = () => [...container.querySelectorAll('input[type="number"]')];
+    const numeros = () => [...container.querySelectorAll('input[aria-label*=" — "]')]; // v1.127 complemento e texto decimal
     // Ze: vendidos 8 -> 9
     digitar(numeros()[0], "9"); await sairDoCampo(numeros()[0]);
     // Maria: meta 10 -> 4

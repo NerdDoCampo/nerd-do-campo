@@ -81,6 +81,24 @@ def transporte_saudavel(metodo, url, cabecalhos, corpo):
     if "/rest/v1/avaliacao_resumo" in url:
         # v1.116 (B1): nem anon nem logado leem
         return 403, json.dumps({"code": "42501"})
+    if any(t in url for t in ("jogador_contato", "jogador_dados_privados",
+                              "mensalidade_time", "movimento_caixa")):
+        return 403, json.dumps({"code": "42501"})
+    if "/storage/v1/object/" in url:
+        return 403, json.dumps({"code": "42501"})
+    if "/rest/v1/temporada" in url:
+        return 200, json.dumps([{"id_temporada": 777}])
+    if metodo == "POST" and url.endswith("/rest/v1/partida"):
+        return 403, json.dumps({"code": "42501"})
+    if any(t in url for t in ("jogador_contato", "jogador_dados_privados",
+                              "mensalidade_time", "movimento_caixa")):
+        return 403, json.dumps({"code": "42501"})
+    if "/storage/v1/object/" in url:
+        return 403, json.dumps({"code": "42501"})
+    if "/rest/v1/temporada" in url:
+        return 200, json.dumps([{"id_temporada": 777}])
+    if metodo == "POST" and url.endswith("/rest/v1/partida"):
+        return 403, json.dumps({"code": "42501"})
     if "/functions/v1/contato-email" in url:
         return 403, json.dumps({"ok": False, "erro": "sem_optin"})
     if metodo == "DELETE" and "jogador" in url:
@@ -97,7 +115,7 @@ class E2ETest(unittest.TestCase):
         resultados = e2e.rodar(cliente, CFG)
         falhas = [n for n, ok, _ in resultados if ok is not True]
         self.assertEqual(falhas, [])
-        self.assertGreaterEqual(len(resultados), 24)
+        self.assertGreaterEqual(len(resultados), 29)
         self.assertEqual(resultados[0][0],
                          "dev_versao_banco_igual_ao_commit")
 
@@ -189,7 +207,7 @@ class BarradoEResumoTest(unittest.TestCase):
             return transporte_saudavel(metodo, url, cabecalhos, corpo)
         cliente = e2e.Cliente(CFG["url"], CFG["anon"], sem_demo)
         resultados = e2e.rodar(cliente, CFG)
-        self.assertEqual(sum(1 for _, ok, _ in resultados if ok is None), 4)
+        self.assertEqual(sum(1 for _, ok, _ in resultados if ok is None), 5)
         self.assertEqual(e2e.codigo_saida(resultados), 1)
 
     def test_resumo_separa_skip(self):

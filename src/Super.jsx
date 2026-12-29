@@ -627,7 +627,10 @@ function DashboardSuper() {
   const filtroUfQ = filtroUf ? `&cidade.estado=eq.${filtroUf}` : "";
   const cidadeEmbed = filtroUf ? `,cidade:id_cidade_sede!inner(estado)` : `,cidade:id_cidade_sede(estado)`;
   // faixas de atividade (configuráveis no Super)
-  const { data: cfgFaixas } = useQuery(() => api.get(`config_sistema?chave=in.(atividade_dias_ativo,atividade_dias_risco)&select=chave,valor`), []);
+  // v1.127 (M10): consultas pesadas so da aba ativa -- abrir em
+  // Configuracoes (deep-link) nao dispara times/usuarios/telefones.
+  const precisaTimes = aba === "times" || aba === "visao";
+  const { data: cfgFaixas } = useQuery(() => precisaTimes ? api.get(`config_sistema?chave=in.(atividade_dias_ativo,atividade_dias_risco)&select=chave,valor`) : Promise.resolve([]), [precisaTimes]);
   const faixaAtivo = Number((cfgFaixas||[]).find(c => c.chave === "atividade_dias_ativo")?.valor) || 30;
   const faixaRisco = Number((cfgFaixas||[]).find(c => c.chave === "atividade_dias_risco")?.valor) || 90;
   // filtro de atividade: "risco" = times sem interação há mais que a faixa de risco
@@ -641,31 +644,32 @@ function DashboardSuper() {
   }
   const filtroServidorAtivo = !!(filtroNivel || filtroAtividade === "risco");
   const { data: _idsFiltro } = useQuery(
-    () => filtroServidorAtivo
+    () => !precisaTimes ? Promise.resolve(null)
+      : filtroServidorAtivo
       ? api.post(`rpc/super_times_ids`, {
           p_nivel: filtroNivel ? Number(filtroNivel) : null,
           p_risco_antes: filtroAtividade === "risco" ? _dRisco : null,
         })
       : Promise.resolve(null),
-    [filtroNivel, filtroAtividade, faixaRisco],
+    [filtroNivel, filtroAtividade, faixaRisco, precisaTimes],
     { manterAnterior: true }
   );
   const idsFiltroQ = !filtroServidorAtivo ? ""
     : (_idsFiltro && _idsFiltro.length ? `&id_time=in.(${_idsFiltro.join(",")})` : "&id_time=eq.-1");
   const selectTimesSuper = `id_time,nome,escudo_url,id_campo,data_fundacao,numero_titulares,quantidade_periodos,minutos_padrao_periodo,permite_acrescimos,data_fim,tecnico,presidente,vice_presidente,marca_jogos,resp_redes_sociais,resp_eventos,publico,id_tipo_time,id_cidade_sede,status,raio_busca_km,destaque,id_subtipo,modo_gol,temporada(id_temporada,nome),usuario_time(user_id,role),time_observacao_super(observacao)`;
   const { data: _timesRaw, loading, refreshing, reload } = useQuery(
-    () => (filtroServidorAtivo && _idsFiltro === null)
+    () => !precisaTimes || (filtroServidorAtivo && _idsFiltro === null)
       ? Promise.resolve([])
       : api.get(`time?select=${selectTimesSuper}${cidadeEmbed}${filtroNomeQ}${idsFiltroQ}${filtroStatusQ}${filtroUfQ}&order=${ordemCampo}.${ordemDir}&limit=${limiteTimes}`),
-    [buscaTime, limiteTimes, ordemCampo, ordemDir, idsFiltroQ, filtroStatusTime, filtroUf],
+    [buscaTime, limiteTimes, ordemCampo, ordemDir, idsFiltroQ, filtroStatusTime, filtroUf, precisaTimes],
     { manterAnterior: true }
   );
-  const { data: _resumoTimes } = useQuery(() => api.post(`rpc/times_super_resumo`, {}), []);
+  const { data: _resumoTimes } = useQuery(() => precisaTimes ? api.post(`rpc/times_super_resumo`, {}) : Promise.resolve([]), [precisaTimes]);
   const _mapaResumo = {}; (_resumoTimes||[]).forEach(r => { _mapaResumo[r.id_time] = r; });
   const times = (_timesRaw || []).map(t => achatarObservacaoSuper({ ...t, ...(_mapaResumo[t.id_time]||{}) }));
   // contagem total de times (query leve, sem trazer os dados) — usa header via select mínimo
-  const { data: totalTimesData } = useQuery(() => api.getAll(`time?select=id_time&order=id_time.asc`), []);
-  const { data: usuarios } = useQuery(() => api.getAll(`usuario_time?select=id,user_id,id_time,role,criado_em,telefone,deve_trocar_senha,eh_dono&order=criado_em.desc,id.desc`));
+  const { data: totalTimesData } = useQuery(() => precisaTimes ? api.getAll(`time?select=id_time&order=id_time.asc`) : Promise.resolve(null), [precisaTimes]);
+  const { data: usuarios } = useQuery(() => precisaTimes ? api.getAll(`usuario_time?select=id,user_id,id_time,role,criado_em,telefone,deve_trocar_senha,eh_dono&order=criado_em.desc,id.desc`) : Promise.resolve(null), [precisaTimes]);
   const { data: solPendentes, reload: reloadPendentes } = useQuery(() => api.get(`solicitacao_time?select=id&status=eq.pendente`));
   const { data: solAdminPend, reload: reloadSolAdmin } = useQuery(() => api.get(`solicitacao_admin?select=id&status=eq.pendente`));
   const { data: errosAbertos, reload: reloadErros } = useQuery(() => api.getAll(`log_erro?select=hash&resolvido=eq.false&order=id.asc`));
@@ -673,7 +677,7 @@ function DashboardSuper() {
   const nErrosAbertos = useMemo(() => new Set((errosAbertos||[]).map(e=>e.hash)).size, [errosAbertos]);
   const { data: avalPendentes, reload: reloadAvalPend } = useQuery(() => api.get(`avaliacao?select=id&status=eq.pendente`));
   // Telefone e nome do responsável da solicitação (fallback p/ times sem esses dados gravados)
-  const { data: _solTelefones } = useQuery(() => api.get(`solicitacao_time?select=telefone,nome_responsavel,id_time_criado&id_time_criado=not.is.null&order=id.asc`));
+  const { data: _solTelefones } = useQuery(() => aba === "times" ? api.get(`solicitacao_time?select=telefone,nome_responsavel,id_time_criado&id_time_criado=not.is.null&order=id.asc`) : Promise.resolve([]), [aba]);
   const mapaSolTel = useMemo(() => {
     const m = {}; (_solTelefones||[]).forEach(s => { if (s.id_time_criado && s.telefone) m[s.id_time_criado] = s.telefone; });
     return m;
@@ -733,7 +737,7 @@ function DashboardSuper() {
   const totalUsuarios = usuarios === null ? null : usuarios.length;
   const totalAdmins   = usuarios === null ? null : usuarios.filter(u=>u.role==="admin").length;
 
-  if (loading) return <Spinner/>;
+  if (loading && aba === "times") return <Spinner/>; // M10: aba inteira nao espera a lista de times
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:24 }}>
@@ -3805,7 +3809,7 @@ function CrudTipoTime({ show }) {
 export default function SuperApp() {
   const [session, setSession] = useState(SESSION_TOKEN ? {access_token: SESSION_TOKEN} : null);
   const [sessaoExpirou, setSessaoExpirou] = useState(false);
-  const APP_VERSION = process.env.REACT_APP_VERSION || "1.126.0";
+  const APP_VERSION = process.env.REACT_APP_VERSION || "1.127.0";
   if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 
   const emailSessaoRef = useRef(null);

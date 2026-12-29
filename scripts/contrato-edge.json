@@ -1,0 +1,8 @@
+{
+  "_comentario": "v1.127 (auditoria v1.124 cruzamento M4): contrato minimo de resposta das Edge Functions consumidas pela tela. validar-resposta.py --edge confere que cada chave/codigo segue na fonte; renomear retorno quebra o CI. manual-super devolve HTML (sem chave JSON): contrato e o marcador do manual gerado.",
+  "contato-email": {"chaves_retorno": ["ok", "erro"], "erros": ["metodo_invalido", "sem_permissao", "pedido_invalido", "mensagem_invalida", "envio_indisponivel", "envio_falhou"]},
+  "criar-time-self": {"chaves_retorno": ["success", "error"]},
+  "criar-usuario-time": {"chaves_retorno": ["success", "error"]},
+  "manual-super": {"chaves_retorno": ["MANUAL_SUPER_HTML"]},
+  "notificar-solicitacao": {"chaves_retorno": ["ok", "erro"]}
+}

@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useIdioma } from "../i18n";
 import { montarDataHoraUTC, horaDeTS, dataDeTS, inteiroPlanilha } from "../regras";
-import { C, NIVEIS_FORCA, carregarLogo, logoCacheAtual, desenharLogoCard, api, achatarPrivado, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, Select, Spinner, Modal, useConfirm, useQuery, SinalAtualizando, propsAtualizando, usePendenteSemSalvar, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
+import { C, NIVEIS_FORCA, carregarLogo, logoCacheAtual, desenharLogoCard, api, achatarPrivado, hojeLocalYMD, gerarBlobCard, baixarBlob, podeCompartilharArquivo, linkLocalValido, normalizarLink, exportarExcel, lerExcel, BotoesImportExport, rpcTransacional, resultadoFalhaImportacao, ModalImportacao, f, Card, Btn, Input, CampoInline, Select, Spinner, Modal, useConfirm, useQuery, SinalAtualizando, propsAtualizando, usePendenteSemSalvar, nomePosicaoExibicao, nomeTipoMovExibicao, posicoesSelecionaveis, fmtData, fmtHora, resultado, fmtMoeda } from "./compartilhado";
 import { CompartilharPresenca, LinkConfirmacao, BlocoCraque } from "./jogos";
 
 export function ListaEncontros({ idTime, temporada, show, readOnly, onPendenteSemSalvar }) {
@@ -935,7 +935,7 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
   }
   async function atualizarCampo(p, campo, valor) {
     try { await api.patch(`encontro_participacao?id_encontro_part=eq.${p.id_encontro_part}`, { [campo]: campo==="id_time_interno" ? (valor?Number(valor):null) : (Number(valor)||0) }); reload(); }
-    catch (e) { show(e.message, "error"); }
+    catch (e) { show(e.message, "error"); throw e; } // M4: campo reverte
   }
   async function removerPresenca(id) {
     if (!(await confirmar(tr("encontro.remover_jogador_encontro_confirma"), { perigoso:true, textoOk:tr("comum.remover") }))) return;
@@ -997,13 +997,16 @@ export function PresencaEncontro({ idEncontro, parts, jogadores, timesInternos, 
             <tr key={p.id_encontro_part} style={{ borderBottom:`1px solid ${C.border}` }}>
               <td className="td-titulo" style={{ padding:"6px 8px", fontWeight:700, whiteSpace:"nowrap" }}>{p.jogador?.apelido || p.jogador?.nome || "?"}</td>
               <td data-label={tr("encontro.col_time_interno")} style={{ padding:"6px 8px" }}>
-                <select disabled={readOnly} value={p.id_time_interno||""} aria-label={tr("encontro.time_interno_de_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} onChange={e => atualizarCampo(p, "id_time_interno", e.target.value)} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:13 }}>
+                <select disabled={readOnly} value={p.id_time_interno||""} aria-label={tr("encontro.time_interno_de_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} onChange={e => { atualizarCampo(p, "id_time_interno", e.target.value).catch(()=>{}); }} style={{ background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:13 }}>
                   <option value="">—</option>{timesInternos.map(ti => <option key={ti.id_time_interno} value={ti.id_time_interno}>{ti.nome}</option>)}
                 </select>
               </td>
               {["gols","assistencias","gols_contra","cartao_amarelo","cartao_vermelho"].map(campo => (
                 <td key={campo} data-label={{ gols: tr("comum.gols"), assistencias: tr("comum.assist_curta"), gols_contra: tr("encontro.col_g_contra"), cartao_amarelo: "🟨", cartao_vermelho: "🟥" }[campo] || campo} style={{ padding:"6px 8px" }}>
-                  <input disabled={readOnly} type="number" min="0" defaultValue={p[campo]||0} aria-label={tr("encontro.campo_de_aria", { campo: { gols: tr("comum.gols"), assistencias: tr("comum.assistencias"), gols_contra: tr("jogos.col_gc_title"), cartao_amarelo: tr("jogos.col_amarelo_title"), cartao_vermelho: tr("jogos.col_vermelho_title") }[campo] || campo, nome: p.jogador?.apelido || p.jogador?.nome || "" })} onBlur={e => atualizarCampo(p, campo, e.target.value)} style={{ width:46, background:C.surf2, border:`1px solid ${C.border}`, borderRadius:5, color:C.cream, padding:"4px", fontSize:13 }} />
+                  <CampoInline valor={p[campo]||0} disabled={readOnly}
+                    rotulo={tr("encontro.campo_de_aria", { campo: { gols: tr("comum.gols"), assistencias: tr("comum.assistencias"), gols_contra: tr("jogos.col_gc_title"), cartao_amarelo: tr("jogos.col_amarelo_title"), cartao_vermelho: tr("jogos.col_vermelho_title") }[campo] || campo, nome: p.jogador?.apelido || p.jogador?.nome || "" })}
+                    onSalvar={n => atualizarCampo(p, campo, n)}
+                    style={{ width:46, padding:"4px", fontSize:13 }} />
                 </td>
               ))}
               <td className="td-acoes" style={{ padding:"6px 8px" }}>{!readOnly && <button aria-label={tr("encontro.remover_presenca_aria", { nome: p.jogador?.apelido || p.jogador?.nome || "" })} style={{ background:C.surf2, border:"none", borderRadius:8, color:C.cream, fontFamily:"inherit", fontWeight:700, fontSize:12, padding:"3px 7px", cursor:"pointer" }} onClick={() => removerPresenca(p.id_encontro_part)}>✕</button>}</td>

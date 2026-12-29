@@ -210,16 +210,40 @@ describe("Craque (link de votação) v1.97", () => {
     const voto = chamadasRpc().find(c => c.url.includes("craque_votar"));
     expect(voto.corpo).toMatchObject({ p_token: "voto1", p_id_votante: 1, p_id_votado: 2 });
     expect(container.textContent).toMatch(/registrado/i);
-    expect(localStorage.getItem("ndc_craque_voto1")).toBe("1");
+    expect(Number(localStorage.getItem("ndc_craque_voto1"))).toBeGreaterThan(0); // v1.127 marca com instante
     desmontar();
   });
 
-  test("já votou neste aparelho: não oferece votar de novo", async () => {
-    localStorage.setItem("ndc_craque_voto1", "1");
+  test("já votou neste aparelho: avisa e oferece não-sou-eu (v1.127 M9)", async () => {
+    localStorage.setItem("ndc_craque_voto1", String(Date.now()));
     mockCraque({ dados: dadosCraque() });
     const { container, desmontar } = await montar(<Craque />);
     expect(container.textContent).toMatch(/já votou/i);
     expect(botao(container, /Confirmar voto/i)).toBeUndefined();
+    expect(botao(container, /Não sou eu/i)).toBeTruthy();
+    desmontar();
+  });
+
+  test("não sou eu libera votar no aparelho compartilhado (v1.127 M9)", async () => {
+    localStorage.setItem("ndc_craque_voto1", String(Date.now()));
+    mockCraque({ dados: dadosCraque() });
+    const { container, desmontar } = await montar(<Craque />);
+    expect(container.textContent).toMatch(/já votou/i);
+    await clicar(botao(container, /Não sou eu/i));
+    expect(localStorage.getItem("ndc_craque_voto1")).toBeNull();
+    await clicar(botao(container, /Ze/));
+    await clicar(botao(container, /Beto Silva/));
+    await clicar(botao(container, /Confirmar meu voto/i));
+    expect(container.textContent).toMatch(/registrado/i);
+    desmontar();
+  });
+
+  test("marca legada/vencida não bloqueia (v1.127 M9)", async () => {
+    localStorage.setItem("ndc_craque_voto1", "1"); // formato antigo
+    mockCraque({ dados: dadosCraque() });
+    const { container, desmontar } = await montar(<Craque />);
+    expect(container.textContent).not.toMatch(/já votou/i);
+    expect(localStorage.getItem("ndc_craque_voto1")).toBeNull();
     desmontar();
   });
 
@@ -230,7 +254,7 @@ describe("Craque (link de votação) v1.97", () => {
     await clicar(botao(container, /Caio/));
     await clicar(botao(container, /Confirmar meu voto/i));
     expect(container.textContent).toMatch(/já votou/i);
-    expect(localStorage.getItem("ndc_craque_voto1")).toBe("1");
+    expect(Number(localStorage.getItem("ndc_craque_voto1"))).toBeGreaterThan(0); // v1.127 marca com instante
     desmontar();
   });
 

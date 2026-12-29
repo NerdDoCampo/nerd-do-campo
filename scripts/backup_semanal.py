@@ -51,8 +51,23 @@ Como funciona:
   hash divergente, nao ensaia nem poda). Retencao externa: 14
   mensagens (2 semanas de backup diario), as mais velhas vao para
   a lixeira do Gmail (recuperavel 30 dias), relistando ate caber.
-- Retencao: 14 mais novos (backup diario = 2 semanas), podada SOMENTE depois de ensaio verde do
-  backup recem-gerado E da copia externa (modo tudo).
+- Retencao (v1.127, cruzamento M2): geracoes -- 14 diarios + 1 por
+  semana ISO (8 semanas) + 1 por mes (6 meses), local e externo;
+  corrupcao logica descoberta tarde tem ponto de retorno alem das
+  2 semanas. Trava de sanidade: queda brusca de tabelas/linhas vs
+  manifesto anterior bloqueia a PODA (backup novo fica, antigos
+  nao sao apagados) ate conferencia humana. Podada SOMENTE depois
+  de ensaio verde do backup recem-gerado E da copia externa.
+- Carimbo DDL (v1.127, M3): pacote e manifesto externo gravam
+  versao_banco lido na exportacao + versao_formato; restaurar sabe
+  ate qual delta a cadeia deve ir.
+- Assinatura (v1.127, M1 parcial): chave de ASSINATURA separada da
+  de criptografia (assinatura-privada.pem/publica.pem, geradas se
+  faltarem, sem tocar na chave do dono); manifesto novo assina com
+  ela, ensaio aceita tambem a assinatura legada (certificado) dos
+  backups antigos. Residual declarado: as duas privadas seguem na
+  mesma maquina p/ o ensaio diario automatico; a copia externa da
+  chave de criptografia ja esta com o dono.
 - Ensaio: descriptografa, verifica manifesto/assinatura/hash, confere
   FK orfa dentro do pacote (falha se FK validada tiver orfao), restaura
   num schema isolado e unico do dev (ensaio_backup_<pid>), confere
@@ -83,7 +98,14 @@ DIR = os.path.join(BASE, "backups")
 DIR_CHAVES = os.path.join(BASE, ".backup-chaves")
 CHAVE_PRIVADA = os.path.join(DIR_CHAVES, "privada.pem")
 CERT_PUBLICO = os.path.join(DIR_CHAVES, "publica-cert.pem")
+# v1.127 (M1): assinatura com chave propria, separada da que
+# descriptografa -- vazar uma nao forja manifesto nem abre backup.
+CHAVE_ASSINATURA_PRIVADA = os.path.join(DIR_CHAVES, "assinatura-privada.pem")
+CHAVE_ASSINATURA_PUBLICA = os.path.join(DIR_CHAVES, "assinatura-publica.pem")
 RETENCAO = 14  # v1.111 diario: 14 copias = 2 semanas
+RETENCAO_SEMANAL = 8   # v1.127 (M2): 1 por semana ISO, 8 semanas
+RETENCAO_MENSAL = 6    # v1.127 (M2): 1 por mes, 6 meses
+QUEDA_LINHAS_ALARME = 0.20  # sanidade: -20% de linhas vs anterior
 GMAIL_CLI = "/opt/hatch/bin/hatch_gws_cli"
 GMAIL_CONTA = "3415a06600064e018129a6f7033a52e3"  # nerddocampo10@gmail.com
 GMAIL_DESTINO = "nerddocampo10@gmail.com"
@@ -115,8 +137,30 @@ def garantir_diretorios():
     os.chmod(DIR_CHAVES, 0o700)
 
 
+def gerar_chaves_assinatura():
+    """Par de assinatura separado (M1); nunca sobrescreve existente."""
+    garantir_diretorios()
+    if os.path.exists(CHAVE_ASSINATURA_PRIVADA) and \
+            os.path.exists(CHAVE_ASSINATURA_PUBLICA):
+        return
+    if os.path.exists(CHAVE_ASSINATURA_PRIVADA) or \
+            os.path.exists(CHAVE_ASSINATURA_PUBLICA):
+        raise SystemExit("ERRO par de assinatura incompleto em "
+                         ".backup-chaves: restaure o que falta")
+    subprocess.run(["openssl", "genrsa", "-out",
+                    CHAVE_ASSINATURA_PRIVADA, "3072"],
+                   check=True, capture_output=True)
+    os.chmod(CHAVE_ASSINATURA_PRIVADA, 0o600)
+    subprocess.run(["openssl", "rsa", "-in", CHAVE_ASSINATURA_PRIVADA,
+                    "-pubout", "-out", CHAVE_ASSINATURA_PUBLICA],
+                   check=True, capture_output=True)
+    os.chmod(CHAVE_ASSINATURA_PUBLICA, 0o644)
+    print("CHAVE DE ASSINATURA GERADA (separada da de criptografia)")
+
+
 def gerar_chaves():
     garantir_diretorios()
+    gerar_chaves_assinatura()
     if os.path.exists(CHAVE_PRIVADA) and os.path.exists(CERT_PUBLICO):
         print("CHAVES OK ja existem (privada fora do diretorio de backups, 600)")
         return
@@ -155,11 +199,23 @@ def descriptografar(dados_cms):
 
 
 def assinar(dados):
-    return openssl(["dgst", "-sha256", "-sign", CHAVE_PRIVADA], dados)
+    gerar_chaves_assinatura()
+    return openssl(["dgst", "-sha256", "-sign",
+                    CHAVE_ASSINATURA_PRIVADA], dados)
 
 
 def verificar_assinatura(dados, assinatura):
+    # v1.127: tenta a chave de assinatura; backup antigo (assinado
+    # com a chave de criptografia) verifica pelo certificado legado.
+    if os.path.exists(CHAVE_ASSINATURA_PUBLICA):
+        pub = open(CHAVE_ASSINATURA_PUBLICA, "rb").read()
+        if _verificar_com_pub(dados, assinatura, pub):
+            return True
     pub = openssl(["x509", "-in", CERT_PUBLICO, "-pubkey", "-noout"], b"")
+    return _verificar_com_pub(dados, assinatura, pub)
+
+
+def _verificar_com_pub(dados, assinatura, pub):
     # v1.108: temporarios unicos (caminho fixo em /tmp era previsivel).
     with tempfile.TemporaryDirectory(prefix="ndc-assinatura-") as tmp:
         pub_path = os.path.join(tmp, "pub.pem")
@@ -229,10 +285,15 @@ def backup():
     gerar_chaves()
     bruto = exportar_atomico()
     dados = bruto["tabelas"]
+    # v1.127 (M3): carimbo do DDL vigente na exportacao.
+    versao_banco = next(
+        (r.get("valor") for r in dados.get("config_sistema", [])
+         if r.get("chave") == "versao_banco"), None)
     manifesto = {t: {"linhas": len(rows), "sha256": hash_rows(rows)}
                  for t, rows in dados.items()}
     pacote = {
-        "versao_formato": 2,
+        "versao_formato": 3,
+        "versao_banco": versao_banco,
         "gerado_em": datetime.now(timezone.utc).isoformat(),
         "origem": "producao",
         "snapshot": bruto["snapshot"],
@@ -241,7 +302,8 @@ def backup():
         "fks": bruto["fks"],
         "storage_objetos": bruto["storage_objetos"],
         "auth_usuarios_sem_senha": bruto["auth_usuarios_sem_senha"],
-        "schema_ddl": "repo docs/banco/schema-producao.sql.txt + deltas v1xx",
+        "schema_ddl": ("repo docs/banco/schema-producao.sql.txt + "
+                       f"deltas ate versao_banco={versao_banco}"),
     }
     buf = io.BytesIO()
     with gzip.GzipFile(fileobj=buf, mode="wb") as f:
@@ -256,6 +318,7 @@ def backup():
     os.replace(tmp, caminho)
     externo = {
         "arquivo": nome, "gerado_em": pacote["gerado_em"],
+        "versao_banco": versao_banco, "versao_formato": 3,
         "snapshot": bruto["snapshot"],
         "sha256_arquivo": hashlib.sha256(cifrado).hexdigest(),
         "bytes": len(cifrado),
@@ -280,6 +343,36 @@ def backup():
     return caminho
 
 
+def conferir_sanidade(novo, anterior):
+    """M2: queda brusca vs manifesto anterior = suspeito.
+    novo/anterior: {tabelas, linhas}. Devolve lista de alarmes."""
+    alarmes = []
+    if not anterior:
+        return alarmes
+    if novo["tabelas"] < anterior["tabelas"]:
+        alarmes.append(
+            f"tabelas {anterior['tabelas']}->{novo['tabelas']}")
+    antes, agora = anterior["linhas"], novo["linhas"]
+    if antes > 0 and agora < antes * (1 - QUEDA_LINHAS_ALARME):
+        alarmes.append(f"linhas {antes}->{agora} "
+                       f"(-{100 * (1 - agora / antes):.0f}%)")
+    return alarmes
+
+
+def manifesto_anterior(excluir=None):
+    """Manifesto externo do backup anterior ao recem-gerado."""
+    for nome in reversed(arquivos_backup()):
+        if nome == excluir:
+            continue
+        caminho = os.path.join(DIR, nome + ".manifest.json")
+        if os.path.exists(caminho):
+            try:
+                return json.load(open(caminho, encoding="utf-8"))
+            except Exception:
+                return None
+    return None
+
+
 def arquivos_backup():
     if not os.path.isdir(DIR):
         return []
@@ -288,10 +381,30 @@ def arquivos_backup():
                   and (f.endswith(".json.gz.cms") or f.endswith(".json.gz")))
 
 
+def selecionar_manter(nomes):
+    """Geracoes M2: 14 diarios + 1/semana ISO (8) + 1/mes (6).
+    nomes ordenados do mais velho p/ o mais novo (backup-AAAA-MM-DD...)."""
+    manter = set(nomes[-RETENCAO:])
+    semanas, meses = {}, {}
+    for nome in nomes:  # o mais novo de cada semana/mes vence
+        m = re.match(r"backup-(\d{4})-(\d{2})-(\d{2})", nome)
+        if not m:
+            manter.add(nome)  # nome fora do padrao: nao poda no escuro
+            continue
+        from datetime import date
+        d = date(int(m[1]), int(m[2]), int(m[3]))
+        semanas[d.isocalendar()[:2]] = nome
+        meses[(d.year, d.month)] = nome
+    manter.update(list(semanas.values())[-RETENCAO_SEMANAL:])
+    manter.update(list(meses.values())[-RETENCAO_MENSAL:])
+    return manter
+
+
 def podar_retencao():
     """So chamar DEPOIS de ensaio verde (modo tudo)."""
     arquivos = arquivos_backup()
-    for velho in arquivos[:-RETENCAO]:
+    manter = selecionar_manter(arquivos)
+    for velho in [a for a in arquivos if a not in manter]:
         for sufixo in ("", ".manifest.json", ".manifest.sig"):
             alvo = os.path.join(DIR, velho + sufixo)
             if os.path.exists(alvo):
@@ -449,8 +562,16 @@ def selecionar_mensagem_externa(mensagens, nome):
 
 
 def selecionar_poda_externa(mensagens, retencao=RETENCAO):
-    """Mensagens alem da retencao (lista vem da mais nova p/ a velha)."""
-    return mensagens[retencao:]
+    """Mensagens fora das geracoes (lista vem da mais nova p/ a
+    velha; o nome do arquivo vai no assunto)."""
+    nomes = []
+    for m in mensagens:
+        assunto = (m.get("subject") or "").replace(ASSUNTO_EXTERNO, "").strip()
+        nomes.append(assunto)
+    manter = selecionar_manter(sorted(nomes))
+    # diarios: os `retencao` mais novos da lista tambem ficam
+    manter.update(nomes[:retencao])
+    return [m for m, nome in zip(mensagens, nomes) if nome not in manter]
 
 
 def enviar_externo(caminho=None):
@@ -485,7 +606,7 @@ def enviar_externo(caminho=None):
         f"SHA-256 do arquivo: {sha}\n"
         f"Impressao digital da chave publica: {impressao_digital_chave()}\n"
         "A chave privada NAO esta neste e-mail (fica separada, com o dono). "
-        f"Sem ela este anexo nao abre. Retencao: {RETENCAO} copias nesta caixa.")
+        f"Sem ela este anexo nao abre. Retencao: geracoes (14 diarios + semanal/mensal).")
     gmail("+send", "--to", GMAIL_DESTINO, "--subject", assunto,
           "--body", corpo, "--attach", caminho,
           "--attach", caminho + ".manifest.json",
@@ -525,7 +646,7 @@ def podar_externo():
             if mid:
                 gmail("+trash", "--message-id", str(mid))
                 print(f"RETENCAO EXTERNA lixeira: {velha.get('subject')}")
-    raise SystemExit(f"ERRO retencao externa nao convergiu p/ {RETENCAO} mensagens")
+    raise SystemExit("ERRO retencao externa nao convergiu (geracoes)")
 
 
 def ensaio_externo(nome=None, sha256_esperado=None):
@@ -643,6 +764,15 @@ if __name__ == "__main__":
         envio = enviar_externo(caminho)
         # Amarrado ao recem-enviado: nome exato + sha256 (v1.108).
         ensaio_externo(envio["nome"], envio["sha256"])
+        # v1.127 (M2): sanidade vs manifesto anterior bloqueia a poda.
+        man = json.load(open(caminho + ".manifest.json", encoding="utf-8"))
+        alarmes = conferir_sanidade(man, manifesto_anterior(
+            excluir=os.path.basename(caminho)))
+        if alarmes:
+            raise SystemExit(
+                "SANIDADE: queda brusca vs backup anterior ("
+                + "; ".join(alarmes) + ") -- poda BLOQUEADA, backups "
+                "antigos preservados; conferir antes de podar")
         podar_retencao()  # so depois dos ensaios verdes
         podar_externo()
         print("RETENCAO OK local+externa (podada apos ensaios verdes)")

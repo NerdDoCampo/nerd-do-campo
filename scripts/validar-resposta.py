@@ -9,11 +9,22 @@ adicionada, tipo trocado e lista vazia onde a fixture prova item
 quebram o CI -- antes retorno de RPC so existia nos mocks do Jest
 e renomear chave no delta passava verde quebrando a tela.
 
+v1.127 (auditoria v1.124 cruzamento M4): contrato SEMANTICO --
+spec folha pode ser objeto {tipo: texto|numero|booleano,
+aceita_nulo, enum, formato: data|datahora|uuid|email, inteiro,
+min, max, min_len, max_len}; lista aceita max e ordenado_por
+{campo, ordem}. Nulo onde a fixture prova valor, enum fora do
+dominio, data malformada e contagem negativa reprovam. Contrato
+minimo das Edge em scripts/contrato-edge.json (--edge): chave de
+retorno renomeada na fonte quebra o CI.
+
 Uso: python3 scripts/validar-resposta.py <fixture.json>
+     python3 scripts/validar-resposta.py --edge
 Testes: scripts/validar-resposta.test.py (rodam no CI de push).
 """
 import json
 import os
+import re
 import sys
 
 CONTRATO = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -36,8 +47,53 @@ def tipo_de(valor):
     return type(valor).__name__
 
 
+FORMATOS = {
+    "data": re.compile(r"^\d{4}-\d{2}-\d{2}$"),
+    "datahora": re.compile(
+        r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?"
+        r"(Z|[+-]\d{2}:?\d{2})?$"),
+    "uuid": re.compile(
+        r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+        r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"),
+    "email": re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$"),
+}
+
+
+def conferir_folha(valor, spec, caminho, erros):
+    """Folha semantica v1.127: tipo + nulo/enum/formato/faixa."""
+    tipo = spec["tipo"]
+    if valor is None:
+        if not spec.get("aceita_nulo"):
+            erros.append(f"{caminho}: nulo onde o contrato exige {tipo}")
+        return
+    if tipo_de(valor) != tipo:
+        erros.append(f"{caminho}: tipo {tipo_de(valor)} fora de [{tipo!r}]")
+        return
+    if "enum" in spec and valor not in spec["enum"]:
+        erros.append(f"{caminho}: {valor!r} fora do enum {spec['enum']}")
+    if tipo == "texto":
+        fmt = spec.get("formato")
+        if fmt and not FORMATOS[fmt].match(valor):
+            erros.append(f"{caminho}: {valor!r} fora do formato {fmt}")
+        if len(valor) < spec.get("min_len", 0):
+            erros.append(f"{caminho}: texto curto demais ({len(valor)})")
+        if "max_len" in spec and len(valor) > spec["max_len"]:
+            erros.append(f"{caminho}: texto longo demais ({len(valor)})")
+    if tipo == "numero":
+        if spec.get("inteiro") and int(valor) != valor:
+            erros.append(f"{caminho}: {valor} nao e inteiro")
+        if "min" in spec and valor < spec["min"]:
+            erros.append(f"{caminho}: {valor} abaixo do minimo {spec['min']}")
+        if "max" in spec and valor > spec["max"]:
+            erros.append(f"{caminho}: {valor} acima do maximo {spec['max']}")
+
+
 def conferir(valor, spec, caminho, erros, exigir_min=True):
     """spec: 'texto' | ['texto','nulo'] | {tipo: objeto|lista, ...}"""
+    if isinstance(spec, dict) and spec.get("tipo") in (
+            "texto", "numero", "booleano"):
+        conferir_folha(valor, spec, caminho, erros)
+        return
     if isinstance(spec, (str, list)):
         aceitos = [spec] if isinstance(spec, str) else spec
         if tipo_de(valor) not in aceitos:
@@ -68,6 +124,19 @@ def conferir(valor, spec, caminho, erros, exigir_min=True):
             erros.append(
                 f"{caminho}: {len(valor)} itens, esperado >= {minimo} "
                 "(fixture nao provou o formato do item)")
+        if "max" in spec and len(valor) > spec["max"]:
+            erros.append(f"{caminho}: {len(valor)} itens, maximo {spec['max']}")
+        ordem = spec.get("ordenado_por")
+        if ordem and all(isinstance(i, dict) for i in valor):
+            campo = ordem["campo"]
+            chaves = [i.get(campo) for i in valor]
+            esperado = sorted(
+                chaves, key=lambda v: (v is None, v),
+                reverse=ordem.get("ordem") == "desc")
+            if chaves != esperado:
+                erros.append(
+                    f"{caminho}: fora de ordem por {campo} "
+                    f"({ordem.get('ordem', 'asc')})")
         for i, item in enumerate(valor):
             conferir(item, spec["item"], f"{caminho}[{i}]", erros, exigir_min)
         return
@@ -104,7 +173,98 @@ def validar_mocks(mocks, contrato):
     return erros
 
 
+def validar_edge(raiz=None):
+    """Contrato minimo das Edge (M4): cada chave de retorno que a
+    tela le precisa existir na fonte da funcao; renomear quebra."""
+    raiz = raiz or os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))
+    with open(os.path.join(raiz, "scripts", "contrato-edge.json"),
+              encoding="utf-8") as f:
+        contrato = json.load(f)
+    erros = []
+    for slug, spec in contrato.items():
+        if slug.startswith("_"):
+            continue
+        caminho = os.path.join(
+            raiz, "supabase", "functions", slug, "index.ts")
+        if not os.path.exists(caminho):
+            erros.append(f"{slug}: fonte ausente")
+            continue
+        fonte = open(caminho, encoding="utf-8").read()
+        for chave in spec["chaves_retorno"]:
+            if not re.search(r"(?<![\w])" + re.escape(chave) + r"\s*[:),}]", fonte):
+                erros.append(
+                    f"{slug}: chave de retorno {chave!r} sumiu da fonte")
+        for codigo in spec.get("erros", []):
+            if f'"{codigo}"' not in fonte:
+                erros.append(f"{slug}: codigo de erro {codigo!r} sumiu")
+    return erros
+
+
+def validar_mocks_tabela(raiz=None):
+    """M5: mock de tabela do E2E contra colunas do snapshot --
+    coluna inventada no mock reprova (antes so RPC era validado)."""
+    raiz = raiz or os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))
+    with open(os.path.join(raiz, "e2e", "mocks-tabela.json"),
+              encoding="utf-8") as f:
+        mocks = json.load(f)
+    snapshot = open(os.path.join(
+        raiz, "docs", "banco", "schema-producao.sql.txt"),
+        encoding="utf-8").read()
+    colunas = {}
+    for m in re.finditer(
+            r'create table public\."?(\w+)"? \((.*?)\n\);',
+            snapshot, re.S | re.I):
+        cols = set()
+        for linha in m.group(2).splitlines():
+            cm = re.match(r'\s*"?(\w+)"?\s+\w', linha)
+            if cm and cm.group(1).lower() not in (
+                    "primary", "unique", "check", "constraint", "foreign"):
+                cols.add(cm.group(1))
+        colunas[m.group(1)] = cols
+    # colunas criadas por delta (add column) tambem valem
+    cadeia = json.load(open(os.path.join(
+        raiz, "docs", "banco", "cadeia.json"), encoding="utf-8"))["cadeia"]
+    for arquivo in cadeia:
+        texto = open(os.path.join(raiz, "docs", "banco", arquivo),
+                     encoding="utf-8").read()
+        for m in re.finditer(
+                r'alter table (?:only )?public\."?(\w+)"?\s+add column'
+                r'(?: if not exists)?\s+"?(\w+)"?', texto, re.I):
+            colunas.setdefault(m.group(1), set()).add(m.group(2))
+    erros = []
+    for tabela, linhas in mocks.items():
+        if tabela not in colunas:
+            erros.append(f"{tabela}: tabela inexistente no snapshot")
+            continue
+        for linha in linhas:
+            for chave in linha:
+                if chave not in colunas[tabela] and not isinstance(
+                        linha[chave], (list, dict)):
+                    erros.append(f"{tabela}.{chave}: coluna inexistente")
+    return erros
+
+
 def main(argv):
+    if argv[1:] == ["--mocks-tabela"]:
+        erros = validar_mocks_tabela()
+        if erros:
+            print("MOCKS TABELA QUEBRADOS:")
+            for erro in erros:
+                print(" -", erro)
+            return 1
+        print("mocks de tabela E2E ok (colunas do snapshot)")
+        return 0
+    if argv[1:] == ["--edge"]:
+        erros = validar_edge()
+        if erros:
+            print("CONTRATO EDGE QUEBRADO:")
+            for erro in erros:
+                print(" -", erro)
+            return 1
+        print("contrato Edge ok (chaves de retorno presentes na fonte)")
+        return 0
     mocks = len(argv) == 3 and argv[1] == "--mocks"
     if len(argv) != 2 and not mocks:
         print("uso: validar-resposta.py [--mocks] <arquivo.json>")

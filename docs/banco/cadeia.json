@@ -37,7 +37,8 @@
     "v1123-telas.sql.txt",
     "v1124-processo.sql.txt",
     "v1125-barata.sql.txt",
-    "v1126-telas-cotas.sql.txt"
+    "v1126-telas-cotas.sql.txt",
+    "v1127-profundidade.sql.txt"
   ],
   "fora_da_cadeia": {
     "schema.sql.txt": "snapshot DEV antigo (v1.74); fonte e o de producao",
