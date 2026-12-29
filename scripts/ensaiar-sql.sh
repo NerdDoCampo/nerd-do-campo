@@ -122,7 +122,9 @@ begin
   -- v1.100 asserts: cota nas filhas (18 triggers), teto log_erro,
   -- imagem_referencias e excecao de sessao SQL direta
   select count(*) into n from pg_trigger where tgname = 'zz_trg_cota_time';
-  if n <> 18 then raise exception 'triggers cota=% (esperado 18)', n; end if;
+  -- v1.131 (banco M2): 18 + solicitacao_admin/time_interno/
+  -- tipo_movimento/encontro_jogo = 22
+  if n <> 22 then raise exception 'triggers cota=% (esperado 22)', n; end if;
   if not exists (select 1 from pg_constraint where conname = 'ck_log_erro_tamanhos') then
     raise exception 'ck_log_erro_tamanhos ausente';
   end if;
@@ -414,6 +416,27 @@ begin
   select count(*) into n from pg_views where schemaname='public'
     and definition ilike '%times_com_modulo%';
   if n <> 11 then raise exception 'views com times_com_modulo: %/11 (v1.129 M2)', n; end if;
+  -- v1.131 banco M2: cota residual (tabelas novas, teto reduzido,
+  -- storage por bucket, teto de times por dono)
+  select count(*) into n from information_schema.triggers
+   where trigger_schema='public' and trigger_name='zz_trg_cota_time'
+     and event_object_table in ('solicitacao_admin','time_interno',
+                                'tipo_movimento','encontro_jogo');
+  if n <> 4 then raise exception 'cota tabelas novas: %/4 (v1.131 M2)', n; end if;
+  if not exists (select 1 from pg_trigger
+                  where tgname='zz_trg_cota_times_dono') then
+    raise exception 'zz_trg_cota_times_dono ausente (v1.131 M2)';
+  end if;
+  if pg_get_functiondef('public.cota_storage_bytes()'::regprocedure)
+       not ilike '%104857600%'
+     or pg_get_functiondef('public.cota_storage_bytes()'::regprocedure)
+       not ilike '%20971520%' then
+    raise exception 'cota_storage_bytes sem teto por bucket (v1.131 M2)';
+  end if;
+  if pg_get_functiondef('public.cota_time_excedida()'::regprocedure)
+       not ilike '%encontro_jogo%' then
+    raise exception 'cota_time_excedida sem ramo encontro_jogo (v1.131 M2)';
+  end if;
   if not exists (select 1 from pg_policies where schemaname='public'
                   and tablename='config_sistema'
                   and policyname='sel_config_sistema'
