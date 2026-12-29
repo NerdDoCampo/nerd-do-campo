@@ -227,6 +227,36 @@ print(("PASS" if ok else "FAIL"), "fora declarado so RPC real e nao coberta")
 if not ok:
     falhas.append("fora")
 
-total = 15 + 7
+# v1.132 (M2): contrato completo, data real, ordem e max
+casos_v1132 = [
+    ("contrato sem folha legada nem lista sem max",
+     mod.conferir_contrato_completo(CONTRATO) == []),
+    ("folha legada reprova no contrato",
+     mod.conferir_contrato_completo({"x": "texto"}) != []),
+    ("data 2026-99-99 reprova (calendario real)",
+     any("data real" in e for e in mod.validar(
+         {**BOA, "link_confirmacao_resumo": {
+             **BOA["link_confirmacao_resumo"],
+             "links": [{"id_link": 1, "expira_em": "2026-99-99T00:00:00+00:00",
+                        "criado_em": "2026-12-29T00:00:00+00:00"}]}},
+         CONTRATO))),
+    ("lista fora de ordem reprova (votos desc)",
+     any("fora de ordem" in e for e in mod.validar(
+         {**BOA, "craque_apurar": {"resultado": [
+             {**RESULTADO[0], "votos": 1},
+             {**RESULTADO[0], "id_jogador": 3, "votos": 5}]}},
+         CONTRATO))),
+    ("lista acima do max reprova",
+     any("maximo" in e for e in mod.validar(
+         {**BOA, "links_confirmacao_eventos": [
+             {"id_link": i, "id_ref": 1} for i in range(501)]},
+         CONTRATO))),
+]
+for nome, ok in casos_v1132:
+    print(("PASS" if ok else "FAIL"), nome)
+    if not ok:
+        falhas.append(nome)
+
+total = 15 + 7 + len(casos_v1132)
 print(f"{total - len(falhas)}/{total} casos ok")
 sys.exit(1 if falhas else 0)

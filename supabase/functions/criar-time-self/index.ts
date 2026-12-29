@@ -28,7 +28,9 @@ const json = (req: Request, obj: unknown, status = 200) => new Response(JSON.str
 });
 export function validarEntradasAutocadastro(e: { nome_time: string; email: string; senha: string; telefone: string; hp: string; t0: number }, agora = Date.now()): { status: number; error: string } | null {
   if (e.hp !== "") return { status: 400, error: "envio inválido" };
-  if (e.t0 && agora - e.t0 < 4000) return { status: 400, error: "envio muito rápido — tente novamente" };
+  // v1.132 (banco B5): t0 ausente/zero/futuro nao pula mais o freio
+  // de tempo (antes t0=0 desligava a trava).
+  if (!e.t0 || e.t0 > agora || agora - e.t0 < 4000) return { status: 400, error: "envio muito rápido — tente novamente" };
   if (e.nome_time.length < 3 || e.nome_time.length > 60) return { status: 400, error: "nome do time deve ter entre 3 e 60 caracteres" };
   if (e.email === "vemtestar@nerddocampo.com.br") return { status: 403, error: "e-mail reservado para a demonstração" };
   if (!/^\S+@\S+\.\S+$/.test(e.email) || e.email.length > 120) return { status: 400, error: "e-mail inválido" };
@@ -132,10 +134,12 @@ export async function handler(req: Request): Promise<Response> {
         error: "não foi possível concluir agora — tente novamente em alguns minutos"
       }, 503);
     }
+    // v1.132 (B5): motivo interno (kill-switch etc.) so no log; a
+    // resposta nao confirma o estado do sistema p/ quem chamou.
+    console.error("criar-time-self fallback motivo:", motivo);
     return json(req, {
       success: true,
-      fallback: true,
-      motivo
+      fallback: true
     });
   };
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -188,6 +192,7 @@ export async function handler(req: Request): Promise<Response> {
       // E-mail já cadastrado: prova de posse — a senha informada precisa bater com a conta.
       const login = await fetch(authUrl, {
         method: "POST",
+        signal: AbortSignal.timeout(15000),
         headers: {
           apikey: anonKey,
           "Content-Type": "application/json"
@@ -212,9 +217,19 @@ export async function handler(req: Request): Promise<Response> {
       try {
         if (idTimeCriado) await admin.from("time").delete().eq("id_time", idTimeCriado);
       } catch { /* best-effort */ }
-      try {
-        if (usuarioNovo) await admin.auth.admin.deleteUser(user_id);
-      } catch { /* best-effort */ }
+      // v1.132 (B5): rollback do usuario com retry + log nomeado se
+      // sobrar orfao (antes best-effort silencioso).
+      if (usuarioNovo) {
+        let apagou = false;
+        for (let i = 0; i < 3 && !apagou; i++) {
+          try {
+            const { error } = await admin.auth.admin.deleteUser(user_id);
+            apagou = !error;
+          } catch { /* tenta de novo */ }
+        }
+        if (!apagou) console.error(
+          `criar-time-self ORFAO: usuario ${user_id} nao apagado no rollback etapa=${etapa}`);
+      }
       // v1.116 (B4): detalhe do banco so no log interno; a resposta
       // e generica (nao vaza estrutura/erro cru p/ quem chamou).
       console.error(`criar-time-self rollback etapa=${etapa}: ${detalhe}`);

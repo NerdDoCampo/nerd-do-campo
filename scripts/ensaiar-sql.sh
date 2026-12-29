@@ -385,7 +385,7 @@ begin
            where split_part(a::text,'=',1)=''));
   if n <> 0 then raise exception 'funcoes com EXECUTE via PUBLIC: % (v1.122 M1)', n; end if;
   if (select valor from public.config_sistema where chave='versao_banco')
-       is distinct from '1.131.0' then
+       is distinct from '1.132.0' then
     raise exception 'versao_banco ausente/divergente (v1.129 carimbo)';
   end if;
   -- v1.128 baixos de banco: guarda anon de turma com interno=false,
@@ -477,10 +477,14 @@ begin
     raise exception 'freio log_erro/avaliacao sem criado_em do servidor (v1.125 M1/B5)';
   end if;
   if pg_get_functiondef('public.log_redigir(jsonb,text)'::regprocedure)
-       not ilike '%token_hash%'
+       not ilike '%jsonb_object_agg%'
      or pg_get_functiondef('public.log_redigir(jsonb,text)'::regprocedure)
-       not ilike '%aceita_contato%' then
-    raise exception 'log_redigir sem token_hash/contato (v1.125 B1)';
+       not ilike '%k = any (case p_tabela%'
+     or pg_get_functiondef('public.log_redigir(jsonb,text)'::regprocedure)
+       ilike '%token_hash%'
+     or pg_get_functiondef('public.log_redigir(jsonb,text)'::regprocedure)
+       ilike '%aceita_contato%' then
+    raise exception 'log_redigir sem allowlist ou expondo segredo (v1.132 B8)';
   end if;
   if not exists (select 1 from pg_indexes where schemaname='public'
                   and indexname='link_craque_tipo_id_ref_key'
@@ -549,10 +553,12 @@ begin
      or has_table_privilege('anon', 'public.vw_gols_partida_base', 'select')
      or has_table_privilege('authenticated', 'public.vw_gols_partida_base', 'select')
      or pg_get_viewdef('public.vw_gols_partida'::regclass, true)
-          not ilike '%auth.role() = ''anon''%'
+          not ilike '%auth.role() = any (array[''anon''::text, ''authenticated''::text])%'
+     or pg_get_viewdef('public.vw_gols_partida'::regclass, true)
+          not ilike '%interno = false%'
      or pg_get_viewdef('public.vw_gols_partida'::regclass, true)
           not ilike '%times_com_modulo%' then
-    raise exception 'vw_gols_partida v1.127 sem otimizacao/guarda';
+    raise exception 'vw_gols_partida v1.132 sem ramo publico/guarda';
   end if;
   raise notice 'asserts ensaio ok';
 end $$;

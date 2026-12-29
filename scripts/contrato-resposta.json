@@ -1,1287 +1,1447 @@
 {
-  "_comentario": "v1.121+v1.124 contrato de RESPOSTA: formato que o front consome das RPCs, validado contra a fixture gerada no Postgres efemero do ensaio (scripts/fixture-resposta.sql.txt + validar-resposta.py) e contra os mocks do E2E (e2e/mocks-rpc.json). Chave renomeada/removida/adicionada ou tipo trocado quebra o CI ate este arquivo ser atualizado de proposito junto com a tela. Tipos: texto/numero/booleano/nulo ou lista deles; objeto = chaves exatas; lista = item + min. RPC da tela fora daqui so se declarada em _fora_do_contrato (inventario em validar-resposta.test.py). v1.127 (M4 semantico): folha objeto {tipo, aceita_nulo, enum, formato, inteiro, min, max}; nulo so onde o dado pode faltar de verdade (id/nome/status provados pela fixture nao aceitam mais nulo).",
-  "_fora_do_contrato": {
-    "_motivo": "escrita com retorno ignorado pela tela (await sem ler chave); erro vem por excecao/HTTP",
-    "rpcs": [
-      "acertar_vendedor_evento",
-      "importar_adversarios",
-      "importar_campos",
-      "importar_encontro_jogos",
-      "importar_encontro_stats",
-      "importar_jogadores",
-      "importar_partidas",
-      "importar_temporadas",
-      "importar_times_internos",
-      "limpar_campo_modulo",
-      "marcar_atividade_time",
-      "marcar_senha_provisoria",
-      "reabrir_vendedor_evento",
-      "remover_vendedor_evento",
-      "salvar_evento",
-      "salvar_partida_gols",
-      "salvar_reajuste_mensalidade",
-      "senha_provisoria_trocada"
-    ]
+ "_comentario": "v1.121+v1.124 contrato de RESPOSTA: formato que o front consome das RPCs, validado contra a fixture gerada no Postgres efemero do ensaio (scripts/fixture-resposta.sql.txt + validar-resposta.py) e contra os mocks do E2E (e2e/mocks-rpc.json). Chave renomeada/removida/adicionada ou tipo trocado quebra o CI ate este arquivo ser atualizado de proposito junto com a tela. Tipos: texto/numero/booleano/nulo ou lista deles; objeto = chaves exatas; lista = item + min. RPC da tela fora daqui so se declarada em _fora_do_contrato (inventario em validar-resposta.test.py). v1.127 (M4 semantico): folha objeto {tipo, aceita_nulo, enum, formato, inteiro, min, max}; nulo so onde o dado pode faltar de verdade (id/nome/status provados pela fixture nao aceitam mais nulo). v1.132 (cruzamento M2): contrato semantico COMPLETO -- 0 folha legada (toda folha e objeto tipo/aceita_nulo/enum/formato/faixa), toda lista com max e ordenado_por onde a RPC ordena (ordem conferida na definicao viva).",
+ "_fora_do_contrato": {
+  "_motivo": "escrita com retorno ignorado pela tela (await sem ler chave); erro vem por excecao/HTTP",
+  "rpcs": [
+   "acertar_vendedor_evento",
+   "importar_adversarios",
+   "importar_campos",
+   "importar_encontro_jogos",
+   "importar_encontro_stats",
+   "importar_jogadores",
+   "importar_partidas",
+   "importar_temporadas",
+   "importar_times_internos",
+   "limpar_campo_modulo",
+   "marcar_atividade_time",
+   "marcar_senha_provisoria",
+   "reabrir_vendedor_evento",
+   "remover_vendedor_evento",
+   "salvar_evento",
+   "salvar_partida_gols",
+   "salvar_reajuste_mensalidade",
+   "senha_provisoria_trocada"
+  ]
+ },
+ "aniversariantes_time": {
+  "tipo": "lista",
+  "min": 1,
+  "item": {
+   "tipo": "objeto",
+   "chaves": {
+    "apelido": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    },
+    "camisa": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 16
+    },
+    "dia": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 1,
+     "max": 31
+    },
+    "foto_url": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 2048
+    },
+    "id_jogador": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 0
+    },
+    "mes": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 1,
+     "max": 12
+    },
+    "nome": {
+     "tipo": "texto",
+     "min_len": 1
+    }
+   }
   },
-  "aniversariantes_time": {
-    "tipo": "lista",
-    "min": 1,
+  "max": 500
+ },
+ "avaliacoes_super": {
+  "tipo": "lista",
+  "min": 1,
+  "item": {
+   "tipo": "objeto",
+   "chaves": {
+    "criado_em": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "formato": "datahora"
+    },
+    "id": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 0
+    },
+    "id_time": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 0
+    },
+    "moderado_em": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "formato": "datahora"
+    },
+    "nome_exibicao": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    },
+    "nome_time": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    },
+    "nota": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 1,
+     "max": 5
+    },
+    "publicar_identidade": {
+     "tipo": "booleano",
+     "aceita_nulo": true
+    },
+    "status": {
+     "tipo": "texto",
+     "enum": [
+      "pendente",
+      "aprovado",
+      "recusado"
+     ]
+    },
+    "texto": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 5000
+    },
+    "time": {
+     "tipo": "objeto",
+     "chaves": {
+      "escudo_url": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 2048
+      },
+      "nome": {
+       "tipo": "texto",
+       "min_len": 1
+      }
+     }
+    },
+    "user_id": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "formato": "uuid"
+    }
+   }
+  },
+  "max": 5000,
+  "ordenado_por": {
+   "campo": "criado_em",
+   "ordem": "desc"
+  }
+ },
+ "confirmacao_dados": {
+  "chaves": {
+   "confirmacoes": {
     "item": {
-      "tipo": "objeto",
-      "chaves": {
-        "apelido": [
-          "texto",
-          "nulo"
-        ],
-        "camisa": [
-          "texto",
-          "nulo"
-        ],
-        "dia": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 1,
-          "max": 31
-        },
-        "foto_url": [
-          "texto",
-          "nulo"
-        ],
-        "id_jogador": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 0
-        },
-        "mes": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 1,
-          "max": 12
-        },
-        "nome": {
-          "tipo": "texto",
-          "min_len": 1
-        }
+     "chaves": {
+      "id_jogador": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
+      },
+      "nome_convidado": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 500
+      },
+      "observacao": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 5000
+      },
+      "status": {
+       "tipo": "texto",
+       "enum": [
+        "vou",
+        "nao_vou",
+        "talvez"
+       ]
       }
-    }
-  },
-  "avaliacoes_super": {
+     },
+     "tipo": "objeto"
+    },
+    "min": 0,
     "tipo": "lista",
-    "min": 1,
-    "item": {
-      "tipo": "objeto",
-      "chaves": {
-        "criado_em": {
-          "tipo": "texto",
-          "aceita_nulo": true,
-          "formato": "datahora"
-        },
-        "id": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 0
-        },
-        "id_time": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 0
-        },
-        "moderado_em": {
-          "tipo": "texto",
-          "aceita_nulo": true,
-          "formato": "datahora"
-        },
-        "nome_exibicao": [
-          "texto",
-          "nulo"
-        ],
-        "nome_time": [
-          "texto",
-          "nulo"
-        ],
-        "nota": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 1,
-          "max": 5
-        },
-        "publicar_identidade": [
-          "booleano",
-          "nulo"
-        ],
-        "status": {
-          "tipo": "texto",
-          "enum": [
-            "pendente",
-            "aprovado",
-            "recusado"
-          ]
-        },
-        "texto": [
-          "texto",
-          "nulo"
-        ],
-        "time": {
-          "tipo": "objeto",
-          "chaves": {
-            "escudo_url": [
-              "texto",
-              "nulo"
-            ],
-            "nome": {
-              "tipo": "texto",
-              "min_len": 1
-            }
-          }
-        },
-        "user_id": {
-          "tipo": "texto",
-          "aceita_nulo": true,
-          "formato": "uuid"
-        }
-      }
-    }
-  },
-  "confirmacao_dados": {
-    "chaves": {
-      "confirmacoes": {
-        "item": {
-          "chaves": {
-            "id_jogador": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            },
-            "nome_convidado": [
-              "texto",
-              "nulo"
-            ],
-            "observacao": [
-              "texto",
-              "nulo"
-            ],
-            "status": {
-              "tipo": "texto",
-              "enum": [
-                "vou",
-                "nao_vou",
-                "talvez"
-              ]
-            }
-          },
-          "tipo": "objeto"
-        },
-        "min": 0,
-        "tipo": "lista"
-      },
-      "expira_em": {
-        "tipo": "texto",
-        "formato": "datahora"
-      },
-      "expirado": "booleano",
-      "id_ref": {
-        "tipo": "numero",
-        "inteiro": true,
-        "min": 0
-      },
-      "id_time": {
-        "tipo": "numero",
-        "inteiro": true,
-        "min": 0
-      },
-      "info": {
-        "chaves": {
-          "descricao": [
-            "texto",
-            "nulo"
-          ],
-          "local": [
-            "texto",
-            "nulo"
-          ],
-          "nome_time": [
-            "texto",
-            "nulo"
-          ],
-          "quando": {
-            "tipo": "texto",
-            "aceita_nulo": true,
-            "formato": "datahora"
-          },
-          "titulo": [
-            "texto",
-            "nulo"
-          ]
-        },
-        "tipo": "objeto"
-      },
-      "jogadores": {
-        "item": {
-          "chaves": {
-            "apelido": [
-              "texto",
-              "nulo"
-            ],
-            "camisa": [
-              "texto",
-              "nulo"
-            ],
-            "id_jogador": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            },
-            "nome": {
-              "tipo": "texto",
-              "min_len": 1
-            }
-          },
-          "tipo": "objeto"
-        },
-        "min": 1,
-        "tipo": "lista"
-      },
-      "tipo": {
-        "tipo": "texto",
-        "enum": [
-          "partida",
-          "encontro",
-          "evento"
-        ]
-      }
-    },
-    "tipo": "objeto"
-  },
-  "confirmacao_dados_depois": {
-    "chaves": {
-      "confirmacoes": {
-        "item": {
-          "chaves": {
-            "id_jogador": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            },
-            "nome_convidado": [
-              "texto",
-              "nulo"
-            ],
-            "observacao": [
-              "texto",
-              "nulo"
-            ],
-            "status": {
-              "tipo": "texto",
-              "enum": [
-                "vou",
-                "nao_vou",
-                "talvez"
-              ]
-            }
-          },
-          "tipo": "objeto"
-        },
-        "min": 1,
-        "tipo": "lista"
-      },
-      "expira_em": {
-        "tipo": "texto",
-        "formato": "datahora"
-      },
-      "expirado": "booleano",
-      "id_ref": {
-        "tipo": "numero",
-        "inteiro": true,
-        "min": 0
-      },
-      "id_time": {
-        "tipo": "numero",
-        "inteiro": true,
-        "min": 0
-      },
-      "info": {
-        "chaves": {
-          "descricao": [
-            "texto",
-            "nulo"
-          ],
-          "local": [
-            "texto",
-            "nulo"
-          ],
-          "nome_time": [
-            "texto",
-            "nulo"
-          ],
-          "quando": {
-            "tipo": "texto",
-            "aceita_nulo": true,
-            "formato": "datahora"
-          },
-          "titulo": [
-            "texto",
-            "nulo"
-          ]
-        },
-        "tipo": "objeto"
-      },
-      "jogadores": {
-        "item": {
-          "chaves": {
-            "apelido": [
-              "texto",
-              "nulo"
-            ],
-            "camisa": [
-              "texto",
-              "nulo"
-            ],
-            "id_jogador": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            },
-            "nome": {
-              "tipo": "texto",
-              "min_len": 1
-            }
-          },
-          "tipo": "objeto"
-        },
-        "min": 1,
-        "tipo": "lista"
-      },
-      "tipo": {
-        "tipo": "texto",
-        "enum": [
-          "partida",
-          "encontro",
-          "evento"
-        ]
-      }
-    },
-    "tipo": "objeto"
-  },
-  "confirmacao_erro": {
-    "chaves": {
-      "erro": "texto"
-    },
-    "tipo": "objeto"
-  },
-  "confirmacao_responder": {
-    "chaves": {
-      "ok": "booleano"
-    },
-    "tipo": "objeto"
-  },
-  "contato_admin_time": {
-    "tipo": "objeto",
-    "chaves": {
-      "canal": {
-        "tipo": "texto",
-        "enum": [
-          "whatsapp",
-          "email"
-        ]
-      },
-      "ok": "booleano",
-      "telefone": "texto"
-    }
-  },
-  "contato_canal_disponivel": {
+    "max": 500
+   },
+   "expira_em": {
     "tipo": "texto",
-    "aceita_nulo": true,
-    "enum": [
-      "whatsapp",
-      "email"
-    ]
-  },
-  "craque_apurar": {
-    "chaves": {
-      "resultado": {
-        "item": {
-          "chaves": {
-            "apelido": [
-              "texto",
-              "nulo"
-            ],
-            "camisa": [
-              "texto",
-              "nulo"
-            ],
-            "foto_url": [
-              "texto",
-              "nulo"
-            ],
-            "id_jogador": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            },
-            "nome": {
-              "tipo": "texto",
-              "min_len": 1
-            },
-            "votos": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            }
-          },
-          "tipo": "objeto"
-        },
-        "min": 1,
-        "tipo": "lista"
-      }
-    },
-    "tipo": "objeto"
-  },
-  "craque_apurar_ref": {
-    "chaves": {
-      "resultado": {
-        "item": {
-          "chaves": {
-            "apelido": [
-              "texto",
-              "nulo"
-            ],
-            "camisa": [
-              "texto",
-              "nulo"
-            ],
-            "foto_url": [
-              "texto",
-              "nulo"
-            ],
-            "id_jogador": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            },
-            "nome": {
-              "tipo": "texto",
-              "min_len": 1
-            },
-            "votos": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            }
-          },
-          "tipo": "objeto"
-        },
-        "min": 1,
-        "tipo": "lista"
-      }
-    },
-    "tipo": "objeto"
-  },
-  "craque_dados": {
-    "chaves": {
-      "elegiveis": {
-        "item": {
-          "chaves": {
-            "apelido": [
-              "texto",
-              "nulo"
-            ],
-            "camisa": [
-              "texto",
-              "nulo"
-            ],
-            "foto_url": [
-              "texto",
-              "nulo"
-            ],
-            "id_jogador": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            },
-            "nome": {
-              "tipo": "texto",
-              "min_len": 1
-            }
-          },
-          "tipo": "objeto"
-        },
-        "min": 1,
-        "tipo": "lista"
-      },
-      "estado": {
-        "tipo": "texto",
-        "enum": [
-          "aberta",
-          "encerrada"
-        ]
-      },
-      "id_craque": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "jogo": {
-        "chaves": {
-          "data": {
-            "tipo": "texto",
-            "aceita_nulo": true,
-            "formato": "datahora"
-          },
-          "tipo": {
-            "tipo": "texto",
-            "enum": [
-              "partida",
-              "encontro"
-            ]
-          },
-          "titulo": [
-            "texto",
-            "nulo"
-          ]
-        },
-        "tipo": "objeto"
-      },
-      "tipo": {
-        "tipo": "texto",
-        "enum": [
-          "partida",
-          "encontro"
-        ]
-      }
-    },
-    "tipo": "objeto"
-  },
-  "craque_votar": {
-    "chaves": {
-      "ok": "booleano"
-    },
-    "tipo": "objeto"
-  },
-  "criar_admin_time": {
-    "tipo": "objeto",
-    "chaves": {
-      "id_time": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "ja_existia": [
-        "booleano",
-        "nulo"
-      ],
-      "success": [
-        "booleano",
-        "nulo"
-      ],
-      "user_id": {
-        "tipo": "texto",
-        "aceita_nulo": true,
-        "formato": "uuid"
-      }
-    }
-  },
-  "definir_contato_admin": {
-    "tipo": "objeto",
-    "chaves": {
-      "ok": "booleano"
-    }
-  },
-  "encerrar_evento": {
-    "tipo": "objeto",
-    "chaves": {
-      "acertados": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "id_evento": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "meta_atingida": [
-        "booleano",
-        "nulo"
-      ],
-      "ok": [
-        "booleano",
-        "nulo"
-      ],
-      "resultado_final": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "min": 0
-      }
-    }
-  },
-  "imagem_referencias": {
+    "formato": "datahora"
+   },
+   "expirado": {
+    "tipo": "booleano"
+   },
+   "id_ref": {
     "tipo": "numero",
     "inteiro": true,
     "min": 0
-  },
-  "link_confirmacao_resumo": {
+   },
+   "id_time": {
+    "tipo": "numero",
+    "inteiro": true,
+    "min": 0
+   },
+   "info": {
     "chaves": {
-      "links": {
-        "item": {
-          "chaves": {
-            "criado_em": {
-              "tipo": "texto",
-              "formato": "datahora"
-            },
-            "expira_em": {
-              "tipo": "texto",
-              "formato": "datahora"
-            },
-            "id_link": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            }
-          },
-          "tipo": "objeto"
-        },
-        "min": 1,
-        "tipo": "lista"
-      },
-      "respostas": {
-        "item": {
-          "chaves": {
-            "id_confirmacao": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            },
-            "id_jogador": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            },
-            "id_link": {
-              "tipo": "numero",
-              "inteiro": true,
-              "min": 0
-            },
-            "nome_convidado": [
-              "texto",
-              "nulo"
-            ],
-            "observacao": [
-              "texto",
-              "nulo"
-            ],
-            "respondido_em": {
-              "tipo": "texto",
-              "formato": "datahora"
-            },
-            "status": {
-              "tipo": "texto",
-              "enum": [
-                "vou",
-                "nao_vou",
-                "talvez"
-              ]
-            }
-          },
-          "tipo": "objeto"
-        },
-        "min": 1,
-        "tipo": "lista"
-      }
+     "descricao": {
+      "tipo": "texto",
+      "aceita_nulo": true,
+      "max_len": 5000
+     },
+     "local": {
+      "tipo": "texto",
+      "aceita_nulo": true,
+      "max_len": 500
+     },
+     "nome_time": {
+      "tipo": "texto",
+      "aceita_nulo": true,
+      "max_len": 500
+     },
+     "quando": {
+      "tipo": "texto",
+      "aceita_nulo": true,
+      "formato": "datahora"
+     },
+     "titulo": {
+      "tipo": "texto",
+      "aceita_nulo": true,
+      "max_len": 500
+     }
     },
     "tipo": "objeto"
-  },
-  "links_confirmacao_eventos": {
+   },
+   "jogadores": {
     "item": {
-      "chaves": {
-        "id_link": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 0
-        },
-        "id_ref": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 0
-        }
+     "chaves": {
+      "apelido": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 500
       },
-      "tipo": "objeto"
-    },
-    "min": 1,
-    "tipo": "lista"
-  },
-  "listar_usuarios_time": {
-    "tipo": "lista",
-    "min": 1,
-    "item": {
-      "tipo": "objeto",
-      "chaves": {
-        "criado_em": {
-          "tipo": "texto",
-          "aceita_nulo": true,
-          "formato": "datahora"
-        },
-        "email": {
-          "tipo": "texto",
-          "aceita_nulo": true,
-          "formato": "email"
-        },
-        "id": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 0
-        },
-        "id_time": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 0
-        },
-        "last_sign_in_at": "nulo",
-        "nome_time": [
-          "texto",
-          "nulo"
-        ],
-        "role": {
-          "tipo": "texto",
-          "enum": [
-            "admin",
-            "viewer",
-            "superadmin"
-          ]
-        },
-        "user_id": {
-          "tipo": "texto",
-          "aceita_nulo": true,
-          "formato": "uuid"
-        }
-      }
-    }
-  },
-  "salvar_encontro_cabecalho": {
-    "tipo": "objeto",
-    "chaves": {
-      "id_encontro": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
+      "camisa": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 16
       },
-      "ok": [
-        "booleano",
-        "nulo"
-      ]
-    }
-  },
-  "salvar_encontro_conferencia": {
-    "tipo": "objeto",
-    "chaves": {
-      "id_encontro": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "ok": [
-        "booleano",
-        "nulo"
-      ],
-      "status": {
-        "tipo": "texto",
-        "aceita_nulo": true,
-        "enum": [
-          "ok",
-          "pendente_conferencia",
-          "faltam",
-          "excedem"
-        ]
-      },
-      "total_assist": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "total_gols": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "total_gols_contra": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "total_placares": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      }
-    }
-  },
-  "salvar_encontro_trazer": {
-    "tipo": "objeto",
-    "chaves": {
-      "adicionados": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "convidados_ignorados": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "id_encontro": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "ok": [
-        "booleano",
-        "nulo"
-      ]
-    }
-  },
-  "salvar_mensalidade_caixa": {
-    "tipo": "objeto",
-    "chaves": {
-      "id_mensalidade": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "ok": [
-        "booleano",
-        "nulo"
-      ]
-    }
-  },
-  "super_times_ids": {
-    "item": {
-      "tipo": "numero",
-      "inteiro": true
-    },
-    "min": 1,
-    "tipo": "lista"
-  },
-  "temporadas_admin": {
-    "tipo": "lista",
-    "min": 1,
-    "item": {
-      "tipo": "objeto",
-      "chaves": {
-        "data_fim": {
-          "tipo": "texto",
-          "aceita_nulo": true,
-          "formato": "data"
-        },
-        "data_inicio": {
-          "tipo": "texto",
-          "aceita_nulo": true,
-          "formato": "data"
-        },
-        "escudo_url": [
-          "texto",
-          "nulo"
-        ],
-        "financeiro": [
-          "texto",
-          "nulo"
-        ],
-        "id_temporada": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 0
-        },
-        "id_time": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 0
-        },
-        "marca_jogos": [
-          "texto",
-          "nulo"
-        ],
-        "nome": {
-          "tipo": "texto",
-          "min_len": 1
-        },
-        "observacoes": [
-          "texto",
-          "nulo"
-        ],
-        "presidente": [
-          "texto",
-          "nulo"
-        ],
-        "publico": [
-          "booleano",
-          "nulo"
-        ],
-        "resp_eventos": [
-          "texto",
-          "nulo"
-        ],
-        "resp_redes_sociais": [
-          "texto",
-          "nulo"
-        ],
-        "tecnico": [
-          "texto",
-          "nulo"
-        ],
-        "uniforme_1_url": [
-          "texto",
-          "nulo"
-        ],
-        "uniforme_2_url": [
-          "texto",
-          "nulo"
-        ],
-        "uniforme_3_url": [
-          "texto",
-          "nulo"
-        ],
-        "vice_financeiro": [
-          "texto",
-          "nulo"
-        ],
-        "vice_presidente": [
-          "texto",
-          "nulo"
-        ]
-      }
-    }
-  },
-  "time_admin": {
-    "tipo": "objeto",
-    "chaves": {
-      "cobranca_desde_ano": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 2000,
-        "max": 2100
-      },
-      "cobranca_desde_mes": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 1,
-        "max": 12
-      },
-      "data_fim": {
-        "tipo": "texto",
-        "aceita_nulo": true,
-        "formato": "data"
-      },
-      "data_fundacao": {
-        "tipo": "texto",
-        "aceita_nulo": true,
-        "formato": "data"
-      },
-      "destaque": [
-        "booleano",
-        "nulo"
-      ],
-      "escudo_url": [
-        "texto",
-        "nulo"
-      ],
-      "financeiro": [
-        "texto",
-        "nulo"
-      ],
-      "id_campo": {
-        "tipo": "numero",
-        "inteiro": true,
-        "min": 0,
-        "aceita_nulo": true
-      },
-      "id_cidade_sede": {
-        "tipo": "numero",
-        "inteiro": true,
-        "min": 0,
-        "aceita_nulo": true
-      },
-      "id_subtipo": {
-        "tipo": "numero",
-        "inteiro": true,
-        "min": 0,
-        "aceita_nulo": true
-      },
-      "id_time": {
-        "tipo": "numero",
-        "inteiro": true,
-        "min": 0
-      },
-      "id_tipo_time": {
-        "tipo": "numero",
-        "inteiro": true,
-        "min": 0,
-        "aceita_nulo": true
-      },
-      "interno": [
-        "booleano",
-        "nulo"
-      ],
-      "marca_jogos": [
-        "texto",
-        "nulo"
-      ],
-      "minutos_padrao_periodo": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "modo_gol": [
-        "texto",
-        "nulo"
-      ],
-      "nivel_mensalidade": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
+      "id_jogador": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
       },
       "nome": {
-        "tipo": "texto",
-        "min_len": 1
+       "tipo": "texto",
+       "min_len": 1
+      }
+     },
+     "tipo": "objeto"
+    },
+    "min": 1,
+    "tipo": "lista",
+    "max": 500,
+    "ordenado_por": {
+     "campo": "nome",
+     "ordem": "asc"
+    }
+   },
+   "tipo": {
+    "tipo": "texto",
+    "enum": [
+     "partida",
+     "encontro",
+     "evento"
+    ]
+   }
+  },
+  "tipo": "objeto"
+ },
+ "confirmacao_dados_depois": {
+  "chaves": {
+   "confirmacoes": {
+    "item": {
+     "chaves": {
+      "id_jogador": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
       },
-      "numero_titulares": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
+      "nome_convidado": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 500
       },
-      "observacoes": [
-        "texto",
-        "nulo"
-      ],
-      "permite_acrescimos": [
-        "texto",
-        "nulo"
-      ],
-      "presidente": [
-        "texto",
-        "nulo"
-      ],
-      "publico": [
-        "booleano",
-        "nulo"
-      ],
-      "quantidade_periodos": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "raio_busca_km": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "resp_eventos": [
-        "texto",
-        "nulo"
-      ],
-      "resp_redes_sociais": [
-        "texto",
-        "nulo"
-      ],
-      "saldo_inicial": [
-        "numero",
-        "nulo"
-      ],
-      "saldo_inicial_data": {
-        "tipo": "texto",
-        "aceita_nulo": true,
-        "formato": "data"
+      "observacao": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 5000
       },
       "status": {
-        "tipo": "texto",
-        "enum": [
-          "Ativo",
-          "Inativo"
-        ]
-      },
-      "tecnico": [
-        "texto",
-        "nulo"
-      ],
-      "telefone": [
-        "texto",
-        "nulo"
-      ],
-      "ultima_atividade": {
-        "tipo": "texto",
-        "aceita_nulo": true,
-        "formato": "datahora"
-      },
-      "valor_mensalidade": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "min": 0
-      },
-      "vice_financeiro": [
-        "texto",
-        "nulo"
-      ],
-      "vice_presidente": [
-        "texto",
-        "nulo"
-      ]
-    }
-  },
-  "times_super_resumo": {
-    "tipo": "lista",
+       "tipo": "texto",
+       "enum": [
+        "vou",
+        "nao_vou",
+        "talvez"
+       ]
+      }
+     },
+     "tipo": "objeto"
+    },
     "min": 1,
+    "tipo": "lista",
+    "max": 500
+   },
+   "expira_em": {
+    "tipo": "texto",
+    "formato": "datahora"
+   },
+   "expirado": {
+    "tipo": "booleano"
+   },
+   "id_ref": {
+    "tipo": "numero",
+    "inteiro": true,
+    "min": 0
+   },
+   "id_time": {
+    "tipo": "numero",
+    "inteiro": true,
+    "min": 0
+   },
+   "info": {
+    "chaves": {
+     "descricao": {
+      "tipo": "texto",
+      "aceita_nulo": true,
+      "max_len": 5000
+     },
+     "local": {
+      "tipo": "texto",
+      "aceita_nulo": true,
+      "max_len": 500
+     },
+     "nome_time": {
+      "tipo": "texto",
+      "aceita_nulo": true,
+      "max_len": 500
+     },
+     "quando": {
+      "tipo": "texto",
+      "aceita_nulo": true,
+      "formato": "datahora"
+     },
+     "titulo": {
+      "tipo": "texto",
+      "aceita_nulo": true,
+      "max_len": 500
+     }
+    },
+    "tipo": "objeto"
+   },
+   "jogadores": {
     "item": {
-      "tipo": "objeto",
-      "chaves": {
-        "cobranca_desde_ano": {
-          "tipo": "numero",
-          "aceita_nulo": true,
-          "inteiro": true,
-          "min": 2000,
-          "max": 2100
-        },
-        "cobranca_desde_mes": {
-          "tipo": "numero",
-          "aceita_nulo": true,
-          "inteiro": true,
-          "min": 1,
-          "max": 12
-        },
-        "financeiro": [
-          "texto",
-          "nulo"
-        ],
-        "id_time": {
-          "tipo": "numero",
-          "inteiro": true,
-          "min": 0
-        },
-        "nivel_mensalidade": {
-          "tipo": "numero",
-          "aceita_nulo": true,
-          "inteiro": true,
-          "min": 0
-        },
-        "observacoes": [
-          "texto",
-          "nulo"
-        ],
-        "saldo_inicial": [
-          "numero",
-          "nulo"
-        ],
-        "saldo_inicial_data": {
-          "tipo": "texto",
-          "aceita_nulo": true,
-          "formato": "data"
-        },
-        "telefone": [
-          "texto",
-          "nulo"
-        ],
-        "ultima_atividade": {
-          "tipo": "texto",
-          "aceita_nulo": true,
-          "formato": "datahora"
-        },
-        "valor_mensalidade": {
-          "tipo": "numero",
-          "aceita_nulo": true,
-          "min": 0
-        },
-        "vice_financeiro": [
-          "texto",
-          "nulo"
-        ]
+     "chaves": {
+      "apelido": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 500
+      },
+      "camisa": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 16
+      },
+      "id_jogador": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
+      },
+      "nome": {
+       "tipo": "texto",
+       "min_len": 1
       }
+     },
+     "tipo": "objeto"
+    },
+    "min": 1,
+    "tipo": "lista",
+    "max": 500,
+    "ordenado_por": {
+     "campo": "nome",
+     "ordem": "asc"
     }
+   },
+   "tipo": {
+    "tipo": "texto",
+    "enum": [
+     "partida",
+     "encontro",
+     "evento"
+    ]
+   }
   },
-  "totais_mensalidade_sistema": {
-    "tipo": "objeto",
-    "chaves": {
-      "qtd_isento": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "qtd_nao_pago": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "qtd_pago": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "qtd_parcial": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "qtd_total": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "total_esperado": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "min": 0
-      },
-      "total_pendente": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "min": 0
-      },
-      "total_recebido": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "min": 0
-      }
-    }
+  "tipo": "objeto"
+ },
+ "confirmacao_erro": {
+  "chaves": {
+   "erro": {
+    "tipo": "texto",
+    "max_len": 500
+   }
   },
-  "vincular_admin_time": {
-    "tipo": "objeto",
-    "chaves": {
-      "id_time": {
-        "tipo": "numero",
-        "aceita_nulo": true,
-        "inteiro": true,
-        "min": 0
-      },
-      "success": [
-        "booleano",
-        "nulo"
-      ],
-      "user_id": {
-        "tipo": "texto",
-        "aceita_nulo": true,
-        "formato": "uuid"
-      }
-    }
+  "tipo": "objeto"
+ },
+ "confirmacao_responder": {
+  "chaves": {
+   "ok": {
+    "tipo": "booleano"
+   }
+  },
+  "tipo": "objeto"
+ },
+ "contato_admin_time": {
+  "tipo": "objeto",
+  "chaves": {
+   "canal": {
+    "tipo": "texto",
+    "enum": [
+     "whatsapp",
+     "email"
+    ]
+   },
+   "ok": {
+    "tipo": "booleano"
+   },
+   "telefone": {
+    "tipo": "texto",
+    "max_len": 32
+   }
   }
+ },
+ "contato_canal_disponivel": {
+  "tipo": "texto",
+  "aceita_nulo": true,
+  "enum": [
+   "whatsapp",
+   "email"
+  ]
+ },
+ "craque_apurar": {
+  "chaves": {
+   "resultado": {
+    "item": {
+     "chaves": {
+      "apelido": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 500
+      },
+      "camisa": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 16
+      },
+      "foto_url": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 2048
+      },
+      "id_jogador": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
+      },
+      "nome": {
+       "tipo": "texto",
+       "min_len": 1
+      },
+      "votos": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
+      }
+     },
+     "tipo": "objeto"
+    },
+    "min": 1,
+    "tipo": "lista",
+    "max": 500,
+    "ordenado_por": {
+     "campo": "votos",
+     "ordem": "desc"
+    }
+   }
+  },
+  "tipo": "objeto"
+ },
+ "craque_apurar_ref": {
+  "chaves": {
+   "resultado": {
+    "item": {
+     "chaves": {
+      "apelido": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 500
+      },
+      "camisa": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 16
+      },
+      "foto_url": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 2048
+      },
+      "id_jogador": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
+      },
+      "nome": {
+       "tipo": "texto",
+       "min_len": 1
+      },
+      "votos": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
+      }
+     },
+     "tipo": "objeto"
+    },
+    "min": 1,
+    "tipo": "lista",
+    "max": 500,
+    "ordenado_por": {
+     "campo": "votos",
+     "ordem": "desc"
+    }
+   }
+  },
+  "tipo": "objeto"
+ },
+ "craque_dados": {
+  "chaves": {
+   "elegiveis": {
+    "item": {
+     "chaves": {
+      "apelido": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 500
+      },
+      "camisa": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 16
+      },
+      "foto_url": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 2048
+      },
+      "id_jogador": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
+      },
+      "nome": {
+       "tipo": "texto",
+       "min_len": 1
+      }
+     },
+     "tipo": "objeto"
+    },
+    "min": 1,
+    "tipo": "lista",
+    "max": 500,
+    "ordenado_por": {
+     "campo": "camisa",
+     "ordem": "asc"
+    }
+   },
+   "estado": {
+    "tipo": "texto",
+    "enum": [
+     "aberta",
+     "encerrada"
+    ]
+   },
+   "id_craque": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "jogo": {
+    "chaves": {
+     "data": {
+      "tipo": "texto",
+      "aceita_nulo": true,
+      "formato": "datahora"
+     },
+     "tipo": {
+      "tipo": "texto",
+      "enum": [
+       "partida",
+       "encontro"
+      ]
+     },
+     "titulo": {
+      "tipo": "texto",
+      "aceita_nulo": true,
+      "max_len": 500
+     }
+    },
+    "tipo": "objeto"
+   },
+   "tipo": {
+    "tipo": "texto",
+    "enum": [
+     "partida",
+     "encontro"
+    ]
+   }
+  },
+  "tipo": "objeto"
+ },
+ "craque_votar": {
+  "chaves": {
+   "ok": {
+    "tipo": "booleano"
+   }
+  },
+  "tipo": "objeto"
+ },
+ "criar_admin_time": {
+  "tipo": "objeto",
+  "chaves": {
+   "id_time": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "ja_existia": {
+    "tipo": "booleano",
+    "aceita_nulo": true
+   },
+   "success": {
+    "tipo": "booleano",
+    "aceita_nulo": true
+   },
+   "user_id": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "formato": "uuid"
+   }
+  }
+ },
+ "definir_contato_admin": {
+  "tipo": "objeto",
+  "chaves": {
+   "ok": {
+    "tipo": "booleano"
+   }
+  }
+ },
+ "encerrar_evento": {
+  "tipo": "objeto",
+  "chaves": {
+   "acertados": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "id_evento": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "meta_atingida": {
+    "tipo": "booleano",
+    "aceita_nulo": true
+   },
+   "ok": {
+    "tipo": "booleano",
+    "aceita_nulo": true
+   },
+   "resultado_final": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "min": 0
+   }
+  }
+ },
+ "imagem_referencias": {
+  "tipo": "numero",
+  "inteiro": true,
+  "min": 0
+ },
+ "link_confirmacao_resumo": {
+  "chaves": {
+   "links": {
+    "item": {
+     "chaves": {
+      "criado_em": {
+       "tipo": "texto",
+       "formato": "datahora"
+      },
+      "expira_em": {
+       "tipo": "texto",
+       "formato": "datahora"
+      },
+      "id_link": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
+      }
+     },
+     "tipo": "objeto"
+    },
+    "min": 1,
+    "tipo": "lista",
+    "max": 500,
+    "ordenado_por": {
+     "campo": "id_link",
+     "ordem": "desc"
+    }
+   },
+   "respostas": {
+    "item": {
+     "chaves": {
+      "id_confirmacao": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
+      },
+      "id_jogador": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
+      },
+      "id_link": {
+       "tipo": "numero",
+       "inteiro": true,
+       "min": 0
+      },
+      "nome_convidado": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 500
+      },
+      "observacao": {
+       "tipo": "texto",
+       "aceita_nulo": true,
+       "max_len": 5000
+      },
+      "respondido_em": {
+       "tipo": "texto",
+       "formato": "datahora"
+      },
+      "status": {
+       "tipo": "texto",
+       "enum": [
+        "vou",
+        "nao_vou",
+        "talvez"
+       ]
+      }
+     },
+     "tipo": "objeto"
+    },
+    "min": 1,
+    "tipo": "lista",
+    "max": 5000,
+    "ordenado_por": {
+     "campo": "id_confirmacao",
+     "ordem": "asc"
+    }
+   }
+  },
+  "tipo": "objeto"
+ },
+ "links_confirmacao_eventos": {
+  "item": {
+   "chaves": {
+    "id_link": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 0
+    },
+    "id_ref": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 0
+    }
+   },
+   "tipo": "objeto"
+  },
+  "min": 1,
+  "tipo": "lista",
+  "max": 500
+ },
+ "listar_usuarios_time": {
+  "tipo": "lista",
+  "min": 1,
+  "item": {
+   "tipo": "objeto",
+   "chaves": {
+    "criado_em": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "formato": "datahora"
+    },
+    "email": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "formato": "email"
+    },
+    "id": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 0
+    },
+    "id_time": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 0
+    },
+    "last_sign_in_at": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 64
+    },
+    "nome_time": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    },
+    "role": {
+     "tipo": "texto",
+     "enum": [
+      "admin",
+      "viewer",
+      "superadmin"
+     ]
+    },
+    "user_id": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "formato": "uuid"
+    }
+   }
+  },
+  "max": 500,
+  "ordenado_por": {
+   "campo": "criado_em",
+   "ordem": "desc"
+  }
+ },
+ "salvar_encontro_cabecalho": {
+  "tipo": "objeto",
+  "chaves": {
+   "id_encontro": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "ok": {
+    "tipo": "booleano",
+    "aceita_nulo": true
+   }
+  }
+ },
+ "salvar_encontro_conferencia": {
+  "tipo": "objeto",
+  "chaves": {
+   "id_encontro": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "ok": {
+    "tipo": "booleano",
+    "aceita_nulo": true
+   },
+   "status": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "enum": [
+     "ok",
+     "pendente_conferencia",
+     "faltam",
+     "excedem"
+    ]
+   },
+   "total_assist": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "total_gols": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "total_gols_contra": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "total_placares": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   }
+  }
+ },
+ "salvar_encontro_trazer": {
+  "tipo": "objeto",
+  "chaves": {
+   "adicionados": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "convidados_ignorados": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "id_encontro": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "ok": {
+    "tipo": "booleano",
+    "aceita_nulo": true
+   }
+  }
+ },
+ "salvar_mensalidade_caixa": {
+  "tipo": "objeto",
+  "chaves": {
+   "id_mensalidade": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "ok": {
+    "tipo": "booleano",
+    "aceita_nulo": true
+   }
+  }
+ },
+ "super_times_ids": {
+  "item": {
+   "tipo": "numero",
+   "inteiro": true
+  },
+  "min": 1,
+  "tipo": "lista",
+  "max": 5000
+ },
+ "temporadas_admin": {
+  "tipo": "lista",
+  "min": 1,
+  "item": {
+   "tipo": "objeto",
+   "chaves": {
+    "data_fim": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "formato": "data"
+    },
+    "data_inicio": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "formato": "data"
+    },
+    "escudo_url": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 2048
+    },
+    "financeiro": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    },
+    "id_temporada": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 0
+    },
+    "id_time": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 0
+    },
+    "marca_jogos": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    },
+    "nome": {
+     "tipo": "texto",
+     "min_len": 1
+    },
+    "observacoes": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 5000
+    },
+    "presidente": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    },
+    "publico": {
+     "tipo": "booleano",
+     "aceita_nulo": true
+    },
+    "resp_eventos": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    },
+    "resp_redes_sociais": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    },
+    "tecnico": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    },
+    "uniforme_1_url": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 2048
+    },
+    "uniforme_2_url": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 2048
+    },
+    "uniforme_3_url": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 2048
+    },
+    "vice_financeiro": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    },
+    "vice_presidente": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    }
+   }
+  },
+  "max": 500,
+  "ordenado_por": {
+   "campo": "data_inicio",
+   "ordem": "desc"
+  }
+ },
+ "time_admin": {
+  "tipo": "objeto",
+  "chaves": {
+   "cobranca_desde_ano": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 2000,
+    "max": 2100
+   },
+   "cobranca_desde_mes": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 1,
+    "max": 12
+   },
+   "data_fim": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "formato": "data"
+   },
+   "data_fundacao": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "formato": "data"
+   },
+   "destaque": {
+    "tipo": "booleano",
+    "aceita_nulo": true
+   },
+   "escudo_url": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 2048
+   },
+   "financeiro": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 500
+   },
+   "id_campo": {
+    "tipo": "numero",
+    "inteiro": true,
+    "min": 0,
+    "aceita_nulo": true
+   },
+   "id_cidade_sede": {
+    "tipo": "numero",
+    "inteiro": true,
+    "min": 0,
+    "aceita_nulo": true
+   },
+   "id_subtipo": {
+    "tipo": "numero",
+    "inteiro": true,
+    "min": 0,
+    "aceita_nulo": true
+   },
+   "id_time": {
+    "tipo": "numero",
+    "inteiro": true,
+    "min": 0
+   },
+   "id_tipo_time": {
+    "tipo": "numero",
+    "inteiro": true,
+    "min": 0,
+    "aceita_nulo": true
+   },
+   "interno": {
+    "tipo": "booleano",
+    "aceita_nulo": true
+   },
+   "marca_jogos": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 500
+   },
+   "minutos_padrao_periodo": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "modo_gol": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 500,
+    "enum": [
+     "simples",
+     "detalhado"
+    ]
+   },
+   "nivel_mensalidade": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "nome": {
+    "tipo": "texto",
+    "min_len": 1
+   },
+   "numero_titulares": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "observacoes": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 5000
+   },
+   "permite_acrescimos": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 500,
+    "enum": [
+     "S",
+     "N"
+    ]
+   },
+   "presidente": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 500
+   },
+   "publico": {
+    "tipo": "booleano",
+    "aceita_nulo": true
+   },
+   "quantidade_periodos": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "raio_busca_km": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "resp_eventos": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 500
+   },
+   "resp_redes_sociais": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 500
+   },
+   "saldo_inicial": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "min": -1000000000,
+    "max": 1000000000
+   },
+   "saldo_inicial_data": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "formato": "data"
+   },
+   "status": {
+    "tipo": "texto",
+    "enum": [
+     "Ativo",
+     "Inativo"
+    ]
+   },
+   "tecnico": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 500
+   },
+   "telefone": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 32
+   },
+   "ultima_atividade": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "formato": "datahora"
+   },
+   "valor_mensalidade": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "min": 0
+   },
+   "vice_financeiro": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 500
+   },
+   "vice_presidente": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "max_len": 500
+   }
+  }
+ },
+ "times_super_resumo": {
+  "tipo": "lista",
+  "min": 1,
+  "item": {
+   "tipo": "objeto",
+   "chaves": {
+    "cobranca_desde_ano": {
+     "tipo": "numero",
+     "aceita_nulo": true,
+     "inteiro": true,
+     "min": 2000,
+     "max": 2100
+    },
+    "cobranca_desde_mes": {
+     "tipo": "numero",
+     "aceita_nulo": true,
+     "inteiro": true,
+     "min": 1,
+     "max": 12
+    },
+    "financeiro": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    },
+    "id_time": {
+     "tipo": "numero",
+     "inteiro": true,
+     "min": 0
+    },
+    "nivel_mensalidade": {
+     "tipo": "numero",
+     "aceita_nulo": true,
+     "inteiro": true,
+     "min": 0
+    },
+    "observacoes": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 5000
+    },
+    "saldo_inicial": {
+     "tipo": "numero",
+     "aceita_nulo": true,
+     "min": -1000000000,
+     "max": 1000000000
+    },
+    "saldo_inicial_data": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "formato": "data"
+    },
+    "telefone": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 32
+    },
+    "ultima_atividade": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "formato": "datahora"
+    },
+    "valor_mensalidade": {
+     "tipo": "numero",
+     "aceita_nulo": true,
+     "min": 0
+    },
+    "vice_financeiro": {
+     "tipo": "texto",
+     "aceita_nulo": true,
+     "max_len": 500
+    }
+   }
+  },
+  "max": 5000,
+  "ordenado_por": {
+   "campo": "id_time",
+   "ordem": "asc"
+  }
+ },
+ "totais_mensalidade_sistema": {
+  "tipo": "objeto",
+  "chaves": {
+   "qtd_isento": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "qtd_nao_pago": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "qtd_pago": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "qtd_parcial": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "qtd_total": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "total_esperado": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "min": 0
+   },
+   "total_pendente": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "min": 0
+   },
+   "total_recebido": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "min": 0
+   }
+  }
+ },
+ "vincular_admin_time": {
+  "tipo": "objeto",
+  "chaves": {
+   "id_time": {
+    "tipo": "numero",
+    "aceita_nulo": true,
+    "inteiro": true,
+    "min": 0
+   },
+   "success": {
+    "tipo": "booleano",
+    "aceita_nulo": true
+   },
+   "user_id": {
+    "tipo": "texto",
+    "aceita_nulo": true,
+    "formato": "uuid"
+   }
+  }
+ }
 }

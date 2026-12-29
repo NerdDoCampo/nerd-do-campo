@@ -1,0 +1,278 @@
+-- v1.132.0 profundidade (auditoria geral v1.129, plano 3 de 3):
+-- baixos de banco B1/B4/B6/B7/B8/B9 (B2 reautenticacao e front,
+-- B3 datas e decisao de dado do dono, B5 bordas de Edge no codigo).
+-- Idempotente. Ordem: depois de v1131-telas-banco. Front velho nao
+-- quebra: checks aceitam todo valor que o codigo/vivo usa (conferido
+-- dev+producao em 2026-12-29), views ganham o ramo publico tambem
+-- p/ logado sem vinculo (interno=false mantido), retencao so apaga/
+-- anonimiza dado pessoal antigo.
+--
+-- B6 checks declarativos: encontro.status, tipo_time.status,
+-- origem das vigencias/caixa/solicitacao, idempotencia do contato
+-- (formato/tamanho) e hash_marcado (hex 64). Constraint guardada:
+-- so valida se o vivo nao viola (padrao ck_temporada_datas).
+-- B9 logado sem vinculo ve a pagina publica igual ao anon.
+-- B1 retencao: solicitacao_time decidida >365d apaga;
+-- confirmacao_presenca/voto_craque >365d anonimiza nome de
+-- convidado (estatistica fica).
+-- B7 freio log_erro: lock por hash (teto por hash exato) + try-lock
+-- global (teto global aproximado sob concorrencia, sem serializar
+-- todo insert anonimo num lock so).
+-- B8 log_redigir por allowlist de colunas conhecidas por tabela
+-- auditada: coluna futura nao entra na trilha sem decisao.
+-- B4 senha provisoria do super: anti-lockout DOCUMENTADO no
+-- comentario da funcao (barrar escrita super trancaria o dono fora
+-- se a provisoria vazar; decisao registrada, nao cobrada).
+--
+-- Ordem de promocao: (1) aplicar no DEV 2x + negativos; (2) Edge
+-- manual-super + bordas (criar-time-self/contato-email/
+-- notificar-solicitacao) no DEV; (3) push dev; (4) com o sim do
+-- dono: SQL em PRODUCAO -> Edges -> push unico main -> smoke +
+-- base do banco vivo regerada.
+begin;
+
+-- ============ B6: checks declarativos guardados =================
+do $$
+declare
+  r record;
+begin
+  for r in select * from (values
+    ('encontro', 'ck_encontro_status',
+     'status is null or status in (''ok'', ''pendente_conferencia'', ''cancelado'')'),
+    ('tipo_time', 'ck_tipo_time_status',
+     'status is null or status in (''Ativo'', ''Inativo'')'),
+    ('mensalidade_vigencia', 'ck_mv_origem',
+     'origem is null or origem in (''migracao_v159'', ''cadastro'', ''manual'', ''reajuste'', ''inicial'')'),
+    ('jogador_mensalidade_vigencia', 'ck_jmv_origem',
+     'origem is null or origem in (''migracao_v159'', ''cadastro'', ''manual'', ''reajuste'', ''inicial'')'),
+    ('movimento_caixa', 'ck_mc_origem',
+     'origem is null or origem in (''mensalidade'', ''partida'', ''encontro'', ''evento'', ''venda_evento'', ''manual'')'),
+    ('solicitacao_time', 'ck_st_origem',
+     'origem is null or origem in (''self'', ''manual'')'),
+    ('solicitacao_time', 'ck_st_status',
+     'status is null or status in (''pendente'', ''aprovado'', ''recusado'')'),
+    ('contato_admin_log', 'ck_contato_idempotencia',
+     'idempotencia is null or idempotencia ~ ''^[A-Za-z0-9._-]{8,128}$'''),
+    ('senha_provisoria_controle', 'ck_hash_marcado',
+     'hash_marcado is null or hash_marcado ~ ''^[0-9a-f]{64}$''')
+  ) as t(tabela, nome, expr) loop
+    if not exists (select 1 from pg_constraint
+                    where conname = r.nome
+                      and conrelid = ('public.' || r.tabela)::regclass) then
+      execute format('alter table public.%I add constraint %I check (%s) not valid',
+                     r.tabela, r.nome, r.expr);
+    end if;
+    -- valida so se o dado vivo ja obedece (senao fica NOT VALID:
+    -- escrita nova barrada, dado velho nao trava a promocao)
+    begin
+      execute format('alter table public.%I validate constraint %I',
+                     r.tabela, r.nome);
+    exception when others then
+      raise notice 'constraint % segue NOT VALID (dado vivo viola)', r.nome;
+    end;
+  end loop;
+end $$;
+
+-- ============ B9: ramo publico tambem p/ logado sem vinculo =====
+create or replace view public.vw_gols_partida as
+  select b.* from public.vw_gols_partida_base b
+  where (auth.role() in ('anon', 'authenticated') and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false))
+     or (auth.role() <> 'anon'
+         and b.id_time in (select public.times_com_modulo('partidas', 'ver')));
+create or replace view public.vw_stats_temporada as
+  select b.* from public.vw_stats_temporada_base b
+  where b.id_time in (select public.times_com_modulo('partidas', 'ver'))
+     or (auth.role() in ('anon', 'authenticated') and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false));
+create or replace view public.vw_estatisticas_jogadores as
+  select b.* from public.vw_estatisticas_jogadores_base b
+   where b.id_time in (select public.times_com_modulo('partidas', 'ver'))
+  union all
+  select b.* from public.vw_estatisticas_jogadores_publica_base b
+   where auth.role() in ('anon', 'authenticated')
+     and b.id_time not in (select public.times_com_modulo('partidas', 'ver'));
+create or replace view public.vw_craque_ano as
+  select b.* from public.vw_craque_ano_base b
+  where b.id_time in (select public.times_com_modulo('partidas', 'ver'))
+     or (auth.role() in ('anon', 'authenticated') and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false));
+create or replace view public.vw_turma_aproveitamento as
+  select b.* from public.vw_turma_aproveitamento_base b
+  where b.id_time in (select public.times_com_modulo('partidas', 'ver'))
+     or (auth.role() in ('anon', 'authenticated') and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false));
+create or replace view public.vw_turma_jogador as
+  select b.* from public.vw_turma_jogador_base b
+  where b.id_time in (select public.times_com_modulo('partidas', 'ver'))
+     or (auth.role() in ('anon', 'authenticated') and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false));
+create or replace view public.vw_turma_lavagens as
+  select b.* from public.vw_turma_lavagens_base b
+  where b.id_time in (select public.times_com_modulo('partidas', 'ver'))
+     or (auth.role() in ('anon', 'authenticated') and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false));
+create or replace view public.vw_turma_goleadas as
+  select b.* from public.vw_turma_goleadas_base b
+  where exists (select 1 from temporada te
+                 where te.id_temporada = b.id_temporada
+                   and te.id_time in (select public.times_com_modulo('partidas', 'ver')))
+     or (auth.role() in ('anon', 'authenticated') and exists (
+           select 1 from temporada te join "time" t on t.id_time = te.id_time
+            where te.id_temporada = b.id_temporada and te.publico = true
+              and t.publico = true and t.interno = false));
+alter view public.vw_gols_partida set (security_barrier = true);
+alter view public.vw_stats_temporada set (security_barrier = true);
+alter view public.vw_estatisticas_jogadores set (security_barrier = true);
+alter view public.vw_craque_ano set (security_barrier = true);
+alter view public.vw_turma_aproveitamento set (security_barrier = true);
+alter view public.vw_turma_jogador set (security_barrier = true);
+alter view public.vw_turma_lavagens set (security_barrier = true);
+alter view public.vw_turma_goleadas set (security_barrier = true);
+
+-- ============ B1: retencao de dado pessoal operacional ==========
+create or replace function public.limpar_logs_antigos()
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_acao integer; v_erro integer; v_tent integer; v_contato integer;
+  v_solic integer; v_conf integer; v_voto integer;
+begin
+  if auth.uid() is not null and not public.is_superadmin() then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  delete from public.log_acao where data_hora < now() - interval '180 days';
+  get diagnostics v_acao = row_count;
+  delete from public.log_erro where criado_em < now() - interval '90 days';
+  get diagnostics v_erro = row_count;
+  delete from public.tentativa_autocadastro
+   where criado_em < now() - interval '30 days';
+  get diagnostics v_tent = row_count;
+  delete from public.contato_admin_log
+   where criado_em < now() - interval '90 days';
+  get diagnostics v_contato = row_count;
+  -- v1.132 (B1): solicitacao de time ja decidida com dado pessoal
+  -- (nome/e-mail/telefone do responsavel) nao fica p/ sempre.
+  delete from public.solicitacao_time
+   where status in ('aprovado', 'recusado')
+     and criado_em < now() - interval '365 days';
+  get diagnostics v_solic = row_count;
+  -- nome de convidado antigo anonimiza; a resposta/voto (estatistica
+  -- da temporada) fica.
+  update public.confirmacao_presenca
+     set nome_convidado = null, observacao = null
+   where respondido_em < now() - interval '365 days'
+     and (nome_convidado is not null or observacao is not null);
+  get diagnostics v_conf = row_count;
+  update public.voto_craque
+     set nome_convidado = null
+   where criado_em < now() - interval '365 days'
+     and nome_convidado is not null;
+  get diagnostics v_voto = row_count;
+  return jsonb_build_object(
+    'log_acao_apagados', v_acao, 'log_erro_apagados', v_erro,
+    'tentativa_autocadastro_apagados', v_tent,
+    'contato_admin_log_apagados', v_contato,
+    'solicitacao_time_apagados', v_solic,
+    'confirmacao_anonimizadas', v_conf,
+    'voto_anonimizados', v_voto);
+end $$;
+revoke all on function public.limpar_logs_antigos() from public, anon;
+grant execute on function public.limpar_logs_antigos()
+  to authenticated, service_role;
+
+-- ============ B7: freio log_erro sem lock global serial =========
+create or replace function public.freio_log_erro()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare v_hash int; v_dia int;
+begin
+  new.criado_em := now();
+  -- v1.132 (B7): teto por hash serializa so o proprio hash; o teto
+  -- global usa try-lock (quem nao pega conta sem esperar -- sob
+  -- rajada o teto global e aproximado por poucas linhas, em troca
+  -- insert anonimo nao segura lock global a cada tentativa).
+  perform pg_advisory_xact_lock(
+    hashtext('log_erro_hash:' || coalesce(new.hash, '')));
+  select count(*) into v_hash from log_erro
+   where hash is not distinct from new.hash
+     and criado_em >= now() - interval '1 hour';
+  if v_hash >= 10 then return null; end if;
+  perform pg_try_advisory_xact_lock(hashtext('log_erro_freio'));
+  select count(*) into v_dia from log_erro
+   where criado_em >= now() - interval '1 day';
+  if v_dia >= 1000 then return null; end if;
+  return new;
+end
+$function$;
+drop trigger if exists trg_freio_log_erro on public.log_erro;
+create trigger trg_freio_log_erro
+  before insert on public.log_erro
+  for each row execute function public.freio_log_erro();
+
+-- ============ B8: log_redigir por allowlist =====================
+create or replace function public.log_redigir(p_dados jsonb, p_tabela text)
+returns jsonb language sql immutable set search_path to 'public', 'pg_temp' as $$
+  select case when p_dados is null then null else
+    coalesce((
+      select jsonb_object_agg(k, v)
+        from jsonb_each(p_dados) as e(k, v)
+       where k = any (case p_tabela
+         when 'time' then array['id_time','nome','escudo_url','id_campo','data_fundacao','numero_titulares','quantidade_periodos','minutos_padrao_periodo','permite_acrescimos','data_fim','tecnico','presidente','vice_presidente','financeiro','vice_financeiro','marca_jogos','resp_redes_sociais','resp_eventos','publico','id_tipo_time','id_cidade_sede','valor_mensalidade','status','nivel_mensalidade','saldo_inicial','raio_busca_km','destaque','id_subtipo','ultima_atividade','modo_gol','cobranca_desde_ano','cobranca_desde_mes','saldo_inicial_data','interno']
+         when 'usuario_time' then array['id','user_id','id_time','role','criado_em','deve_trocar_senha','eh_dono']
+         when 'usuario_permissao' then array['id','user_id','id_time','modulo','pode_ver','pode_editar','criado_em']
+         when 'movimento_caixa' then array['id_movimento','id_time','id_tipo_movimento','natureza','valor','data_movimento','origem','id_partida','id_evento','id_mensalidade','criado_em','registrado_por','id_evento_vendedor','id_encontro']
+         when 'mensalidade' then array['id_mensalidade','id_jogador','id_time','mes','ano','status','valor_esperado','valor_pago','data_pagamento','criado_em','atualizado_em']
+         when 'evento' then array['id_evento','id_time','id_temporada','nome','data_evento','meta','modo','resultado_direto','status','resultado_final','meta_atingida','criado_em','link_local','eh_financeiro','controla_venda','valor_unitario','meta_padrao','reaberto_em','reaberto_por']
+         when 'config_sistema' then array['chave','descricao','atualizado_em']
+         when 'solicitacao_admin' then array['id','id_time','permissoes','status','solicitado_por','criado_em']
+         when 'solicitacao_time' then array['id','nome_time','id_tipo_time','data_fundacao','cidade','campo_principal','status','criado_em','id_cidade','id_time_criado','id_subtipo','origem']
+         when 'jogador' then array['id_jogador','nome','apelido','camisa','id_posicao','data_inicio','data_fim','id_time','foto_url','forca']
+         when 'temporada' then array['id_temporada','nome','id_time','data_inicio','data_fim','escudo_url','uniforme_1_url','uniforme_2_url','uniforme_3_url','tecnico','presidente','vice_presidente','financeiro','vice_financeiro','marca_jogos','resp_redes_sociais','resp_eventos','publico']
+         when 'tipo_movimento' then array['id_tipo_movimento','id_time','descricao','natureza','status','criado_em','codigo']
+         else array[]::text[]
+       end)
+    ), '{}'::jsonb)
+  end
+$$;
+revoke all on function public.log_redigir(jsonb, text)
+  from public, anon, authenticated;
+create or replace function public.log_redigir(p_dados jsonb)
+returns jsonb language sql immutable set search_path to 'public', 'pg_temp' as $$
+  select public.log_redigir(p_dados, null)
+$$;
+revoke all on function public.log_redigir(jsonb)
+  from public, anon, authenticated;
+
+-- ============ B4: anti-lockout do super documentado =============
+comment on function public.senha_provisoria_pendente() is
+  'v1.132 (banco B4): superadmin e excluido de proposito '
+  '(anti-lockout: barrar o super com senha provisoria trancaria o '
+  'dono fora do painel que troca a senha). Risco registrado na '
+  'auditoria v1.129 e assumido; nao e esquecimento.';
+
+-- ============ carimbo ===========================================
+insert into public.config_sistema (chave, valor, descricao, atualizado_em)
+values ('versao_banco', '1.132.0',
+        'Versao do banco (carimbo do ultimo delta aplicado; vigia de deploy confere)',
+        now())
+on conflict (chave) do update
+  set valor = excluded.valor,
+      descricao = excluded.descricao,
+      atualizado_em = excluded.atualizado_em;
+
+commit;

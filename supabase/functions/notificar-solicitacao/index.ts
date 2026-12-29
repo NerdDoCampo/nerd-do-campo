@@ -143,8 +143,10 @@ export async function handler(req: Request): Promise<Response> {
       })
     });
     if (!res.ok) {
-      // v1.116 (B4): corpo do Resend so no log interno.
-      console.error("notificar-solicitacao: Resend recusou:", await res.text().catch(() => ""));
+      // v1.132 (B5): nem no log o corpo do provedor (pode citar
+      // destino/conteudo); so o status. Corpo descartado.
+      await res.text().catch(() => "");
+      console.error("notificar-solicitacao: Resend recusou status", res.status);
       return new Response("Falha no envio", { status: 500 });
     }
     return new Response("ok", {

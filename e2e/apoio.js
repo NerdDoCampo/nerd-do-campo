@@ -39,10 +39,45 @@ async function mockApi(page, rotas = {}) {
     const def = typeof rotas[chave] === "function"
       ? rotas[chave]({ metodo: route.request().method(), caminho, corpo: corpoReq, busca: url.search })
       : rotas[chave];
+    // v1.132 (cruzamento M3): mock confere a PERGUNTA, nao so devolve
+    // corpo -- metodo/select/filtro errados reprovam (500 registrado)
+    // em vez de passar com o mesmo corpo. espera: { metodo,
+    // select_contem: [..], busca_contem: [..] }.
+    if (def.espera) {
+      const busca = decodeURIComponent(url.search);
+      const metodoOk = !def.espera.metodo
+        || route.request().method() === def.espera.metodo;
+      const selectOk = (def.espera.select_contem || [])
+        .every((trecho) => busca.includes(trecho));
+      const buscaOk = (def.espera.busca_contem || [])
+        .every((trecho) => busca.includes(trecho));
+      if (!metodoOk || !selectOk || !buscaOk) {
+        return route.fulfill({
+          status: 500, contentType: "application/json",
+          body: JSON.stringify({ message:
+            `e2e: pergunta fora do esperado ${caminho}${busca}` }),
+        });
+      }
+    }
+    // v1.132 (M3): paginacao de verdade -- def.paginas = [lote1,
+    // lote2...] responde por offset da query com content-range,
+    // igual ao PostgREST; tela que nao pagina nao ve o lote 2.
+    let corpo = def.corpo ?? {};
+    const cabecalhos = { ...(def.cabecalhos || {}) };
+    if (Array.isArray(def.paginas)) {
+      const params = new URLSearchParams(url.search);
+      const offset = Number(params.get("offset") || 0);
+      const limite = Number(params.get("limit") || def.paginas[0].length);
+      const todos = def.paginas.flat();
+      corpo = todos.slice(offset, offset + limite);
+      cabecalhos["content-range"] =
+        `${offset}-${offset + corpo.length - 1}/${todos.length}`;
+    }
     return route.fulfill({
       status: def.status || 200,
       contentType: "application/json",
-      body: JSON.stringify(def.corpo ?? {}),
+      headers: cabecalhos,
+      body: JSON.stringify(corpo),
     });
   });
   return chamadas;

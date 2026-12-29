@@ -105,6 +105,19 @@ class Cliente:
         except ValueError:
             return status, texto
 
+    def chamar_bruto(self, metodo, caminho, dados_bytes, token=None,
+                     content_type="image/png"):
+        """Upload binario (storage): corpo nao e JSON."""
+        cabecalhos = {"apikey": self.anon,
+                      "Authorization": "Bearer " + (token or self.anon),
+                      "Content-Type": content_type}
+        status, texto = self.transporte(
+            metodo, self.base + caminho, cabecalhos, dados_bytes)
+        try:
+            return status, json.loads(texto) if texto else None
+        except ValueError:
+            return status, texto
+
     def login(self, email, senha):
         status, dados = self.chamar(
             "POST", "/auth/v1/token?grant_type=password",
@@ -269,7 +282,9 @@ def rodar(cliente, cfg):
                      "auth_avaliacao_resumo_recusada",
                      "auth_nao_le_privado_outro_time",
                      "auth_nao_insere_partida_outro_time",
-                     "auth_canal_contato_responde"):
+                     "auth_canal_contato_responde",
+                     "sentinela_privada_existe_e_anon_nao_le",
+                     "auth_storage_proprio_ok_outro_barrado"):
             registrar(nome, False, "sem login")
     else:
         st, dados = cliente.chamar(
@@ -423,6 +438,118 @@ def rodar(cliente, cfg):
                 token=token, prefer="return=representation")
             registrar("auth_nao_insere_partida_outro_time",
                       _barrado(st, dados), f"status={st}")
+        # v1.132 (cruzamento M4): SENTINELA semeada -- tabela privada
+        # com linha de verdade no proprio time; anon nao le (antes
+        # [] provava nada se a tabela estivesse vazia). Limpeza no
+        # fim do bloco, mesmo se assert falhar no meio do caminho.
+        id_sentinela = None
+        try:
+            cliente.chamar(
+                "DELETE", f"/rest/v1/jogador?id_time=eq.{id_time}"
+                          "&nome=eq.E2E%20SENTINELA%20APAGAR",
+                token=token, prefer="return=representation")
+            for tabela, filtro in (
+                    ("movimento_caixa", "observacao=eq.sentinela%20e2e"),
+                    ("mensalidade", "observacoes=eq.sentinela%20e2e")):
+                cliente.chamar(
+                    "DELETE", f"/rest/v1/{tabela}?id_time=eq.{id_time}"
+                              f"&{filtro}",
+                    token=token, prefer="return=representation")
+            st, dados = cliente.chamar(
+                "POST", "/rest/v1/jogador",
+                {"nome": "E2E SENTINELA APAGAR", "id_time": id_time},
+                token=token, prefer="return=representation")
+            id_sentinela = dados[0].get("id_jogador") if st in (200, 201) \
+                and isinstance(dados, list) and dados else None
+            semeou = id_sentinela is not None
+            status_semente = [f"jogador={st}"]
+            if semeou:
+                for tabela, corpo in (
+                        ("jogador_dados_privados",
+                         {"id_jogador": id_sentinela, "id_time": id_time,
+                          "data_nascimento": "2000-01-01",
+                          "observacoes": "sentinela e2e"}),
+                        ("jogador_contato",
+                         {"id_jogador": id_sentinela, "id_time": id_time,
+                          "telefone": "00000000000",
+                          "email": "sentinela@example.com"}),
+                        ("mensalidade",
+                         {"id_jogador": id_sentinela, "id_time": id_time,
+                          "mes": 1, "ano": 2099, "status": "nao_pago",
+                          "valor_esperado": 1,
+                          "observacoes": "sentinela e2e"}),
+                        ("movimento_caixa",
+                         {"id_time": id_time, "natureza": "receita",
+                          "valor": 1, "data_movimento": "2099-01-01",
+                          "origem": "manual",
+                          "observacao": "sentinela e2e"})):
+                    st_ins, _ = cliente.chamar(
+                        "POST", f"/rest/v1/{tabela}", corpo, token=token,
+                        prefer="return=representation")
+                    status_semente.append(f"{tabela}={st_ins}")
+                    semeou = semeou and st_ins in (200, 201)
+            # existe p/ o dono...
+            existe = False
+            if semeou:
+                st, dados = cliente.chamar(
+                    "GET", "/rest/v1/jogador_dados_privados"
+                           f"?id_jogador=eq.{id_sentinela}&select=id_jogador",
+                    token=token)
+                existe = st == 200 and isinstance(dados, list) \
+                    and len(dados) == 1
+            # ...e invisivel p/ anon nas 4 tabelas privadas
+            anon_fora = True
+            for tabela in ("jogador_contato", "jogador_dados_privados",
+                           "mensalidade", "movimento_caixa"):
+                st, dados = cliente.chamar(
+                    "GET", f"/rest/v1/{tabela}?select=*"
+                           f"&id_time=eq.{id_time}&limit=5")
+                anon_fora = anon_fora and (st in (401, 403)
+                                           or dados == [])
+            registrar("sentinela_privada_existe_e_anon_nao_le",
+                      bool(semeou and existe and anon_fora),
+                      f"semeou={semeou} existe={existe} anon_fora={anon_fora} "
+                      + " ".join(status_semente))
+            # guarda p/ demo conferir a mesma sentinela depois
+            cfg["_id_sentinela"] = id_sentinela
+        finally:
+            pass  # limpeza apos demo (abaixo), sentinela precisa viver
+
+        # v1.132 (M4): storage autenticado cruzado -- sobe no prefixo
+        # proprio, nao sobe nem apaga no prefixo do outro time.
+        png = bytes.fromhex(
+            "89504e470d0a1a0a0000000d49484452000000010000000108060000"
+            "001f15c4890000000a49444154789c6360000000020001e221bc3300"
+            "00000049454e44ae426082")
+        cliente.chamar(
+            "DELETE", "/storage/v1/object/escudos",
+            {"prefixes": [f"{id_time}/e2e-sentinela.png"]}, token=token)
+        st_prop, _ = cliente.chamar_bruto(
+            "POST", f"/storage/v1/object/escudos/{id_time}/e2e-sentinela.png",
+            png, token=token)
+        st_out, _ = cliente.chamar_bruto(
+            "POST", f"/storage/v1/object/escudos/{id_outro}/e2e-nao-deve.png",
+            png, token=token)
+        # A API de storage apaga por lista de prefixos no bucket; DELETE
+        # direto no caminho do objeto responde 400 mesmo p/ o dono.
+        st_del_out, apagados_out = cliente.chamar(
+            "DELETE", "/storage/v1/object/escudos",
+            {"prefixes": [f"{id_outro}/e2e-nao-deve.png"]}, token=token)
+        st_del_prop, apagados_prop = cliente.chamar(
+            "DELETE", "/storage/v1/object/escudos",
+            {"prefixes": [f"{id_time}/e2e-sentinela.png"]}, token=token)
+        apagou_proprio = st_del_prop in (200, 204) and isinstance(
+            apagados_prop, list) and any(
+                isinstance(item, dict)
+                and item.get("name") == f"{id_time}/e2e-sentinela.png"
+                for item in apagados_prop)
+        nao_apagou_outro = st_del_out >= 400 or apagados_out == []
+        registrar("auth_storage_proprio_ok_outro_barrado",
+                  st_prop in (200, 201) and st_out >= 400
+                  and nao_apagou_outro and apagou_proprio,
+                  f"proprio={st_prop} outro={st_out} "
+                  f"del_outro={st_del_out} del_proprio={st_del_prop}")
+
         # Edge contato-email: destino sem opt-in recusa sem enviar.
         # No dev a Edge pode recusar antes (500 envio_indisponivel sem
         # RESEND_API_KEY, rodada real v1.114): o que se prova aqui e
@@ -447,7 +574,8 @@ def rodar(cliente, cfg):
     if token_demo is None:
         for nome in ("demo_le_time_demo", "demo_nao_insere_jogador",
                      "demo_nao_altera_time", "demo_rpc_contato_recusada",
-                     "demo_nao_le_privado_outro_time"):
+                     "demo_nao_le_privado_outro_time",
+                     "demo_nao_le_sentinela"):
             registrar(nome, None, "login demo indisponivel")
     else:
         st, vinculos = cliente.chamar(
@@ -484,6 +612,35 @@ def rodar(cliente, cfg):
                    f"&id_time=eq.{id_outro}&limit=1", token=token_demo)
         registrar("demo_nao_le_privado_outro_time",
                   st in (401, 403) or dados == [], f"status={st}")
+        # v1.132 (M4): demo (logado sem vinculo no time teste) nao le
+        # a sentinela que existe de verdade
+        id_sentinela = cfg.get("_id_sentinela")
+        if id_sentinela is None:
+            registrar("demo_nao_le_sentinela", False, "sem sentinela")
+        else:
+            st, dados = cliente.chamar(
+                "GET", "/rest/v1/jogador_dados_privados"
+                       f"?id_jogador=eq.{id_sentinela}&select=*",
+                token=token_demo)
+            registrar("demo_nao_le_sentinela",
+                      st in (401, 403) or dados == [], f"status={st}")
+    # limpeza da sentinela (filhos primeiro; jogador por ultimo)
+    id_sentinela = cfg.pop("_id_sentinela", None)
+    if id_sentinela is not None and 'token' in dir() and token:
+        for tabela in ("jogador_dados_privados", "jogador_contato"):
+            cliente.chamar(
+                "DELETE", f"/rest/v1/{tabela}?id_jogador=eq.{id_sentinela}",
+                token=token, prefer="return=representation")
+        for tabela, filtro in (
+                ("movimento_caixa", "observacao=eq.sentinela%20e2e"),
+                ("mensalidade", "observacoes=eq.sentinela%20e2e")):
+            cliente.chamar(
+                "DELETE", f"/rest/v1/{tabela}?id_time=eq.{id_time}"
+                          f"&{filtro}",
+                token=token, prefer="return=representation")
+        cliente.chamar(
+            "DELETE", f"/rest/v1/jogador?id_jogador=eq.{id_sentinela}",
+            token=token, prefer="return=representation")
     return resultados
 
 

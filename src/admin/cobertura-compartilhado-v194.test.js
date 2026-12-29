@@ -1902,8 +1902,10 @@ describe("TrocarSenhaProvisoria", () => {
     const onDone = jest.fn();
     const onSair = jest.fn();
     const tela = montar(<TrocarSenhaProvisoria onDone={onDone} onSair={onSair} {...props} />);
-    const [nova, confirma] = tela.container.querySelectorAll('input[type="password"]');
-    return { ...tela, onDone, onSair, nova, confirma };
+    // v1.132 (B2): primeiro campo e a senha atual (reautenticacao)
+    const [atual, nova, confirma] = tela.container.querySelectorAll('input[type="password"]');
+    digitar(atual, "provisoria123");
+    return { ...tela, onDone, onSair, atual, nova, confirma };
   }
 
   test("senha fraca e confirmação diferente barram sem chamar a rede", async () => {
@@ -1938,7 +1940,7 @@ describe("TrocarSenhaProvisoria", () => {
     expect(onDone).toHaveBeenCalledTimes(1);
     const put = global.fetch.mock.calls.find(c => String(c[0]).includes("/auth/v1/user"));
     expect(put[1].method).toBe("PUT");
-    expect(JSON.parse(put[1].body)).toEqual({ password: "senha-longa-1" });
+    expect(JSON.parse(put[1].body)).toEqual({ password: "senha-longa-1", current_password: "provisoria123" }) // v1.132 B2;
     desmontar();
   });
 

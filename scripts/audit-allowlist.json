@@ -1,0 +1,125 @@
+{
+ "_politica": "v1.132 (auditoria v1.129 cruzamento M5): critical bloqueia sempre; high so passa declarado aqui com motivo, emissao e validade de no maximo 90 dias da emissao. Vencida ou sem motivo reprova o CI (scripts/validar-audit.py).",
+ "permitidos": [
+  {
+   "pacote": "@svgr/plugin-svgo",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "@svgr/webpack",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "bfj",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "css-select",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "domutils",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "htmlparser2",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "jsonpath",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "node-forge",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "nth-check",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "postcss",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "react-scripts",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "renderkid",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "rollup-plugin-terser",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "serialize-javascript",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "svgo",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "underscore",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "webpack-dev-middleware",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "webpack-dev-server",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "workbox-build",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  },
+  {
+   "pacote": "workbox-webpack-plugin",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2026-12-29",
+   "validade": "2027-03-29"
+  }
+ ]
+}

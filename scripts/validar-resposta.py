@@ -22,6 +22,8 @@ Uso: python3 scripts/validar-resposta.py <fixture.json>
      python3 scripts/validar-resposta.py --edge
 Testes: scripts/validar-resposta.test.py (rodam no CI de push).
 """
+import datetime
+import glob
 import json
 import os
 import re
@@ -75,6 +77,16 @@ def conferir_folha(valor, spec, caminho, erros):
         fmt = spec.get("formato")
         if fmt and not FORMATOS[fmt].match(valor):
             erros.append(f"{caminho}: {valor!r} fora do formato {fmt}")
+        elif fmt in ("data", "datahora"):
+            # v1.132 (M2): regex aceitava 2026-99-99; calendario real
+            try:
+                datetime.date.fromisoformat(valor[:10])
+                if fmt == "datahora":
+                    datetime.time.fromisoformat(
+                        valor[11:19].replace(" ", "T")[:8])
+            except ValueError:
+                erros.append(
+                    f"{caminho}: {valor!r} nao e data real ({fmt})")
         if len(valor) < spec.get("min_len", 0):
             erros.append(f"{caminho}: texto curto demais ({len(valor)})")
         if "max_len" in spec and len(valor) > spec["max_len"]:
@@ -131,7 +143,10 @@ def conferir(valor, spec, caminho, erros, exigir_min=True):
             campo = ordem["campo"]
             chaves = [i.get(campo) for i in valor]
             esperado = sorted(
-                chaves, key=lambda v: (v is None, v),
+                chaves, key=lambda v: (v is None, str(type(v)),
+                                       v if isinstance(v, (int, float))
+                                       and not isinstance(v, bool)
+                                       else str(v)),
                 reverse=ordem.get("ordem") == "desc")
             if chaves != esperado:
                 erros.append(
@@ -141,6 +156,30 @@ def conferir(valor, spec, caminho, erros, exigir_min=True):
             conferir(item, spec["item"], f"{caminho}[{i}]", erros, exigir_min)
         return
     erros.append(f"{caminho}: spec desconhecida {spec!r}")
+
+
+def conferir_contrato_completo(contrato):
+    """v1.132 (M2): contrato semantico completo e trava, nao promessa:
+    folha legada (string/lista de tipos) ou lista sem max reprova --
+    folha nova nasce semantica."""
+    erros = []
+
+    def andar(spec, caminho):
+        if isinstance(spec, (str, list)):
+            erros.append(f"{caminho}: folha legada {spec!r} "
+                         "(migrar p/ objeto semantico)")
+        elif isinstance(spec, dict) and spec.get("tipo") == "objeto":
+            for k, v in spec["chaves"].items():
+                andar(v, f"{caminho}.{k}")
+        elif isinstance(spec, dict) and spec.get("tipo") == "lista":
+            if "max" not in spec:
+                erros.append(f"{caminho}: lista sem max")
+            andar(spec["item"], caminho + "[]")
+
+    for chave, spec in contrato.items():
+        if not chave.startswith("_"):
+            andar(spec, chave)
+    return erros
 
 
 def validar(fixture, contrato):
@@ -174,17 +213,33 @@ def validar_mocks(mocks, contrato):
 
 
 def validar_edge(raiz=None):
-    """Contrato minimo das Edge (M4): cada chave de retorno que a
-    tela le precisa existir na fonte da funcao; renomear quebra."""
+    """Contrato das Edge (M4 + v1.132 M2): chave de retorno na fonte,
+    inventario automatico dos slugs que a tela chama, codigos de
+    erro completos nos dois sentidos e status HTTP declarados."""
     raiz = raiz or os.path.dirname(os.path.dirname(
         os.path.abspath(__file__)))
     with open(os.path.join(raiz, "scripts", "contrato-edge.json"),
               encoding="utf-8") as f:
         contrato = json.load(f)
     erros = []
-    for slug, spec in contrato.items():
-        if slug.startswith("_"):
+    declarados = {k for k in contrato if not k.startswith("_")}
+    # inventario: functions/v1/<slug> em src/ (sem teste)
+    chamados = set()
+    for caminho in glob.glob(os.path.join(raiz, "src", "**", "*.js*"),
+                             recursive=True):
+        if ".test." in caminho:
             continue
+        chamados.update(re.findall(
+            r"functions/v1/([a-z0-9-]+)",
+            open(caminho, encoding="utf-8").read()))
+    webhook = set(contrato.get("_webhook_sem_tela", []))
+    for slug in sorted(chamados - declarados):
+        erros.append(f"{slug}: Edge chamada pela tela sem contrato")
+    for slug in sorted(declarados - chamados - webhook):
+        erros.append(f"{slug}: contrato de Edge que a tela nao chama "
+                     "(declarar em _webhook_sem_tela se for webhook)")
+    for slug in sorted(declarados):
+        spec = contrato[slug]
         caminho = os.path.join(
             raiz, "supabase", "functions", slug, "index.ts")
         if not os.path.exists(caminho):
@@ -195,9 +250,22 @@ def validar_edge(raiz=None):
             if not re.search(r"(?<![\w])" + re.escape(chave) + r"\s*[:),}]", fonte):
                 erros.append(
                     f"{slug}: chave de retorno {chave!r} sumiu da fonte")
-        for codigo in spec.get("erros", []):
-            if f'"{codigo}"' not in fonte:
-                erros.append(f"{slug}: codigo de erro {codigo!r} sumiu")
+        erros_fonte = set(re.findall(r'erro:\s*"([a-z_]+)"', fonte))
+        for codigo in sorted(erros_fonte - set(spec.get("erros", []))):
+            erros.append(f"{slug}: codigo de erro {codigo!r} na fonte "
+                         "sem declarar no contrato")
+        for codigo in sorted(set(spec.get("erros", [])) - erros_fonte):
+            erros.append(f"{slug}: codigo de erro {codigo!r} declarado "
+                         "sumiu da fonte")
+        status_fonte = {int(n) for n in re.findall(
+            r"status\s*[:=]\s*(\d{3})|,\s*(\d{3})\)", fonte)
+            for n in n if n}
+        # 200 e o default do helper json() das funcoes
+        if "status = 200" in fonte or "status: 200" in fonte:
+            status_fonte.add(200)
+        for st in sorted(status_fonte - set(spec.get("status", []))):
+            erros.append(f"{slug}: status HTTP {st} na fonte sem "
+                         "declarar no contrato")
     return erros
 
 
@@ -213,15 +281,18 @@ def validar_mocks_tabela(raiz=None):
         raiz, "docs", "banco", "schema-producao.sql.txt"),
         encoding="utf-8").read()
     colunas = {}
+    tipos = {}
     for m in re.finditer(
             r'create table public\."?(\w+)"? \((.*?)\n\);',
             snapshot, re.S | re.I):
         cols = set()
         for linha in m.group(2).splitlines():
-            cm = re.match(r'\s*"?(\w+)"?\s+\w', linha)
+            cm = re.match(r'\s*"?(\w+)"?\s+([a-z]+(?: [a-z]+)?)', linha)
             if cm and cm.group(1).lower() not in (
                     "primary", "unique", "check", "constraint", "foreign"):
                 cols.add(cm.group(1))
+                tipos.setdefault(m.group(1), {})[cm.group(1)] = \
+                    cm.group(2).strip().lower()
         colunas[m.group(1)] = cols
     # colunas criadas por delta (add column) tambem valem
     cadeia = json.load(open(os.path.join(
@@ -239,10 +310,37 @@ def validar_mocks_tabela(raiz=None):
             erros.append(f"{tabela}: tabela inexistente no snapshot")
             continue
         for linha in linhas:
-            for chave in linha:
-                if chave not in colunas[tabela] and not isinstance(
-                        linha[chave], (list, dict)):
+            for chave, valor in linha.items():
+                if isinstance(valor, (list, dict)):
+                    # v1.132 (M2/M3): embed tem que ser tabela real
+                    # (alias de embed inventado reprova)
+                    if chave not in colunas and chave not in (
+                            "temporada",):
+                        erros.append(
+                            f"{tabela}.{chave}: embed sem tabela real")
+                    continue
+                if chave not in colunas[tabela]:
                     erros.append(f"{tabela}.{chave}: coluna inexistente")
+                    continue
+                # tipo do mock x tipo da coluna (camisa numero no
+                # mock de coluna texto reprova)
+                tipo_sql = tipos.get(tabela, {}).get(chave, "")
+                if valor is None or not tipo_sql:
+                    continue
+                if tipo_sql.startswith(("int", "bigint", "smallint",
+                                        "numeric", "double", "real")) \
+                        and tipo_de(valor) != "numero":
+                    erros.append(f"{tabela}.{chave}: mock "
+                                 f"{tipo_de(valor)} p/ coluna {tipo_sql}")
+                elif tipo_sql.startswith(("text", "varchar", "char",
+                                          "date", "timestamp", "uuid")) \
+                        and tipo_de(valor) != "texto":
+                    erros.append(f"{tabela}.{chave}: mock "
+                                 f"{tipo_de(valor)} p/ coluna {tipo_sql}")
+                elif tipo_sql.startswith("bool") \
+                        and tipo_de(valor) != "booleano":
+                    erros.append(f"{tabela}.{chave}: mock "
+                                 f"{tipo_de(valor)} p/ coluna {tipo_sql}")
     return erros
 
 
@@ -273,7 +371,9 @@ def main(argv):
         fixture = json.load(f)
     with open(CONTRATO, encoding="utf-8") as f:
         contrato = json.load(f)
-    erros = validar_mocks(fixture, contrato) if mocks else validar(fixture, contrato)
+    erros = conferir_contrato_completo(contrato) + (
+        validar_mocks(fixture, contrato) if mocks
+        else validar(fixture, contrato))
     if erros:
         print("CONTRATO DE RESPOSTA QUEBRADO:")
         for erro in erros:

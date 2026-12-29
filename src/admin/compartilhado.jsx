@@ -8,7 +8,7 @@ import { ModalBase, ToastBase, SpinnerBase, useToastBase, useConfirmBase } from 
 import { abrirAbaContato, navegarAbaContato, fecharAbaContato } from "../contato";
 
 export const localeNerd = localeSalvo; // idioma DESTA aba (não vaza entre abas)
-export const APP_VERSION = process.env.REACT_APP_VERSION || "1.131.0";
+export const APP_VERSION = process.env.REACT_APP_VERSION || "1.132.0";
 if (typeof window !== "undefined") window.__NDC_VERSAO = APP_VERSION; // usado pelo monitor de erros (index.js)
 export const UFS_BR = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
@@ -1259,8 +1259,8 @@ export function Card({ children, style: s = {}, className, ...p }) {
 export function EstadoVazio({ icone, titulo, texto, acaoLabel, onAcao }) {
   return (
     <Card style={{ padding:"40px 24px", textAlign:"center" }}>
-      <div style={{ fontSize:48, marginBottom:12 }}>{icone}</div>
-      <h2 style={{ fontSize:17, fontWeight:700, color:C.cream, margin:"0 0 6px" }}>{titulo}</h2>
+      <div aria-hidden="true" style={{ fontSize:48, marginBottom:12 }}>{icone}</div>
+      <h3 style={{ fontSize:17, fontWeight:700, color:C.cream, margin:"0 0 6px" }}>{titulo}</h3>
       <div style={{ fontSize:14, color:C.dim, marginBottom: acaoLabel?20:0, maxWidth:400, marginLeft:"auto", marginRight:"auto", lineHeight:1.5 }}>{texto}</div>
       {acaoLabel && onAcao && <Btn onClick={onAcao}>{acaoLabel}</Btn>}
     </Card>
@@ -1952,6 +1952,7 @@ export function VitrineCaptacao() {
 // e só é baixada pela RPC depois que o Auth aceita a nova senha.
 export function TrocarSenhaProvisoria({ onDone, onSair }) {
   const { t } = useIdioma();
+  const [atual, setAtual] = useState("");
   const [nova, setNova] = useState("");
   const [confirma, setConfirma] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -1971,7 +1972,10 @@ export function TrocarSenhaProvisoria({ onDone, onSair }) {
         const okTroca = await fetchComTimeoutECorpo(`${SUPABASE_URL}/auth/v1/user`, {
           method: "PUT",
           headers: { apikey: ANON, Authorization: `Bearer ${SESSION_TOKEN}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ password: nova }),
+          // v1.132 (banco B2): reautenticacao -- sessao roubada sem
+          // saber a senha atual nao troca a senha (GoTrue confere
+          // current_password quando informado).
+          body: JSON.stringify({ password: nova, current_password: atual }),
         }, async (r) => { if (r.text) await r.text().catch(() => ""); return r.ok; });
         if (!okTroca) throw new Error(t("login.troca_erro"));
         aceita = true; setSenhaAceita(true);
@@ -1996,6 +2000,7 @@ export function TrocarSenhaProvisoria({ onDone, onSair }) {
           <div style={{ fontSize:13, color:C.dim, marginTop:10, lineHeight:1.6 }}>{t("login.troca_texto")}</div>
         </div>
         <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+          <Input label={t("login.troca_atual")} type="password" value={atual} onChange={e => setAtual(e.target.value)} autoComplete="current-password" disabled={senhaAceita} />
           <Input label={t("login.troca_nova")} type="password" value={nova} onChange={e => setNova(e.target.value)} placeholder={t("login.troca_minimo")} autoComplete="new-password" disabled={senhaAceita} />
           <Input label={t("login.troca_confirmar")} type="password" value={confirma} onChange={e => setConfirma(e.target.value)} placeholder={t("login.troca_repita")} autoComplete="new-password" disabled={senhaAceita}
             onKeyDown={e => e.key === "Enter" && salvar()} />

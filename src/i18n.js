@@ -31,7 +31,7 @@ export function idiomaSalvo() {
 }
 export function localeSalvo() { return localeAtual(idiomaSalvo()); }
 // Manual do usuário por idioma (v1.70): EN/ES têm PDF próprio.
-export function manualDoIdioma(codigo, versao = process.env.REACT_APP_VERSION || "1.131.0") {
+export function manualDoIdioma(codigo, versao = process.env.REACT_APP_VERSION || "1.132.0") {
   const arquivo = codigo === "en" ? "manual-en.pdf" : codigo === "es" ? "manual-es.pdf" : "manual.pdf";
   return `/${arquivo}?v=${versao}`;
 }
@@ -130,6 +130,17 @@ export function IdiomaProvider({ children, semAvisoFalha = false }) {
 
   const value = useMemo(() => ({ idioma, setIdioma, t }), [idioma, setIdioma, t]);
   try { document.documentElement.lang = ({ pt:"pt-BR", en:"en", es:"es" })[idioma] || idioma; } catch (e) {}
+  // v1.132 (telas B16): metadados acompanham o idioma salvo
+  // (description/OG/Twitter/locale), nao so o lang.
+  try {
+    const desc = `Nerd do Campo - ${textoDe(idioma, "home.subtitulo")}`;
+    document.querySelectorAll(
+      'meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]')
+      .forEach((m) => m.setAttribute("content", desc));
+    const loc = document.querySelector('meta[property="og:locale"]');
+    if (loc) loc.setAttribute("content",
+      ({ pt: "pt_BR", en: "en_US", es: "es_ES" })[idioma] || "pt_BR");
+  } catch (e) {}
   // v1.127 (M10): idioma salvo EN/ES nao pinta em portugues ate o
   // chunk chegar (flash). Segura com placeholder neutro sem texto;
   // PT (padrao, no bundle) pinta na hora como antes.
@@ -210,7 +221,7 @@ export function SeletorIdioma({ C, tamanho = 15 }) {
   return (
     <div role="group" aria-label={t("comum.selecionar_idioma")} style={{ display: "flex", alignItems: "center", gap: 5 }}>
       {IDIOMAS.map(i => (
-        <button key={i.codigo} type="button" onClick={() => setIdioma(i.codigo)} title={i.nome} aria-label={i.nome}
+        <button key={i.codigo} type="button" onClick={() => setIdioma(i.codigo)} title={i.nome} aria-label={`${i.codigo.toUpperCase()} — ${i.nome}`}
           aria-pressed={idioma === i.codigo}
           style={{
             display: "inline-flex", alignItems: "center", justifyContent: "center",
@@ -220,6 +231,7 @@ export function SeletorIdioma({ C, tamanho = 15 }) {
             padding: "4px 6px", cursor: "pointer", opacity: idioma === i.codigo ? 1 : 0.82,
           }}>
           <BandeiraIdioma codigo={i.codigo} tamanho={tamanho + 5} />
+          <span aria-hidden="true" style={{ fontSize:12, fontWeight:800, color:C.cream, marginLeft:4 }}>{i.codigo.toUpperCase()}</span>
         </button>
       ))}
     </div>

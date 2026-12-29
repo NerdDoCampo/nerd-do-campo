@@ -28,8 +28,15 @@ on:
 permissions:
   contents: read
 
+# v1.132 (cruzamento B7): mesmo grupo do job e2e-rls-dev do CI --
+# duas rodadas contra a mesma conta/time do dev nao rodam juntas
+# (faxina por nome compartilhada).
+concurrency:
+  group: e2e-rls-dev-banco
+  cancel-in-progress: false
+
 jobs:
-  e2e-rls-dev:
+  e2e-rls-dev-semanal:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

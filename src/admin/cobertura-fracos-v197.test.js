@@ -710,12 +710,14 @@ describe("Admin: casca do painel (v1.97)", () => {
     await logarAdmin(container);
     expect(container.textContent).toMatch(/senha provisória|trocar.*senha/i);
     const senhas = [...container.querySelectorAll('input[type="password"]')];
-    digitar(senhas[0], "fraca");
+    // v1.132 (B2): [atual, nova, confirma]
+    digitar(senhas[0], "provisoria123");
     digitar(senhas[1], "fraca");
+    digitar(senhas[2], "fraca");
     await clicar(botao(container, /Trocar|Salvar|Confirmar/));
     expect(container.textContent).toMatch(/10|fraca|letra/i);
-    digitar(senhas[0], "senhaForte123");
     digitar(senhas[1], "senhaForte123");
+    digitar(senhas[2], "senhaForte123");
     await clicar(botao(container, /Trocar|Salvar|Confirmar/));
     await esperarAte(() => menuBtn(container, /Jogadores/), { descricao: "painel após trocar senha" });
     expect(escritas("rpc/senha_provisoria_trocada")).toHaveLength(1);
