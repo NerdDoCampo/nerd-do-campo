@@ -1653,7 +1653,7 @@ function TimeApp({ time, onVoltar }) {
         <button onClick={onVoltar} aria-label={t("comum.voltar")} style={{ background:"none", border:"none", cursor:"pointer", padding:"4px 8px 4px 0", color:C.dim, fontSize:24, lineHeight:1, flexShrink:0, minWidth:44, minHeight:44 }}>‹</button>
         <img src="/logo.webp" alt="Nerd do Campo" style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover", flexShrink:0 }}/>
         {(temporadaSel?.escudo_url || time.escudo_url) && <img loading="lazy" decoding="async" src={temporadaSel?.escudo_url || time.escudo_url} alt={time.nome} style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover", border:`2px solid ${C.gold}`, flexShrink:0 }}/>}
-        <div style={{ flex:1, minWidth:0 }}>
+        <div className="ndc-header-time-nome" style={{ flex:1, minWidth:0 }}>
           <h1 style={{ fontSize:13, fontWeight:800, textTransform:"uppercase", color:C.cream, lineHeight:1.1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", margin:0 }}>{time.nome}</h1>
         </div>
         <button onClick={async()=>{ const url=`${window.location.origin}/?time=${time.id_time}${tab>0?`&aba=${ABAS_PUBLICAS[tab]}`:""}`; try{ if(navigator.share){ await navigator.share({title:time.nome,text:t("publico.compartilhar_texto",{nome:time.nome}),url}); mostrarToast(t("publico.compartilhado")); } else { await navigator.clipboard.writeText(url); mostrarToast(t("publico.link_copiado")); } }catch(e){ if(e?.name!=="AbortError") mostrarToast(t("publico.compartilhar_erro")); } }}
@@ -2342,11 +2342,14 @@ function AppConteudo() {
         /* v1.129 (telas Md3): cabecalhos publicos em 320px/zoom 200%
            quebram em linhas em vez de estourar cortados pelo
            overflow-x:clip; filtro de raio empilha. */
-        @media(max-width:480px){
+        @media(max-width:720px){
           .ndc-header-home{padding:8px 12px !important; gap:8px 10px !important;}
           .ndc-header-home-acoes{margin-left:0 !important; width:100%; justify-content:space-between;}
           .ndc-header-time{padding:6px 10px !important; gap:6px 8px !important;}
-          .ndc-header-time-temporada{flex:1 1 130px; max-width:none !important;}
+          .ndc-header-time-nome{flex:1 1 180px !important;}
+          .ndc-header-time-temporada{flex:1 1 170px; max-width:none !important;}
+        }
+        @media(max-width:480px){
           .ndc-raio-grid{grid-template-columns:1fr 1fr !important;}
           .ndc-raio-grid > *{min-width:0; width:100%; box-sizing:border-box;}
           .ndc-raio-grid > select:nth-child(2){grid-column:1 / -1; order:3;}

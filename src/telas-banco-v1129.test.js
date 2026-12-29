@@ -86,6 +86,10 @@ describe("v1.129 Md3/Md4/Md5 telas", () => {
     const app = ler("src/App.jsx");
     expect(app).toContain("ndc-header-home");
     expect(app).toContain("ndc-header-time-temporada");
+    // bateria visual: a 500px o nome truncava p/ "N…" e o seletor
+    // cortava — a quebra do cabecalho vale ate 720px, nao so 480px
+    expect(app).toContain("@media(max-width:720px)");
+    expect(app).toContain(".ndc-header-time-nome{flex:1 1 180px !important;}");
     expect(app).toContain(".ndc-raio-grid{grid-template-columns:1fr 1fr !important;}");
   });
 
