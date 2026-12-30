@@ -5,4 +5,4 @@
 # Ao atualizar: regenerar os manuais na mesma versao e conferir o
 # manifest (scripts/validar-manuais.mjs) antes de commitar.
 fpdf2==2.8.2
-Pillow==11.0.0
+Pillow==13.0.0
