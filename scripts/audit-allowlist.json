@@ -32,6 +32,12 @@
    "validade": "2027-03-29"
   },
   {
+   "pacote": "html-minifier-terser",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2027-01-02",
+   "validade": "2027-04-02"
+  },
+  {
    "pacote": "htmlparser2",
    "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
    "emissao": "2026-12-29",
@@ -120,6 +126,12 @@
    "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
    "emissao": "2026-12-29",
    "validade": "2027-03-29"
+  },
+  {
+   "pacote": "ws",
+   "motivo": "high transitivo da cadeia CRA/react-scripts 5 (ferramenta de build/dev, nao vai no bundle servido); corrigir exige migrar CRA->Vite, risco assumido pelo dono; reavaliar no vencimento",
+   "emissao": "2027-01-02",
+   "validade": "2027-04-02"
   }
  ]
 }

@@ -43,7 +43,8 @@
     "v1129-telas-banco.sql.txt",
     "v1130-barata.sql.txt",
     "v1131-telas-banco.sql.txt",
-    "v1132-profundidade.sql.txt"
+    "v1132-profundidade.sql.txt",
+    "v1133-origem-acessos.sql.txt"
   ],
   "fora_da_cadeia": {
     "schema.sql.txt": "snapshot DEV antigo (v1.74); fonte e o de producao",

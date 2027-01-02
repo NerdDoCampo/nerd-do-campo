@@ -1,0 +1,17 @@
+-- v1.133.0 origem dos acessos no Analytics: versao so de front
+-- (urlSegura preserva utm_* saneado e page_referrer so com dominio).
+-- Banco sem mudanca de estrutura; delta existe so pro carimbo
+-- versao_banco que o vigia de deploy e o helper de push conferem.
+-- Idempotente. Ordem: depois de v1132-profundidade.
+begin;
+
+insert into public.config_sistema (chave, valor, descricao, atualizado_em)
+values ('versao_banco', '1.133.0',
+        'Versao do banco (carimbo do ultimo delta aplicado; vigia de deploy confere)',
+        now())
+on conflict (chave) do update
+  set valor = excluded.valor,
+      descricao = excluded.descricao,
+      atualizado_em = excluded.atualizado_em;
+
+commit;
