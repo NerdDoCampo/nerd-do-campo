@@ -385,7 +385,7 @@ begin
            where split_part(a::text,'=',1)=''));
   if n <> 0 then raise exception 'funcoes com EXECUTE via PUBLIC: % (v1.122 M1)', n; end if;
   if (select valor from public.config_sistema where chave='versao_banco')
-       is distinct from '1.132.0' then
+       is distinct from '1.133.0' then
     raise exception 'versao_banco ausente/divergente (v1.129 carimbo)';
   end if;
   -- v1.128 baixos de banco: guarda anon de turma com interno=false,

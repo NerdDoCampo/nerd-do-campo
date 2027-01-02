@@ -202,6 +202,24 @@ describe("sanitização de token", () => {
     expect(u.page_location).not.toContain("segredo");
     expect(urlSegura("https://nerddocampo.com.br/?cadastro=1").page_path).toBe("/?cadastro=1");
   });
+  test("url segura preserva origem utm saneada e referrer só com domínio (v1.133)", () => {
+    const u = urlSegura(
+      "https://nerddocampo.com.br/conheca?utm_source=instagram&utm_medium=bio&utm_campaign=divulgacao-2027&utm_content=liga&t=segredo",
+      "https://www.instagram.com/nerd.do.campo/?igsh=abc123"
+    );
+    expect(u.page_path).toBe("/conheca?utm_source=instagram&utm_medium=bio&utm_campaign=divulgacao-2027&utm_content=liga");
+    expect(u.page_location).not.toContain("segredo");
+    expect(u.page_referrer).toBe("https://www.instagram.com/");
+  });
+  test("url segura descarta utm fora do padrão e referrer inválido (v1.133)", () => {
+    const u = urlSegura(
+      "https://nerddocampo.com.br/conheca?utm_source=Instagram%20Bio&utm_medium=" + "a".repeat(41) + "&utm_campaign=ok_2027",
+      "javascript:alert(1)"
+    );
+    expect(u.page_path).toBe("/conheca?utm_campaign=ok_2027");
+    expect(u.page_referrer).toBe("");
+    expect(urlSegura("https://nerddocampo.com.br/conheca").page_referrer).toBe("");
+  });
 });
 
 describe("i18n paridade", () => {

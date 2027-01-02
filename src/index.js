@@ -161,7 +161,8 @@ if ('serviceWorker' in navigator) {
 // sem token e sem sessão logada. Dev/preview/local, rota logada (/admin,
 // /super) e link com token (/confirmar, /craque, recuperação) nunca
 // carregam script de terceiro nem contam como usuário. Page_view
-// sanitizado (v1.55): só caminho e parâmetros públicos time/cadastro.
+// sanitizado (v1.55/v1.133): caminho, parâmetros públicos time/cadastro,
+// marcações de origem utm_* saneadas e referrer só com o domínio.
 (function carregarAnalyticsPublico() {
   try {
     let logado = false;
@@ -169,7 +170,7 @@ if ('serviceWorker' in navigator) {
     if (!rotaPermiteAnalytics(window.location.pathname, window.location.hash, window.location.hostname, logado)) return;
     if (window.__ndcAnalytics) return;
     window.__ndcAnalytics = true;
-    const segura = urlSegura(window.location.href);
+    const segura = urlSegura(window.location.href, document.referrer);
     window.dataLayer = window.dataLayer || [];
     window.gtag = function gtag() { window.dataLayer.push(arguments); };
     window.gtag('js', new Date());

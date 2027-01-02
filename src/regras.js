@@ -190,17 +190,32 @@ export function sanitizarTextoLog(valor) {
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [removido]')
     .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[jwt-removido]');
 }
-export function urlSegura(href) {
+// v1.133: origem da divulgação no Analytics sem abrir vazamento —
+// marcações utm_* só com valor saneado (minúsculas/números/hífen/
+// sublinhado, até 40) e page_referrer só com a origem (domínio),
+// sem caminho nem parâmetros. Token e todo o resto seguem fora.
+const UTM_OK = /^[a-z0-9_-]{1,40}$/;
+export function urlSegura(href, referrer) {
   try {
     const u = new URL(href);
     const q = new URLSearchParams();
     ['time', 'cadastro'].forEach((k) => { if (u.searchParams.has(k)) q.set(k, u.searchParams.get(k)); });
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].forEach((k) => {
+      const v = u.searchParams.get(k);
+      if (v && UTM_OK.test(v)) q.set(k, v);
+    });
     const qs = q.toString();
+    let page_referrer = '';
+    try {
+      const r = new URL(referrer);
+      if (r.protocol === 'https:' || r.protocol === 'http:') page_referrer = r.origin + '/';
+    } catch { page_referrer = ''; }
     return {
       page_location: u.origin + u.pathname + (qs ? `?${qs}` : ''),
       page_path: u.pathname + (qs ? `?${qs}` : ''),
+      page_referrer,
     };
-  } catch { return { page_location: '', page_path: '' }; }
+  } catch { return { page_location: '', page_path: '', page_referrer: '' }; }
 }
 
 // ── Financeiro v1.59 fase 1: base histórica (cálculo paralelo) ──
